@@ -5,7 +5,7 @@
 # OH Player
 
 **Pure `#000000` OLED Local Cinema & Audio Player for Android**  
-*100% Offline · Zero Ads · Zero Trackers · Zero `INTERNET` Permission*
+*Offline Local Playback · Zero Ads · Zero Trackers · Direct GitHub Updates Only*
 
 <p>
   <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest"><img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Latest%20Release&color=F01D3A&logo=github&logoColor=white" height="22" alt="Latest Release" /></a>
@@ -22,7 +22,7 @@
 
 <p>
   <a href="#download"><strong>Download</strong></a> ·
-  <a href="#whats-new-in-v240"><strong>What's New</strong></a> ·
+  <a href="#whats-new-in-v250"><strong>What's New</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#supported-formats"><strong>Formats</strong></a> ·
   <a href="#privacy--security"><strong>Privacy</strong></a> ·
@@ -92,10 +92,10 @@ Direct downloads always point to the **latest release** — every download autom
 
 ---
 
-## What's New in v2.4.0
+## What's New in v2.5.0
 
 > [!TIP]
-> **OH Player v2.4.0** completely redesigns the **OLED Continue Watching Home Screen Widget** (live video thumbnail, rounded system corners, remaining time, dynamic accent color & 1-tap Home pinning) and adds **Interactive Picture-in-Picture (PiP) Playback Controls** (Play/Pause, Rewind, Fast-Forward & Speed toggle right inside the compact PiP window).
+> **OH Player v2.5.0** brings **Direct GitHub In-App Updates** (Urgent vs Routine indicator + in-app APK downloader & installer), **Unified 16:9 PiP with Equal Transport Buttons**, **Overhauled Audio Player Controls**, **Folder Tree Step-by-Step Back Navigation**, **Double-Back to Exit**, and **Strict Per-Device Data Isolation**.
 
 - **Redesigned OLED Continue Watching Widget:** Cinematic media card matching Android 12–16 system corner radius with a real rounded video frame from your exact playback timestamp, glass Play badge, elapsed time chip, remaining duration, dynamic accent progress bar, crisp **Resume** pill & **Library** shortcut, responsive compact resize layout, live Settings preview, and 1-tap **Add to Home Screen** pinning.
 - **Interactive Picture-in-Picture (PiP) Controls:** Native Android `RemoteAction` transport buttons inside the compact PiP window — **Rewind**, **Play / Pause** (live icon sync), **Fast-Forward**, and **Playback Speed (`1x → 1.5x → 2x`)** — plus an upgraded **Floating Mini-Player** with full transport & speed controls and clean pause-on-dismiss lifecycle handling.
@@ -186,7 +186,7 @@ Direct downloads always point to the **latest release** — every download autom
 
 | Guarantee | Implementation |
 | :--- | :--- |
-| **Zero Internet** | `android.permission.INTERNET` is **absent** — enforced automatically in CI on every push. |
+| **GitHub-Only Updates** | Strict read-only HTTPS allowlist limited exclusively to `Elhendawy-1/OHPlayer` updates (`allowBackup="false"`, zero telemetry, playback remains 100% offline/local). |
 | **Zero Ads / Tracking** | No analytics SDKs, no crash reporters, no remote requests, no accounts. |
 | **Private Vault** | `PBKDF2-HMAC-SHA256` (65,536 iterations) + `FlutterSecureStorage` + Biometrics + Fail-Closed lock. |
 | **Screen Protection** | Android `FLAG_SECURE` prevents screenshots and screen recording of private content. |
@@ -230,7 +230,13 @@ flutter build apk --release --split-per-abi
 
 **OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
 
-### أبرز ما يقدّمه OH Player v2.4.0
+### أبرز ما يقدّمه OH Player v2.5.0
+
+- **تحديثات مباشرة من GitHub داخل التطبيق:** إشعار تلقائي عند توفر إصدار جديد مع تمييز **التحديث الضروري** و**الميزات الجديدة**، تحميل مباشر مع شريط تقدم، وفتح مثبّت Android تلقائياً.
+- **نافذة PiP موحّدة (16:9) وأزرار متماثلة:** توحيد حجم الأزرار الدائرية الثلاثة (`36×36`) مع تمركز مثالي للفيديو الطولي والعرضي على شاشة OLED سوداء.
+- **إصلاح وتطوير تحكمات قسم الصوتيات:** رفع المشغّل المصغّر فوق الشريط السفلي، استجابة فورية لجميع الأزرار، وشريط تمرير سلس بدون ارتداد.
+- **رجوع متدرّج داخل شجرة المجلدات وخروج بضغطتين:** الرجوع داخل المجلدات الفرعية خطوة بخطوة وتأكيد الخروج من الرئيسية بضغطتين خلال ثانيتين.
+- **عزل تام للبيانات لكل جهاز:** `allowBackup="false"` مع استثناء كامل من النسخ السحابي وقائمة بيضاء صارمة للتحديثات فقط.
 
 - **إعادة تصميم كاملة لويدجت متابعة المشاهدة (OLED Widget):** بطاقة سينمائية أنيقة بحواف دائرية متوافقة مع النظام، تعرض صورة مصغّرة حقيقية من لحظة توقف الفيديو، الوقت المتبقي، شريط تقدم بلونك المختار، زر **استئناف** وزر **المكتبة**، دعم التجاوب مع تصغير الحجم، معاينة حيّة مطابقة في الإعدادات، وزر **إضافة للشاشة الرئيسية** بضغطة واحدة.
 - **تحكم كامل في نافذة الصورة داخل صورة (PiP):** أزرار تحكم أصلية مباشرة على نافذة PiP المصغّرة — **رجوع للخلف**، **تشغيل / إيقاف مؤقت** (يتحدث فورياً)، **تقديم للأمام**، وتبديل **سرعة التشغيل (`1x → 1.5x → 2x`)** — بالإضافة إلى تطوير المشغّل العائم بنفس أزرار التحكم الكاملة.

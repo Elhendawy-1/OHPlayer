@@ -6,7 +6,10 @@ import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/prefs/user_preferences.dart';
+import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../components/app_update_sheet.dart';
+import '../components/oh_dialogs.dart';
 import '../components/visual_gesture_map_sheet.dart';
 import '../components/whats_new_sheet.dart';
 import '../library/library_notifier.dart';
@@ -663,6 +666,39 @@ class SettingsScreen extends ConsumerWidget {
               icon: Icon(Icons.touch_app_rounded, color: accent, size: 18),
               label: Text(
                 l10n.gestureMapTitle,
+                style: TextStyle(color: accent, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              onPressed: () async {
+                final notifier = ref.read(appUpdateProvider.notifier);
+                await notifier.checkForUpdate(manual: true);
+                if (!context.mounted) return;
+                final updateState = ref.read(appUpdateProvider);
+                if (updateState.availableUpdate != null) {
+                  await AppUpdateSheet.show(context);
+                } else if (updateState.phase == AppUpdatePhase.upToDate) {
+                  showOhSnackBar(
+                    context,
+                    l10n.updateUpToDateNotice(
+                      ref.read(appUpdateCurrentVersionProvider),
+                    ),
+                  );
+                } else {
+                  showOhSnackBar(context, l10n.updateCheckFailedNotice);
+                }
+              },
+              icon: Icon(Icons.system_update_rounded, color: accent, size: 18),
+              label: Text(
+                l10n.updateCheckBtn,
                 style: TextStyle(color: accent, fontWeight: FontWeight.w700),
               ),
             ),

@@ -14,6 +14,7 @@ import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_section_screen.dart';
+import '../components/app_update_banner.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../playlists/playlists_screen.dart';
@@ -183,6 +184,8 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               ),
 
             const SizedBox(height: 14),
+
+            const AppUpdateBanner(),
 
             if (state.isSearchActive) ...[
               Padding(

@@ -20,13 +20,13 @@ jobs:
       - run: flutter gen-l10n
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
-      - name: Verify Zero INTERNET Permission
+      - name: Verify Strict Privacy & Isolation Guardrails
         run: |
-          if grep -q "android.permission.INTERNET" android/app/src/main/AndroidManifest.xml; then
-            echo "ERROR: android.permission.INTERNET found in AndroidManifest.xml!"
-            exit 1
-          fi
-          echo "OK: Zero INTERNET permission confirmed."
+          grep -q 'android:allowBackup="false"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:fullBackupContent="false"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:usesCleartextTraffic="false"' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:exported="false"' android/app/src/main/AndroidManifest.xml
+          echo "OK: Strict device isolation and HTTPS-only guardrails confirmed."
 
   build-android:
     needs: analyze-and-test

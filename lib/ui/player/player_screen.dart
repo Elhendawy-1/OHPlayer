@@ -652,8 +652,21 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 );
 
-                // In native PiP mode render the clean video surface + subtle transient skip/speed feedback pill
+                // In native PiP mode render the clean centered video surface (BoxFit.contain on OLED black) + subtle transient skip/speed feedback pill
                 if (st.isInPipMode) {
+                  final pipVideoSurface = RepaintBoundary(
+                    child: videoController != null
+                        ? Video(
+                            key: ValueKey(videoController),
+                            controller: videoController,
+                            controls: NoVideoControls,
+                            fit: BoxFit.contain,
+                            pauseUponEnteringBackgroundMode: false,
+                            subtitleViewConfiguration:
+                                const SubtitleViewConfiguration(visible: false),
+                          )
+                        : const QaCinemaPreviewFrame(fit: BoxFit.contain),
+                  );
                   final pipFeedback = st.activeSkipBurst != null
                       ? Formatters.ltrIsolate(
                           Formatters.formatSkipLabel(
@@ -668,7 +681,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        videoSurface,
+                        Center(child: pipVideoSurface),
                         if (pipFeedback != null)
                           Align(
                             alignment: Alignment.topCenter,

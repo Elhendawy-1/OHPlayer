@@ -167,7 +167,7 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
           });
         },
         child: Material(
-          color: OHPalette.surfaceCard,
+          color: OHPalette.trueBlack,
           elevation: 14,
           borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
@@ -204,19 +204,24 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                       behavior: HitTestBehavior.opaque,
                       onTap: _toggleControls,
                       onDoubleTap: widget.onExpand,
-                      child: videoController != null
-                          ? Video(
-                              key: ValueKey(videoController),
-                              controller: videoController,
-                              controls: NoVideoControls,
-                              fit: BoxFit.cover,
-                              pauseUponEnteringBackgroundMode: false,
-                              subtitleViewConfiguration:
-                                  const SubtitleViewConfiguration(
-                                visible: false,
-                              ),
-                            )
-                          : const QaCinemaPreviewFrame(fit: BoxFit.cover),
+                      child: ColoredBox(
+                        color: OHPalette.trueBlack,
+                        child: Center(
+                          child: videoController != null
+                              ? Video(
+                                  key: ValueKey(videoController),
+                                  controller: videoController,
+                                  controls: NoVideoControls,
+                                  fit: BoxFit.contain,
+                                  pauseUponEnteringBackgroundMode: false,
+                                  subtitleViewConfiguration:
+                                      const SubtitleViewConfiguration(
+                                    visible: false,
+                                  ),
+                                )
+                              : const QaCinemaPreviewFrame(fit: BoxFit.contain),
+                        ),
+                      ),
                     ),
 
                     // Subtle transient feedback pill when controls are hidden
@@ -356,8 +361,8 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                                   children: [
                                     _MiniTransportButton(
                                       icon: Icons.fast_rewind_rounded,
-                                      size: 32,
-                                      iconSize: 19,
+                                      size: 36,
+                                      iconSize: 20,
                                       tooltip: l10n?.pipRewindTooltip(
                                             st.skipBackwardSeconds,
                                           ) ??
@@ -369,13 +374,13 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                                         _scheduleAutoHide();
                                       },
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: 14),
                                     _MiniTransportButton(
                                       icon: st.isPlaying
                                           ? Icons.pause_rounded
                                           : Icons.play_arrow_rounded,
-                                      size: 40,
-                                      iconSize: 24,
+                                      size: 36,
+                                      iconSize: st.isPlaying ? 20 : 22,
                                       primary: true,
                                       tooltip: st.isPlaying
                                           ? (l10n?.a11yPause ?? 'Pause')
@@ -388,11 +393,11 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                                         _scheduleAutoHide();
                                       },
                                     ),
-                                    const SizedBox(width: 12),
+                                    const SizedBox(width: 14),
                                     _MiniTransportButton(
                                       icon: Icons.fast_forward_rounded,
-                                      size: 32,
-                                      iconSize: 19,
+                                      size: 36,
+                                      iconSize: 20,
                                       tooltip: l10n?.pipForwardTooltip(
                                             st.skipForwardSeconds,
                                           ) ??

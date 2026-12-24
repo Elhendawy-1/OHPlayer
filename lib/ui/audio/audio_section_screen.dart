@@ -40,6 +40,8 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
   bool _isLoading = true;
   List<AudioItem> _tracks = const [];
   String _query = '';
+  bool _isScrubbing = false;
+  double _scrubFraction = 0.0;
 
   @override
   void initState() {
@@ -470,7 +472,9 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
                                 20,
                                 0,
                                 20,
-                                activeTrack != null ? 240 : 104,
+                                activeTrack != null
+                                    ? 290 + MediaQuery.paddingOf(context).bottom
+                                    : 116 + MediaQuery.paddingOf(context).bottom,
                               ),
                               itemCount: filtered.length,
                               separatorBuilder: (_, _) =>
@@ -642,282 +646,395 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
               ],
             ),
 
-            // Floating Mini Audio Player
+            // Floating Mini Audio Player (positioned cleanly above Floating Glass Dock)
             if (activeTrack != null)
-              Positioned(
-                left: 20,
-                right: 20,
-                bottom: 84,
-                child: SafeArea(
-                  top: false,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-                    decoration: BoxDecoration(
+              Builder(
+                builder: (context) {
+                  final bottomInset = MediaQuery.paddingOf(context).bottom;
+                  final effectiveDurationMs = durationMs > 0
+                      ? durationMs
+                      : activeTrack.durationMs;
+                  final displayFrac = _isScrubbing
+                      ? _scrubFraction.clamp(0.0, 1.0)
+                      : (effectiveDurationMs > 0
+                          ? (positionMs / effectiveDurationMs).clamp(0.0, 1.0)
+                          : 0.0);
+                  final displayPosMs = _isScrubbing && effectiveDurationMs > 0
+                      ? (_scrubFraction * effectiveDurationMs).round()
+                      : positionMs;
+                  return Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 96 + bottomInset,
+                    child: Material(
                       color: OHPalette.surfaceElevated,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: accent.withValues(alpha: 0.55),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
+                      elevation: 16,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                        decoration: BoxDecoration(
+                          color: OHPalette.surfaceElevated,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.55),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    activeTrack.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: OHPalette.textPrimary,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                            // Row 1: Track Info + Speed + Close
+                            Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(10),
                                   ),
-                                  Text(
-                                    Formatters.ltrIsolate(
-                                      '${Formatters.formatDurationMs(positionMs)} / ${Formatters.formatDurationMs(durationMs)}',
-                                    ),
-                                    style: TextStyle(
-                                      color: accent,
-                                      fontSize: 11,
-                                    ),
+                                  child: Icon(
+                                    Icons.graphic_eq_rounded,
+                                    color: accent,
+                                    size: 18,
                                   ),
-                                ],
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: audioNotifier.cycleSpeed,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 5,
                                 ),
-                                decoration: BoxDecoration(
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        activeTrack.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: OHPalette.textPrimary,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Text(
+                                        Formatters.ltrIsolate(
+                                          '${Formatters.formatDurationMs(displayPosMs)} / ${Formatters.formatDurationMs(effectiveDurationMs)}',
+                                        ),
+                                        style: TextStyle(
+                                          color: accent,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Material(
                                   color: speed > 1.01
                                       ? accent.withValues(alpha: 0.22)
                                       : Colors.white.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: Text(
-                                  Formatters.ltrIsolate(
-                                    speed % 1 == 0
-                                        ? '${speed.toInt()}.0x'
-                                        : '${speed}x',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(50),
+                                    onTap: audioNotifier.cycleSpeed,
+                                    child: Container(
+                                      constraints:
+                                          const BoxConstraints(minHeight: 34),
+                                      alignment: Alignment.center,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                      ),
+                                      child: Text(
+                                        Formatters.ltrIsolate(
+                                          speed % 1 == 0
+                                              ? '${speed.toInt()}.0x'
+                                              : '${speed}x',
+                                        ),
+                                        style: TextStyle(
+                                          color: speed > 1.01
+                                              ? accent
+                                              : Colors.white,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                  style: TextStyle(
-                                    color: speed > 1.01 ? accent : Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
+                                ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  tooltip: l10n.audioCloseTooltip,
+                                  visualDensity: VisualDensity.compact,
+                                  padding: EdgeInsets.zero,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 36,
+                                    minHeight: 36,
+                                  ),
+                                  onPressed: audioNotifier.stopAndClear,
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: OHPalette.textSecondary,
+                                    size: 20,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (effectiveDurationMs > 0)
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: SliderTheme(
+                                  data: SliderTheme.of(context).copyWith(
+                                    thumbColor: Colors.white,
+                                    activeTrackColor: accent,
+                                    inactiveTrackColor:
+                                        Colors.white.withValues(alpha: 0.22),
+                                    trackHeight: 3,
+                                    thumbShape: const RoundSliderThumbShape(
+                                      enabledThumbRadius: 6,
+                                    ),
+                                    overlayShape: const RoundSliderOverlayShape(
+                                      overlayRadius: 12,
+                                    ),
+                                  ),
+                                  child: Slider(
+                                    value: displayFrac,
+                                    onChangeStart: (frac) {
+                                      setState(() {
+                                        _isScrubbing = true;
+                                        _scrubFraction = frac;
+                                      });
+                                    },
+                                    onChanged: (frac) {
+                                      setState(() => _scrubFraction = frac);
+                                    },
+                                    onChangeEnd: (frac) {
+                                      final target =
+                                          (frac * effectiveDurationMs).round();
+                                      setState(() => _isScrubbing = false);
+                                      audioNotifier.seekTo(target);
+                                    },
                                   ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 6),
+                            const SizedBox(height: 2),
+                            // Row 3: Centered, Spacious Transport Bar (Prev · -10s · Play/Pause · +10s · Next)
                             Directionality(
                               textDirection: TextDirection.ltr,
                               child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  GestureDetector(
-                                    onTap: () => audioNotifier.seekRelative(
-                                      -widget.skipBackwardSeconds * 1000,
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 5,
+                                  _AudioCircleBtn(
+                                    icon: Icons.skip_previous_rounded,
+                                    tooltip: l10n.audioPreviousTooltip,
+                                    size: 38,
+                                    iconSize: 21,
+                                    onTap: (audioState.hasPrevious ||
+                                            positionMs > 4000)
+                                        ? () => audioNotifier.skipToPrevious(
+                                              engineFactory:
+                                                  widget.engineFactory,
+                                            )
+                                        : null,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Material(
+                                    color:
+                                        Colors.white.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(50),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(50),
+                                      onTap: () => audioNotifier.seekRelative(
+                                        -widget.skipBackwardSeconds * 1000,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(50),
-                                      ),
-                                      child: Text(
-                                        Formatters.ltrIsolate(
-                                          '-${widget.skipBackwardSeconds}s',
+                                      child: Container(
+                                        constraints: const BoxConstraints(
+                                          minHeight: 38,
+                                          minWidth: 50,
                                         ),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
+                                        alignment: Alignment.center,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                        ),
+                                        child: Text(
+                                          Formatters.ltrIsolate(
+                                            '-${widget.skipBackwardSeconds}s',
+                                          ),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  GestureDetector(
+                                  const SizedBox(width: 12),
+                                  _AudioCircleBtn(
+                                    icon: isPlaying
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    tooltip: isPlaying
+                                        ? l10n.a11yPause
+                                        : l10n.a11yPlay,
+                                    size: 44,
+                                    iconSize: 26,
+                                    primary: true,
                                     onTap: audioNotifier.togglePlayPause,
-                                    child: Container(
-                                      width: 38,
-                                      height: 38,
-                                      decoration: BoxDecoration(
-                                        color: accent,
-                                        shape: BoxShape.circle,
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Material(
+                                    color:
+                                        Colors.white.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(50),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(50),
+                                      onTap: () => audioNotifier.seekRelative(
+                                        widget.skipForwardSeconds * 1000,
                                       ),
-                                      child: Icon(
-                                        isPlaying
-                                            ? Icons.pause_rounded
-                                            : Icons.play_arrow_rounded,
-                                        color: Colors.black,
+                                      child: Container(
+                                        constraints: const BoxConstraints(
+                                          minHeight: 38,
+                                          minWidth: 50,
+                                        ),
+                                        alignment: Alignment.center,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                        ),
+                                        child: Text(
+                                          Formatters.ltrIsolate(
+                                            '+${widget.skipForwardSeconds}s',
+                                          ),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 6),
-                                  GestureDetector(
-                                    onTap: () => audioNotifier.seekRelative(
-                                      widget.skipForwardSeconds * 1000,
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(50),
-                                      ),
-                                      child: Text(
-                                        Formatters.ltrIsolate(
-                                          '+${widget.skipForwardSeconds}s',
-                                        ),
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
+                                  const SizedBox(width: 10),
+                                  _AudioCircleBtn(
+                                    icon: Icons.skip_next_rounded,
+                                    tooltip: l10n.audioNextTooltip,
+                                    size: 38,
+                                    iconSize: 21,
+                                    onTap: audioState.hasNext
+                                        ? () => audioNotifier.skipToNext(
+                                              engineFactory:
+                                                  widget.engineFactory,
+                                            )
+                                        : null,
                                   ),
                                 ],
                               ),
                             ),
-                            const SizedBox(width: 4),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(
-                                minWidth: 28,
-                                minHeight: 28,
-                              ),
-                              onPressed: audioNotifier.stopAndClear,
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: OHPalette.textSecondary,
-                                size: 18,
+                            const SizedBox(height: 8),
+                            // Row 4: Podcast & Queue Utility Chips
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _MiniToolChip(
+                                    icon: Icons.queue_music_rounded,
+                                    label: Formatters.ltrIsolate(
+                                      '${audioState.queue.length}',
+                                    ),
+                                    onTap: () => AudioQueueSheet.show(
+                                      context,
+                                      engineFactory: widget.engineFactory,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _MiniToolChip(
+                                    icon: Icons.bedtime_rounded,
+                                    label: audioState.hasSleepTimer
+                                        ? _formatSleepLabel(audioState, l10n)
+                                        : null,
+                                    active: audioState.hasSleepTimer,
+                                    onTap: () => _showAudioSleepTimerSheet(
+                                      context,
+                                      l10n,
+                                      accent,
+                                      audioState,
+                                      audioNotifier,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _MiniToolChip(
+                                    icon: Icons.bookmark_add_rounded,
+                                    onTap: () => AudioBookmarksSheet.show(
+                                      context,
+                                      track: activeTrack,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  _MiniToolChip(
+                                    icon: Icons.graphic_eq_rounded,
+                                    label: l10n.audioSkipSilence,
+                                    active: audioState.skipSilenceEnabled,
+                                    onTap: audioNotifier.toggleSkipSilence,
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
-                        if (durationMs > 0)
-                          Directionality(
-                            textDirection: TextDirection.ltr,
-                            child: SliderTheme(
-                              data: SliderTheme.of(context).copyWith(
-                                thumbColor: Colors.white,
-                                activeTrackColor: accent,
-                                inactiveTrackColor:
-                                    Colors.white.withValues(alpha: 0.24),
-                                trackHeight: 2.5,
-                                thumbShape: const RoundSliderThumbShape(
-                                  enabledThumbRadius: 6,
-                                ),
-                                overlayShape: const RoundSliderOverlayShape(
-                                  overlayRadius: 10,
-                                ),
-                              ),
-                              child: Slider(
-                                value:
-                                    (positionMs / durationMs).clamp(0.0, 1.0),
-                                onChanged: (frac) {
-                                  final target = (frac * durationMs).round();
-                                  audioNotifier.seekTo(target);
-                                },
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 2),
-                        // Podcast & Queue controls bar (scroll-safe for 390px)
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              _MiniToolChip(
-                                icon: Icons.skip_previous_rounded,
-                                onTap: (audioState.hasPrevious ||
-                                        positionMs > 4000)
-                                    ? () => audioNotifier.skipToPrevious(
-                                          engineFactory: widget.engineFactory,
-                                        )
-                                    : null,
-                              ),
-                              const SizedBox(width: 6),
-                              _MiniToolChip(
-                                icon: Icons.skip_next_rounded,
-                                onTap: audioState.hasNext
-                                    ? () => audioNotifier.skipToNext(
-                                          engineFactory: widget.engineFactory,
-                                        )
-                                    : null,
-                              ),
-                              const SizedBox(width: 6),
-                              _MiniToolChip(
-                                icon: Icons.queue_music_rounded,
-                                label: Formatters.ltrIsolate(
-                                  '${audioState.queue.length}',
-                                ),
-                                onTap: () => AudioQueueSheet.show(
-                                  context,
-                                  engineFactory: widget.engineFactory,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              _MiniToolChip(
-                                icon: Icons.bedtime_rounded,
-                                label: audioState.hasSleepTimer
-                                    ? _formatSleepLabel(audioState, l10n)
-                                    : null,
-                                active: audioState.hasSleepTimer,
-                                onTap: () => _showAudioSleepTimerSheet(
-                                  context,
-                                  l10n,
-                                  accent,
-                                  audioState,
-                                  audioNotifier,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              _MiniToolChip(
-                                icon: Icons.bookmark_add_rounded,
-                                onTap: () => AudioBookmarksSheet.show(
-                                  context,
-                                  track: activeTrack,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              _MiniToolChip(
-                                icon: Icons.graphic_eq_rounded,
-                                label: l10n.audioSkipSilence,
-                                active: audioState.skipSilenceEnabled,
-                                onTap: audioNotifier.toggleSkipSilence,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
           ],
         ),
       ),
     );
+  }
+}
+
+class _AudioCircleBtn extends StatelessWidget {
+  const _AudioCircleBtn({
+    required this.icon,
+    required this.size,
+    required this.iconSize,
+    this.tooltip,
+    this.primary = false,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final double size;
+  final double iconSize;
+  final String? tooltip;
+  final bool primary;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final enabled = onTap != null;
+    final bg = primary
+        ? accent
+        : Colors.white.withValues(alpha: enabled ? 0.12 : 0.05);
+    final fg = primary
+        ? Colors.black
+        : (enabled ? OHPalette.textPrimary : OHPalette.textMuted);
+    final button = Material(
+      color: bg,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: Icon(icon, size: iconSize, color: fg),
+        ),
+      ),
+    );
+    if (tooltip != null && tooltip!.isNotEmpty) {
+      return Tooltip(message: tooltip!, child: button);
+    }
+    return button;
   }
 }
 
@@ -950,18 +1067,18 @@ class _MiniToolChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(50),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 15, color: fg),
+              Icon(icon, size: 16, color: fg),
               if (label != null && label!.isNotEmpty) ...[
-                const SizedBox(width: 4),
+                const SizedBox(width: 5),
                 Text(
                   label!,
                   style: TextStyle(
                     color: fg,
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

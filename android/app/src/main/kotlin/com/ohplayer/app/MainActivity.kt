@@ -22,12 +22,14 @@ import android.os.Looper
 import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.Rational
 import android.view.Display
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -350,6 +352,59 @@ class MainActivity : FlutterFragmentActivity() {
                             val requested = ContinueWatchingWidgetProvider.requestPinWidget(this)
                             result.success(requested)
                         }
+                    }
+                    "getDeviceAbis" -> {
+                        result.success(Build.SUPPORTED_ABIS.toList())
+                    }
+                    "canInstallPackages" -> {
+                        val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            packageManager.canRequestPackageInstalls()
+                        } else {
+                            true
+                        }
+                        result.success(canInstall)
+                    }
+                    "openInstallUnknownAppsSettings" -> {
+                        val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            runCatching {
+                                val intent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                startActivity(intent)
+                                true
+                            }.getOrDefault(false)
+                        } else {
+                            false
+                        }
+                        result.success(opened)
+                    }
+                    "installDownloadedApk" -> {
+                        val rawPath = call.argument<String>("filePath").orEmpty()
+                        val launched = runCatching {
+                            if (rawPath.isBlank()) return@runCatching false
+                            val updatesRoot = File(cacheDir, "updates").canonicalPath + File.separator
+                            val apkFile = File(rawPath).canonicalFile
+                            if (!apkFile.path.startsWith(updatesRoot) ||
+                                !apkFile.name.lowercase().endsWith(".apk") ||
+                                !apkFile.exists() ||
+                                !apkFile.isFile
+                            ) {
+                                return@runCatching false
+                            }
+                            val apkUri = FileProvider.getUriForFile(
+                                this,
+                                "$packageName.fileprovider",
+                                apkFile
+                            )
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(installIntent)
+                            true
+                        }.getOrDefault(false)
+                        result.success(launched)
                     }
                     "getExternalStorageVolumes" -> {
                         ioExecutor.execute {
@@ -1087,21 +1142,12 @@ class MainActivity : FlutterFragmentActivity() {
         val playPauseLabel = getString(
             if (pipIsPlaying) R.string.pip_action_pause else R.string.pip_action_play
         )
-        val (speedIcon, speedText) = when {
-            pipPlaybackSpeed >= 1.85 -> R.drawable.ic_pip_speed_2x to "2x"
-            pipPlaybackSpeed >= 1.35 -> R.drawable.ic_pip_speed_1_5x to "1.5x"
-            else -> R.drawable.ic_pip_speed_1x to "1x"
-        }
-        val speedLabel = getString(R.string.pip_action_speed, speedText)
 
-        val allActions = listOf(
+        return listOf(
             makeAction(R.drawable.ic_pip_rewind, rewindLabel, ACTION_PIP_REWIND, REQ_PIP_REWIND),
             makeAction(playPauseIcon, playPauseLabel, ACTION_PIP_TOGGLE_PLAY, REQ_PIP_TOGGLE_PLAY),
-            makeAction(R.drawable.ic_pip_forward, forwardLabel, ACTION_PIP_FORWARD, REQ_PIP_FORWARD),
-            makeAction(speedIcon, speedLabel, ACTION_PIP_CYCLE_SPEED, REQ_PIP_CYCLE_SPEED)
+            makeAction(R.drawable.ic_pip_forward, forwardLabel, ACTION_PIP_FORWARD, REQ_PIP_FORWARD)
         )
-        val maxActions = runCatching { maxNumPictureInPictureActions }.getOrDefault(3).coerceAtLeast(3)
-        return allActions.take(maxActions)
     }
 
     private fun buildPipParams(
@@ -1110,7 +1156,7 @@ class MainActivity : FlutterFragmentActivity() {
         autoEnter: Boolean
     ): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
-            .setAspectRatio(clampAspectRatio(aspectW, aspectH))
+            .setAspectRatio(Rational(16, 9))
             .setActions(buildPipActions())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setAutoEnterEnabled(autoEnter)

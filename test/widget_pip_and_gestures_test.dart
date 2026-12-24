@@ -465,8 +465,10 @@ void main() {
       expect(providerKt, contains('requestPinWidget'));
       expect(providerKt, contains('UriSafetyGuard.isPlayableOrReadableUri'));
 
-      // Offline guarantee: ZERO android.permission.INTERNET
-      expect(manifestXml.contains('android.permission.INTERNET'), isFalse);
+      // Strict device isolation & HTTPS-only guarantee
+      expect(manifestXml.contains('android:allowBackup="false"'), isTrue);
+      expect(manifestXml.contains('android:fullBackupContent="false"'), isTrue);
+      expect(manifestXml.contains('android:usesCleartextTraffic="false"'), isTrue);
     });
   });
 

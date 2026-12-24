@@ -1,0 +1,158 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:path_provider/path_provider.dart';
+
+import '../../core/security/app_update_security.dart';
+
+class AppUpdateCancelledException implements Exception {
+  const AppUpdateCancelledException();
+}
+
+abstract class AppUpdateTransport {
+  Future<String?> fetchText(String url);
+
+  Future<String> downloadApk({
+    required String url,
+    required String fileName,
+    required void Function(int received, int total) onProgress,
+    required bool Function() isCancelled,
+  });
+}
+
+AppUpdateTransport createPlatformUpdateTransport() => _IoUpdateTransport();
+
+class _IoUpdateTransport implements AppUpdateTransport {
+  static const int _maxMetadataBytes = 512 * 1024;
+  static const int _maxRedirects = 5;
+
+  @override
+  Future<String?> fetchText(String url) async {
+    if (!AppUpdateSecurity.isAllowedMetadataUrl(url)) {
+      return null;
+    }
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 12)
+      ..userAgent = 'OHPlayer-Updater';
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      request.followRedirects = false;
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      final response = await request.close();
+      if (response.statusCode != HttpStatus.ok) {
+        await response.drain<void>();
+        return null;
+      }
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in response) {
+        builder.add(chunk);
+        if (builder.length > _maxMetadataBytes) {
+          return null;
+        }
+      }
+      return utf8.decode(builder.takeBytes(), allowMalformed: true);
+    } catch (_) {
+      return null;
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  @override
+  Future<String> downloadApk({
+    required String url,
+    required String fileName,
+    required void Function(int received, int total) onProgress,
+    required bool Function() isCancelled,
+  }) async {
+    final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
+    final tempDir = await getTemporaryDirectory();
+    final updatesDir = Directory('${tempDir.path}/updates');
+    if (!await updatesDir.exists()) {
+      await updatesDir.create(recursive: true);
+    }
+    final partFile = File('${updatesDir.path}/$safeName.part');
+    final targetFile = File('${updatesDir.path}/$safeName');
+
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 15)
+      ..userAgent = 'OHPlayer-Updater';
+
+    try {
+      var currentUrl = url;
+      HttpClientResponse? response;
+      for (var hop = 0; hop <= _maxRedirects; hop++) {
+        if (!AppUpdateSecurity.isAllowedApkDownloadUrl(currentUrl)) {
+          throw const HttpException('Blocked untrusted update download URL.');
+        }
+        final request = await client.getUrl(Uri.parse(currentUrl));
+        request.followRedirects = false;
+        final res = await request.close();
+        if (res.statusCode == HttpStatus.movedPermanently ||
+            res.statusCode == HttpStatus.found ||
+            res.statusCode == HttpStatus.seeOther ||
+            res.statusCode == HttpStatus.temporaryRedirect ||
+            res.statusCode == HttpStatus.permanentRedirect) {
+          final location = res.headers.value(HttpHeaders.locationHeader);
+          await res.drain<void>();
+          if (location == null || location.isEmpty) {
+            throw const HttpException('Redirect missing Location header.');
+          }
+          currentUrl = Uri.parse(currentUrl).resolve(location).toString();
+          continue;
+        }
+        response = res;
+        break;
+      }
+
+      if (response == null || response.statusCode != HttpStatus.ok) {
+        final code = response?.statusCode ?? 0;
+        if (response != null) await response.drain<void>();
+        throw HttpException('Update download failed with HTTP $code.');
+      }
+
+      final total = response.contentLength;
+      var received = 0;
+      final sink = partFile.openWrite();
+      try {
+        await for (final chunk in response) {
+          if (isCancelled()) {
+            throw const AppUpdateCancelledException();
+          }
+          sink.add(chunk);
+          received += chunk.length;
+          onProgress(received, total);
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+
+      if (isCancelled()) {
+        throw const AppUpdateCancelledException();
+      }
+
+      // Clean up older APKs in cache/updates/
+      await for (final entity in updatesDir.list()) {
+        if (entity is File &&
+            entity.path.toLowerCase().endsWith('.apk') &&
+            entity.path != targetFile.path) {
+          await entity.delete().catchError((_) => entity);
+        }
+      }
+      if (await targetFile.exists()) {
+        await targetFile.delete();
+      }
+      await partFile.rename(targetFile.path);
+      return targetFile.path;
+    } catch (_) {
+      if (await partFile.exists()) {
+        await partFile.delete().catchError((_) => partFile);
+      }
+      rethrow;
+    } finally {
+      client.close(force: true);
+    }
+  }
+}

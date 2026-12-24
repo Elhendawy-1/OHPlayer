@@ -13,7 +13,6 @@ import 'package:oh_player/l10n/app_localizations.dart';
 import 'package:oh_player/ui/components/oh_dialogs.dart';
 import 'package:oh_player/ui/components/smart_library_hint_banner.dart';
 import 'package:oh_player/ui/folders/folder_actions_sheet.dart';
-import 'package:oh_player/ui/folders/folder_settings_sheet.dart';
 import 'package:oh_player/ui/folders/folder_tree_view.dart';
 import 'package:oh_player/ui/folders/folders_screen.dart';
 import 'package:oh_player/ui/library/file_operations_sheets.dart';
@@ -442,7 +441,7 @@ void main() {
     );
 
     testWidgets(
-      'SmartLibraryHintBanner is relocated below Device Folders and Configure opens FolderSettingsSheet',
+      'SmartLibraryHintBanner is completely removed from FoldersScreen',
       (tester) async {
         final bridge = _FakeFolderBridge();
         final store = InMemoryOHStore();
@@ -456,13 +455,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final folderCardY = tester.getTopLeft(find.text('Course')).dy;
-        final bannerY = tester.getTopLeft(find.byType(SmartLibraryHintBanner)).dy;
-        expect(bannerY, greaterThan(folderCardY));
-
-        await tester.tap(find.text('Configure'));
-        await tester.pumpAndSettle();
-        expect(find.byType(FolderSettingsSheet), findsOneWidget);
+        expect(find.byType(SmartLibraryHintBanner), findsNothing);
       },
     );
   });

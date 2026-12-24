@@ -667,7 +667,7 @@
   "smartHintOpenCleaner": "Open Cleaner",
   "smartHintConfigure": "Configure",
   "whatsNewTitle": "What's New in OH Player",
-  "whatsNewVersionBadge": "Version 2.4.0",
+  "whatsNewVersionBadge": "Version 2.5.0",
   "whatsNewBtn": "What's New",
   "whatsNewClose": "Awesome",
   "folderActionAddToPlaylist": "Add to Playlist",
@@ -752,5 +752,45 @@
   },
   "pipSpeedTooltip": "Cycle speed",
   "pipExpandTooltip": "Full screen",
-  "pipCloseTooltip": "Close mini-player"
+  "pipCloseTooltip": "Close mini-player",
+  "pressBackAgainToExit": "Press back again to exit",
+  "updateAvailableTitle": "Update Available",
+  "updateUrgentBadge": "Important Update",
+  "updateRoutineBadge": "New Features",
+  "updateNowBtn": "Update Now",
+  "updateLaterBtn": "Later",
+  "updateDownloadInstallBtn": "Download & Install",
+  "updateDownloadingLabel": "Downloading update...",
+  "updateCancelDownloadBtn": "Cancel Download",
+  "updateInstallNowBtn": "Install Update",
+  "updatePermissionNeededTitle": "Allow App Installs",
+  "updatePermissionNeededMsg": "Enable \"Install unknown apps\" for OH Player so the downloaded update can be installed.",
+  "updateOpenPermissionSettingsBtn": "Open Install Permission",
+  "updateCheckBtn": "Check for Updates",
+  "updateCheckingLabel": "Checking GitHub releases...",
+  "updateUpToDateNotice": "You are on the latest version (v{version})",
+  "@updateUpToDateNotice": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "updateCheckFailedNotice": "Could not check for updates. Check your connection and try again.",
+  "updateDownloadFailedNotice": "Download failed. Please try again.",
+  "updateVersionTransition": "v{current} → v{latest}",
+  "@updateVersionTransition": {
+    "placeholders": {
+      "current": { "type": "String" },
+      "latest": { "type": "String" }
+    }
+  },
+  "updateApkVariantLabel": "Package: {variant}",
+  "@updateApkVariantLabel": {
+    "placeholders": {
+      "variant": { "type": "String" }
+    }
+  },
+  "updatePrivacyNote": "Downloads directly from GitHub (Elhendawy-1/OHPlayer). No personal data or media is ever shared.",
+  "audioPreviousTooltip": "Previous track",
+  "audioNextTooltip": "Next track",
+  "audioCloseTooltip": "Close audio player"
 }

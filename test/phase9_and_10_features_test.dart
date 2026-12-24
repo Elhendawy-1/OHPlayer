@@ -53,10 +53,12 @@ void main() {
   });
 
   group('Category 9: System & Hardware Integration', () {
-    test('AndroidManifest.xml has ZERO INTERNET permission and includes Cat 9 entries', () {
+    test('AndroidManifest.xml enforces strict device isolation & HTTPS-only updates and includes Cat 9 entries', () {
       final manifest =
           File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-      expect(manifest.contains('android.permission.INTERNET'), isFalse);
+      expect(manifest.contains('android:allowBackup="false"'), isTrue);
+      expect(manifest.contains('android:fullBackupContent="false"'), isTrue);
+      expect(manifest.contains('android:usesCleartextTraffic="false"'), isTrue);
       expect(manifest.contains('android.intent.action.SEND_MULTIPLE'), isTrue);
       expect(manifest.contains('ContinueWatchingWidgetProvider'), isTrue);
       expect(manifest.contains('android.app.shortcuts'), isTrue);
@@ -259,7 +261,7 @@ void main() {
         // 10.5 WhatsNewSheet
         await tester.pumpWidget(wrap(const WhatsNewSheet(), locale: const Locale('ar')));
         await tester.pump();
-        expect(find.text('الإصدار 2.4.0'), findsOneWidget);
+        expect(find.text('الإصدار 2.5.0'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

@@ -25,46 +25,46 @@ class WhatsNewSheet extends StatelessWidget {
     final items = isAr
         ? const [
             (
-              Icons.widgets_rounded,
-              'ويدجت متابعة المشاهدة بتصميم OLED متكامل',
-              'تصميم سينمائي جديد بالكامل بحواف دائرية متوافقة مع النظام، صورة مصغّرة حقيقية من لحظة التوقف، الوقت المتبقي، شريط تقدم بلونك المفضل، وزر إضافة مباشر للشاشة الرئيسية.',
+              Icons.system_update_rounded,
+              'تحديثات مباشرة من GitHub داخل التطبيق',
+              'إشعار تلقائي عند توفر إصدار جديد مع تمييز التحديث الضروري والروتيني، تحميل داخل التطبيق بشريط تقدم، وفتح المثبّت مباشرة.',
             ),
             (
               Icons.picture_in_picture_alt_rounded,
-              'تحكم كامل داخل نافذة الصورة داخل صورة (PiP)',
-              'أوقف وشغّل الفيلم، ارجع للخلف، قدّم للأمام، أو بدّل السرعة (1x / 1.5x / 2x) مباشرة من نافذة PiP المصغّرة والمشغّل العائم بدون الحاجة لتكبير الفيديو.',
+              'نافذة PiP موحّدة 16:9 وأزرار متناسقة',
+              'أزرار تحكم دائرية متساوية تماماً (رجوع · تشغيل/إيقاف · تقديم) وتمركز مثالي للفيديو الطولي والعرضي على شاشة OLED سوداء.',
             ),
             (
-              Icons.swipe_vertical_rounded,
-              'إيماءات قابلة للتخصيص الكامل',
-              'الوضع الافتراضي: الصوت يمين والسطوع يسار، مع تبديل بضغطة واحدة وتخصيص التكبير والتصغير والسرعة والتقديم لأي منطقة.',
+              Icons.headphones_rounded,
+              'تطوير شامل لتحكمات قسم الصوتيات',
+              'مشغّل صوتي مصغّر مرفوع فوق الشريط السفلي بأربعة صفوف مريحة، استجابة فورية لجميع الأزرار، وقفل لمنع ارتداد شريط التمرير.',
             ),
             (
-              Icons.folder_special_rounded,
-              'إجراءات المجلد ومؤقت المشاهدة الفعلي',
-              'حذف، نقل، خزنة خاصة، قوائم تشغيل، ومؤقت يحسب وقت المشاهدة الفعلي فقط بدون التخطي أو الإيقاف المؤقت.',
+              Icons.folder_open_rounded,
+              'رجوع متدرّج في شجرة المجلدات وخروج بضغطتين',
+              'زر الرجوع داخل المجلدات الفرعية يرجع مستوى واحد للخلف، ومن الشاشة الرئيسية يتطلب ضغطتين خلال ثانيتين مع إشعار واضح.',
             ),
           ]
         : const [
             (
-              Icons.widgets_rounded,
-              'Redesigned OLED Continue Watching Widget',
-              'All-new cinematic media widget with live video thumbnail, rounded system corners, remaining time, dynamic accent progress bar, Resume/Library buttons, and 1-tap Add to Home Screen.',
+              Icons.system_update_rounded,
+              'Direct GitHub In-App Updates',
+              'Automatic release detection with Urgent vs Routine badges, in-app APK download progress bar, and direct Android installer launch.',
             ),
             (
               Icons.picture_in_picture_alt_rounded,
-              'Interactive Picture-in-Picture (PiP) Controls',
-              'Play/Pause, Rewind, Fast-Forward, and cycle Playback Speed (1x / 1.5x / 2x) directly from the compact Android PiP window and floating mini-player.',
+              'Unified 16:9 PiP & Equal Transport Buttons',
+              'Three perfectly uniform circular buttons (Rewind · Play/Pause · Forward) with centered BoxFit.contain framing for both portrait and landscape videos.',
             ),
             (
-              Icons.swipe_vertical_rounded,
-              'Fully Customizable Player Gestures',
-              'Right = Volume & Boost, Left = Brightness by default — swap sides in 1 tap or assign Zoom, Speed, Seek, or Off to any swipe zone.',
+              Icons.headphones_rounded,
+              'Overhauled Audio Player Controls',
+              'Clean 4-row mini player positioned above the floating dock with instant button response, smooth scrubbing, and seek-lock protection.',
             ),
             (
-              Icons.folder_special_rounded,
-              'Folder Actions & Actual Watch Timer',
-              'Long-press folder management backed by MediaStore plus accurate Watch Stats tracking real active viewing time only.',
+              Icons.folder_open_rounded,
+              'Folder Tree Back Nav & Double-Back Exit',
+              'System back steps up one folder level inside FolderTreeView, and Home requires double-back within 2s with a clear toast.',
             ),
           ];
 

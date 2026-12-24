@@ -2921,7 +2921,7 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 2.4.0'**
+  /// **'Version 2.5.0'**
   String get whatsNewVersionBadge;
 
   /// No description provided for @whatsNewBtn.
@@ -3217,6 +3217,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close mini-player'**
   String get pipCloseTooltip;
+
+  /// No description provided for @pressBackAgainToExit.
+  ///
+  /// In en, this message translates to:
+  /// **'Press back again to exit'**
+  String get pressBackAgainToExit;
+
+  /// No description provided for @updateAvailableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Available'**
+  String get updateAvailableTitle;
+
+  /// No description provided for @updateUrgentBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Important Update'**
+  String get updateUrgentBadge;
+
+  /// No description provided for @updateRoutineBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'New Features'**
+  String get updateRoutineBadge;
+
+  /// No description provided for @updateNowBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Now'**
+  String get updateNowBtn;
+
+  /// No description provided for @updateLaterBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get updateLaterBtn;
+
+  /// No description provided for @updateDownloadInstallBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Download & Install'**
+  String get updateDownloadInstallBtn;
+
+  /// No description provided for @updateDownloadingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading update...'**
+  String get updateDownloadingLabel;
+
+  /// No description provided for @updateCancelDownloadBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Download'**
+  String get updateCancelDownloadBtn;
+
+  /// No description provided for @updateInstallNowBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Install Update'**
+  String get updateInstallNowBtn;
+
+  /// No description provided for @updatePermissionNeededTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow App Installs'**
+  String get updatePermissionNeededTitle;
+
+  /// No description provided for @updatePermissionNeededMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable \"Install unknown apps\" for OH Player so the downloaded update can be installed.'**
+  String get updatePermissionNeededMsg;
+
+  /// No description provided for @updateOpenPermissionSettingsBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Install Permission'**
+  String get updateOpenPermissionSettingsBtn;
+
+  /// No description provided for @updateCheckBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Check for Updates'**
+  String get updateCheckBtn;
+
+  /// No description provided for @updateCheckingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking GitHub releases...'**
+  String get updateCheckingLabel;
+
+  /// No description provided for @updateUpToDateNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You are on the latest version (v{version})'**
+  String updateUpToDateNotice(String version);
+
+  /// No description provided for @updateCheckFailedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check for updates. Check your connection and try again.'**
+  String get updateCheckFailedNotice;
+
+  /// No description provided for @updateDownloadFailedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Download failed. Please try again.'**
+  String get updateDownloadFailedNotice;
+
+  /// No description provided for @updateVersionTransition.
+  ///
+  /// In en, this message translates to:
+  /// **'v{current} → v{latest}'**
+  String updateVersionTransition(String current, String latest);
+
+  /// No description provided for @updateApkVariantLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Package: {variant}'**
+  String updateApkVariantLabel(String variant);
+
+  /// No description provided for @updatePrivacyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloads directly from GitHub (Elhendawy-1/OHPlayer). No personal data or media is ever shared.'**
+  String get updatePrivacyNote;
+
+  /// No description provided for @audioPreviousTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous track'**
+  String get audioPreviousTooltip;
+
+  /// No description provided for @audioNextTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next track'**
+  String get audioNextTooltip;
+
+  /// No description provided for @audioCloseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close audio player'**
+  String get audioCloseTooltip;
 }
 
 class _AppLocalizationsDelegate

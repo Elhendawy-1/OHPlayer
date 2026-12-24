@@ -1582,7 +1582,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 2.4.0';
+  String get whatsNewVersionBadge => 'الإصدار 2.5.0';
 
   @override
   String get whatsNewBtn => 'ما الجديد';
@@ -1758,4 +1758,85 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get pipCloseTooltip => 'إغلاق المشغّل المصغّر';
+
+  @override
+  String get pressBackAgainToExit => 'اضغط رجوع مرة أخرى للخروج';
+
+  @override
+  String get updateAvailableTitle => 'تحديث متاح';
+
+  @override
+  String get updateUrgentBadge => 'تحديث ضروري';
+
+  @override
+  String get updateRoutineBadge => 'ميزات جديدة';
+
+  @override
+  String get updateNowBtn => 'تحديث الآن';
+
+  @override
+  String get updateLaterBtn => 'لاحقاً';
+
+  @override
+  String get updateDownloadInstallBtn => 'تحميل وتثبيت';
+
+  @override
+  String get updateDownloadingLabel => 'جارٍ تحميل التحديث...';
+
+  @override
+  String get updateCancelDownloadBtn => 'إلغاء التحميل';
+
+  @override
+  String get updateInstallNowBtn => 'تثبيت التحديث';
+
+  @override
+  String get updatePermissionNeededTitle => 'السماح بتثبيت التحديثات';
+
+  @override
+  String get updatePermissionNeededMsg =>
+      'فعّل خيار «تثبيت التطبيقات غير المعروفة» لـ OH Player لتثبيت التحديث الذي تم تحميله.';
+
+  @override
+  String get updateOpenPermissionSettingsBtn => 'فتح إذن التثبيت';
+
+  @override
+  String get updateCheckBtn => 'التحقق من التحديثات';
+
+  @override
+  String get updateCheckingLabel => 'جارٍ التحقق من تحديثات GitHub...';
+
+  @override
+  String updateUpToDateNotice(String version) {
+    return 'أنت تستخدم أحدث إصدار (v$version)';
+  }
+
+  @override
+  String get updateCheckFailedNotice =>
+      'تعذّر التحقق من التحديثات. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.';
+
+  @override
+  String get updateDownloadFailedNotice => 'فشل تحميل التحديث. حاول مرة أخرى.';
+
+  @override
+  String updateVersionTransition(String current, String latest) {
+    return 'v$current ← v$latest';
+  }
+
+  @override
+  String updateApkVariantLabel(String variant) {
+    return 'النسخة: $variant';
+  }
+
+  @override
+  String get updatePrivacyNote =>
+      'التحميل مباشر من GitHub (Elhendawy-1/OHPlayer) بدون إرسال أي بيانات شخصية أو ملفات.';
+
+  @override
+  String get audioPreviousTooltip => 'المقطع السابق';
+
+  @override
+  String get audioNextTooltip => 'المقطع التالي';
+
+  @override
+  String get audioCloseTooltip => 'إغلاق مشغّل الصوت';
 }

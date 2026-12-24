@@ -15,7 +15,9 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   MpvPlayerEngineAdapter({
     DecoderMode initialDecoder = DecoderMode.autoHwPlus,
     bool useMediaCodecEmbed = false,
+    bool audioOnly = false,
   })  : _useMediaCodecEmbed = useMediaCodecEmbed,
+        _audioOnly = audioOnly,
         _player = Player(),
         _videoSizeCtrl =
             StreamController<({int width, int height})>.broadcast(),
@@ -23,20 +25,22 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
             StreamController<List<MediaTrackOption>>.broadcast(),
         _subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast(),
         _embeddedSubCtrl = StreamController<String?>.broadcast() {
-    _controller = VideoController(
-      _player,
-      configuration: useMediaCodecEmbed
-          ? const VideoControllerConfiguration(
-              vo: 'mediacodec_embed',
-              hwdec: 'mediacodec',
-              enableHardwareAcceleration: true,
-            )
-          : VideoControllerConfiguration(
-              enableHardwareAcceleration:
-                  initialDecoder != DecoderMode.software,
-              hwdec: initialDecoder.explicitMpvHwdec,
-            ),
-    );
+    if (!_audioOnly) {
+      _controller = VideoController(
+        _player,
+        configuration: useMediaCodecEmbed
+            ? const VideoControllerConfiguration(
+                vo: 'mediacodec_embed',
+                hwdec: 'mediacodec',
+                enableHardwareAcceleration: true,
+              )
+            : VideoControllerConfiguration(
+                enableHardwareAcceleration:
+                    initialDecoder != DecoderMode.software,
+                hwdec: initialDecoder.explicitMpvHwdec,
+              ),
+      );
+    }
     _widthSub = _player.stream.width.listen((w) {
       if (_disposed) return;
       if (w != null && w > 0) {
@@ -99,8 +103,9 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   }
 
   final bool _useMediaCodecEmbed;
+  final bool _audioOnly;
   final Player _player;
-  late final VideoController _controller;
+  VideoController? _controller;
   final StreamController<({int width, int height})> _videoSizeCtrl;
   final StreamController<List<MediaTrackOption>> _audioTracksCtrl;
   final StreamController<List<MediaTrackOption>> _subTracksCtrl;
@@ -241,15 +246,22 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     if (!MediaUriGuard.isPlayableLocalUri(uri)) {
       throw ArgumentError('Blocked unsupported or non-local media URI.');
     }
-    if (!kIsWeb) {
+    if (!kIsWeb && !_audioOnly && _controller != null) {
       try {
-        await _controller.platform.future.timeout(const Duration(seconds: 5));
+        await _controller!.platform.future.timeout(const Duration(seconds: 5));
       } catch (_) {}
     }
     if (_disposed) return;
-    final explicitHwdec = decoderMode.explicitMpvHwdec;
-    if (!_useMediaCodecEmbed && explicitHwdec != null) {
-      await setMpvProperty('hwdec', explicitHwdec);
+    if (_audioOnly) {
+      await setMpvProperty('vid', 'no');
+    } else {
+      final explicitHwdec = decoderMode.explicitMpvHwdec;
+      if (!_useMediaCodecEmbed && explicitHwdec != null) {
+        await setMpvProperty('hwdec', explicitHwdec);
+      }
+      await setMpvProperty('hwdec-codecs', 'all');
+      await setMpvProperty('framedrop', 'vo');
+      await setMpvProperty('video-sync', 'audio');
     }
     await setMpvProperty('volume-max', '200');
     await setMpvProperty('keep-open', 'yes');
@@ -259,9 +271,6 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     await setMpvProperty('audio-pitch-correction', 'yes');
     await setMpvProperty('demuxer-max-bytes', '64MiB');
     await setMpvProperty('demuxer-max-back-bytes', '32MiB');
-    await setMpvProperty('hwdec-codecs', 'all');
-    await setMpvProperty('framedrop', 'vo');
-    await setMpvProperty('video-sync', 'audio');
     if (!_observedTracksProps && !kIsWeb && !_disposed) {
       final platform = _player.platform;
       if (platform is NativePlayer) {

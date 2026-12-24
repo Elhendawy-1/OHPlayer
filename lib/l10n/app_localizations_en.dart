@@ -1580,7 +1580,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 2.4.0';
+  String get whatsNewVersionBadge => 'Version 2.5.0';
 
   @override
   String get whatsNewBtn => 'What\'s New';
@@ -1754,4 +1754,85 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pipCloseTooltip => 'Close mini-player';
+
+  @override
+  String get pressBackAgainToExit => 'Press back again to exit';
+
+  @override
+  String get updateAvailableTitle => 'Update Available';
+
+  @override
+  String get updateUrgentBadge => 'Important Update';
+
+  @override
+  String get updateRoutineBadge => 'New Features';
+
+  @override
+  String get updateNowBtn => 'Update Now';
+
+  @override
+  String get updateLaterBtn => 'Later';
+
+  @override
+  String get updateDownloadInstallBtn => 'Download & Install';
+
+  @override
+  String get updateDownloadingLabel => 'Downloading update...';
+
+  @override
+  String get updateCancelDownloadBtn => 'Cancel Download';
+
+  @override
+  String get updateInstallNowBtn => 'Install Update';
+
+  @override
+  String get updatePermissionNeededTitle => 'Allow App Installs';
+
+  @override
+  String get updatePermissionNeededMsg =>
+      'Enable \"Install unknown apps\" for OH Player so the downloaded update can be installed.';
+
+  @override
+  String get updateOpenPermissionSettingsBtn => 'Open Install Permission';
+
+  @override
+  String get updateCheckBtn => 'Check for Updates';
+
+  @override
+  String get updateCheckingLabel => 'Checking GitHub releases...';
+
+  @override
+  String updateUpToDateNotice(String version) {
+    return 'You are on the latest version (v$version)';
+  }
+
+  @override
+  String get updateCheckFailedNotice =>
+      'Could not check for updates. Check your connection and try again.';
+
+  @override
+  String get updateDownloadFailedNotice => 'Download failed. Please try again.';
+
+  @override
+  String updateVersionTransition(String current, String latest) {
+    return 'v$current → v$latest';
+  }
+
+  @override
+  String updateApkVariantLabel(String variant) {
+    return 'Package: $variant';
+  }
+
+  @override
+  String get updatePrivacyNote =>
+      'Downloads directly from GitHub (Elhendawy-1/OHPlayer). No personal data or media is ever shared.';
+
+  @override
+  String get audioPreviousTooltip => 'Previous track';
+
+  @override
+  String get audioNextTooltip => 'Next track';
+
+  @override
+  String get audioCloseTooltip => 'Close audio player';
 }

@@ -16,19 +16,58 @@ class FolderTreeView extends StatefulWidget {
     required this.folders,
     required this.onPlayVideo,
     this.onFolderLongPress,
+    this.segmentsNotifier,
   });
 
   final List<VideoItem> videos;
   final List<FolderSummary> folders;
   final ValueChanged<VideoItem> onPlayVideo;
   final ValueChanged<FolderTreeNode>? onFolderLongPress;
+  final ValueNotifier<List<String>>? segmentsNotifier;
 
   @override
   State<FolderTreeView> createState() => _FolderTreeViewState();
 }
 
 class _FolderTreeViewState extends State<FolderTreeView> {
-  List<String> _segments = const [];
+  ValueNotifier<List<String>>? _ownedNotifier;
+
+  ValueNotifier<List<String>> get _notifier =>
+      widget.segmentsNotifier ??
+      (_ownedNotifier ??= ValueNotifier<List<String>>(const []));
+
+  List<String> get _segments => _notifier.value;
+
+  void _onSegmentsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _setSegments(List<String> next) {
+    _notifier.value = List<String>.unmodifiable(next);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _notifier.addListener(_onSegmentsChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant FolderTreeView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.segmentsNotifier != widget.segmentsNotifier) {
+      (oldWidget.segmentsNotifier ?? _ownedNotifier)
+          ?.removeListener(_onSegmentsChanged);
+      _notifier.addListener(_onSegmentsChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    _notifier.removeListener(_onSegmentsChanged);
+    _ownedNotifier?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +95,7 @@ class _FolderTreeViewState extends State<FolderTreeView> {
                 label: l10n.folderTreeAll,
                 active: _segments.isEmpty,
                 accent: accent,
-                onTap: () => setState(() => _segments = const []),
+                onTap: () => _setSegments(const []),
               ),
               for (var i = 0; i < current.segments.length; i++) ...[
                 const Padding(
@@ -71,9 +110,7 @@ class _FolderTreeViewState extends State<FolderTreeView> {
                   label: current.segments[i],
                   active: i == current.segments.length - 1,
                   accent: accent,
-                  onTap: () => setState(
-                    () => _segments = current.segments.sublist(0, i + 1),
-                  ),
+                  onTap: () => _setSegments(current.segments.sublist(0, i + 1)),
                 ),
               ],
             ],
@@ -96,7 +133,7 @@ class _FolderTreeViewState extends State<FolderTreeView> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
-                onTap: () => setState(() => _segments = child.segments),
+                onTap: () => _setSegments(child.segments),
                 onLongPress: widget.onFolderLongPress == null
                     ? null
                     : () {

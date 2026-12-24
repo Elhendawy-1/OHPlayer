@@ -9,7 +9,6 @@ import '../../core/util/formatters.dart';
 import '../../data/media/audio_extractor_service.dart';
 import '../../data/media/episode_grouper.dart';
 import '../../data/media/media_source_service.dart';
-import '../../data/media/smart_library_hints.dart';
 import '../../data/media/storage_cleaner_analyzer.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
@@ -18,7 +17,6 @@ import '../../l10n/app_localizations.dart';
 import '../audio/audio_section_screen.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
-import '../components/smart_library_hint_banner.dart';
 import '../library/file_operations_sheets.dart';
 import '../library/home_library_screen.dart';
 import '../library/library_notifier.dart';
@@ -37,10 +35,12 @@ class FoldersScreen extends ConsumerStatefulWidget {
     super.key,
     required this.onOpenVault,
     required this.onOpenPlaylists,
+    this.folderTreeSegments,
   });
 
   final VoidCallback onOpenVault;
   final VoidCallback onOpenPlaylists;
+  final ValueNotifier<List<String>>? folderTreeSegments;
 
   @override
   ConsumerState<FoldersScreen> createState() => _FoldersScreenState();
@@ -49,7 +49,6 @@ class FoldersScreen extends ConsumerStatefulWidget {
 class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   bool _showHidden = false;
   bool _isTreeView = false;
-  final Set<String> _dismissedHintIds = {};
 
   @override
   Widget build(BuildContext context) {
@@ -668,7 +667,10 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                     ChoiceChip(
                       label: Text(l10n.folderViewFlat),
                       selected: !_isTreeView,
-                      onSelected: (_) => setState(() => _isTreeView = false),
+                      onSelected: (_) {
+                        widget.folderTreeSegments?.value = const [];
+                        setState(() => _isTreeView = false);
+                      },
                     ),
                     const SizedBox(width: 8),
                     ChoiceChip(
@@ -683,6 +685,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                 FolderTreeView(
                   videos: state.allUnvaultedVideos,
                   folders: state.visibleFolders,
+                  segmentsNotifier: widget.folderTreeSegments,
                   onPlayVideo: (v) => notifier.openVideoPreview(v),
                   onFolderLongPress: (node) {
                     final vids = node.allVideosRecursive;
@@ -798,33 +801,6 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   ),
             ),
             const SizedBox(height: 10),
-            Builder(
-              builder: (context) {
-                final hint = SmartLibraryHintsEngine.pickTopHint(
-                  videos: state.allUnvaultedVideos,
-                  folders: state.visibleFolders,
-                  extMeta: ref.watch(extendedMetadataProvider),
-                  dismissedIds: _dismissedHintIds,
-                );
-                if (hint == null) return const SizedBox.shrink();
-                return SmartLibraryHintBanner(
-                  hint: hint,
-                  onDismiss: () => setState(() => _dismissedHintIds.add(hint.id)),
-                  onAction: () {
-                    if (hint.type == SmartLibraryHintType.folderPreset &&
-                        hint.folder != null) {
-                      _openFolderSettingsSheet(context, notifier, hint.folder!);
-                    } else {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const StorageCleanerScreen(),
-                        ),
-                      );
-                    }
-                  },
-                );
-              },
-            ),
             _CollectionListCard(
               icon: Icons.queue_music_rounded,
               iconColor: accent,

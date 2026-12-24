@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_config.dart';
@@ -11,6 +13,7 @@ import '../../data/db/oh_database.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
+import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_section_screen.dart';
 import '../components/oh_dialogs.dart';
@@ -48,6 +51,9 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   bool _whatsNewScheduled = false;
   int _activePlayerRoutes = 0;
   StreamSubscription<Map<String, dynamic>>? _externalUriSub;
+  final ValueNotifier<List<String>> _folderTreeSegments =
+      ValueNotifier<List<String>>(const []);
+  DateTime? _lastBackPressAt;
 
   @override
   void initState() {
@@ -94,6 +100,15 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         }
       }
     });
+    if (!kIsWeb) {
+      Future.microtask(() {
+        if (mounted) {
+          unawaited(
+            ref.read(appUpdateProvider.notifier).checkForUpdate(manual: false),
+          );
+        }
+      });
+    }
   }
 
   @override
@@ -109,6 +124,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _externalUriSub?.cancel();
+    _folderTreeSegments.dispose();
     super.dispose();
   }
 
@@ -423,17 +439,8 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         _showPlaylistsScreen ||
         _showActionBarCustomizer;
 
-    final canInterceptBack = libraryState.isSelectionMode ||
-        _showPrivateVaultPlaceholder ||
-        _showPlaylistsScreen ||
-        _showActionBarCustomizer ||
-        (_activeTab == MainTab.home && libraryState.isSearchActive) ||
-        (_activeTab == MainTab.folders &&
-            libraryState.selectedFolderId != null) ||
-        _activeTab != MainTab.home;
-
     return PopScope(
-      canPop: !canInterceptBack,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (libraryState.isSelectionMode) {
@@ -453,8 +460,22 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         } else if (_activeTab == MainTab.folders &&
             libraryState.selectedFolderId != null) {
           libraryNotifier.selectFolder(null);
+        } else if (_activeTab == MainTab.folders &&
+            _folderTreeSegments.value.isNotEmpty) {
+          final segs = _folderTreeSegments.value;
+          _folderTreeSegments.value = segs.sublist(0, segs.length - 1);
         } else if (_activeTab != MainTab.home) {
-          setState(() => _activeTab = MainTab.home);
+          _selectTab(MainTab.home);
+        } else {
+          final now = DateTime.now();
+          if (_lastBackPressAt != null &&
+              now.difference(_lastBackPressAt!) < const Duration(seconds: 2)) {
+            _lastBackPressAt = null;
+            SystemNavigator.pop();
+          } else {
+            _lastBackPressAt = now;
+            showOhSnackBar(context, l10n.pressBackAgainToExit);
+          }
         }
       },
       child: Scaffold(
@@ -510,6 +531,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                             },
                           )
                         : FoldersScreen(
+                            folderTreeSegments: _folderTreeSegments,
                             onOpenVault: () => setState(
                               () => _showPrivateVaultPlaceholder = true,
                             ),
@@ -687,9 +709,11 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   void _selectTab(MainTab tab) {
     final notifier = ref.read(libraryProvider.notifier);
     notifier.clearSelection();
+    _lastBackPressAt = null;
     if (tab != MainTab.folders) {
       notifier.selectFolder(null);
       notifier.selectPlaylist(null);
+      _folderTreeSegments.value = const [];
     }
     setState(() {
       _activeTab = tab;

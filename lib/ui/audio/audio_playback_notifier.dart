@@ -158,6 +158,9 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
   int _playGen = 0;
   bool _disposed = false;
   bool _bgAudioActive = false;
+  int? _pendingSeekTargetMs;
+  DateTime? _pendingSeekUntil;
+  bool _isTogglingPlayPause = false;
 
   String? _activeSilenceAnalysisId;
   final List<(int startMs, int endMs)> _silenceIntervals = [];
@@ -400,6 +403,8 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     }
 
     final gen = ++_playGen;
+    _pendingSeekTargetMs = null;
+    _pendingSeekUntil = null;
     _cancelSilenceAnalysis();
     await _disposeEngine();
     if (_disposed || gen != _playGen) return;
@@ -425,7 +430,10 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
                       track.durationMs > 0 ? track.durationMs : 185000,
                 ),
               )
-            : MpvPlayerEngineAdapter(initialDecoder: DecoderMode.autoHwPlus));
+            : MpvPlayerEngineAdapter(
+                initialDecoder: DecoderMode.autoHwPlus,
+                audioOnly: true,
+              ));
 
     _engine = engine;
     _playingSub = engine.playingStream.listen((p) {
@@ -441,6 +449,16 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     _posSub = engine.positionStream.listen((pos) {
       if (_disposed || gen != _playGen) return;
       final ms = pos.inMilliseconds;
+      final pendingTarget = _pendingSeekTargetMs;
+      final pendingUntil = _pendingSeekUntil;
+      if (pendingTarget != null && pendingUntil != null) {
+        if (DateTime.now().isBefore(pendingUntil) &&
+            (ms - pendingTarget).abs() > 1500) {
+          return;
+        }
+        _pendingSeekTargetMs = null;
+        _pendingSeekUntil = null;
+      }
       state = state.copyWith(positionMs: ms);
       _maybeSkipSilence(ms);
     });
@@ -744,42 +762,74 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
   }
 
   Future<void> togglePlayPause() async {
-    final engine = _engine;
-    if (engine == null || state.activeTrack == null) return;
-    if (state.isPlaying) {
-      _persistAudioHistory();
-      await engine.pause();
-      return;
+    if (_isTogglingPlayPause) return;
+    final track = state.activeTrack;
+    if (track == null) return;
+    _isTogglingPlayPause = true;
+    try {
+      final engine = _engine;
+      if (engine == null) {
+        await playTrack(
+          track,
+          engineFactory: _lastEngineFactory,
+          queue: state.queue.isNotEmpty ? state.queue : [track],
+          startIndex: state.currentIndex >= 0 ? state.currentIndex : 0,
+        );
+        return;
+      }
+      if (state.isPlaying) {
+        state = state.copyWith(isPlaying: false);
+        _persistAudioHistory();
+        _syncNowPlaying();
+        await engine.pause();
+        return;
+      }
+      ref.read(miniPlayerProvider.notifier).close();
+      final effectiveDur =
+          state.durationMs > 0 ? state.durationMs : track.durationMs;
+      final atEof = state.isCompleted ||
+          (effectiveDur > 0 && state.positionMs >= effectiveDur - 300);
+      if (atEof) {
+        _pendingSeekTargetMs = 0;
+        _pendingSeekUntil = DateTime.now().add(const Duration(milliseconds: 450));
+        state = state.copyWith(positionMs: 0, isCompleted: false);
+        await engine.seek(Duration.zero);
+      }
+      state = state.copyWith(isPlaying: true, isCompleted: false);
+      _syncNowPlaying();
+      await engine.play();
+    } finally {
+      _isTogglingPlayPause = false;
     }
-    ref.read(miniPlayerProvider.notifier).close();
-    final atEof = state.isCompleted ||
-        (state.durationMs > 0 && state.positionMs >= state.durationMs - 300);
-    if (atEof) {
-      state = state.copyWith(positionMs: 0, isCompleted: false);
-      await engine.seek(Duration.zero);
-    }
-    await engine.play();
-    _syncNowPlaying();
   }
 
   void cycleSpeed() {
     final s = state.speed;
     final next = s < 1.2 ? 1.25 : (s < 1.4 ? 1.5 : (s < 1.9 ? 2.0 : 1.0));
     state = state.copyWith(speed: next);
-    _engine?.setRate(next);
+    unawaited(_engine?.setRate(next).catchError((_) {}));
   }
 
   void seekRelative(int deltaMs) {
-    final maxMs = state.durationMs > 0 ? state.durationMs : (1 << 31);
-    final target = (state.positionMs + deltaMs).clamp(0, maxMs);
+    final effectiveDur = state.durationMs > 0
+        ? state.durationMs
+        : (state.activeTrack?.durationMs ?? 0);
+    final maxMs = effectiveDur > 0 ? effectiveDur : (1 << 31);
+    final basePos = _pendingSeekTargetMs ?? state.positionMs;
+    final target = (basePos + deltaMs).clamp(0, maxMs);
     seekTo(target);
   }
 
   void seekTo(int positionMs) {
-    final maxMs = state.durationMs > 0 ? state.durationMs : (1 << 31);
+    final effectiveDur = state.durationMs > 0
+        ? state.durationMs
+        : (state.activeTrack?.durationMs ?? 0);
+    final maxMs = effectiveDur > 0 ? effectiveDur : (1 << 31);
     final target = positionMs.clamp(0, maxMs);
+    _pendingSeekTargetMs = target;
+    _pendingSeekUntil = DateTime.now().add(const Duration(milliseconds: 450));
     state = state.copyWith(positionMs: target, isCompleted: false);
-    _engine?.seek(Duration(milliseconds: target));
+    unawaited(_engine?.seek(Duration(milliseconds: target)).catchError((_) {}));
     _syncNowPlaying();
   }
 
@@ -817,6 +867,8 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
 
   Future<void> stopAndClear() async {
     _playGen++;
+    _pendingSeekTargetMs = null;
+    _pendingSeekUntil = null;
     _persistAudioHistory();
     _sleepTimer?.cancel();
     _sleepTimer = null;
@@ -843,6 +895,8 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
   }
 
   Future<void> _disposeEngine() async {
+    _pendingSeekTargetMs = null;
+    _pendingSeekUntil = null;
     final old = _engine;
     _engine = null;
     if (old != null) {

@@ -107,6 +107,56 @@ class OHPlatformBridge {
     return null;
   }
 
+  Future<List<String>> getDeviceAbis() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return const ['arm64-v8a'];
+    }
+    try {
+      final list = await _channel.invokeMethod<List<dynamic>>('getDeviceAbis');
+      if (list != null) {
+        return list.whereType<String>().toList();
+      }
+    } catch (_) {}
+    return const ['arm64-v8a'];
+  }
+
+  Future<bool> canInstallPackages() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _channel.invokeMethod<bool>('canInstallPackages') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> openInstallUnknownAppsSettings() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _channel
+              .invokeMethod<bool>('openInstallUnknownAppsSettings') ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> installDownloadedApk(String filePath) async {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        filePath.trim().isEmpty) {
+      return false;
+    }
+    try {
+      return await _channel.invokeMethod<bool>(
+            'installDownloadedApk',
+            {'filePath': filePath},
+          ) ??
+          false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> setKidsLock(bool enabled) async {
     if (kIsWeb) return;
     try {

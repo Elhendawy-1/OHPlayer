@@ -707,10 +707,9 @@ void main() {
         await tester.tap(find.byIcon(Icons.folder_rounded));
         await tester.pumpAndSettle();
 
-        // Smart Library Hint banner should appear (duplicates in WebQaMediaCatalog!)
-        expect(find.text('Open Cleaner'), findsOneWidget);
-        await tester.tap(find.byIcon(Icons.close_rounded).first);
-        await tester.pumpAndSettle();
+        // Smart Library Hint banner was intentionally removed from FoldersScreen
+        expect(find.text('Open Cleaner'), findsNothing);
+        expect(find.text('Configure'), findsNothing);
 
         // Switch Flat -> Tree -> Flat
         await tester.tap(find.text('Tree'));
@@ -741,6 +740,8 @@ void main() {
           250,
           scrollable: find.byType(Scrollable).first,
         );
+        await tester.ensureVisible(find.text('USB OTG & SD Card'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('USB OTG & SD Card'));
         await tester.pumpAndSettle();
         expect(find.byType(ExternalStorageBrowserScreen), findsOneWidget);
@@ -952,7 +953,7 @@ void main() {
         await tester.tap(find.text("What's New"));
         await tester.pumpAndSettle();
         expect(find.byType(WhatsNewSheet), findsOneWidget);
-        expect(find.text('Version 2.4.0'), findsOneWidget);
+        expect(find.text('Version 2.5.0'), findsOneWidget);
         await tester.tap(find.text('Awesome'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -1157,10 +1158,13 @@ void main() {
   });
 
   group('4. Brand Identity, Logo Integrity, Website & Security Audit', () {
-    test('Security: AndroidManifest has ZERO INTERNET permission and pubspec version matches AppConstants', () {
+    test('Security: AndroidManifest enforces strict isolation (no backup, HTTPS-only, non-exported FileProvider) and pubspec matches AppConstants', () {
       final manifest =
           File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-      expect(manifest.contains('android.permission.INTERNET'), isFalse);
+      expect(manifest.contains('android:allowBackup="false"'), isTrue);
+      expect(manifest.contains('android:fullBackupContent="false"'), isTrue);
+      expect(manifest.contains('android:usesCleartextTraffic="false"'), isTrue);
+      expect(manifest.contains('androidx.core.content.FileProvider'), isTrue);
 
       final pubspec = File('pubspec.yaml').readAsStringSync();
       expect(pubspec.contains('version: ${AppConstants.currentAppVersion}+'), isTrue);
@@ -1185,7 +1189,7 @@ void main() {
       expect(webManifest.contains('A new Flutter project'), isFalse);
     });
 
-    test('Client website (docs/index.html) is Android-only with favicon, OG identity, v2.4.0 & AR/EN toggle', () {
+    test('Client website (docs/index.html) is Android-only with favicon, OG identity, v2.5.0 & AR/EN toggle', () {
       final indexHtml = File('docs/index.html').readAsStringSync();
 
       expect(indexHtml, contains('rel="icon"'));
@@ -1194,7 +1198,7 @@ void main() {
       expect(indexHtml, contains('og:image'));
       expect(indexHtml, contains('focus-visible'));
       expect(indexHtml, contains('toggleLang()'));
-      expect(indexHtml, contains('v2.4.0'));
+      expect(indexHtml, contains('v2.5.0'));
       expect(indexHtml, contains('OH-Player.apk'));
       expect(indexHtml, contains('OH-Player-Universal.apk'));
       expect(indexHtml.contains('OH-Player.ipa'), isFalse);
