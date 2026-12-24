@@ -49,11 +49,11 @@ Tap the button for your device to download **OH Player v1.0.0**:
       </td>
     </tr>
     <tr>
-      <td><strong>iPhone / iPad</strong><br /><sub>iOS 15+ · Unsigned IPA</sub></td>
-      <td>Sideload via AltStore, SideStore, Sideloadly, or Xcode (<code>16.8 MB</code>).</td>
+      <td><strong>iPhone / iPad</strong><br /><sub>iOS 15+ · Safari OTA</sub></td>
+      <td>Direct Safari install (<code>itms-services://</code>) or raw <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">IPA</a> (<code>16.8 MB</code>).</td>
       <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">
-          <img src="https://img.shields.io/badge/Download%20IPA-111827?style=for-the-badge&logo=apple&logoColor=white" height="30" alt="Download iOS IPA" />
+        <a href="https://elhendawy-1.github.io/OHPlayer/?open=ota">
+          <img src="https://img.shields.io/badge/Install%20iOS-111827?style=for-the-badge&logo=apple&logoColor=white" height="30" alt="Install on iPhone via Safari OTA" />
         </a>
       </td>
     </tr>

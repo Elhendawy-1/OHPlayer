@@ -106,6 +106,9 @@
     <div class="card">
       <div class="card-title"><bdi dir="ltr">iPhone / iPad (iOS 15+)</bdi></div>
       <div class="card-sub">أضف مصدر <bdi dir="ltr">OH Player</bdi> إلى <bdi dir="ltr">SideStore</bdi> أو <bdi dir="ltr">AltStore</bdi> أو <bdi dir="ltr">Feather</bdi> للتثبيت والتحديث بضغطة واحدة، أو حمّل ملف <bdi dir="ltr">IPA</bdi> مباشرة.</div>
+      <div id="ota-pending" class="note hidden" style="border-color:rgba(245,158,11,0.45);margin-bottom:10px;margin-top:0;">
+        <strong>تنبيه <bdi dir="ltr">Safari OTA</bdi>:</strong> تم تجهيز رابط التثبيت المباشر (<code>itms-services://</code>)، لكنه ينتظر إضافة شهادة التوقيع في <bdi dir="ltr">GitHub Secrets</bdi> وإصدار نسخة موقّعة (<code>OHPlayer-iOS-signed.ipa</code>). يمكنك استخدام <strong><bdi dir="ltr">SideStore</bdi></strong> أو <strong><bdi dir="ltr">AltStore</bdi></strong> أو تحميل ملف <strong><bdi dir="ltr">IPA</bdi></strong> مباشرة بالأسفل.
+      </div>
       <a id="ota-btn" class="btn btn-green hidden" href="itms-services://?action=download-manifest&url=https://elhendawy-1.github.io/OHPlayer/manifest.plist">تثبيت مباشر عبر <bdi dir="ltr">Safari (OTA)</bdi></a>
       <a class="btn btn-primary" href="sidestore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">SideStore</bdi> (موصى به)</a>
       <a class="btn btn-ghost" href="altstore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">AltStore</bdi></a>
@@ -141,20 +144,28 @@
       window.location.replace("sidestore://source?url=" + encodeURIComponent(SOURCE_URL));
     } else if (openTarget === "altstore") {
       window.location.replace("altstore://source?url=" + encodeURIComponent(SOURCE_URL));
-    } else if (openTarget === "ota") {
-      window.location.replace("itms-services://?action=download-manifest&url=" + encodeURIComponent(MANIFEST_URL));
     }
     // Auto-reveal direct Safari OTA button when OHPlayer-iOS-signed.ipa is attached to latest release
     fetch("https://api.github.com/repos/Elhendawy-1/OHPlayer/releases/latest")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!data || !Array.isArray(data.assets)) return;
-        const hasSigned = data.assets.some((a) => a.name === "OHPlayer-iOS-signed.ipa");
+        const hasSigned = Boolean(
+          data && Array.isArray(data.assets) && data.assets.some((a) => a.name === "OHPlayer-iOS-signed.ipa")
+        );
         if (hasSigned) {
           document.getElementById("ota-btn")?.classList.remove("hidden");
+          if (openTarget === "ota") {
+            window.location.replace("itms-services://?action=download-manifest&url=" + encodeURIComponent(MANIFEST_URL));
+          }
+        } else if (openTarget === "ota") {
+          document.getElementById("ota-pending")?.classList.remove("hidden");
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (openTarget === "ota") {
+          document.getElementById("ota-pending")?.classList.remove("hidden");
+        }
+      });
     function copySource(btn) {
       navigator.clipboard?.writeText(SOURCE_URL).then(() => {
         const old = btn.textContent;

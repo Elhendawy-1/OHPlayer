@@ -116,21 +116,27 @@ jobs:
             security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
             security list-keychains -d user -s "$KEYCHAIN_PATH"
 
-            IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | head -n 1 | awk '{print $2}')
+            IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | awk '/1\)/ {print $2}')
             security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
             /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$ENTITLEMENTS_PATH"
 
-            rm -rf SignedPayload
-            mkdir -p SignedPayload
-            cp -r build/ios/iphoneos/Runner.app SignedPayload/Runner.app
-            cp "$PROFILE_PATH" SignedPayload/Runner.app/embedded.mobileprovision
-
-            if [ -d SignedPayload/Runner.app/Frameworks ]; then
-              find SignedPayload/Runner.app/Frameworks -maxdepth 2 \( -name "*.framework" -o -name "*.dylib" \) -print0 | xargs -0 -I {} codesign --force --sign "$IDENTITY" --preserve-metadata=identifier,entitlements,flags "{}"
+            APP_ID=$(/usr/libexec/PlistBuddy -c 'Print :application-identifier' "$ENTITLEMENTS_PATH" 2>/dev/null || true)
+            if [[ "$APP_ID" == *".*" ]]; then
+              EXACT_ID="${APP_ID%\*}.com.ohplayer.app"
+              /usr/libexec/PlistBuddy -c "Set :application-identifier $EXACT_ID" "$ENTITLEMENTS_PATH"
             fi
-            codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS_PATH" SignedPayload/Runner.app
 
-            (cd SignedPayload && zip -r ../OHPlayer-iOS-signed.ipa Payload 2>/dev/null || zip -r ../OHPlayer-iOS-signed.ipa Runner.app)
+            rm -rf SignedStage
+            mkdir -p SignedStage/Payload
+            cp -r build/ios/iphoneos/Runner.app SignedStage/Payload/Runner.app
+            cp "$PROFILE_PATH" SignedStage/Payload/Runner.app/embedded.mobileprovision
+
+            if [ -d SignedStage/Payload/Runner.app/Frameworks ]; then
+              find SignedStage/Payload/Runner.app/Frameworks -maxdepth 2 \( -name "*.framework" -o -name "*.dylib" \) -print0 | xargs -0 -I {} codesign --force --sign "$IDENTITY" --timestamp=none "{}"
+            fi
+            codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS_PATH" --timestamp=none SignedStage/Payload/Runner.app
+
+            (cd SignedStage && zip -r ../OHPlayer-iOS-signed.ipa Payload)
             security delete-keychain "$KEYCHAIN_PATH" || true
             rm -f "$P12_PATH" "$PROFILE_PATH" "$RUNNER_TEMP/profile.plist" "$ENTITLEMENTS_PATH"
             echo "Signed OHPlayer-iOS-signed.ipa created."
@@ -159,4 +165,4 @@ jobs:
           files: |
             artifacts/oh-player-android-apks/OHPlayer-Android-arm64-v8a.apk
             artifacts/oh-player-android-apks/OHPlayer-Android-universal.apk
-            artifacts/oh-player-ios-ipa/OHPlayer-iOS-unsigned.ipa
+            artifacts/oh-player-ios-ipa/*.ipa
