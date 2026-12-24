@@ -1,0 +1,438 @@
+import 'package:flutter/foundation.dart';
+
+enum FolderTag {
+  general('general'),
+  series('series'),
+  course('course'),
+  movies('movies'),
+  family('family'),
+  clips('clips');
+
+  const FolderTag(this.key);
+  final String key;
+
+  static FolderTag fromKey(String? key) {
+    return FolderTag.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => FolderTag.general,
+    );
+  }
+}
+
+@immutable
+class FolderExtraConfig {
+  const FolderExtraConfig({
+    required this.folderId,
+    this.isPinned = false,
+    this.tag = FolderTag.general,
+    this.isVaultLocked = false,
+    this.customDisplayName,
+    this.defaultSpeed,
+    this.autoSkipSilence,
+    this.preferredAudioLang,
+    this.preferredSubLang,
+    this.customSkipOutroSec,
+    this.customCoverUri,
+    this.customCoverTimeMs,
+  });
+
+  final String folderId;
+  final bool isPinned;
+  final FolderTag tag;
+  final bool isVaultLocked;
+  final String? customDisplayName;
+  final double? defaultSpeed;
+  final bool? autoSkipSilence;
+  final String? preferredAudioLang;
+  final String? preferredSubLang;
+  final int? customSkipOutroSec;
+  final String? customCoverUri;
+  final int? customCoverTimeMs;
+
+  bool get hasPlaybackPresets =>
+      defaultSpeed != null ||
+      autoSkipSilence != null ||
+      preferredAudioLang != null ||
+      preferredSubLang != null ||
+      customSkipOutroSec != null;
+
+  FolderExtraConfig copyWith({
+    bool? isPinned,
+    FolderTag? tag,
+    bool? isVaultLocked,
+    String? customDisplayName,
+    bool clearCustomDisplayName = false,
+    double? defaultSpeed,
+    bool clearDefaultSpeed = false,
+    bool? autoSkipSilence,
+    bool clearAutoSkipSilence = false,
+    String? preferredAudioLang,
+    bool clearAudioLang = false,
+    String? preferredSubLang,
+    bool clearSubLang = false,
+    int? customSkipOutroSec,
+    bool clearSkipOutro = false,
+    String? customCoverUri,
+    int? customCoverTimeMs,
+    bool clearCustomCover = false,
+  }) {
+    return FolderExtraConfig(
+      folderId: folderId,
+      isPinned: isPinned ?? this.isPinned,
+      tag: tag ?? this.tag,
+      isVaultLocked: isVaultLocked ?? this.isVaultLocked,
+      customDisplayName: clearCustomDisplayName
+          ? null
+          : (customDisplayName ?? this.customDisplayName),
+      defaultSpeed:
+          clearDefaultSpeed ? null : (defaultSpeed ?? this.defaultSpeed),
+      autoSkipSilence: clearAutoSkipSilence
+          ? null
+          : (autoSkipSilence ?? this.autoSkipSilence),
+      preferredAudioLang:
+          clearAudioLang ? null : (preferredAudioLang ?? this.preferredAudioLang),
+      preferredSubLang:
+          clearSubLang ? null : (preferredSubLang ?? this.preferredSubLang),
+      customSkipOutroSec:
+          clearSkipOutro ? null : (customSkipOutroSec ?? this.customSkipOutroSec),
+      customCoverUri:
+          clearCustomCover ? null : (customCoverUri ?? this.customCoverUri),
+      customCoverTimeMs:
+          clearCustomCover ? null : (customCoverTimeMs ?? this.customCoverTimeMs),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'folderId': folderId,
+        'isPinned': isPinned,
+        'tag': tag.key,
+        'isVaultLocked': isVaultLocked,
+        if (customDisplayName != null) 'customDisplayName': customDisplayName,
+        if (defaultSpeed != null) 'defaultSpeed': defaultSpeed,
+        if (autoSkipSilence != null) 'autoSkipSilence': autoSkipSilence,
+        if (preferredAudioLang != null) 'preferredAudioLang': preferredAudioLang,
+        if (preferredSubLang != null) 'preferredSubLang': preferredSubLang,
+        if (customSkipOutroSec != null) 'customSkipOutroSec': customSkipOutroSec,
+        if (customCoverUri != null) 'customCoverUri': customCoverUri,
+        if (customCoverTimeMs != null) 'customCoverTimeMs': customCoverTimeMs,
+      };
+
+  factory FolderExtraConfig.fromJson(Map<String, dynamic> json) {
+    return FolderExtraConfig(
+      folderId: json['folderId']?.toString() ?? '',
+      isPinned: json['isPinned'] == true,
+      tag: FolderTag.fromKey(json['tag']?.toString()),
+      isVaultLocked: json['isVaultLocked'] == true,
+      customDisplayName: json['customDisplayName']?.toString(),
+      defaultSpeed: (json['defaultSpeed'] as num?)?.toDouble(),
+      autoSkipSilence: json['autoSkipSilence'] as bool?,
+      preferredAudioLang: json['preferredAudioLang']?.toString(),
+      preferredSubLang: json['preferredSubLang']?.toString(),
+      customSkipOutroSec: (json['customSkipOutroSec'] as num?)?.toInt(),
+      customCoverUri: json['customCoverUri']?.toString(),
+      customCoverTimeMs: (json['customCoverTimeMs'] as num?)?.toInt(),
+    );
+  }
+}
+
+@immutable
+class VideoExtraMeta {
+  const VideoExtraMeta({
+    required this.contentUri,
+    this.customTitle,
+    this.customThumbnailTimeMs,
+    this.hasSubtitles,
+    this.audioTrackCount,
+  });
+
+  final String contentUri;
+  final String? customTitle;
+  final int? customThumbnailTimeMs;
+  final bool? hasSubtitles;
+  final int? audioTrackCount;
+
+  VideoExtraMeta copyWith({
+    String? contentUri,
+    String? customTitle,
+    bool clearCustomTitle = false,
+    int? customThumbnailTimeMs,
+    bool clearCustomThumbnail = false,
+    bool? hasSubtitles,
+    int? audioTrackCount,
+  }) {
+    return VideoExtraMeta(
+      contentUri: contentUri ?? this.contentUri,
+      customTitle:
+          clearCustomTitle ? null : (customTitle ?? this.customTitle),
+      customThumbnailTimeMs: clearCustomThumbnail
+          ? null
+          : (customThumbnailTimeMs ?? this.customThumbnailTimeMs),
+      hasSubtitles: hasSubtitles ?? this.hasSubtitles,
+      audioTrackCount: audioTrackCount ?? this.audioTrackCount,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'contentUri': contentUri,
+        if (customTitle != null) 'customTitle': customTitle,
+        if (customThumbnailTimeMs != null)
+          'customThumbnailTimeMs': customThumbnailTimeMs,
+        if (hasSubtitles != null) 'hasSubtitles': hasSubtitles,
+        if (audioTrackCount != null) 'audioTrackCount': audioTrackCount,
+      };
+
+  factory VideoExtraMeta.fromJson(Map<String, dynamic> json) {
+    return VideoExtraMeta(
+      contentUri: json['contentUri']?.toString() ?? '',
+      customTitle: json['customTitle']?.toString(),
+      customThumbnailTimeMs: (json['customThumbnailTimeMs'] as num?)?.toInt(),
+      hasSubtitles: json['hasSubtitles'] as bool?,
+      audioTrackCount: (json['audioTrackCount'] as num?)?.toInt(),
+    );
+  }
+}
+
+@immutable
+class TrashEntry {
+  const TrashEntry({
+    required this.contentUri,
+    required this.title,
+    required this.displayName,
+    required this.folderId,
+    required this.folderName,
+    required this.durationMs,
+    required this.sizeBytes,
+    required this.trashedAtMs,
+    this.filePath,
+  });
+
+  static const int retentionMs = 7 * 24 * 60 * 60 * 1000;
+
+  final String contentUri;
+  final String title;
+  final String displayName;
+  final String folderId;
+  final String folderName;
+  final int durationMs;
+  final int sizeBytes;
+  final int trashedAtMs;
+  final String? filePath;
+
+  int remainingDays(int nowMs) {
+    final elapsed = nowMs - trashedAtMs;
+    final left = retentionMs - elapsed;
+    if (left <= 0) return 0;
+    return (left / (24 * 60 * 60 * 1000)).ceil();
+  }
+
+  bool isExpired(int nowMs) => (nowMs - trashedAtMs) >= retentionMs;
+
+  Map<String, dynamic> toJson() => {
+        'contentUri': contentUri,
+        'title': title,
+        'displayName': displayName,
+        'folderId': folderId,
+        'folderName': folderName,
+        'durationMs': durationMs,
+        'sizeBytes': sizeBytes,
+        'trashedAtMs': trashedAtMs,
+        if (filePath != null) 'filePath': filePath,
+      };
+
+  factory TrashEntry.fromJson(Map<String, dynamic> json) {
+    return TrashEntry(
+      contentUri: json['contentUri']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      displayName: json['displayName']?.toString() ?? '',
+      folderId: json['folderId']?.toString() ?? '',
+      folderName: json['folderName']?.toString() ?? '',
+      durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+      sizeBytes: (json['sizeBytes'] as num?)?.toInt() ?? 0,
+      trashedAtMs: (json['trashedAtMs'] as num?)?.toInt() ?? 0,
+      filePath: json['filePath']?.toString(),
+    );
+  }
+}
+
+@immutable
+class StudyNoteExtra {
+  const StudyNoteExtra({
+    required this.bookmarkId,
+    required this.noteText,
+    this.screenshotDataUri,
+  });
+
+  final int bookmarkId;
+  final String noteText;
+  final String? screenshotDataUri;
+
+  Map<String, dynamic> toJson() => {
+        'bookmarkId': bookmarkId,
+        'noteText': noteText,
+        if (screenshotDataUri != null) 'screenshotDataUri': screenshotDataUri,
+      };
+
+  factory StudyNoteExtra.fromJson(Map<String, dynamic> json) {
+    return StudyNoteExtra(
+      bookmarkId: (json['bookmarkId'] as num?)?.toInt() ?? 0,
+      noteText: json['noteText']?.toString() ?? '',
+      screenshotDataUri: json['screenshotDataUri']?.toString(),
+    );
+  }
+}
+
+@immutable
+class SubtitleSearchDoc {
+  const SubtitleSearchDoc({
+    required this.contentUri,
+    required this.title,
+    required this.cues,
+  });
+
+  final String contentUri;
+  final String title;
+  final List<({int startMs, String text})> cues;
+
+  Map<String, dynamic> toJson() => {
+        'contentUri': contentUri,
+        'title': title,
+        'cues': cues
+            .map((c) => {'startMs': c.startMs, 'text': c.text})
+            .toList(growable: false),
+      };
+
+  factory SubtitleSearchDoc.fromJson(Map<String, dynamic> json) {
+    final rawCues = (json['cues'] as List?) ?? const [];
+    return SubtitleSearchDoc(
+      contentUri: json['contentUri']?.toString() ?? '',
+      title: json['title']?.toString() ?? '',
+      cues: [
+        for (final item in rawCues)
+          if (item is Map)
+            (
+              startMs: (item['startMs'] as num?)?.toInt() ?? 0,
+              text: item['text']?.toString() ?? '',
+            ),
+      ],
+    );
+  }
+}
+
+@immutable
+class ExtendedMetadataState {
+  const ExtendedMetadataState({
+    this.folders = const {},
+    this.videos = const {},
+    this.trash = const {},
+    this.studyNotes = const {},
+    this.subtitleIndex = const {},
+    this.incognitoMode = false,
+  });
+
+  final Map<String, FolderExtraConfig> folders;
+  final Map<String, VideoExtraMeta> videos;
+  final Map<String, TrashEntry> trash;
+  final Map<int, StudyNoteExtra> studyNotes;
+  final Map<String, SubtitleSearchDoc> subtitleIndex;
+  final bool incognitoMode;
+
+  FolderExtraConfig folderFor(String folderId) =>
+      folders[folderId] ?? FolderExtraConfig(folderId: folderId);
+
+  VideoExtraMeta? videoFor(String contentUri) => videos[contentUri];
+
+  ExtendedMetadataState copyWith({
+    Map<String, FolderExtraConfig>? folders,
+    Map<String, VideoExtraMeta>? videos,
+    Map<String, TrashEntry>? trash,
+    Map<int, StudyNoteExtra>? studyNotes,
+    Map<String, SubtitleSearchDoc>? subtitleIndex,
+    bool? incognitoMode,
+  }) {
+    return ExtendedMetadataState(
+      folders: folders ?? this.folders,
+      videos: videos ?? this.videos,
+      trash: trash ?? this.trash,
+      studyNotes: studyNotes ?? this.studyNotes,
+      subtitleIndex: subtitleIndex ?? this.subtitleIndex,
+      incognitoMode: incognitoMode ?? this.incognitoMode,
+    );
+  }
+
+  Map<String, dynamic> toBackupJson() => {
+        'version': 1,
+        'folders': folders.map((k, v) => MapEntry(k, v.toJson())),
+        'videos': videos.map((k, v) => MapEntry(k, v.toJson())),
+        'trash': trash.map((k, v) => MapEntry(k, v.toJson())),
+        'studyNotes': studyNotes.map((k, v) => MapEntry('$k', v.toJson())),
+        'subtitleIndex': subtitleIndex.map((k, v) => MapEntry(k, v.toJson())),
+      };
+
+  factory ExtendedMetadataState.fromBackupJson(Map<String, dynamic> json) {
+    final folders = <String, FolderExtraConfig>{};
+    final rawFolders = json['folders'];
+    if (rawFolders is Map) {
+      rawFolders.forEach((k, v) {
+        if (v is Map<String, dynamic>) {
+          final parsed = FolderExtraConfig.fromJson(v);
+          if (parsed.folderId.isNotEmpty) folders[k.toString()] = parsed;
+        }
+      });
+    }
+
+    final videos = <String, VideoExtraMeta>{};
+    final rawVideos = json['videos'];
+    if (rawVideos is Map) {
+      rawVideos.forEach((k, v) {
+        if (v is Map<String, dynamic>) {
+          final parsed = VideoExtraMeta.fromJson(v);
+          if (parsed.contentUri.isNotEmpty) videos[k.toString()] = parsed;
+        }
+      });
+    }
+
+    final trash = <String, TrashEntry>{};
+    final rawTrash = json['trash'];
+    if (rawTrash is Map) {
+      rawTrash.forEach((k, v) {
+        if (v is Map<String, dynamic>) {
+          final parsed = TrashEntry.fromJson(v);
+          if (parsed.contentUri.isNotEmpty) trash[k.toString()] = parsed;
+        }
+      });
+    }
+
+    final studyNotes = <int, StudyNoteExtra>{};
+    final rawNotes = json['studyNotes'];
+    if (rawNotes is Map) {
+      rawNotes.forEach((k, v) {
+        if (v is Map<String, dynamic>) {
+          final parsed = StudyNoteExtra.fromJson(v);
+          final id = int.tryParse(k.toString()) ?? parsed.bookmarkId;
+          if (id > 0) studyNotes[id] = parsed;
+        }
+      });
+    }
+
+    final subtitleIndex = <String, SubtitleSearchDoc>{};
+    final rawSubs = json['subtitleIndex'];
+    if (rawSubs is Map) {
+      rawSubs.forEach((k, v) {
+        if (v is Map<String, dynamic>) {
+          final parsed = SubtitleSearchDoc.fromJson(v);
+          if (parsed.contentUri.isNotEmpty) {
+            subtitleIndex[k.toString()] = parsed;
+          }
+        }
+      });
+    }
+
+    return ExtendedMetadataState(
+      folders: folders,
+      videos: videos,
+      trash: trash,
+      studyNotes: studyNotes,
+      subtitleIndex: subtitleIndex,
+    );
+  }
+}

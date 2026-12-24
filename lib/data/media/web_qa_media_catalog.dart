@@ -51,6 +51,7 @@ abstract final class WebQaMediaCatalog {
           height: 720,
           mimeType: 'video/x-matroska',
           dateAddedSec: 1735000700,
+          filePath: '/storage/emulated/0/Movies/DualAudio.EmbeddedSubs.Test.mkv',
         ),
         VideoItem(
           id: 2,
@@ -65,6 +66,7 @@ abstract final class WebQaMediaCatalog {
           height: 720,
           mimeType: 'video/x-matroska',
           dateAddedSec: 1735000600,
+          filePath: '/storage/emulated/0/Movies/Cinema.Test.HEVC.AC3.mkv',
         ),
         VideoItem(
           id: 3,
@@ -79,6 +81,7 @@ abstract final class WebQaMediaCatalog {
           height: 2160,
           mimeType: 'video/x-matroska',
           dateAddedSec: 1735000500,
+          filePath: '/storage/emulated/0/Movies/Dune.Part.Two.2024.4K.mkv',
         ),
         VideoItem(
           id: 4,
@@ -93,6 +96,7 @@ abstract final class WebQaMediaCatalog {
           height: 1080,
           mimeType: 'video/mp4',
           dateAddedSec: 1735000400,
+          filePath: '/storage/emulated/0/Movies/Interstellar.1080p.mp4',
         ),
         VideoItem(
           id: 5,
@@ -107,6 +111,8 @@ abstract final class WebQaMediaCatalog {
           height: 1080,
           mimeType: 'video/x-matroska',
           dateAddedSec: 1735000300,
+          filePath:
+              '/storage/emulated/0/Series/Breaking Bad/Breaking.Bad.S01E01.1080p.mkv',
         ),
         VideoItem(
           id: 6,
@@ -121,6 +127,8 @@ abstract final class WebQaMediaCatalog {
           height: 720,
           mimeType: 'video/mp4',
           dateAddedSec: 1735000200,
+          filePath:
+              '/storage/emulated/0/Series/Arabic Demo/الحلقة 01 - مسلسل تجريبي.mp4',
         ),
         VideoItem(
           id: 7,
@@ -135,6 +143,41 @@ abstract final class WebQaMediaCatalog {
           height: 1080,
           mimeType: 'video/mp4',
           dateAddedSec: 1735000100,
+          filePath:
+              '/storage/emulated/0/Courses/Flutter/Section 01/Flutter.Architecture.Lecture.01.mp4',
+        ),
+        VideoItem(
+          id: 8,
+          contentUri: 'qa://courses/flutter_lecture_02.mp4',
+          displayName: 'Flutter.State.Management.Lecture.02.mp4',
+          title: 'Flutter State Management Lecture 02',
+          folderId: 'courses',
+          folderName: 'Courses',
+          durationMs: 1800000,
+          sizeBytes: 245760000,
+          width: 1920,
+          height: 1080,
+          mimeType: 'video/mp4',
+          dateAddedSec: 1735000050,
+          filePath:
+              '/storage/emulated/0/Courses/Flutter/Section 02/Flutter.State.Management.Lecture.02.mp4',
+        ),
+        // Intentional duplicate copy for Storage Cleaner QA.
+        VideoItem(
+          id: 9,
+          contentUri: 'qa://downloads/cinema_hevc_copy.mkv',
+          displayName: 'Cinema.Test.HEVC.AC3.copy.mkv',
+          title: 'Cinema Test HEVC AC3 copy',
+          folderId: 'downloads',
+          folderName: 'Download',
+          durationMs: 25000,
+          sizeBytes: 15309209,
+          width: 1280,
+          height: 720,
+          mimeType: 'video/x-matroska',
+          dateAddedSec: 1735000010,
+          filePath:
+              '/storage/emulated/0/Download/Cinema.Test.HEVC.AC3.copy.mkv',
         ),
       ];
 }

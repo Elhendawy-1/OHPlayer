@@ -474,5 +474,91 @@
   "toolsDescClipExport": "Save a short MP4 video clip or animated GIF straight to your gallery.",
   "toolsDescFlip": "Mirror the video horizontally or vertically for dances & tutorials.",
   "toolsDescScreenshot": "Save the current raw video frame at full original resolution.",
-  "toolsDescStats": "Inspect live resolution, codec, HDR, FPS & dropped frames."
+  "toolsDescStats": "Inspect live resolution, codec, HDR, FPS & dropped frames.",
+  "folderViewFlat": "Flat",
+  "folderViewTree": "Tree",
+  "folderPinned": "Pinned",
+  "folderPin": "Pin to top",
+  "folderUnpin": "Unpin",
+  "folderSettingsTitle": "Folder Settings & Presets",
+  "folderTagLabel": "Folder Tag",
+  "folderTagGeneral": "General",
+  "folderTagSeries": "Series",
+  "folderTagCourse": "Course",
+  "folderTagMovies": "Movies",
+  "folderTagFamily": "Family",
+  "folderTagClips": "Clips",
+  "folderRename": "Rename Folder",
+  "folderRenamedSuccess": "Folder renamed",
+  "folderRenamedAlias": "Display name updated",
+  "folderDelete": "Delete Folder",
+  "folderDeleteTitle": "Delete Folder?",
+  "folderDeleteSummary": "{count} videos · {size} will be removed.",
+  "@folderDeleteSummary": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "size": { "type": "String" }
+    }
+  },
+  "folderDeleteEmptyOnly": "Empty videos only",
+  "folderDeleteAll": "Delete folder & all videos",
+  "folderDeleteAck": "I understand these videos will be removed",
+  "folderDeletedSuccess": "Folder deleted",
+  "folderLockVault": "Lock entire folder in Vault",
+  "folderLockVaultHint": "Hide this folder & all its videos behind your PIN",
+  "folderVaultLockedNotice": "Folder locked in Private Vault",
+  "folderVaultUnlockedNotice": "Folder unlocked from Private Vault",
+  "folderVaultPinRequired": "Set up a Private Vault PIN first",
+  "folderPresetsTitle": "Playback Presets",
+  "folderPresetDefaultSpeed": "Default Speed",
+  "folderPresetAppDefault": "Default",
+  "folderPresetAutoSilence": "Auto Skip Silence",
+  "folderPresetAudioLang": "Preferred Audio",
+  "folderPresetSubLang": "Preferred Subtitle",
+  "folderPresetLangAuto": "Auto",
+  "folderPresetLangArabic": "Arabic",
+  "folderPresetLangEnglish": "English",
+  "folderPresetLangOff": "Off",
+  "folderTreeAll": "All Folders",
+  "folderDangerZone": "Folder Management",
+  "videoRename": "Rename",
+  "videoRenameTitle": "Rename Video",
+  "videoRenamedSuccess": "Video renamed",
+  "videoRenamedAlias": "Display name saved (original file protected)",
+  "videoResetAlias": "Reset",
+  "storageCleanerTitle": "Storage Cleaner",
+  "storageCleanerSubtitle": "Find duplicates, large files & watched videos",
+  "storageCleanerTotalLibrary": "Library Size",
+  "storageCleanerReclaimable": "Reclaimable",
+  "storageCleanerTabDuplicates": "Duplicates",
+  "storageCleanerTabLargest": "Largest",
+  "storageCleanerTabWatched": "Watched",
+  "storageCleanerKeepBadge": "Keep",
+  "storageCleanerFreeCta": "Free {size} ({count})",
+  "@storageCleanerFreeCta": {
+    "placeholders": {
+      "size": { "type": "String" },
+      "count": { "type": "int" }
+    }
+  },
+  "storageCleanerNoDuplicates": "No duplicate videos found — your storage is clean.",
+  "storageCleanerNoWatched": "No completed videos to clean yet.",
+  "storageCleanerNoVideos": "No videos in library yet.",
+  "storageCleanerConfirmTitle": "Clean selected videos?",
+  "storageCleanerConfirmMessage": "Remove {count} selected videos ({size}) to free up space?",
+  "@storageCleanerConfirmMessage": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "size": { "type": "String" }
+    }
+  },
+  "storageCleanerDone": "Freed {size} ({count} videos)",
+  "@storageCleanerDone": {
+    "placeholders": {
+      "size": { "type": "String" },
+      "count": { "type": "int" }
+    }
+  },
+  "vaultLockedFoldersSection": "Locked Folders",
+  "vaultUnlockFolder": "Unlock"
 }

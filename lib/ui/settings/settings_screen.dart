@@ -8,6 +8,7 @@ import '../../core/util/formatters.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
 import '../library/library_notifier.dart';
+import 'quick_profiles_card.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({
@@ -78,6 +79,11 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
             ),
+
+            const SizedBox(height: 14),
+
+            // 1-Tap Quick Profiles (Default / Study / Night)
+            const QuickProfilesCard(),
 
             const SizedBox(height: 14),
 

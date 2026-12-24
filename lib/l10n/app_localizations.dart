@@ -2065,6 +2065,378 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Inspect live resolution, codec, HDR, FPS & dropped frames.'**
   String get toolsDescStats;
+
+  /// No description provided for @folderViewFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get folderViewFlat;
+
+  /// No description provided for @folderViewTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Tree'**
+  String get folderViewTree;
+
+  /// No description provided for @folderPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned'**
+  String get folderPinned;
+
+  /// No description provided for @folderPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to top'**
+  String get folderPin;
+
+  /// No description provided for @folderUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get folderUnpin;
+
+  /// No description provided for @folderSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Settings & Presets'**
+  String get folderSettingsTitle;
+
+  /// No description provided for @folderTagLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Tag'**
+  String get folderTagLabel;
+
+  /// No description provided for @folderTagGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get folderTagGeneral;
+
+  /// No description provided for @folderTagSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get folderTagSeries;
+
+  /// No description provided for @folderTagCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'Course'**
+  String get folderTagCourse;
+
+  /// No description provided for @folderTagMovies.
+  ///
+  /// In en, this message translates to:
+  /// **'Movies'**
+  String get folderTagMovies;
+
+  /// No description provided for @folderTagFamily.
+  ///
+  /// In en, this message translates to:
+  /// **'Family'**
+  String get folderTagFamily;
+
+  /// No description provided for @folderTagClips.
+  ///
+  /// In en, this message translates to:
+  /// **'Clips'**
+  String get folderTagClips;
+
+  /// No description provided for @folderRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Folder'**
+  String get folderRename;
+
+  /// No description provided for @folderRenamedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder renamed'**
+  String get folderRenamedSuccess;
+
+  /// No description provided for @folderRenamedAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name updated'**
+  String get folderRenamedAlias;
+
+  /// No description provided for @folderDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Folder'**
+  String get folderDelete;
+
+  /// No description provided for @folderDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Folder?'**
+  String get folderDeleteTitle;
+
+  /// No description provided for @folderDeleteSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} videos · {size} will be removed.'**
+  String folderDeleteSummary(int count, String size);
+
+  /// No description provided for @folderDeleteEmptyOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty videos only'**
+  String get folderDeleteEmptyOnly;
+
+  /// No description provided for @folderDeleteAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete folder & all videos'**
+  String get folderDeleteAll;
+
+  /// No description provided for @folderDeleteAck.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand these videos will be removed'**
+  String get folderDeleteAck;
+
+  /// No description provided for @folderDeletedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder deleted'**
+  String get folderDeletedSuccess;
+
+  /// No description provided for @folderLockVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock entire folder in Vault'**
+  String get folderLockVault;
+
+  /// No description provided for @folderLockVaultHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide this folder & all its videos behind your PIN'**
+  String get folderLockVaultHint;
+
+  /// No description provided for @folderVaultLockedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder locked in Private Vault'**
+  String get folderVaultLockedNotice;
+
+  /// No description provided for @folderVaultUnlockedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder unlocked from Private Vault'**
+  String get folderVaultUnlockedNotice;
+
+  /// No description provided for @folderVaultPinRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up a Private Vault PIN first'**
+  String get folderVaultPinRequired;
+
+  /// No description provided for @folderPresetsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback Presets'**
+  String get folderPresetsTitle;
+
+  /// No description provided for @folderPresetDefaultSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Speed'**
+  String get folderPresetDefaultSpeed;
+
+  /// No description provided for @folderPresetAppDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get folderPresetAppDefault;
+
+  /// No description provided for @folderPresetAutoSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Skip Silence'**
+  String get folderPresetAutoSilence;
+
+  /// No description provided for @folderPresetAudioLang.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferred Audio'**
+  String get folderPresetAudioLang;
+
+  /// No description provided for @folderPresetSubLang.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferred Subtitle'**
+  String get folderPresetSubLang;
+
+  /// No description provided for @folderPresetLangAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get folderPresetLangAuto;
+
+  /// No description provided for @folderPresetLangArabic.
+  ///
+  /// In en, this message translates to:
+  /// **'Arabic'**
+  String get folderPresetLangArabic;
+
+  /// No description provided for @folderPresetLangEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get folderPresetLangEnglish;
+
+  /// No description provided for @folderPresetLangOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get folderPresetLangOff;
+
+  /// No description provided for @folderTreeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All Folders'**
+  String get folderTreeAll;
+
+  /// No description provided for @folderDangerZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Management'**
+  String get folderDangerZone;
+
+  /// No description provided for @videoRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get videoRename;
+
+  /// No description provided for @videoRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Video'**
+  String get videoRenameTitle;
+
+  /// No description provided for @videoRenamedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Video renamed'**
+  String get videoRenamedSuccess;
+
+  /// No description provided for @videoRenamedAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'Display name saved (original file protected)'**
+  String get videoRenamedAlias;
+
+  /// No description provided for @videoResetAlias.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get videoResetAlias;
+
+  /// No description provided for @storageCleanerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage Cleaner'**
+  String get storageCleanerTitle;
+
+  /// No description provided for @storageCleanerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Find duplicates, large files & watched videos'**
+  String get storageCleanerSubtitle;
+
+  /// No description provided for @storageCleanerTotalLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library Size'**
+  String get storageCleanerTotalLibrary;
+
+  /// No description provided for @storageCleanerReclaimable.
+  ///
+  /// In en, this message translates to:
+  /// **'Reclaimable'**
+  String get storageCleanerReclaimable;
+
+  /// No description provided for @storageCleanerTabDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicates'**
+  String get storageCleanerTabDuplicates;
+
+  /// No description provided for @storageCleanerTabLargest.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest'**
+  String get storageCleanerTabLargest;
+
+  /// No description provided for @storageCleanerTabWatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Watched'**
+  String get storageCleanerTabWatched;
+
+  /// No description provided for @storageCleanerKeepBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get storageCleanerKeepBadge;
+
+  /// No description provided for @storageCleanerFreeCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Free {size} ({count})'**
+  String storageCleanerFreeCta(String size, int count);
+
+  /// No description provided for @storageCleanerNoDuplicates.
+  ///
+  /// In en, this message translates to:
+  /// **'No duplicate videos found — your storage is clean.'**
+  String get storageCleanerNoDuplicates;
+
+  /// No description provided for @storageCleanerNoWatched.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed videos to clean yet.'**
+  String get storageCleanerNoWatched;
+
+  /// No description provided for @storageCleanerNoVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos in library yet.'**
+  String get storageCleanerNoVideos;
+
+  /// No description provided for @storageCleanerConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean selected videos?'**
+  String get storageCleanerConfirmTitle;
+
+  /// No description provided for @storageCleanerConfirmMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {count} selected videos ({size}) to free up space?'**
+  String storageCleanerConfirmMessage(int count, String size);
+
+  /// No description provided for @storageCleanerDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Freed {size} ({count} videos)'**
+  String storageCleanerDone(String size, int count);
+
+  /// No description provided for @vaultLockedFoldersSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked Folders'**
+  String get vaultLockedFoldersSection;
+
+  /// No description provided for @vaultUnlockFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get vaultUnlockFolder;
 }
 
 class _AppLocalizationsDelegate

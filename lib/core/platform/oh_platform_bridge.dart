@@ -461,6 +461,104 @@ class OHPlatformBridge {
     } catch (_) {}
     return {'succeededCount': 0, 'failedCount': items.length, 'deletedUris': const <String>[]};
   }
+
+  Future<({bool success, String? newUri, String? newPath, String? errorMessage})>
+      renameVideo({
+    required String contentUri,
+    required String newDisplayName,
+    String? filePath,
+  }) async {
+    if (kIsWeb) {
+      return (success: false, newUri: null, newPath: null, errorMessage: 'alias_only');
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'renameVideo',
+        {
+          'contentUri': contentUri,
+          'newDisplayName': newDisplayName,
+          'filePath': ?filePath,
+        },
+      );
+      if (res != null) {
+        return (
+          success: res['success'] == true,
+          newUri: res['newUri']?.toString(),
+          newPath: res['newPath']?.toString(),
+          errorMessage: res['errorMessage']?.toString(),
+        );
+      }
+    } catch (e) {
+      return (success: false, newUri: null, newPath: null, errorMessage: e.toString());
+    }
+    return (success: false, newUri: null, newPath: null, errorMessage: 'unsupported');
+  }
+
+  Future<({bool success, String? newPath, String? errorMessage})> renameFolder({
+    required String folderPath,
+    required String newFolderName,
+  }) async {
+    if (kIsWeb) {
+      return (success: false, newPath: null, errorMessage: 'alias_only');
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'renameFolder',
+        {'folderPath': folderPath, 'newFolderName': newFolderName},
+      );
+      if (res != null) {
+        return (
+          success: res['success'] == true,
+          newPath: res['newPath']?.toString(),
+          errorMessage: res['errorMessage']?.toString(),
+        );
+      }
+    } catch (e) {
+      return (success: false, newPath: null, errorMessage: e.toString());
+    }
+    return (success: false, newPath: null, errorMessage: 'unsupported');
+  }
+
+  Future<({bool success, int deletedCount, int failedCount, String? errorMessage})>
+      deleteFolder({
+    required String folderPath,
+    required bool deleteDirectory,
+    required List<Map<String, String>> items,
+  }) async {
+    if (kIsWeb) {
+      return (
+        success: true,
+        deletedCount: items.length,
+        failedCount: 0,
+        errorMessage: null,
+      );
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'deleteFolder',
+        {
+          'folderPath': folderPath,
+          'deleteDirectory': deleteDirectory,
+          'items': items,
+        },
+      );
+      if (res != null) {
+        return (
+          success: res['success'] == true,
+          deletedCount: (res['deletedCount'] as num?)?.toInt() ?? 0,
+          failedCount: (res['failedCount'] as num?)?.toInt() ?? 0,
+          errorMessage: res['errorMessage']?.toString(),
+        );
+      }
+    } catch (e) {
+      return (success: false, deletedCount: 0, failedCount: items.sizeOrZero, errorMessage: e.toString());
+    }
+    return (success: false, deletedCount: 0, failedCount: items.length, errorMessage: 'unsupported');
+  }
+}
+
+extension on List<Map<String, String>> {
+  int get sizeOrZero => length;
 }
 
 final platformBridgeProvider = Provider<OHPlatformBridge>((ref) {

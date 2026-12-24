@@ -5,13 +5,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/media/episode_grouper.dart';
+import '../../data/media/storage_cleaner_analyzer.dart';
 import '../../data/media/video_models.dart';
+import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../library/file_operations_sheets.dart';
 import '../library/home_library_screen.dart';
 import '../library/library_notifier.dart';
+import '../library/recycle_bin_screen.dart';
 import '../playlists/playlists_screen.dart';
+import '../study/course_progress_card.dart';
+import 'folder_settings_sheet.dart';
+import 'folder_tree_view.dart';
+import 'storage_cleaner_screen.dart';
 
 class FoldersScreen extends ConsumerStatefulWidget {
   const FoldersScreen({
@@ -29,6 +37,7 @@ class FoldersScreen extends ConsumerStatefulWidget {
 
 class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   bool _showHidden = false;
+  bool _isTreeView = false;
 
   @override
   Widget build(BuildContext context) {
@@ -121,6 +130,70 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                         ),
                       ),
                     ),
+                    IconButton(
+                      tooltip: l10n.folderSettingsTitle,
+                      onPressed: () {
+                        final fid = state.selectedFolderId!;
+                        final activeFolder = state.visibleFolders
+                                .where((f) => f.folderId == fid)
+                                .firstOrNull ??
+                            state.excludedFolders
+                                .where((f) => f.folderId == fid)
+                                .firstOrNull ??
+                            FolderSummary(
+                              folderId: fid,
+                              folderName: state.selectedFolderName ?? '',
+                              videoCount: state.folderVideos.length,
+                              totalDurationMs: state.folderVideos
+                                  .fold<int>(0, (s, v) => s + v.durationMs),
+                              totalSizeBytes: state.folderVideos
+                                  .fold<int>(0, (s, v) => s + v.sizeBytes),
+                              coverUri: state.folderVideos.firstOrNull?.contentUri,
+                              isExcluded: false,
+                              customSkipIntroSec:
+                                  state.selectedFolderSkipIntroSec,
+                            );
+                        FolderSettingsSheet.show(
+                          context,
+                          folder: activeFolder,
+                          onToggleExcluded: () =>
+                              notifier.toggleFolderExcluded(activeFolder),
+                          onSkipIntroChanged: (sec) =>
+                              notifier.updateFolderSkipIntro(
+                            activeFolder.folderId,
+                            activeFolder.folderName,
+                            sec ?? 0,
+                          ),
+                          onRenameFolder: (newName) async {
+                            final res = await notifier.renameFolder(
+                              activeFolder,
+                              newName,
+                            );
+                            if (context.mounted && res.ok) {
+                              showOhSnackBar(
+                                context,
+                                res.usedAlias
+                                    ? l10n.folderRenamedAlias
+                                    : l10n.folderRenamedSuccess,
+                              );
+                            }
+                          },
+                          onDeleteFolder: (deleteDir) async {
+                            await notifier.deleteFolderWithData(
+                              activeFolder,
+                              deleteDirectory: deleteDir,
+                            );
+                            if (context.mounted) {
+                              showOhSnackBar(context, l10n.folderDeletedSuccess);
+                            }
+                          },
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.tune_rounded,
+                        color: OHPalette.textPrimary,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -179,6 +252,18 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   ],
                 ),
               ),
+              if (state.folderVideos.length >= 2)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: CourseProgressCard(
+                    videos: state.folderVideos,
+                    speed: ref
+                            .watch(extendedMetadataProvider)
+                            .folderFor(state.selectedFolderId!)
+                            .defaultSpeed ??
+                        1.5,
+                  ),
+                ),
               Expanded(
                 child: state.folderVideos.isEmpty
                     ? Center(
@@ -477,17 +562,43 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   ],
                 ),
               )
-            else
-              ...state.visibleFolders.map(
-                (folder) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: _FolderRowCard(
-                    folder: folder,
-                    onOpen: () => notifier.selectFolder(folder),
-                    onToggleHide: () => notifier.toggleFolderExcluded(folder),
-                  ),
+            else ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    ChoiceChip(
+                      label: Text(l10n.folderViewFlat),
+                      selected: !_isTreeView,
+                      onSelected: (_) => setState(() => _isTreeView = false),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: Text(l10n.folderViewTree),
+                      selected: _isTreeView,
+                      onSelected: (_) => setState(() => _isTreeView = true),
+                    ),
+                  ],
                 ),
               ),
+              if (_isTreeView)
+                FolderTreeView(
+                  videos: state.allUnvaultedVideos,
+                  folders: state.visibleFolders,
+                  onPlayVideo: (v) => notifier.openVideoPreview(v),
+                )
+              else
+                ...state.visibleFolders.map(
+                  (folder) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _FolderRowCard(
+                      folder: folder,
+                      onOpen: () => notifier.selectFolder(folder),
+                      onToggleHide: () => notifier.toggleFolderExcluded(folder),
+                    ),
+                  ),
+                ),
+            ],
             if (state.excludedFolders.isNotEmpty) ...[
               InkWell(
                 borderRadius: BorderRadius.circular(12),
@@ -548,6 +659,43 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               ],
               accent: accent,
               onTap: widget.onOpenPlaylists,
+            ),
+            const SizedBox(height: 10),
+            _CollectionListCard(
+              icon: Icons.cleaning_services_rounded,
+              iconColor: OHPalette.emeraldMint,
+              iconBg: OHPalette.emeraldMint.withValues(alpha: 0.14),
+              iconBorder: OHPalette.emeraldMint.withValues(alpha: 0.30),
+              title: l10n.storageCleanerTitle,
+              badges: [
+                Formatters.formatFileSize(
+                  StorageCleanerAnalyzer.analyze(state.allUnvaultedVideos)
+                      .totalReclaimableBytes,
+                ),
+              ],
+              accent: accent,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const StorageCleanerScreen(),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            _CollectionListCard(
+              icon: Icons.delete_outline_rounded,
+              iconColor: OHPalette.warmGold,
+              iconBg: OHPalette.warmGold.withValues(alpha: 0.14),
+              iconBorder: OHPalette.warmGold.withValues(alpha: 0.30),
+              title: Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'سلة المحذوفات'
+                  : 'Recycle Bin',
+              badges: ['${state.trashCount}'],
+              accent: accent,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RecycleBinScreen(),
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             _CollectionListCard(

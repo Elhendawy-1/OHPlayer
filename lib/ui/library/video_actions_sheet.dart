@@ -22,6 +22,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
     this.onAddToPlaylist,
     this.onStartOver,
     this.onMarkWatched,
+    this.onRename,
     this.onMoveToVault,
     this.onMoveToFolder,
     this.onDelete,
@@ -34,6 +35,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onStartOver;
   final VoidCallback? onMarkWatched;
+  final VoidCallback? onRename;
   final VoidCallback? onMoveToVault;
   final VoidCallback? onMoveToFolder;
   final VoidCallback? onDelete;
@@ -47,6 +49,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
     VoidCallback? onAddToPlaylist,
     VoidCallback? onStartOver,
     VoidCallback? onMarkWatched,
+    VoidCallback? onRename,
     VoidCallback? onMoveToVault,
     VoidCallback? onMoveToFolder,
     VoidCallback? onDelete,
@@ -64,6 +67,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
         onAddToPlaylist: onAddToPlaylist,
         onStartOver: onStartOver,
         onMarkWatched: onMarkWatched,
+        onRename: onRename,
         onMoveToVault: onMoveToVault,
         onMoveToFolder: onMoveToFolder,
         onDelete: onDelete,
@@ -82,6 +86,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
   bool get _hasSecondary =>
       widget.onStartOver != null ||
       widget.onMarkWatched != null ||
+      widget.onRename != null ||
       widget.onMoveToVault != null ||
       widget.onMoveToFolder != null ||
       widget.onDelete != null;
@@ -313,6 +318,12 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                               icon: Icons.check_circle_outline_rounded,
                               label: l10n.sheetMarkWatched,
                               onTap: () => _run(widget.onMarkWatched),
+                            ),
+                          if (widget.onRename != null)
+                            _SecondarySheetRow(
+                              icon: Icons.drive_file_rename_outline_rounded,
+                              label: l10n.videoRename,
+                              onTap: () => _run(widget.onRename),
                             ),
                           if (widget.onMoveToVault != null)
                             _SecondarySheetRow(

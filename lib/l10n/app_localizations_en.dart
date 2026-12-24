@@ -1119,4 +1119,202 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get toolsDescStats =>
       'Inspect live resolution, codec, HDR, FPS & dropped frames.';
+
+  @override
+  String get folderViewFlat => 'Flat';
+
+  @override
+  String get folderViewTree => 'Tree';
+
+  @override
+  String get folderPinned => 'Pinned';
+
+  @override
+  String get folderPin => 'Pin to top';
+
+  @override
+  String get folderUnpin => 'Unpin';
+
+  @override
+  String get folderSettingsTitle => 'Folder Settings & Presets';
+
+  @override
+  String get folderTagLabel => 'Folder Tag';
+
+  @override
+  String get folderTagGeneral => 'General';
+
+  @override
+  String get folderTagSeries => 'Series';
+
+  @override
+  String get folderTagCourse => 'Course';
+
+  @override
+  String get folderTagMovies => 'Movies';
+
+  @override
+  String get folderTagFamily => 'Family';
+
+  @override
+  String get folderTagClips => 'Clips';
+
+  @override
+  String get folderRename => 'Rename Folder';
+
+  @override
+  String get folderRenamedSuccess => 'Folder renamed';
+
+  @override
+  String get folderRenamedAlias => 'Display name updated';
+
+  @override
+  String get folderDelete => 'Delete Folder';
+
+  @override
+  String get folderDeleteTitle => 'Delete Folder?';
+
+  @override
+  String folderDeleteSummary(int count, String size) {
+    return '$count videos · $size will be removed.';
+  }
+
+  @override
+  String get folderDeleteEmptyOnly => 'Empty videos only';
+
+  @override
+  String get folderDeleteAll => 'Delete folder & all videos';
+
+  @override
+  String get folderDeleteAck => 'I understand these videos will be removed';
+
+  @override
+  String get folderDeletedSuccess => 'Folder deleted';
+
+  @override
+  String get folderLockVault => 'Lock entire folder in Vault';
+
+  @override
+  String get folderLockVaultHint =>
+      'Hide this folder & all its videos behind your PIN';
+
+  @override
+  String get folderVaultLockedNotice => 'Folder locked in Private Vault';
+
+  @override
+  String get folderVaultUnlockedNotice => 'Folder unlocked from Private Vault';
+
+  @override
+  String get folderVaultPinRequired => 'Set up a Private Vault PIN first';
+
+  @override
+  String get folderPresetsTitle => 'Playback Presets';
+
+  @override
+  String get folderPresetDefaultSpeed => 'Default Speed';
+
+  @override
+  String get folderPresetAppDefault => 'Default';
+
+  @override
+  String get folderPresetAutoSilence => 'Auto Skip Silence';
+
+  @override
+  String get folderPresetAudioLang => 'Preferred Audio';
+
+  @override
+  String get folderPresetSubLang => 'Preferred Subtitle';
+
+  @override
+  String get folderPresetLangAuto => 'Auto';
+
+  @override
+  String get folderPresetLangArabic => 'Arabic';
+
+  @override
+  String get folderPresetLangEnglish => 'English';
+
+  @override
+  String get folderPresetLangOff => 'Off';
+
+  @override
+  String get folderTreeAll => 'All Folders';
+
+  @override
+  String get folderDangerZone => 'Folder Management';
+
+  @override
+  String get videoRename => 'Rename';
+
+  @override
+  String get videoRenameTitle => 'Rename Video';
+
+  @override
+  String get videoRenamedSuccess => 'Video renamed';
+
+  @override
+  String get videoRenamedAlias =>
+      'Display name saved (original file protected)';
+
+  @override
+  String get videoResetAlias => 'Reset';
+
+  @override
+  String get storageCleanerTitle => 'Storage Cleaner';
+
+  @override
+  String get storageCleanerSubtitle =>
+      'Find duplicates, large files & watched videos';
+
+  @override
+  String get storageCleanerTotalLibrary => 'Library Size';
+
+  @override
+  String get storageCleanerReclaimable => 'Reclaimable';
+
+  @override
+  String get storageCleanerTabDuplicates => 'Duplicates';
+
+  @override
+  String get storageCleanerTabLargest => 'Largest';
+
+  @override
+  String get storageCleanerTabWatched => 'Watched';
+
+  @override
+  String get storageCleanerKeepBadge => 'Keep';
+
+  @override
+  String storageCleanerFreeCta(String size, int count) {
+    return 'Free $size ($count)';
+  }
+
+  @override
+  String get storageCleanerNoDuplicates =>
+      'No duplicate videos found — your storage is clean.';
+
+  @override
+  String get storageCleanerNoWatched => 'No completed videos to clean yet.';
+
+  @override
+  String get storageCleanerNoVideos => 'No videos in library yet.';
+
+  @override
+  String get storageCleanerConfirmTitle => 'Clean selected videos?';
+
+  @override
+  String storageCleanerConfirmMessage(int count, String size) {
+    return 'Remove $count selected videos ($size) to free up space?';
+  }
+
+  @override
+  String storageCleanerDone(String size, int count) {
+    return 'Freed $size ($count videos)';
+  }
+
+  @override
+  String get vaultLockedFoldersSection => 'Locked Folders';
+
+  @override
+  String get vaultUnlockFolder => 'Unlock';
 }

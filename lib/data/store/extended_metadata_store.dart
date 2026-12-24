@@ -1,0 +1,308 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'extended_metadata_models.dart';
+
+export 'extended_metadata_models.dart';
+
+class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
+  static const String _storageKey = 'oh_extended_metadata_v1';
+  Future<void> _persistQueue = Future<void>.value();
+
+  @override
+  ExtendedMetadataState build() {
+    Future.microtask(_load);
+    return const ExtendedMetadataState();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_storageKey);
+      if (raw == null || raw.trim().isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic> && ref.mounted) {
+        state = ExtendedMetadataState.fromBackupJson(decoded)
+            .copyWith(incognitoMode: state.incognitoMode);
+      }
+    } catch (_) {}
+  }
+
+  void _commit(ExtendedMetadataState next) {
+    state = next;
+    final payload = jsonEncode(next.toBackupJson());
+    _persistQueue = _persistQueue.then((_) async {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_storageKey, payload);
+      } catch (_) {}
+    });
+  }
+
+  void _updateFolder(
+    String folderId,
+    FolderExtraConfig Function(FolderExtraConfig current) transform,
+  ) {
+    if (folderId.isEmpty) return;
+    final current = state.folderFor(folderId);
+    final updated = transform(current);
+    final nextFolders = Map<String, FolderExtraConfig>.of(state.folders)
+      ..[folderId] = updated;
+    _commit(state.copyWith(folders: nextFolders));
+  }
+
+  void setFolderPinned(String folderId, bool pinned) =>
+      _updateFolder(folderId, (c) => c.copyWith(isPinned: pinned));
+
+  void setFolderTag(String folderId, FolderTag tag) =>
+      _updateFolder(folderId, (c) => c.copyWith(tag: tag));
+
+  void setFolderVaultLocked(String folderId, bool locked) =>
+      _updateFolder(folderId, (c) => c.copyWith(isVaultLocked: locked));
+
+  void setFolderAlias(String folderId, String? alias) {
+    final clean = alias?.trim();
+    _updateFolder(
+      folderId,
+      (c) => (clean == null || clean.isEmpty)
+          ? c.copyWith(clearCustomDisplayName: true)
+          : c.copyWith(customDisplayName: clean),
+    );
+  }
+
+  void updateFolderPresets(
+    String folderId, {
+    double? defaultSpeed,
+    bool clearDefaultSpeed = false,
+    bool? autoSkipSilence,
+    bool clearAutoSkipSilence = false,
+    String? preferredAudioLang,
+    bool clearAudioLang = false,
+    String? preferredSubLang,
+    bool clearSubLang = false,
+    int? customSkipOutroSec,
+    bool clearSkipOutro = false,
+  }) {
+    _updateFolder(
+      folderId,
+      (c) => c.copyWith(
+        defaultSpeed: defaultSpeed,
+        clearDefaultSpeed: clearDefaultSpeed,
+        autoSkipSilence: autoSkipSilence,
+        clearAutoSkipSilence: clearAutoSkipSilence,
+        preferredAudioLang: preferredAudioLang,
+        clearAudioLang: clearAudioLang,
+        preferredSubLang: preferredSubLang,
+        clearSubLang: clearSubLang,
+        customSkipOutroSec: customSkipOutroSec,
+        clearSkipOutro: clearSkipOutro,
+      ),
+    );
+  }
+
+  void setFolderCustomCover(
+    String folderId, {
+    String? uri,
+    int? timeMs,
+    bool clear = false,
+  }) {
+    _updateFolder(
+      folderId,
+      (c) => clear
+          ? c.copyWith(clearCustomCover: true)
+          : c.copyWith(customCoverUri: uri, customCoverTimeMs: timeMs),
+    );
+  }
+
+  void setVideoAlias(String contentUri, String? alias) {
+    if (contentUri.isEmpty) return;
+    final clean = alias?.trim();
+    final current =
+        state.videos[contentUri] ?? VideoExtraMeta(contentUri: contentUri);
+    final updated = (clean == null || clean.isEmpty)
+        ? current.copyWith(clearCustomTitle: true)
+        : current.copyWith(customTitle: clean);
+    final nextVideos = Map<String, VideoExtraMeta>.of(state.videos)
+      ..[contentUri] = updated;
+    _commit(state.copyWith(videos: nextVideos));
+  }
+
+  void setVideoCustomThumbnail(String contentUri, int? timeMs) {
+    if (contentUri.isEmpty) return;
+    final current =
+        state.videos[contentUri] ?? VideoExtraMeta(contentUri: contentUri);
+    final updated = timeMs == null
+        ? current.copyWith(clearCustomThumbnail: true)
+        : current.copyWith(customThumbnailTimeMs: timeMs < 0 ? 0 : timeMs);
+    final nextVideos = Map<String, VideoExtraMeta>.of(state.videos)
+      ..[contentUri] = updated;
+    _commit(state.copyWith(videos: nextVideos));
+  }
+
+  void updateVideoMediaBadges(
+    String contentUri, {
+    bool? hasSubtitles,
+    int? audioTrackCount,
+  }) {
+    if (contentUri.isEmpty) return;
+    final current =
+        state.videos[contentUri] ?? VideoExtraMeta(contentUri: contentUri);
+    if (current.hasSubtitles == hasSubtitles &&
+        current.audioTrackCount == audioTrackCount) {
+      return;
+    }
+    final nextVideos = Map<String, VideoExtraMeta>.of(state.videos)
+      ..[contentUri] = current.copyWith(
+        hasSubtitles: hasSubtitles,
+        audioTrackCount: audioTrackCount,
+      );
+    _commit(state.copyWith(videos: nextVideos));
+  }
+
+  void moveToTrash(List<TrashEntry> entries) {
+    if (entries.isEmpty) return;
+    final nextTrash = Map<String, TrashEntry>.of(state.trash);
+    for (final entry in entries) {
+      if (entry.contentUri.isNotEmpty) {
+        nextTrash[entry.contentUri] = entry;
+      }
+    }
+    _commit(state.copyWith(trash: nextTrash));
+  }
+
+  void restoreFromTrash(String contentUri) {
+    if (!state.trash.containsKey(contentUri)) return;
+    final nextTrash = Map<String, TrashEntry>.of(state.trash)
+      ..remove(contentUri);
+    _commit(state.copyWith(trash: nextTrash));
+  }
+
+  void removeFromTrash(String contentUri) {
+    if (!state.trash.containsKey(contentUri)) return;
+    final nextTrash = Map<String, TrashEntry>.of(state.trash)
+      ..remove(contentUri);
+    _commit(state.copyWith(trash: nextTrash));
+  }
+
+  void purgeExpiredTrash({int? nowMs}) {
+    final now = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final nextTrash = Map<String, TrashEntry>.of(state.trash)
+      ..removeWhere((_, entry) => entry.isExpired(now));
+    if (nextTrash.length != state.trash.length) {
+      _commit(state.copyWith(trash: nextTrash));
+    }
+  }
+
+  void setStudyNote(
+    int bookmarkId, {
+    required String noteText,
+    String? screenshotDataUri,
+  }) {
+    final nextNotes = Map<int, StudyNoteExtra>.of(state.studyNotes);
+    final clean = noteText.trim();
+    if (clean.isEmpty && screenshotDataUri == null) {
+      nextNotes.remove(bookmarkId);
+    } else {
+      nextNotes[bookmarkId] = StudyNoteExtra(
+        bookmarkId: bookmarkId,
+        noteText: clean,
+        screenshotDataUri: screenshotDataUri,
+      );
+    }
+    _commit(state.copyWith(studyNotes: nextNotes));
+  }
+
+  void removeStudyNote(int bookmarkId) {
+    if (!state.studyNotes.containsKey(bookmarkId)) return;
+    final nextNotes = Map<int, StudyNoteExtra>.of(state.studyNotes)
+      ..remove(bookmarkId);
+    _commit(state.copyWith(studyNotes: nextNotes));
+  }
+
+  void indexSubtitleDoc(SubtitleSearchDoc doc) {
+    if (doc.contentUri.isEmpty) return;
+    final nextIndex = Map<String, SubtitleSearchDoc>.of(state.subtitleIndex)
+      ..[doc.contentUri] = doc;
+    _commit(state.copyWith(subtitleIndex: nextIndex));
+  }
+
+  void clearSubtitleIndex() {
+    if (state.subtitleIndex.isEmpty) return;
+    _commit(state.copyWith(subtitleIndex: const {}));
+  }
+
+  void setIncognitoMode(bool enabled) {
+    if (state.incognitoMode == enabled) return;
+    // Session-only: deliberately NOT persisted.
+    state = state.copyWith(incognitoMode: enabled);
+  }
+
+  void migrateVideoUri(String oldUri, String newUri) {
+    if (oldUri == newUri || oldUri.isEmpty || newUri.isEmpty) return;
+    var changed = false;
+    final nextVideos = Map<String, VideoExtraMeta>.of(state.videos);
+    final oldMeta = nextVideos.remove(oldUri);
+    if (oldMeta != null) {
+      nextVideos[newUri] = oldMeta.copyWith(contentUri: newUri);
+      changed = true;
+    }
+    final nextSubs = Map<String, SubtitleSearchDoc>.of(state.subtitleIndex);
+    final oldSub = nextSubs.remove(oldUri);
+    if (oldSub != null) {
+      nextSubs[newUri] = SubtitleSearchDoc(
+        contentUri: newUri,
+        title: oldSub.title,
+        cues: oldSub.cues,
+      );
+      changed = true;
+    }
+    if (changed) {
+      _commit(state.copyWith(videos: nextVideos, subtitleIndex: nextSubs));
+    }
+  }
+
+  void deleteVideoExtra(String contentUri) {
+    if (contentUri.isEmpty) return;
+    final nextVideos = Map<String, VideoExtraMeta>.of(state.videos)
+      ..remove(contentUri);
+    final nextTrash = Map<String, TrashEntry>.of(state.trash)
+      ..remove(contentUri);
+    final nextSubs = Map<String, SubtitleSearchDoc>.of(state.subtitleIndex)
+      ..remove(contentUri);
+    if (nextVideos.length != state.videos.length ||
+        nextTrash.length != state.trash.length ||
+        nextSubs.length != state.subtitleIndex.length) {
+      _commit(
+        state.copyWith(
+          videos: nextVideos,
+          trash: nextTrash,
+          subtitleIndex: nextSubs,
+        ),
+      );
+    }
+  }
+
+  void removeFolderExtra(String folderId) {
+    if (!state.folders.containsKey(folderId)) return;
+    final nextFolders = Map<String, FolderExtraConfig>.of(state.folders)
+      ..remove(folderId);
+    _commit(state.copyWith(folders: nextFolders));
+  }
+
+  Map<String, dynamic> exportBackupMap() => state.toBackupJson();
+
+  void restoreFromBackupMap(Map<String, dynamic> data) {
+    _commit(
+      ExtendedMetadataState.fromBackupJson(data)
+          .copyWith(incognitoMode: state.incognitoMode),
+    );
+  }
+}
+
+final extendedMetadataProvider =
+    NotifierProvider<ExtendedMetadataNotifier, ExtendedMetadataState>(
+  ExtendedMetadataNotifier.new,
+);

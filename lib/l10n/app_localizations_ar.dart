@@ -1125,4 +1125,201 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get toolsDescStats => 'عرض الدقة والكوديك وHDR ومعدل الإطارات مباشرة.';
+
+  @override
+  String get folderViewFlat => 'قائمة';
+
+  @override
+  String get folderViewTree => 'شجري';
+
+  @override
+  String get folderPinned => 'مثبّت';
+
+  @override
+  String get folderPin => 'تثبيت في الأعلى';
+
+  @override
+  String get folderUnpin => 'إلغاء التثبيت';
+
+  @override
+  String get folderSettingsTitle => 'إعدادات وقواعد المجلد';
+
+  @override
+  String get folderTagLabel => 'تصنيف المجلد';
+
+  @override
+  String get folderTagGeneral => 'عام';
+
+  @override
+  String get folderTagSeries => 'مسلسل';
+
+  @override
+  String get folderTagCourse => 'كورس';
+
+  @override
+  String get folderTagMovies => 'أفلام';
+
+  @override
+  String get folderTagFamily => 'عائلي';
+
+  @override
+  String get folderTagClips => 'مقاطع';
+
+  @override
+  String get folderRename => 'تعديل اسم المجلد';
+
+  @override
+  String get folderRenamedSuccess => 'تم تعديل اسم المجلد';
+
+  @override
+  String get folderRenamedAlias => 'تم تحديث اسم العرض للمجلد';
+
+  @override
+  String get folderDelete => 'حذف المجلد';
+
+  @override
+  String get folderDeleteTitle => 'حذف المجلد؟';
+
+  @override
+  String folderDeleteSummary(int count, String size) {
+    return 'سيتم حذف $count فيديو بحجم $size.';
+  }
+
+  @override
+  String get folderDeleteEmptyOnly => 'إفراغ الفيديوهات فقط';
+
+  @override
+  String get folderDeleteAll => 'حذف المجلد بالكامل مع الملفات';
+
+  @override
+  String get folderDeleteAck => 'أؤكد رغبتي في حذف هذه الفيديوهات';
+
+  @override
+  String get folderDeletedSuccess => 'تم حذف المجلد';
+
+  @override
+  String get folderLockVault => 'قفل المجلد بالكامل داخل الخزنة';
+
+  @override
+  String get folderLockVaultHint =>
+      'إخفاء هذا المجلد وكل فيديوهاته خلف رمز الخزنة';
+
+  @override
+  String get folderVaultLockedNotice => 'تم قفل المجلد في الخزنة الخاصة';
+
+  @override
+  String get folderVaultUnlockedNotice => 'تم فتح المجلد من الخزنة الخاصة';
+
+  @override
+  String get folderVaultPinRequired => 'اضبط رمز الخزنة الخاصة أولًا';
+
+  @override
+  String get folderPresetsTitle => 'قواعد التشغيل التلقائية';
+
+  @override
+  String get folderPresetDefaultSpeed => 'السرعة الافتراضية';
+
+  @override
+  String get folderPresetAppDefault => 'الافتراضي';
+
+  @override
+  String get folderPresetAutoSilence => 'تخطي الصمت تلقائيًا';
+
+  @override
+  String get folderPresetAudioLang => 'لغة الصوت المفضلة';
+
+  @override
+  String get folderPresetSubLang => 'لغة الترجمة المفضلة';
+
+  @override
+  String get folderPresetLangAuto => 'تلقائي';
+
+  @override
+  String get folderPresetLangArabic => 'العربية';
+
+  @override
+  String get folderPresetLangEnglish => 'الإنجليزية';
+
+  @override
+  String get folderPresetLangOff => 'إيقاف';
+
+  @override
+  String get folderTreeAll => 'كل المجلدات';
+
+  @override
+  String get folderDangerZone => 'إدارة المجلد';
+
+  @override
+  String get videoRename => 'إعادة تسمية';
+
+  @override
+  String get videoRenameTitle => 'إعادة تسمية الفيديو';
+
+  @override
+  String get videoRenamedSuccess => 'تم تعديل اسم الفيديو';
+
+  @override
+  String get videoRenamedAlias => 'تم حفظ اسم العرض (الملف الأصلي محمي)';
+
+  @override
+  String get videoResetAlias => 'استعادة';
+
+  @override
+  String get storageCleanerTitle => 'منظّف المساحة';
+
+  @override
+  String get storageCleanerSubtitle =>
+      'المكررات وأكبر الملفات والمُشاهَدة بالكامل';
+
+  @override
+  String get storageCleanerTotalLibrary => 'حجم المكتبة';
+
+  @override
+  String get storageCleanerReclaimable => 'قابل للتوفير';
+
+  @override
+  String get storageCleanerTabDuplicates => 'المكررة';
+
+  @override
+  String get storageCleanerTabLargest => 'الأكبر حجمًا';
+
+  @override
+  String get storageCleanerTabWatched => 'المُشاهَدة';
+
+  @override
+  String get storageCleanerKeepBadge => 'الاحتفاظ';
+
+  @override
+  String storageCleanerFreeCta(String size, int count) {
+    return 'توفير $size ($count)';
+  }
+
+  @override
+  String get storageCleanerNoDuplicates =>
+      'لا توجد فيديوهات مكررة — مساحتك نظيفة.';
+
+  @override
+  String get storageCleanerNoWatched => 'لا توجد فيديوهات مكتملة المشاهدة بعد.';
+
+  @override
+  String get storageCleanerNoVideos => 'لا توجد فيديوهات في المكتبة بعد.';
+
+  @override
+  String get storageCleanerConfirmTitle => 'حذف الفيديوهات المحددة؟';
+
+  @override
+  String storageCleanerConfirmMessage(int count, String size) {
+    return 'هل تريد حذف $count فيديو محدد ($size) لتوفير المساحة؟';
+  }
+
+  @override
+  String storageCleanerDone(String size, int count) {
+    return 'تم توفير $size ($count فيديو)';
+  }
+
+  @override
+  String get vaultLockedFoldersSection => 'مجلدات مقفولة';
+
+  @override
+  String get vaultUnlockFolder => 'فتح';
 }

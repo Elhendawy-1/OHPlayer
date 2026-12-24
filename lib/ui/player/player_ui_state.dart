@@ -4,6 +4,7 @@ import '../../core/config/app_config.dart';
 import '../../core/config/player_action_config.dart';
 import '../../data/db/oh_database.dart';
 import '../../data/media/video_models.dart';
+import '../../data/store/extended_metadata_models.dart';
 import '../../player/engine/player_engine_adapter.dart';
 import '../../player/skip/custom_skip_controller.dart';
 import '../../player/tools/ab_repeat_controller.dart';
@@ -102,6 +103,7 @@ class PlayerLaunchArgs {
     this.isVaultPlayback = false,
     this.playlistVideos = const [],
     this.isSequentialQueue = false,
+    this.folderPresets,
   });
 
   final String contentUri;
@@ -112,6 +114,7 @@ class PlayerLaunchArgs {
   final bool isVaultPlayback;
   final List<VideoItem> playlistVideos;
   final bool isSequentialQueue;
+  final FolderExtraConfig? folderPresets;
 }
 
 class PlayerUiState {

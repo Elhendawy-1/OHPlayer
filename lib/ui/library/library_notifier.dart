@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../data/db/oh_data_store.dart';
@@ -13,6 +15,7 @@ import '../../data/media/media_source_service.dart';
 import '../../data/media/video_file_operation_math.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
+import '../../data/store/extended_metadata_store.dart';
 
 enum FileOpFeedbackType { moved, deleted, folderCreated, createFolderFailed }
 
@@ -64,6 +67,10 @@ class LibraryState {
     this.isFileOperationInProgress = false,
     this.fileOpFeedback,
     this.iosPhotosPermissionDenied = false,
+    this.lockedVaultFolders = const [],
+    this.lockedVaultFolderVideos = const [],
+    this.trashCount = 0,
+    this.allUnvaultedVideos = const [],
   });
 
   final bool hasPermission;
@@ -101,6 +108,10 @@ class LibraryState {
   final bool isFileOperationInProgress;
   final FileOpFeedback? fileOpFeedback;
   final bool iosPhotosPermissionDenied;
+  final List<FolderSummary> lockedVaultFolders;
+  final List<VideoItem> lockedVaultFolderVideos;
+  final int trashCount;
+  final List<VideoItem> allUnvaultedVideos;
 
   bool get isSelectionMode => selectedUris.isNotEmpty;
 }
@@ -113,6 +124,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
   Set<String> _favoriteUris = const {};
   List<Playlist> _playlists = const [];
   List<PlaylistItem> _playlistItems = const [];
+  ExtendedMetadataState _extMeta = const ExtendedMetadataState();
   int? _selectedPlaylistId;
   ({VideoItem video, List<VideoItem> queue, bool isSequentialQueue})?
       _pendingQueueLaunch;
@@ -153,6 +165,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
     final bridge = ref.watch(platformBridgeProvider);
     _hideShortClips =
         ref.read(userPreferencesProvider).value?.hideShortClips ?? true;
+    _extMeta = ref.read(extendedMetadataProvider);
     ref.listen<bool>(
       userPreferencesProvider.select(
         (asyncVal) => asyncVal.value?.hideShortClips ?? true,
@@ -162,6 +175,13 @@ class LibraryNotifier extends Notifier<LibraryState> {
           _hideShortClips = next;
           _recompute();
         }
+      },
+    );
+    ref.listen<ExtendedMetadataState>(
+      extendedMetadataProvider,
+      (_, next) {
+        _extMeta = next;
+        _recompute();
       },
     );
 
@@ -527,14 +547,218 @@ class LibraryNotifier extends Notifier<LibraryState> {
   List<VideoItem> folderPlaylistFor(String folderId) {
     if (folderId.isEmpty) return const [];
     final vaultedUris = _vaultEntries.map((e) => e.contentUri).toSet();
+    final trashedUris = _extMeta.trash.keys.toSet();
+    final lockedFolderIds = _extMeta.folders.values
+        .where((f) => f.isVaultLocked)
+        .map((f) => f.folderId)
+        .toSet();
+    if (lockedFolderIds.contains(folderId)) return const [];
     final historyMap = {for (final h in _history) h.contentUri: h};
+    final shortThreshold =
+        _hideShortClips ? LibraryQueryProcessor.shortClipThresholdMs : 0;
     final inFolder = _rawVideos
         .where(
           (v) =>
-              v.folderId == folderId && !vaultedUris.contains(v.contentUri),
+              v.folderId == folderId &&
+              !vaultedUris.contains(v.contentUri) &&
+              !trashedUris.contains(v.contentUri),
+        )
+        .map(_applyVideoAlias)
+        .toList();
+    final merged = LibraryQueryProcessor.mergeHistory(inFolder, historyMap);
+    final sorted = LibraryQueryProcessor.filterAndSort(
+      videos: merged,
+      query: '',
+      filter: VideoFilterChip.all,
+      sort: _activeSort,
+      excludedFolderIds: const {},
+      selectedFolderId: folderId,
+      hideShortClipsUnderMs: shortThreshold,
+    );
+    return sorted.any((v) => EpisodeGrouper.parseVideo(v) != null)
+        ? EpisodeGrouper.sortEpisodes(sorted)
+        : sorted;
+  }
+
+  VideoItem _applyVideoAlias(VideoItem v) {
+    final alias = _extMeta.videoFor(v.contentUri)?.customTitle?.trim();
+    if (alias == null || alias.isEmpty) return v;
+    return v.copyWith(title: alias);
+  }
+
+  Future<({bool ok, bool usedAlias})> renameVideo(
+    VideoItem video,
+    String newName,
+  ) async {
+    final clean = newName.trim();
+    if (clean.isEmpty) return (ok: false, usedAlias: false);
+    final ext = p.extension(video.displayName);
+    final targetDisplayName =
+        ext.isNotEmpty && !clean.toLowerCase().endsWith(ext.toLowerCase())
+            ? '$clean$ext'
+            : clean;
+    final res = await _bridge.renameVideo(
+      contentUri: video.contentUri,
+      newDisplayName: targetDisplayName,
+      filePath: video.filePath.isNotEmpty ? video.filePath : null,
+    );
+    if (!ref.mounted) return (ok: false, usedAlias: false);
+    if (res.success) {
+      final newUri = res.newUri;
+      if (newUri != null && newUri.isNotEmpty && newUri != video.contentUri) {
+        await _store.migrateVideoUri(video.contentUri, newUri);
+        if (!ref.mounted) return (ok: false, usedAlias: false);
+        ref
+            .read(extendedMetadataProvider.notifier)
+            .migrateVideoUri(video.contentUri, newUri);
+      }
+      ref
+          .read(extendedMetadataProvider.notifier)
+          .setVideoAlias(newUri ?? video.contentUri, null);
+      await refreshLibrary();
+      return (ok: true, usedAlias: false);
+    }
+    // Seamless alias fallback for protected files (e.g. iOS Photos / Web QA).
+    ref
+        .read(extendedMetadataProvider.notifier)
+        .setVideoAlias(video.contentUri, clean);
+    return (ok: true, usedAlias: true);
+  }
+
+  Future<({bool ok, bool usedAlias})> renameFolder(
+    FolderSummary folder,
+    String newName,
+  ) async {
+    final clean = newName.trim();
+    if (clean.isEmpty) return (ok: false, usedAlias: false);
+    final dirPath = await resolveFolderDirectoryPath(
+      folder.folderId,
+      folder.folderName,
+    );
+    if (!kIsWeb && dirPath != null && dirPath.isNotEmpty) {
+      final res = await _bridge.renameFolder(
+        folderPath: dirPath,
+        newFolderName: clean,
+      );
+      if (!ref.mounted) return (ok: false, usedAlias: false);
+      if (res.success) {
+        ref
+            .read(extendedMetadataProvider.notifier)
+            .setFolderAlias(folder.folderId, null);
+        await refreshLibrary();
+        return (ok: true, usedAlias: false);
+      }
+    }
+    ref
+        .read(extendedMetadataProvider.notifier)
+        .setFolderAlias(folder.folderId, clean);
+    if (_selectedFolderId == folder.folderId) {
+      _selectedFolderName = clean;
+      _recompute();
+    }
+    return (ok: true, usedAlias: true);
+  }
+
+  Future<void> deleteFolderWithData(
+    FolderSummary folder, {
+    required bool deleteDirectory,
+  }) async {
+    if (_isFileOperationInProgress) return;
+    _isFileOperationInProgress = true;
+    _recompute();
+    try {
+      final targets = _rawVideos
+          .where((v) => v.folderId == folder.folderId)
+          .toList();
+      if (kIsWeb) {
+        final removeUris = targets.map((v) => v.contentUri).toSet();
+        _rawVideos =
+            _rawVideos.where((v) => !removeUris.contains(v.contentUri)).toList();
+        if (deleteDirectory) {
+          ref
+              .read(extendedMetadataProvider.notifier)
+              .removeFolderExtra(folder.folderId);
+        }
+        if (_selectedFolderId == folder.folderId) {
+          _selectedFolderId = null;
+          _selectedFolderName = null;
+        }
+        _fileOpFeedback = FileOpFeedback(
+          type: FileOpFeedbackType.deleted,
+          succeeded: targets.length,
+        );
+        return;
+      }
+
+      final dirPath = await resolveFolderDirectoryPath(
+            folder.folderId,
+            folder.folderName,
+          ) ??
+          '';
+      final items = targets
+          .map(
+            (v) => <String, String>{
+              'contentUri': v.contentUri,
+              'filePath': v.filePath,
+              'displayName': v.displayName,
+            },
+          )
+          .toList();
+      final res = await _bridge.deleteFolder(
+        folderPath: dirPath,
+        deleteDirectory: deleteDirectory,
+        items: items,
+      );
+      if (!ref.mounted) return;
+      for (final v in targets) {
+        await _store.deleteVideoMetadata(v.contentUri);
+        if (!ref.mounted) return;
+        ref
+            .read(extendedMetadataProvider.notifier)
+            .deleteVideoExtra(v.contentUri);
+      }
+      if (deleteDirectory) {
+        ref
+            .read(extendedMetadataProvider.notifier)
+            .removeFolderExtra(folder.folderId);
+      }
+      if (_selectedFolderId == folder.folderId) {
+        _selectedFolderId = null;
+        _selectedFolderName = null;
+      }
+      _fileOpFeedback = FileOpFeedback(
+        type: FileOpFeedbackType.deleted,
+        succeeded: res.deletedCount,
+        failed: res.failedCount,
+      );
+      await refreshLibrary();
+    } finally {
+      _isFileOperationInProgress = false;
+      _recompute();
+    }
+  }
+
+  void softTrashVideos(List<VideoItem> videos) {
+    if (videos.isEmpty) return;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    final entries = videos
+        .map(
+          (v) => TrashEntry(
+            contentUri: v.contentUri,
+            title: v.title,
+            displayName: v.displayName,
+            folderId: v.folderId,
+            folderName: v.folderName,
+            durationMs: v.durationMs,
+            sizeBytes: v.sizeBytes,
+            trashedAtMs: nowMs,
+            filePath: v.filePath.isNotEmpty ? v.filePath : null,
+          ),
         )
         .toList();
-    return LibraryQueryProcessor.mergeHistory(inFolder, historyMap);
+    ref.read(extendedMetadataProvider.notifier).moveToTrash(entries);
+    _selectedUris.removeAll(videos.map((v) => v.contentUri));
+    _recompute();
   }
 
   List<VideoItem> getSelectedVideos() {
@@ -803,13 +1027,41 @@ class LibraryNotifier extends Notifier<LibraryState> {
         .map((c) => c.folderId)
         .toSet();
     final vaultedUris = _vaultEntries.map((e) => e.contentUri).toSet();
-    final prunedSelection =
-        _selectedUris.where((u) => !vaultedUris.contains(u)).toSet();
+    final trashedUris = _extMeta.trash.keys.toSet();
+    final lockedFolderIds = _extMeta.folders.values
+        .where((f) => f.isVaultLocked)
+        .map((f) => f.folderId)
+        .toSet();
+    final prunedSelection = _selectedUris
+        .where((u) => !vaultedUris.contains(u) && !trashedUris.contains(u))
+        .toSet();
     final shortThreshold =
         _hideShortClips ? LibraryQueryProcessor.shortClipThresholdMs : 0;
 
-    final unvaulted =
-        _rawVideos.where((v) => !vaultedUris.contains(v.contentUri)).toList();
+    final aliasedRaw = _rawVideos.map(_applyVideoAlias).toList();
+    final lockedFolderRaw = aliasedRaw
+        .where((v) => lockedFolderIds.contains(v.folderId))
+        .toList();
+    final lockedVaultFolderVideos =
+        LibraryQueryProcessor.mergeHistory(lockedFolderRaw, historyMap);
+    final lockedFoldersGrouped = LibraryQueryProcessor.groupByFolders(
+      videos: lockedVaultFolderVideos,
+      folderConfigs: folderConfigMap,
+      hideShortClipsUnderMs: 0,
+    );
+    final lockedVaultFolders = [
+      ...lockedFoldersGrouped.visible,
+      ...lockedFoldersGrouped.excluded,
+    ].map(_applyFolderAlias).toList();
+
+    final unvaulted = aliasedRaw
+        .where(
+          (v) =>
+              !vaultedUris.contains(v.contentUri) &&
+              !trashedUris.contains(v.contentUri) &&
+              !lockedFolderIds.contains(v.folderId),
+        )
+        .toList();
     final merged = LibraryQueryProcessor.mergeHistory(unvaulted, historyMap);
     final nonExcluded = merged.where((v) {
       return !excludedIds.contains(v.folderId) &&
@@ -865,8 +1117,14 @@ class LibraryNotifier extends Notifier<LibraryState> {
       folderConfigs: folderConfigMap,
       hideShortClipsUnderMs: shortThreshold,
     );
-    final visibleFolders = List<FolderSummary>.of(folders.visible);
-    final excludedFolders = List<FolderSummary>.of(folders.excluded);
+    final visibleFolders = folders.visible
+        .where((f) => !lockedFolderIds.contains(f.folderId))
+        .map(_applyFolderAlias)
+        .toList();
+    final excludedFolders = folders.excluded
+        .where((f) => !lockedFolderIds.contains(f.folderId))
+        .map(_applyFolderAlias)
+        .toList();
     final existingDirs = <String>{
       for (final v in merged)
         if (v.filePath.isNotEmpty) _parentDirPath(v.filePath).toLowerCase(),
@@ -874,15 +1132,18 @@ class LibraryNotifier extends Notifier<LibraryState> {
     for (final cfg in _folderConfigs) {
       if (!cfg.folderId.startsWith('/')) continue;
       if (existingDirs.contains(cfg.folderId.toLowerCase())) continue;
-      final emptySummary = FolderSummary(
-        folderId: cfg.folderId,
-        folderName: cfg.folderName,
-        videoCount: 0,
-        totalDurationMs: 0,
-        totalSizeBytes: 0,
-        coverUri: null,
-        isExcluded: cfg.isExcluded,
-        customSkipIntroSec: cfg.customSkipIntroSec ?? 0,
+      if (lockedFolderIds.contains(cfg.folderId)) continue;
+      final emptySummary = _applyFolderAlias(
+        FolderSummary(
+          folderId: cfg.folderId,
+          folderName: cfg.folderName,
+          videoCount: 0,
+          totalDurationMs: 0,
+          totalSizeBytes: 0,
+          coverUri: null,
+          isExcluded: cfg.isExcluded,
+          customSkipIntroSec: cfg.customSkipIntroSec ?? 0,
+        ),
       );
       if (cfg.isExcluded) {
         excludedFolders.add(emptySummary);
@@ -890,9 +1151,12 @@ class LibraryNotifier extends Notifier<LibraryState> {
         visibleFolders.add(emptySummary);
       }
     }
-    visibleFolders.sort(
-      (a, b) => a.folderName.toLowerCase().compareTo(b.folderName.toLowerCase()),
-    );
+    visibleFolders.sort((a, b) {
+      final aPin = _extMeta.folderFor(a.folderId).isPinned ? 0 : 1;
+      final bPin = _extMeta.folderFor(b.folderId).isPinned ? 0 : 1;
+      if (aPin != bPin) return aPin.compareTo(bPin);
+      return a.folderName.toLowerCase().compareTo(b.folderName.toLowerCase());
+    });
     excludedFolders.sort(
       (a, b) => a.folderName.toLowerCase().compareTo(b.folderName.toLowerCase()),
     );
@@ -962,7 +1226,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
       selectedFolderSkipIntroSec: folderSkipSec,
       selectedPreviewVideo: preview,
       isGridView: _isGridView,
-      vaultCount: _vaultEntries.length,
+      vaultCount: _vaultEntries.length + lockedVaultFolderVideos.length,
       vaultEntries: _vaultEntries,
       favoriteUris: _favoriteUris,
       playlists: playlistSummaries,
@@ -972,6 +1236,25 @@ class LibraryNotifier extends Notifier<LibraryState> {
       isFileOperationInProgress: _isFileOperationInProgress,
       fileOpFeedback: _fileOpFeedback,
       iosPhotosPermissionDenied: _mediaService.iosPhotosPermissionDenied,
+      lockedVaultFolders: lockedVaultFolders,
+      lockedVaultFolderVideos: lockedVaultFolderVideos,
+      trashCount: trashedUris.length,
+      allUnvaultedVideos: merged,
+    );
+  }
+
+  FolderSummary _applyFolderAlias(FolderSummary f) {
+    final alias = _extMeta.folderFor(f.folderId).customDisplayName?.trim();
+    if (alias == null || alias.isEmpty) return f;
+    return FolderSummary(
+      folderId: f.folderId,
+      folderName: alias,
+      videoCount: f.videoCount,
+      totalDurationMs: f.totalDurationMs,
+      totalSizeBytes: f.totalSizeBytes,
+      coverUri: f.coverUri,
+      isExcluded: f.isExcluded,
+      customSkipIntroSec: f.customSkipIntroSec,
     );
   }
 }

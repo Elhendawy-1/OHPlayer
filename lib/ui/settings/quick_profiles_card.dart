@@ -1,0 +1,149 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/config/app_config.dart';
+import '../../core/theme/oh_theme.dart';
+import '../../data/prefs/user_preferences.dart';
+import '../components/oh_dialogs.dart';
+
+/// 1-tap Quick Profiles (Default / Study / Night Cinema) for Settings.
+class QuickProfilesCard extends ConsumerWidget {
+  const QuickProfilesCard({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final accent = Theme.of(context).colorScheme.primary;
+    final notifier = ref.read(userPreferencesProvider.notifier);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: OHPalette.surfaceCard,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: OHPalette.borderHairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            isAr ? 'بروفايلات سريعة بضغطة واحدة' : '1-Tap Quick Profiles',
+            style: const TextStyle(
+              color: OHPalette.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _ProfileTile(
+                icon: Icons.tune_rounded,
+                label: isAr ? 'الافتراضي' : 'Default',
+                color: accent,
+                onTap: () async {
+                  await notifier.setAudioSoundMode(AudioSoundMode.standard);
+                  await notifier.setSkipSilenceEnabled(false);
+                  await notifier.setNightVisualFilter(false);
+                  await notifier.setForceSdr(false);
+                  if (context.mounted) {
+                    showOhSnackBar(
+                      context,
+                      isAr ? 'تم تفعيل الوضع الافتراضي' : 'Default profile applied',
+                    );
+                  }
+                },
+              ),
+              const SizedBox(width: 8),
+              _ProfileTile(
+                icon: Icons.school_rounded,
+                label: isAr ? 'دراسة' : 'Study',
+                color: OHPalette.emeraldMint,
+                onTap: () async {
+                  await notifier.setAudioSoundMode(AudioSoundMode.dialogue);
+                  await notifier.setSkipSilenceEnabled(true);
+                  await notifier.setNightVisualFilter(false);
+                  if (context.mounted) {
+                    showOhSnackBar(
+                      context,
+                      isAr
+                          ? 'تم تفعيل وضع الدراسة (حوار أوضح + تخطي الصمت)'
+                          : 'Study profile applied (Dialogue + Skip Silence)',
+                    );
+                  }
+                },
+              ),
+              const SizedBox(width: 8),
+              _ProfileTile(
+                icon: Icons.nights_stay_rounded,
+                label: isAr ? 'سينما ليلية' : 'Night',
+                color: OHPalette.warmGold,
+                onTap: () async {
+                  await notifier.setAudioSoundMode(AudioSoundMode.night);
+                  await notifier.setNightVisualFilter(true);
+                  await notifier.setForceSdr(true);
+                  if (context.mounted) {
+                    showOhSnackBar(
+                      context,
+                      isAr
+                          ? 'تم تفعيل الوضع الليلي (صوت هادئ + إعتام + SDR)'
+                          : 'Night Cinema profile applied',
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileTile extends StatelessWidget {
+  const _ProfileTile({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
