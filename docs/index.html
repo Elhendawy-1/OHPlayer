@@ -110,7 +110,8 @@
         <strong>تنبيه <bdi dir="ltr">Safari OTA</bdi>:</strong> تم تجهيز رابط التثبيت المباشر (<code>itms-services://</code>)، لكنه ينتظر إضافة شهادة التوقيع في <bdi dir="ltr">GitHub Secrets</bdi> وإصدار نسخة موقّعة (<code>OHPlayer-iOS-signed.ipa</code>). يمكنك استخدام <strong><bdi dir="ltr">SideStore</bdi></strong> أو <strong><bdi dir="ltr">AltStore</bdi></strong> أو تحميل ملف <strong><bdi dir="ltr">IPA</bdi></strong> مباشرة بالأسفل.
       </div>
       <a id="ota-btn" class="btn btn-green hidden" href="itms-services://?action=download-manifest&url=https://elhendawy-1.github.io/OHPlayer/manifest.plist">تثبيت مباشر عبر <bdi dir="ltr">Safari (OTA)</bdi></a>
-      <a class="btn btn-primary" href="sidestore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">SideStore</bdi> (موصى به)</a>
+      <a class="btn btn-primary" href="feather://source/https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">Feather</bdi> (بدون كمبيوتر)</a>
+      <a class="btn btn-ghost" href="sidestore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">SideStore</bdi> (مجاني)</a>
       <a class="btn btn-ghost" href="altstore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">AltStore</bdi></a>
       <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">تحميل ملف <bdi dir="ltr">IPA</bdi> مباشرة (<bdi dir="ltr">16.8 MB</bdi>)</a>
       <button class="btn btn-ghost" type="button" onclick="copySource(this)">نسخ رابط المصدر (<bdi dir="ltr">Source URL</bdi>)</button>
@@ -144,6 +145,8 @@
       window.location.replace("sidestore://source?url=" + encodeURIComponent(SOURCE_URL));
     } else if (openTarget === "altstore") {
       window.location.replace("altstore://source?url=" + encodeURIComponent(SOURCE_URL));
+    } else if (openTarget === "feather") {
+      window.location.replace("feather://source/" + SOURCE_URL);
     }
     // Auto-reveal direct Safari OTA button when OHPlayer-iOS-signed.ipa is attached to latest release
     fetch("https://api.github.com/repos/Elhendawy-1/OHPlayer/releases/latest")

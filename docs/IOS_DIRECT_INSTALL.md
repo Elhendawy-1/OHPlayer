@@ -30,10 +30,12 @@ Once added, push a new release tag (e.g. `v1.0.1`) — GitHub Actions signs the 
 
 ---
 
-### Option 3: 100% Free SideStore / AltStore / Feather Source (Active Right Now!)
+### Option 3: Feather / SideStore / AltStore Source (Active Right Now!)
 - **One-Tap Source Hub:** https://elhendawy-1.github.io/OHPlayer/
-- **Add to SideStore (Recommended):** https://elhendawy-1.github.io/OHPlayer/?open=sidestore
+- **Add to Feather (100% On-Device / Zero PC):** https://elhendawy-1.github.io/OHPlayer/?open=feather
+- **Add to SideStore (Free, PC once only):** https://elhendawy-1.github.io/OHPlayer/?open=sidestore
 - **Add to AltStore:** https://elhendawy-1.github.io/OHPlayer/?open=altstore
 - **Source JSON URL:** `https://elhendawy-1.github.io/OHPlayer/altstore-source.json`
 
-> Outside the EU, **SideStore** only requires a computer **once** for initial installation; afterward, installing, updating, and refreshing **OH Player** happens directly on iPhone over Wi-Fi with no computer.
+> - **Feather (Zero PC):** Works 100% on-device from Safari — import your `.p12` + `.mobileprovision` certificate into Feather, tap **Add to Feather**, and install/update **OH Player** directly on iPhone without a computer.
+> - **SideStore (100% Free):** Outside the EU, **SideStore** only requires a computer **once** for initial installation; afterward, installing, updating, and refreshing **OH Player** happens directly on iPhone over Wi-Fi with no computer.
