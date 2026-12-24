@@ -1007,15 +1007,58 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoLessOptions => 'خيارات أقل';
 
   @override
-  String get foldersQuickSpaces => 'المجموعات';
+  String get foldersQuickSpaces => 'المجموعات والخصوصية';
 
   @override
   String get foldersDeviceSection => 'مجلدات الجهاز';
 
   @override
-  String playlistsCountMeta(int playlists, int favorites) {
-    return '$playlists قوائم · $favorites مفضلة';
+  String playlistsCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count قوائم تشغيل',
+      two: 'قائمتا تشغيل',
+      one: 'قائمة تشغيل واحدة',
+      zero: '0 قوائم تشغيل',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String favoritesCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مفضلة',
+      one: 'فيديو مفضّل',
+      zero: '0 مفضلة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSubtitleCount(int count) {
+    return 'محمي برمز سري · $count فيديو';
+  }
+
+  @override
+  String get playlistsYourSection => 'قوائمك';
+
+  @override
+  String get favoritesEmptyHint =>
+      'اضغط على تفضيل لأي فيديو من المكتبة ليظهر هنا للوصول السريع.';
+
+  @override
+  String get playlistEmptyAddHint =>
+      'افتح قائمة أي فيديو من المكتبة واختر إضافة إلى قائمة.';
+
+  @override
+  String get descBtnKidsLock =>
+      'قفل الشاشة بالكامل وفتحها بضغط مطوّل لحماية الأطفال.';
+
+  @override
+  String get descBtnZoomReset => 'إعادة تكبير الشاشة وموضع الصورة إلى 100%.';
 
   @override
   String get folderCreateNew => 'مجلد جديد';

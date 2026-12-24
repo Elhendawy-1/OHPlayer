@@ -1,0 +1,39 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <!-- OH Brand Mark — strictly centered inside Android 12 circular safe zone -->
+    <!-- Soft subtle bevel shadow -->
+    <path
+        android:fillColor="#A80D25"
+        android:pathData="M107,108 C86.56,108 70,124.56 70,145 C70,165.44 86.56,182 107,182 C127.44,182 144,165.44 144,145 C144,124.56 127.44,108 107,108 Z M107,165 C95.95,165 87,156.05 87,145 C87,133.95 95.95,125 107,125 C118.05,125 127,133.95 127,145 C127,156.05 118.05,165 107,165 Z" />
+    <path
+        android:fillColor="#A80D25"
+        android:pathData="M153,108 L170,108 L170,136 L201,136 L201,108 L218,108 L218,182 L201,182 L201,153 L170,153 L170,182 L153,182 Z" />
+
+    <!-- Main Cinema Crimson O ring -->
+    <path
+        android:fillColor="#F01D3A"
+        android:pathData="M107,106.5 C86.56,106.5 70,123.06 70,143.5 C70,163.94 86.56,180.5 107,180.5 C127.44,180.5 144,163.94 144,143.5 C144,123.06 127.44,106.5 107,106.5 Z M107,163.5 C95.95,163.5 87,154.55 87,143.5 C87,132.45 95.95,123.5 107,123.5 C118.05,123.5 127,132.45 127,143.5 C127,154.55 118.05,163.5 107,163.5 Z" />
+    <!-- Main Cinema Crimson H -->
+    <path
+        android:fillColor="#F01D3A"
+        android:pathData="M153,106.5 L170,106.5 L170,134.5 L201,134.5 L201,106.5 L218,106.5 L218,180.5 L201,180.5 L201,151.5 L170,151.5 L170,180.5 L153,180.5 Z" />
+
+    <!-- Subtle OLED top highlight accent -->
+    <path
+        android:fillColor="#38FFFFFF"
+        android:pathData="M107,106.5 C88.2,106.5 72.7,120.5 70.3,138.6 C74.4,122.4 89.2,110.5 107,110.5 C124.8,110.5 139.6,122.4 143.7,138.6 C141.3,120.5 125.8,106.5 107,106.5 Z" />
+    <path
+        android:fillColor="#38FFFFFF"
+        android:pathData="M153,106.5 L170,106.5 L170,110.5 L153,110.5 Z M201,106.5 L218,106.5 L218,110.5 L201,110.5 Z" />
+
+    <!-- Negative-space cutout + crisp Play triangle between O and H -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M135,127 L160,143.5 L135,160 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M139,132 L156,143.5 L139,155 Z" />
+</vector>

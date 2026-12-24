@@ -387,49 +387,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   ),
               ],
             ),
-            const SizedBox(height: 16),
-            // Refined Quick Spaces Section (zero emojis)
-            Text(
-              l10n.foldersQuickSpaces,
-              style: const TextStyle(
-                color: OHPalette.textSecondary,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.3,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _QuickSpaceCard(
-                    icon: Icons.queue_music_rounded,
-                    iconColor: accent,
-                    iconBg: accent.withValues(alpha: 0.14),
-                    iconBorder: accent.withValues(alpha: 0.28),
-                    title: l10n.playlistsTitle,
-                    subtitle: l10n.playlistsCountMeta(
-                      state.playlists.length,
-                      state.favoriteUris.length,
-                    ),
-                    onTap: widget.onOpenPlaylists,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _QuickSpaceCard(
-                    icon: Icons.lock_outline_rounded,
-                    iconColor: OHPalette.textPrimary,
-                    iconBg: OHPalette.surfaceElevated,
-                    iconBorder: OHPalette.borderHairline,
-                    title: l10n.vaultTitle,
-                    subtitle: l10n.videosCountPlural(state.vaultCount),
-                    onTap: widget.onOpenVault,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             // Device Folders Section Header + New Folder pill
             Row(
               children: [
@@ -567,6 +525,41 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   ),
                 ),
             ],
+            const SizedBox(height: 16),
+            const Divider(height: 1, color: OHPalette.borderHairline),
+            const SizedBox(height: 18),
+            // Collections & Privacy Section — Full-Width Stacked Cards at Bottom
+            Text(
+              l10n.foldersQuickSpaces,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 10),
+            _CollectionListCard(
+              icon: Icons.queue_music_rounded,
+              iconColor: accent,
+              iconBg: accent.withValues(alpha: 0.14),
+              iconBorder: accent.withValues(alpha: 0.30),
+              title: l10n.playlistsTitle,
+              badges: [
+                l10n.playlistsCountBadge(state.playlists.length),
+                l10n.favoritesCountBadge(state.favoriteUris.length),
+              ],
+              accent: accent,
+              onTap: widget.onOpenPlaylists,
+            ),
+            const SizedBox(height: 10),
+            _CollectionListCard(
+              icon: Icons.lock_outline_rounded,
+              iconColor: OHPalette.textPrimary,
+              iconBg: OHPalette.surfaceElevated,
+              iconBorder: OHPalette.borderHairline,
+              title: l10n.vaultTitle,
+              subtitle: l10n.vaultSubtitleCount(state.vaultCount),
+              accent: accent,
+              onTap: widget.onOpenVault,
+            ),
           ],
         ),
       ),
@@ -711,14 +704,16 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   }
 }
 
-class _QuickSpaceCard extends StatelessWidget {
-  const _QuickSpaceCard({
+class _CollectionListCard extends StatelessWidget {
+  const _CollectionListCard({
     required this.icon,
     required this.iconColor,
     required this.iconBg,
     required this.iconBorder,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
+    this.badges = const [],
+    required this.accent,
     required this.onTap,
   });
 
@@ -727,7 +722,9 @@ class _QuickSpaceCard extends StatelessWidget {
   final Color iconBg;
   final Color iconBorder;
   final String title;
-  final String subtitle;
+  final String? subtitle;
+  final List<String> badges;
+  final Color accent;
   final VoidCallback onTap;
 
   @override
@@ -742,49 +739,86 @@ class _QuickSpaceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
                   color: iconBg,
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: iconBorder),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
+                child: Icon(icon, color: iconColor, size: 22),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontSize: 14,
+                            fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
                     ),
-                    const SizedBox(height: 1),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                            fontSize: 11.5,
-                          ),
-                    ),
+                    const SizedBox(height: 5),
+                    if (badges.isNotEmpty)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          for (final b in badges)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: OHPalette.surfaceElevated,
+                                borderRadius: BorderRadius.circular(50),
+                                border: Border.all(
+                                  color: OHPalette.borderHairline,
+                                ),
+                              ),
+                              child: Text(
+                                b,
+                                style: const TextStyle(
+                                  color: OHPalette.textSecondary,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                        ],
+                      )
+                    else if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: const TextStyle(
+                          color: OHPalette.textSecondary,
+                          fontSize: 12.5,
+                        ),
+                      ),
                   ],
                 ),
               ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 18,
-                color: OHPalette.textMuted,
+              const SizedBox(width: 8),
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: OHPalette.surfaceElevated,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: OHPalette.borderHairline),
+                ),
+                child: const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: OHPalette.textSecondary,
+                ),
               ),
             ],
           ),

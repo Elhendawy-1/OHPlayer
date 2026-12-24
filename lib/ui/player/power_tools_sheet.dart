@@ -240,83 +240,107 @@ class PowerToolsSheet extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Quick Options Card
+        // 1. Quick Options Card — Symmetrical 2-Column Action Tile Grid
         _Card(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _ToolSectionHeader(
-                icon: Icons.bolt_rounded,
-                title: l10n.quickOptionsTitle,
-                description: l10n.toolsDescQuickOptions,
-                accent: accent,
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final btn in PlayerActionButton.values)
-                    if (btn != PlayerActionButton.tools &&
-                        !visibleBarButtons.contains(btn) &&
-                        !(state.isVaultPlayback &&
-                            (btn == PlayerActionButton.pip ||
-                                btn == PlayerActionButton.backgroundAudio)))
-                      _ToolChip(
-                        icon: playerActionIcon(btn, state),
-                        label: playerActionLabel(btn, state, l10n),
-                        selected: isPlayerActionHighlighted(btn, state),
-                        accent: accent,
-                        onTap: () {
-                          onDismiss();
-                          if (onTriggerAction != null) {
-                            onTriggerAction!(btn);
-                          } else {
-                            switch (btn) {
-                              case PlayerActionButton.decoder:
-                                onCycleDecoderMode();
-                              case PlayerActionButton.nightFilter:
-                                onToggleNightFilter();
-                              case PlayerActionButton.mute:
-                                onToggleMute();
-                              case PlayerActionButton.backgroundAudio:
-                                onEnterBackgroundAudio();
-                              case PlayerActionButton.stats:
-                                onOpenStats();
-                              default:
-                                break;
-                            }
-                          }
-                        },
-                      ),
-                  _ToolChip(
-                    icon: Icons.child_care_rounded,
-                    label: state.lockMode == LockMode.kidsLock
-                        ? l10n.kidsLockActive
-                        : l10n.actionKidsLock,
-                    selected: state.lockMode == LockMode.kidsLock,
-                    accent: accent,
-                    onTap: () {
-                      onDismiss();
-                      onEnableKidsLock();
-                    },
-                  ),
-                  if ((state.zoomScale - 1.0).abs() > 0.02 &&
-                      onResetZoom != null)
-                    _ToolChip(
-                      icon: Icons.zoom_out_map_rounded,
-                      label:
-                          '${Formatters.ltrIsolate('${(state.zoomScale * 100).round()}%')} · ${l10n.zoomResetLabel}',
-                      selected: true,
-                      accent: accent,
+          child: Builder(
+            builder: (context) {
+              final specs = <_QuickOptionSpec>[
+                for (final btn in PlayerActionButton.values)
+                  if (btn != PlayerActionButton.tools &&
+                      !visibleBarButtons.contains(btn) &&
+                      !(state.isVaultPlayback &&
+                          (btn == PlayerActionButton.pip ||
+                              btn == PlayerActionButton.backgroundAudio)))
+                    _QuickOptionSpec(
+                      icon: playerActionIcon(btn, state),
+                      label: playerActionLabel(btn, state, l10n),
+                      description: _quickOptionDescription(btn, l10n),
+                      selected: isPlayerActionHighlighted(btn, state),
                       onTap: () {
                         onDismiss();
-                        onResetZoom!();
+                        if (onTriggerAction != null) {
+                          onTriggerAction!(btn);
+                        } else {
+                          switch (btn) {
+                            case PlayerActionButton.decoder:
+                              onCycleDecoderMode();
+                            case PlayerActionButton.nightFilter:
+                              onToggleNightFilter();
+                            case PlayerActionButton.mute:
+                              onToggleMute();
+                            case PlayerActionButton.backgroundAudio:
+                              onEnterBackgroundAudio();
+                            case PlayerActionButton.stats:
+                              onOpenStats();
+                            default:
+                              break;
+                          }
+                        }
                       },
                     ),
+                _QuickOptionSpec(
+                  icon: Icons.child_care_rounded,
+                  label: state.lockMode == LockMode.kidsLock
+                      ? l10n.kidsLockActive
+                      : l10n.actionKidsLock,
+                  description: l10n.descBtnKidsLock,
+                  selected: state.lockMode == LockMode.kidsLock,
+                  onTap: () {
+                    onDismiss();
+                    onEnableKidsLock();
+                  },
+                ),
+                if ((state.zoomScale - 1.0).abs() > 0.02 && onResetZoom != null)
+                  _QuickOptionSpec(
+                    icon: Icons.zoom_out_map_rounded,
+                    label:
+                        '${Formatters.ltrIsolate('${(state.zoomScale * 100).round()}%')} · ${l10n.zoomResetLabel}',
+                    description: l10n.descBtnZoomReset,
+                    selected: true,
+                    onTap: () {
+                      onDismiss();
+                      onResetZoom!();
+                    },
+                  ),
+              ];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ToolSectionHeader(
+                    icon: Icons.bolt_rounded,
+                    title: l10n.quickOptionsTitle,
+                    description: l10n.toolsDescQuickOptions,
+                    accent: accent,
+                  ),
+                  const SizedBox(height: 10),
+                  for (var i = 0; i < specs.length; i += 2) ...[
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _QuickOptionTile(
+                              spec: specs[i],
+                              accent: accent,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: (i + 1 < specs.length)
+                                ? _QuickOptionTile(
+                                    spec: specs[i + 1],
+                                    accent: accent,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (i + 2 < specs.length) const SizedBox(height: 8),
+                  ],
                 ],
-              ),
-            ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 10),
@@ -378,7 +402,7 @@ class PowerToolsSheet extends StatelessWidget {
         ),
         const SizedBox(height: 10),
 
-        // 3. Sleep Timer Card
+        // 3. Sleep Timer Card — Clean 2-Tier Symmetrical Layout
         _Card(
           borderColor: state.sleepTimerMode is! SleepTimerOff
               ? accent.withValues(alpha: 0.65)
@@ -403,37 +427,112 @@ class PowerToolsSheet extends StatelessWidget {
                     : null,
               ),
               const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _ToolChip(
-                    label: l10n.sleepOff,
-                    selected: state.sleepTimerMode is SleepTimerOff,
-                    accent: accent,
-                    onTap: onClearSleepTimer,
-                  ),
-                  for (final min in const [15, 30, 60])
-                    _ToolChip(
-                      label: Formatters.ltrIsolate('${min}m'),
-                      selected: state.sleepTimerMode is SleepTimerCountdown &&
-                          (state.sleepTimerMode as SleepTimerCountdown)
-                                  .totalMinutes ==
-                              min,
-                      accent: accent,
-                      onTap: () => onSetSleepMinutes(min),
+              // Tier 1: 4-Column Recessed Segmented Bar
+              Container(
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF07080C),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: OHPalette.borderHairline),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _SegmentedToolButton(
+                        label: l10n.sleepOff,
+                        selected: state.sleepTimerMode is SleepTimerOff,
+                        accent: accent,
+                        onTap: onClearSleepTimer,
+                      ),
                     ),
-                  _ToolChip(
-                    label: l10n.sleepEndOfVideo,
-                    selected: state.sleepTimerMode is SleepTimerEndOfVideo,
-                    accent: accent,
-                    onTap: onSetSleepEndOfVideo,
+                    const SizedBox(width: 4),
+                    for (final min in const [15, 30, 60]) ...[
+                      Expanded(
+                        child: _SegmentedToolButton(
+                          label: Formatters.ltrIsolate('${min}m'),
+                          selected: state.sleepTimerMode is SleepTimerCountdown &&
+                              (state.sleepTimerMode as SleepTimerCountdown)
+                                      .totalMinutes ==
+                                  min,
+                          accent: accent,
+                          onTap: () => onSetSleepMinutes(min),
+                        ),
+                      ),
+                      if (min != 60) const SizedBox(width: 4),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              // Tier 2: Full-Width "End of Video" Toggle Tile
+              GestureDetector(
+                onTap: onSetSleepEndOfVideo,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
-                ],
+                  decoration: BoxDecoration(
+                    color: state.sleepTimerMode is SleepTimerEndOfVideo
+                        ? accent.withValues(alpha: 0.14)
+                        : const Color(0xFF101218),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: state.sleepTimerMode is SleepTimerEndOfVideo
+                          ? accent
+                          : OHPalette.borderHairline,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.flag_rounded,
+                        size: 16,
+                        color: state.sleepTimerMode is SleepTimerEndOfVideo
+                            ? accent
+                            : OHPalette.textSecondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.sleepEndOfVideo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: state.sleepTimerMode is SleepTimerEndOfVideo
+                                ? Colors.white
+                                : OHPalette.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight:
+                                state.sleepTimerMode is SleepTimerEndOfVideo
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        state.sleepTimerMode is SleepTimerEndOfVideo
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 18,
+                        color: state.sleepTimerMode is SleepTimerEndOfVideo
+                            ? accent
+                            : OHPalette.textMuted,
+                      ),
+                    ],
+                  ),
+                ),
               ),
               const Divider(height: 16, color: OHPalette.borderHairline),
+              // Tier 3: Audio Fade-Out Row
               Row(
                 children: [
+                  Icon(
+                    Icons.volume_down_rounded,
+                    size: 17,
+                    color: OHPalette.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       l10n.sleepFadeOutTitle,
@@ -1265,51 +1364,124 @@ class _Card extends StatelessWidget {
   }
 }
 
-class _ToolChip extends StatelessWidget {
-  const _ToolChip({
-    this.icon,
+String _quickOptionDescription(
+  PlayerActionButton btn,
+  AppLocalizations l10n,
+) =>
+    switch (btn) {
+      PlayerActionButton.lock => l10n.descBtnLock,
+      PlayerActionButton.subtitles => l10n.descBtnSubtitles,
+      PlayerActionButton.audioFx => l10n.descBtnAudioFx,
+      PlayerActionButton.speed => l10n.descBtnSpeed,
+      PlayerActionButton.resize => l10n.descBtnResize,
+      PlayerActionButton.mute => l10n.descBtnMute,
+      PlayerActionButton.rotate => l10n.descBtnRotate,
+      PlayerActionButton.pip => l10n.descBtnPip,
+      PlayerActionButton.backgroundAudio => l10n.descBtnBackgroundAudio,
+      PlayerActionButton.decoder => l10n.descBtnDecoder,
+      PlayerActionButton.nightFilter => l10n.descBtnNightFilter,
+      PlayerActionButton.stats => l10n.descBtnStats,
+      PlayerActionButton.tools => l10n.descBtnTools,
+    };
+
+class _QuickOptionSpec {
+  const _QuickOptionSpec({
+    required this.icon,
     required this.label,
+    required this.description,
     required this.selected,
-    required this.accent,
     required this.onTap,
   });
 
-  final IconData? icon;
+  final IconData icon;
   final String label;
+  final String description;
   final bool selected;
-  final Color accent;
   final VoidCallback onTap;
+}
+
+class _QuickOptionTile extends StatelessWidget {
+  const _QuickOptionTile({
+    required this.spec,
+    required this.accent,
+  });
+
+  final _QuickOptionSpec spec;
+  final Color accent;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: spec.onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: selected ? accent : const Color(0xFF101218),
-          borderRadius: BorderRadius.circular(10),
+          color: spec.selected
+              ? accent.withValues(alpha: 0.14)
+              : const Color(0xFF101218),
+          borderRadius: BorderRadius.circular(13),
           border: Border.all(
-            color: selected ? accent : OHPalette.borderHairline,
+            color: spec.selected ? accent : OHPalette.borderHairline,
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 14,
-                color: selected ? Colors.black : accent,
-              ),
-              const SizedBox(width: 5),
-            ],
+            Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: spec.selected
+                        ? accent.withValues(alpha: 0.22)
+                        : OHPalette.surfaceCard,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: spec.selected
+                          ? accent.withValues(alpha: 0.4)
+                          : OHPalette.borderHairline,
+                    ),
+                  ),
+                  child: Icon(
+                    spec.icon,
+                    size: 15,
+                    color: spec.selected ? accent : OHPalette.textPrimary,
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    spec.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: spec.selected ? Colors.white : OHPalette.textPrimary,
+                    ),
+                  ),
+                ),
+                if (spec.selected)
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: accent,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
             Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: selected ? Colors.black : OHPalette.textPrimary,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              spec.description,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: OHPalette.textSecondary,
+                fontSize: 10.5,
+                height: 1.28,
               ),
             ),
           ],

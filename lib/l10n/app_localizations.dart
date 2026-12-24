@@ -1925,7 +1925,7 @@ abstract class AppLocalizations {
   /// No description provided for @foldersQuickSpaces.
   ///
   /// In en, this message translates to:
-  /// **'Collections'**
+  /// **'Collections & Privacy'**
   String get foldersQuickSpaces;
 
   /// No description provided for @foldersDeviceSection.
@@ -1934,11 +1934,53 @@ abstract class AppLocalizations {
   /// **'Device Folders'**
   String get foldersDeviceSection;
 
-  /// No description provided for @playlistsCountMeta.
+  /// No description provided for @playlistsCountBadge.
   ///
   /// In en, this message translates to:
-  /// **'{playlists} playlists · {favorites} fav'**
-  String playlistsCountMeta(int playlists, int favorites);
+  /// **'{count, plural, =0{0 playlists} =1{1 playlist} other{{count} playlists}}'**
+  String playlistsCountBadge(int count);
+
+  /// No description provided for @favoritesCountBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 favorites} =1{1 favorite} other{{count} favorites}}'**
+  String favoritesCountBadge(int count);
+
+  /// No description provided for @vaultSubtitleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'PIN & Biometrics · {count} videos'**
+  String vaultSubtitleCount(int count);
+
+  /// No description provided for @playlistsYourSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Playlists'**
+  String get playlistsYourSection;
+
+  /// No description provided for @favoritesEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Favorite on any video in your library to save it here for quick access.'**
+  String get favoritesEmptyHint;
+
+  /// No description provided for @playlistEmptyAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open any video menu in your library and choose Add to Playlist.'**
+  String get playlistEmptyAddHint;
+
+  /// No description provided for @descBtnKidsLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock screen and require long-press unlock for kids.'**
+  String get descBtnKidsLock;
+
+  /// No description provided for @descBtnZoomReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Return video zoom and pan back to 100%.'**
+  String get descBtnZoomReset;
 
   /// No description provided for @folderCreateNew.
   ///

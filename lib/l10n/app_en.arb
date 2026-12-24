@@ -423,19 +423,37 @@
   "libraryRescanDone": "Library updated",
   "videoMoreOptions": "More options",
   "videoLessOptions": "Less options",
-  "foldersQuickSpaces": "Collections",
+  "foldersQuickSpaces": "Collections & Privacy",
   "foldersDeviceSection": "Device Folders",
-  "playlistsCountMeta": "{playlists} playlists · {favorites} fav",
-  "@playlistsCountMeta": {
+  "playlistsCountBadge": "{count, plural, =0{0 playlists} =1{1 playlist} other{{count} playlists}}",
+  "@playlistsCountBadge": {
     "placeholders": {
-      "playlists": {
-        "type": "int"
-      },
-      "favorites": {
+      "count": {
         "type": "int"
       }
     }
   },
+  "favoritesCountBadge": "{count, plural, =0{0 favorites} =1{1 favorite} other{{count} favorites}}",
+  "@favoritesCountBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultSubtitleCount": "PIN & Biometrics · {count} videos",
+  "@vaultSubtitleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playlistsYourSection": "Your Playlists",
+  "favoritesEmptyHint": "Tap Favorite on any video in your library to save it here for quick access.",
+  "playlistEmptyAddHint": "Open any video menu in your library and choose Add to Playlist.",
+  "descBtnKidsLock": "Lock screen and require long-press unlock for kids.",
+  "descBtnZoomReset": "Return video zoom and pan back to 100%.",
   "folderCreateNew": "New Folder",
   "folderAddVideos": "Add Videos",
   "folderAddVideosTitle": "Add Videos to Folder",

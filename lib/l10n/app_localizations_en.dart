@@ -1008,15 +1008,57 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoLessOptions => 'Less options';
 
   @override
-  String get foldersQuickSpaces => 'Collections';
+  String get foldersQuickSpaces => 'Collections & Privacy';
 
   @override
   String get foldersDeviceSection => 'Device Folders';
 
   @override
-  String playlistsCountMeta(int playlists, int favorites) {
-    return '$playlists playlists · $favorites fav';
+  String playlistsCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count playlists',
+      one: '1 playlist',
+      zero: '0 playlists',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String favoritesCountBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count favorites',
+      one: '1 favorite',
+      zero: '0 favorites',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String vaultSubtitleCount(int count) {
+    return 'PIN & Biometrics · $count videos';
+  }
+
+  @override
+  String get playlistsYourSection => 'Your Playlists';
+
+  @override
+  String get favoritesEmptyHint =>
+      'Tap Favorite on any video in your library to save it here for quick access.';
+
+  @override
+  String get playlistEmptyAddHint =>
+      'Open any video menu in your library and choose Add to Playlist.';
+
+  @override
+  String get descBtnKidsLock =>
+      'Lock screen and require long-press unlock for kids.';
+
+  @override
+  String get descBtnZoomReset => 'Return video zoom and pan back to 100%.';
 
   @override
   String get folderCreateNew => 'New Folder';
