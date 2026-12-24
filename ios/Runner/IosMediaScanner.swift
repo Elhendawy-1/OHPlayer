@@ -491,7 +491,10 @@ final class IosMediaScanner {
             let h = Int(readUInt32LE(bytes, offset: i + 44))
             var durMs = 0
             if microSecPerFrame > 0 && totalFrames > 0 {
-              durMs = Int((Double(microSecPerFrame) * Double(totalFrames)) / 1000.0)
+              let rawMs = (Double(microSecPerFrame) * Double(totalFrames)) / 1000.0
+              if rawMs.isFinite && rawMs >= 0 && rawMs < 86400.0 * 365.0 * 1000.0 {
+                durMs = Int(rawMs)
+              }
             }
             return (durMs, w, h)
           }
@@ -561,7 +564,10 @@ final class IosMediaScanner {
 
       var durMs = 0
       if durationRaw.isFinite && durationRaw > 0 && timecodeScale > 0 {
-        durMs = Int((durationRaw * Double(timecodeScale)) / 1_000_000.0)
+        let rawMs = (durationRaw * Double(timecodeScale)) / 1_000_000.0
+        if rawMs.isFinite && rawMs >= 0 && rawMs < 86400.0 * 365.0 * 1000.0 {
+          durMs = Int(rawMs)
+        }
       }
       return (durMs, width, height)
     }

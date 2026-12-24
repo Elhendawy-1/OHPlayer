@@ -168,7 +168,7 @@ class VideoFileManager(private val context: Context) {
                 val updated = try {
                     context.contentResolver.update(parsedUri, values, null, null) > 0
                 } catch (se: SecurityException) {
-                    consentUris += parsedUri
+                    resolveMediaDeleteUri(parsedUri, filePath)?.let { consentUris += it }
                     lastError = se.message
                     continue
                 } catch (e: Exception) {

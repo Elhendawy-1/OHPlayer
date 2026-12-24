@@ -307,7 +307,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     await _player.open(Media(uri, start: startPosition), play: true);
     if (_disposed) return;
     if ((speed - 1.0).abs() > 0.01) {
-      await _player.setRate(speed.clamp(0.25, 3.0));
+      await _player.setRate(speed.clamp(0.25, 4.0));
     }
   }
 
@@ -332,7 +332,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   @override
   Future<void> setRate(double speed) async {
     if (_disposed) return;
-    await _player.setRate(speed.clamp(0.25, 3.0));
+    await _player.setRate(speed.clamp(0.25, 4.0));
   }
 
   @override

@@ -501,11 +501,13 @@ class SettingsScreen extends ConsumerWidget {
                     icon: Icons.hdr_on_rounded,
                     label: l10n.hdrMetric,
                     value: caps.supportsHdr10Plus
-                        ? 'HDR10+'
+                        ? Formatters.ltrIsolate('HDR10+')
                         : (caps.supportsHdr
-                            ? 'HDR10 / HLG'
+                            ? Formatters.ltrIsolate('HDR10 / HLG')
                             : l10n.statusSdrFallback),
-                    subValue: DecoderMode.hardware.mpvHwdec,
+                    subValue: Formatters.ltrIsolate(
+                      DecoderMode.hardware.mpvHwdec,
+                    ),
                   ),
                 ),
               ],
@@ -517,8 +519,8 @@ class SettingsScreen extends ConsumerWidget {
                   child: _CapabilityCard(
                     icon: Icons.graphic_eq_rounded,
                     label: l10n.audioMetric,
-                    value: 'lavfi DSP',
-                    subValue: 'FFmpeg + DTS/AC3',
+                    value: Formatters.ltrIsolate('lavfi DSP'),
+                    subValue: Formatters.ltrIsolate('FFmpeg + DTS/AC3'),
                   ),
                 ),
                 const SizedBox(width: 12),

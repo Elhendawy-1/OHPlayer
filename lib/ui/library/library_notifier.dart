@@ -39,6 +39,7 @@ class LibraryState {
     this.seriesCount = 0,
     this.otherCount = 0,
     this.favoritesCount = 0,
+    this.favoriteVideos = const [],
     this.totalCount = 0,
     this.folderVideos = const [],
     this.visibleFolders = const [],
@@ -74,6 +75,7 @@ class LibraryState {
   final int seriesCount;
   final int otherCount;
   final int favoritesCount;
+  final List<VideoItem> favoriteVideos;
   final int totalCount;
   final List<VideoItem> folderVideos;
   final List<FolderSummary> visibleFolders;
@@ -138,6 +140,8 @@ class LibraryNotifier extends Notifier<LibraryState> {
   StreamSubscription<List<Playlist>>? _playlistsSub;
   StreamSubscription<List<PlaylistItem>>? _playlistItemsSub;
   StreamSubscription<Map<String, dynamic>>? _eventsSub;
+  Timer? _mediaChangedDebounce;
+  int _scanGeneration = 0;
 
   OHDataStore get _store => ref.read(dataStoreProvider);
   OHPlatformBridge get _bridge => ref.read(platformBridgeProvider);
@@ -195,11 +199,20 @@ class LibraryNotifier extends Notifier<LibraryState> {
     });
     _eventsSub = bridge.events.listen((event) {
       if (event['type'] == 'mediaChanged' && _hasPermission) {
-        refreshLibrary();
+        _mediaChangedDebounce?.cancel();
+        _mediaChangedDebounce = Timer(
+          const Duration(milliseconds: 350),
+          () {
+            if (ref.mounted && _hasPermission) {
+              refreshLibrary();
+            }
+          },
+        );
       }
     });
 
     ref.onDispose(() {
+      _mediaChangedDebounce?.cancel();
       _historySub?.cancel();
       _foldersSub?.cancel();
       _vaultSub?.cancel();
@@ -237,15 +250,21 @@ class LibraryNotifier extends Notifier<LibraryState> {
   }
 
   Future<void> refreshLibrary() async {
+    final gen = ++_scanGeneration;
     _isLoading = true;
     _recompute();
     try {
-      _rawVideos = await _mediaService.scanLocalVideos();
+      final scanned = await _mediaService.scanLocalVideos();
+      if (gen != _scanGeneration) return;
+      _rawVideos = scanned;
     } catch (_) {
+      if (gen != _scanGeneration) return;
       _rawVideos = const [];
     } finally {
-      _isLoading = false;
-      _recompute();
+      if (gen == _scanGeneration) {
+        _isLoading = false;
+        _recompute();
+      }
     }
   }
 
@@ -518,20 +537,35 @@ class LibraryNotifier extends Notifier<LibraryState> {
   List<VideoItem> getSelectedVideos() {
     if (_selectedUris.isEmpty) return const [];
     final vaultedUris = _vaultEntries.map((e) => e.contentUri).toSet();
-    final visibleList =
-        _selectedFolderId != null ? state.folderVideos : state.videos;
-    return visibleList
+    final historyMap = {for (final h in _history) h.contentUri: h};
+    final unvaulted = _rawVideos
         .where(
           (v) =>
               _selectedUris.contains(v.contentUri) &&
               !vaultedUris.contains(v.contentUri),
         )
         .toList();
+    return LibraryQueryProcessor.mergeHistory(unvaulted, historyMap);
   }
 
   Future<List<TargetFolderOption>> loadTargetFolders() async {
     final raw = await _bridge.getTargetFolders();
-    return raw.map(TargetFolderOption.fromMap).toList();
+    final list = raw.map(TargetFolderOption.fromMap).toList();
+    final existingPaths = list.map((f) => f.path.toLowerCase()).toSet();
+    for (final cfg in _folderConfigs) {
+      if (cfg.folderId.startsWith('/') &&
+          !existingPaths.contains(cfg.folderId.toLowerCase())) {
+        list.add(
+          TargetFolderOption(
+            path: cfg.folderId,
+            displayName: cfg.folderName,
+            relativePath: cfg.folderName,
+            videoCount: 0,
+          ),
+        );
+      }
+    }
+    return list;
   }
 
   Future<void> moveSelectedToVault() async {
@@ -600,12 +634,18 @@ class LibraryNotifier extends Notifier<LibraryState> {
     String folderName,
   ) async {
     if (folderId.startsWith('/')) return folderId;
+    var hasPhotosAsset = false;
     for (final v in _rawVideos) {
-      if (v.folderId == folderId && v.filePath.isNotEmpty) {
-        final parent = _parentDirPath(v.filePath);
-        if (parent.isNotEmpty) return parent;
+      if (v.folderId == folderId) {
+        if (v.contentUri.startsWith('ph://')) {
+          hasPhotosAsset = true;
+        } else if (v.filePath.isNotEmpty) {
+          final parent = _parentDirPath(v.filePath);
+          if (parent.isNotEmpty) return parent;
+        }
       }
     }
+    if (hasPhotosAsset) return null;
     final folders = await loadTargetFolders();
     final targetLower = folderName.trim().toLowerCase();
     for (final f in folders) {
@@ -796,9 +836,10 @@ class LibraryNotifier extends Notifier<LibraryState> {
     final otherCount = nonExcluded
         .where((v) => LibraryCategorizer.classify(v) == MediaCategory.other)
         .length;
-    final favoritesCount = nonExcluded
+    final favoriteVideos = merged
         .where((v) => _favoriteUris.contains(v.contentUri))
-        .length;
+        .toList();
+    final favoritesCount = favoriteVideos.length;
 
     List<VideoItem> folderVideos = const [];
     if (_selectedFolderId != null) {
@@ -823,10 +864,6 @@ class LibraryNotifier extends Notifier<LibraryState> {
     );
     final visibleFolders = List<FolderSummary>.of(folders.visible);
     final excludedFolders = List<FolderSummary>.of(folders.excluded);
-    final existingNames = <String>{
-      for (final f in visibleFolders) f.folderName.toLowerCase(),
-      for (final f in excludedFolders) f.folderName.toLowerCase(),
-    };
     final existingDirs = <String>{
       for (final v in merged)
         if (v.filePath.isNotEmpty) _parentDirPath(v.filePath).toLowerCase(),
@@ -834,7 +871,6 @@ class LibraryNotifier extends Notifier<LibraryState> {
     for (final cfg in _folderConfigs) {
       if (!cfg.folderId.startsWith('/')) continue;
       if (existingDirs.contains(cfg.folderId.toLowerCase())) continue;
-      if (existingNames.contains(cfg.folderName.toLowerCase())) continue;
       final emptySummary = FolderSummary(
         folderId: cfg.folderId,
         folderName: cfg.folderName,
@@ -908,6 +944,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
       seriesCount: seriesCount,
       otherCount: otherCount,
       favoritesCount: favoritesCount,
+      favoriteVideos: favoriteVideos,
       totalCount: nonExcluded.length,
       folderVideos: folderVideos,
       visibleFolders: visibleFolders,

@@ -544,7 +544,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               title: l10n.playlistsTitle,
               badges: [
                 l10n.playlistsCountBadge(state.playlists.length),
-                l10n.favoritesCountBadge(state.favoriteUris.length),
+                l10n.favoritesCountBadge(state.favoriteVideos.length),
               ],
               accent: accent,
               onTap: widget.onOpenPlaylists,

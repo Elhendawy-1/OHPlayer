@@ -252,8 +252,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         await _controller.applyExternalSubtitleBytes(bytes, picked.name);
       }
     } catch (_) {
+      if (!mounted) return;
       _controller.showTransientNotice(
-        mounted ? AppLocalizations.of(context)!.subtitleLoadFailed : '',
+        AppLocalizations.of(context)!.subtitleLoadFailed,
       );
     } finally {
       _isPickingExternalFile = false;
@@ -1165,7 +1166,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                         ],
 
                                         // Skip Intro & Next Episode Pills
-                                        if (StreamingUxMath.shouldShowSkipIntro(
+                                        if ((st.isSequentialQueue &&
+                                                st.nextEpisodeTitle != null) ||
+                                            StreamingUxMath.shouldShowSkipIntro(
                                               positionMs: st.positionMs,
                                               durationMs: st.durationMs,
                                               introEndSec:
@@ -1594,25 +1597,32 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                               GestureDetector(
                                                 onTap: _controller
                                                     .toggleRemainingTime,
-                                                child: Text(
-                                                  Formatters.ltrIsolate(
-                                                    st.showRemainingTime
-                                                        ? '-${Formatters.formatDurationMs(remainingMs)}'
-                                                        : Formatters
-                                                            .formatDurationMs(
-                                                            st.durationMs,
-                                                          ),
+                                                child: Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 4,
+                                                    vertical: 8,
                                                   ),
-                                                  style: TextStyle(
-                                                    color: Colors.white
-                                                        .withValues(
-                                                          alpha: 0.92,
-                                                        ),
-                                                    fontSize: 12,
-                                                    fontFeatures: const [
-                                                      FontFeature
-                                                          .tabularFigures(),
-                                                    ],
+                                                  child: Text(
+                                                    Formatters.ltrIsolate(
+                                                      st.showRemainingTime
+                                                          ? '-${Formatters.formatDurationMs(remainingMs)}'
+                                                          : Formatters
+                                                              .formatDurationMs(
+                                                              st.durationMs,
+                                                            ),
+                                                    ),
+                                                    style: TextStyle(
+                                                      color: Colors.white
+                                                          .withValues(
+                                                            alpha: 0.92,
+                                                          ),
+                                                      fontSize: 12,
+                                                      fontFeatures: const [
+                                                        FontFeature
+                                                            .tabularFigures(),
+                                                      ],
+                                                    ),
                                                   ),
                                                 ),
                                               ),

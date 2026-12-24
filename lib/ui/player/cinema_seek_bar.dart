@@ -62,6 +62,14 @@ class _CinemaSeekBarState extends State<CinemaSeekBar> {
       child: Semantics(
         slider: true,
         value: '${(displayFraction * 100).round()}%',
+        increasedValue:
+            '${((displayFraction + 0.05).clamp(0.0, 1.0) * 100).round()}%',
+        decreasedValue:
+            '${((displayFraction - 0.05).clamp(0.0, 1.0) * 100).round()}%',
+        onIncrease: () =>
+            widget.onTapSeek((displayFraction + 0.05).clamp(0.0, 1.0)),
+        onDecrease: () =>
+            widget.onTapSeek((displayFraction - 0.05).clamp(0.0, 1.0)),
         child: SizedBox(
           height: _barHeight,
           width: double.infinity,

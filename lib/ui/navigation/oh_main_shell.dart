@@ -495,7 +495,12 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   }
 
   void _selectTab(MainTab tab) {
-    ref.read(libraryProvider.notifier).clearSelection();
+    final notifier = ref.read(libraryProvider.notifier);
+    notifier.clearSelection();
+    if (tab != MainTab.folders) {
+      notifier.selectFolder(null);
+      notifier.selectPlaylist(null);
+    }
     setState(() {
       _activeTab = tab;
       if (tab != MainTab.settings) _showActionBarCustomizer = false;

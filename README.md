@@ -34,18 +34,18 @@ Tap the button for your device to download **OH Player v1.0.0**:
   <tbody>
     <tr>
       <td><strong>Android</strong><br /><sub>arm64-v8a · Recommended</sub></td>
-      <td>Lighter &amp; faster for modern 64-bit phones (<code>36.1 MB</code>).</td>
+      <td>Lighter &amp; faster for modern 64-bit phones (<code>35.9 MB</code>).</td>
       <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/download/v1.0.0/OHPlayer-Android-arm64-v8a.apk">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-arm64-v8a.apk">
           <img src="https://img.shields.io/badge/Download%20APK-4C9AFF?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download Android arm64-v8a APK" />
         </a>
       </td>
     </tr>
     <tr>
       <td><strong>Android</strong><br /><sub>Universal · All Devices</sub></td>
-      <td>Supports 64-bit &amp; 32-bit Android phones (<code>105.5 MB</code>).</td>
+      <td>Supports 64-bit &amp; 32-bit Android phones (<code>105.3 MB</code>).</td>
       <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/download/v1.0.0/OHPlayer-Android-universal.apk">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-universal.apk">
           <img src="https://img.shields.io/badge/Download%20APK-1F2937?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download Android Universal APK" />
         </a>
       </td>
@@ -54,7 +54,7 @@ Tap the button for your device to download **OH Player v1.0.0**:
       <td><strong>iPhone / iPad</strong><br /><sub>iOS 15+ · Unsigned IPA</sub></td>
       <td>Sideload via AltStore, SideStore, Sideloadly, or Xcode.</td>
       <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/download/v1.0.0/OHPlayer-iOS-unsigned.ipa">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">
           <img src="https://img.shields.io/badge/Download%20IPA-111827?style=for-the-badge&logo=apple&logoColor=white" height="30" alt="Download iOS IPA" />
         </a>
       </td>

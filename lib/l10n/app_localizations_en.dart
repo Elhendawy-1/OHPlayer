@@ -1039,7 +1039,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String vaultSubtitleCount(int count) {
-    return 'PIN & Biometrics · $count videos';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'PIN & Biometrics · $count videos',
+      one: 'PIN & Biometrics · 1 video',
+      zero: 'PIN & Biometrics · 0 videos',
+    );
+    return '$_temp0';
   }
 
   @override

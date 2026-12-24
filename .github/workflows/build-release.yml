@@ -45,20 +45,23 @@ jobs:
       - run: flutter pub get
       - run: flutter gen-l10n
       - name: Optional Release Keystore
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
-          cat <<EOF > android/key.properties
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/upload-keystore.jks
+            cat <<EOF > android/key.properties
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyPassword=$ANDROID_KEY_PASSWORD
           keyAlias=$ANDROID_KEY_ALIAS
           storeFile=upload-keystore.jks
           EOF
+          else
+            echo "No release keystore secrets configured; using default signing config."
+          fi
       - run: flutter build apk --release --split-per-abi
       - run: flutter build apk --release
       - name: Stage Named Android APKs
@@ -107,7 +110,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           name: OH Player ${{ github.ref_name }}
-          fail_on_unmatched_files: false
+          fail_on_unmatched_files: true
           files: |
             artifacts/oh-player-android-apks/OHPlayer-Android-arm64-v8a.apk
             artifacts/oh-player-android-apks/OHPlayer-Android-universal.apk

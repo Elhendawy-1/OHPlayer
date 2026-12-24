@@ -214,7 +214,7 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                                   onPressed: () =>
                                       ref.invalidate(userPreferencesProvider),
                                   icon: const Icon(Icons.refresh_rounded),
-                                  label: Text(l10n.applyBtn),
+                                  label: Text(l10n.retryBtn),
                                 ),
                               ],
                             ),

@@ -9,6 +9,16 @@ class ABRepeatState {
 
   bool get isActive =>
       pointAMs != null && pointBMs != null && pointBMs! > pointAMs!;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ABRepeatState &&
+          pointAMs == other.pointAMs &&
+          pointBMs == other.pointBMs;
+
+  @override
+  int get hashCode => Object.hash(pointAMs, pointBMs);
 }
 
 class ABRepeatController {

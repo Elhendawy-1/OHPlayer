@@ -114,6 +114,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
             val minSilenceMs = 450L
             val leadPadMs = 120L
             val trailPadMs = 120L
+            val pcmFormatState = PcmFormatState()
 
             if (startFromMs > 3000L) {
                 // Phase 1: scan ahead from playhead so pauses appear quickly
@@ -127,6 +128,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
                     minSilenceMs = minSilenceMs,
                     leadPadMs = leadPadMs,
                     trailPadMs = trailPadMs,
+                    pcmState = pcmFormatState,
                     onBatch = onBatch
                 )
                 if (!isCancelled(analysisId)) {
@@ -142,6 +144,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
                         minSilenceMs = minSilenceMs,
                         leadPadMs = leadPadMs,
                         trailPadMs = trailPadMs,
+                        pcmState = pcmFormatState,
                         onBatch = onBatch
                     )
                 }
@@ -156,6 +159,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
                     minSilenceMs = minSilenceMs,
                     leadPadMs = leadPadMs,
                     trailPadMs = trailPadMs,
+                    pcmState = pcmFormatState,
                     onBatch = onBatch
                 )
             }
@@ -167,6 +171,12 @@ class NativeSilenceAnalyzer(private val context: Context) {
         }
     }
 
+    private class PcmFormatState(
+        var sampleRate: Int = 48000,
+        var channels: Int = 2,
+        var pcmEncoding: Int = AudioFormat.ENCODING_PCM_16BIT
+    )
+
     private fun decodeRange(
         analysisId: String,
         extractor: MediaExtractor,
@@ -177,6 +187,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
         minSilenceMs: Long,
         leadPadMs: Long,
         trailPadMs: Long,
+        pcmState: PcmFormatState,
         onBatch: (String, List<List<Int>>) -> Unit
     ) {
         if (seekUs > 0L) {
@@ -188,9 +199,9 @@ class NativeSilenceAnalyzer(private val context: Context) {
         val bufferInfo = MediaCodec.BufferInfo()
         var inputDone = false
         var outputDone = false
-        var sampleRate = 48000
-        var channels = 2
-        var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
+        var sampleRate = pcmState.sampleRate
+        var channels = pcmState.channels
+        var pcmEncoding = pcmState.pcmEncoding
 
         var accumSumSq = 0.0
         var accumSamples = 0L
@@ -287,12 +298,15 @@ class NativeSilenceAnalyzer(private val context: Context) {
                     val outFmt = codec.outputFormat
                     if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
                         sampleRate = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE).coerceAtLeast(8000)
+                        pcmState.sampleRate = sampleRate
                     }
                     if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
                         channels = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
+                        pcmState.channels = channels
                     }
                     if (outFmt.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
                         pcmEncoding = outFmt.getInteger(MediaFormat.KEY_PCM_ENCODING)
+                        pcmState.pcmEncoding = pcmEncoding
                     }
                     windowTargetSamples = (sampleRate * windowMs / 1000L).coerceAtLeast(1L)
                 }

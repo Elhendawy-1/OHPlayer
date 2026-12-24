@@ -170,7 +170,10 @@ final class IosSilenceAnalyzer {
       let idx = max(0, min(audioTracks.count - 1, audioTrackIndex - 1))
       let track = audioTracks[idx]
 
-      let durationMs = Int(CMTimeGetSeconds(asset.duration) * 1000.0)
+      let rawDurSec = CMTimeGetSeconds(asset.duration)
+      let durationMs = (rawDurSec.isFinite && rawDurSec >= 0 && rawDurSec < 86400.0 * 365.0)
+        ? Int(rawDurSec * 1000.0)
+        : 0
       let safeStartMs = max(0, startFromMs)
       if safeStartMs > 3000 && durationMs > safeStartMs {
         supported = self.scanRange(
@@ -336,7 +339,9 @@ final class IosSilenceAnalyzer {
     while reader.status == .reading && !isCancelled(analysisId) {
       guard let sampleBuffer = output.copyNextSampleBuffer() else { break }
       let pts = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
-      let baseTimeMs = Int(CMTimeGetSeconds(pts) * 1000.0)
+      let rawPtsSec = CMTimeGetSeconds(pts)
+      guard rawPtsSec.isFinite && rawPtsSec >= 0 && rawPtsSec < 86400.0 * 365.0 else { continue }
+      let baseTimeMs = Int(rawPtsSec * 1000.0)
       guard let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else { continue }
       var length = 0
       var dataPointer: UnsafeMutablePointer<Int8>?
@@ -462,6 +467,14 @@ final class IosClipExporter {
 
     func runExport(preset: String, fallbackPreset: String?) {
       guard let session = AVAssetExportSession(asset: asset, presetName: preset) else {
+        if let fb = fallbackPreset {
+          runExport(preset: fb, fallbackPreset: nil)
+        } else {
+          completion(nil)
+        }
+        return
+      }
+      guard session.supportedFileTypes.contains(.mp4) else {
         if let fb = fallbackPreset {
           runExport(preset: fb, fallbackPreset: nil)
         } else {

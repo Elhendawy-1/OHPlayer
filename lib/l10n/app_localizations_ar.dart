@@ -1017,7 +1017,9 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count قوائم تشغيل',
+      other: '$count قائمة تشغيل',
+      many: '$count قائمة تشغيل',
+      few: '$count قوائم تشغيل',
       two: 'قائمتا تشغيل',
       one: 'قائمة تشغيل واحدة',
       zero: '0 قوائم تشغيل',
@@ -1030,7 +1032,10 @@ class AppLocalizationsAr extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count مفضلة',
+      other: '$count فيديو مفضّل',
+      many: '$count فيديو مفضّل',
+      few: '$count فيديوهات مفضّلة',
+      two: 'فيديوهان مفضّلان',
       one: 'فيديو مفضّل',
       zero: '0 مفضلة',
     );
@@ -1039,7 +1044,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String vaultSubtitleCount(int count) {
-    return 'محمي برمز سري · $count فيديو';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'محمي برمز سري · $count فيديو',
+      many: 'محمي برمز سري · $count فيديو',
+      few: 'محمي برمز سري · $count فيديوهات',
+      two: 'محمي برمز سري · فيديوهان',
+      one: 'محمي برمز سري · فيديو واحد',
+      zero: 'محمي برمز سري · 0 فيديو',
+    );
+    return '$_temp0';
   }
 
   @override

@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../core/theme/oh_theme.dart';
 import 'player_controller.dart';
@@ -28,11 +30,34 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
   static const double _width = 212;
   static const double _height = 120;
   Offset? _position;
+  bool _isAutoAdvancing = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.controller.addListener(_onControllerUpdated);
+    _onControllerUpdated();
+  }
+
+  void _onControllerUpdated() {
+    final st = widget.controller.state;
+    if (!kIsWeb) {
+      WakelockPlus.toggle(enable: st.isPlaying).catchError((_) {});
+    }
+    if (st.autoAdvanceRequested && !_isAutoAdvancing) {
+      _isAutoAdvancing = true;
+      Future.microtask(() {
+        if (!mounted) {
+          _isAutoAdvancing = false;
+          return;
+        }
+        widget.controller.consumeAutoAdvance();
+        widget.controller.playNextEpisode().whenComplete(() {
+          _isAutoAdvancing = false;
+        });
+      });
+    }
   }
 
   @override
@@ -46,6 +71,10 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
 
   @override
   void dispose() {
+    widget.controller.removeListener(_onControllerUpdated);
+    if (!kIsWeb) {
+      WakelockPlus.toggle(enable: false).catchError((_) {});
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

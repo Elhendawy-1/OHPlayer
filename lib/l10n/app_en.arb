@@ -441,7 +441,7 @@
       }
     }
   },
-  "vaultSubtitleCount": "PIN & Biometrics · {count} videos",
+  "vaultSubtitleCount": "{count, plural, =0{PIN & Biometrics · 0 videos} =1{PIN & Biometrics · 1 video} other{PIN & Biometrics · {count} videos}}",
   "@vaultSubtitleCount": {
     "placeholders": {
       "count": {

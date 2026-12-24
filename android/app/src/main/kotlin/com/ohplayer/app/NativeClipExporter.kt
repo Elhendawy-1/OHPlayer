@@ -41,19 +41,25 @@ class NativeClipExporter(private val context: Context) {
 
             val trackIndexMap = HashMap<Int, Int>()
             val supportedTracks = mutableListOf<Int>()
-            var maxBufferSize = 256 * 1024
+            var maxBufferSize = 2 * 1024 * 1024
             var orientationHint = 0
+            var pickedVideo = false
+            var pickedAudio = false
 
             for (i in 0 until extractor.trackCount) {
                 val fmt = extractor.getTrackFormat(i)
                 val mime = fmt.getString(MediaFormat.KEY_MIME).orEmpty()
-                if (mime.startsWith("video/") || mime.startsWith("audio/")) {
+                val isVideo = mime.startsWith("video/")
+                val isAudio = mime.startsWith("audio/")
+                if ((isVideo && !pickedVideo) || (isAudio && !pickedAudio)) {
                     supportedTracks.add(i)
+                    if (isVideo) pickedVideo = true
+                    if (isAudio) pickedAudio = true
                     if (fmt.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE)) {
                         val sz = fmt.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE)
                         if (sz > maxBufferSize) maxBufferSize = sz
                     }
-                    if (mime.startsWith("video/") && fmt.containsKey(MediaFormat.KEY_ROTATION)) {
+                    if (isVideo && fmt.containsKey(MediaFormat.KEY_ROTATION)) {
                         orientationHint = fmt.getInteger(MediaFormat.KEY_ROTATION)
                     }
                 }
@@ -69,67 +75,90 @@ class NativeClipExporter(private val context: Context) {
                 muxer.setOrientationHint(orientationHint)
             }
 
-            for (srcIdx in supportedTracks) {
-                extractor.selectTrack(srcIdx)
-                val dstIdx = muxer.addTrack(extractor.getTrackFormat(srcIdx))
-                trackIndexMap[srcIdx] = dstIdx
-            }
-            muxer.start()
+            var muxerStarted = false
+            var muxerStopped = false
+            try {
+                for (srcIdx in supportedTracks) {
+                    val fmt = extractor.getTrackFormat(srcIdx)
+                    val dstIdx = runCatching { muxer.addTrack(fmt) }.getOrNull()
+                    if (dstIdx != null) {
+                        extractor.selectTrack(srcIdx)
+                        trackIndexMap[srcIdx] = dstIdx
+                    }
+                }
+                if (trackIndexMap.isEmpty()) {
+                    outFile.delete()
+                    return null
+                }
+                muxer.start()
+                muxerStarted = true
 
-            val startUs = startMs.coerceAtLeast(0L) * 1000L
-            val endUs = endMs * 1000L
-            extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+                val startUs = startMs.coerceAtLeast(0L) * 1000L
+                val endUs = endMs * 1000L
+                extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
 
-            val buffer = ByteBuffer.allocate(maxBufferSize.coerceAtLeast(256 * 1024))
-            val info = MediaCodec.BufferInfo()
-            var basePtsUs = -1L
-            var wroteAny = false
+                val buffer = ByteBuffer.allocate(maxBufferSize.coerceAtLeast(2 * 1024 * 1024))
+                val info = MediaCodec.BufferInfo()
+                val lastPtsUs = HashMap<Int, Long>()
+                var basePtsUs = -1L
+                var wroteAny = false
 
-            while (true) {
-                val srcTrack = extractor.sampleTrackIndex
-                if (srcTrack < 0) break
-                val dstTrack = trackIndexMap[srcTrack]
-                if (dstTrack == null) {
+                while (true) {
+                    val srcTrack = extractor.sampleTrackIndex
+                    if (srcTrack < 0) break
+                    val dstTrack = trackIndexMap[srcTrack]
+                    if (dstTrack == null) {
+                        extractor.advance()
+                        continue
+                    }
+                    buffer.clear()
+                    val sampleSize = extractor.readSampleData(buffer, 0)
+                    if (sampleSize < 0) break
+                    val ptsUs = extractor.sampleTime
+                    if (ptsUs > endUs) break
+                    if (ptsUs < 0L) {
+                        extractor.advance()
+                        continue
+                    }
+                    if (basePtsUs < 0L) {
+                        basePtsUs = ptsUs
+                    }
+                    val rawRelPts = (ptsUs - basePtsUs).coerceAtLeast(0L)
+                    val monotonicPts = maxOf(rawRelPts, (lastPtsUs[dstTrack] ?: -1L) + 1L)
+                    lastPtsUs[dstTrack] = monotonicPts
+                    info.offset = 0
+                    info.size = sampleSize
+                    info.presentationTimeUs = monotonicPts
+                    val flags = extractor.sampleFlags
+                    info.flags = if ((flags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                        MediaCodec.BUFFER_FLAG_KEY_FRAME
+                    } else {
+                        0
+                    }
+                    muxer.writeSampleData(dstTrack, buffer, info)
+                    wroteAny = true
                     extractor.advance()
-                    continue
                 }
-                buffer.clear()
-                val sampleSize = extractor.readSampleData(buffer, 0)
-                if (sampleSize < 0) break
-                val ptsUs = extractor.sampleTime
-                if (ptsUs > endUs) break
-                if (ptsUs < 0L) {
-                    extractor.advance()
-                    continue
+
+                if (muxerStarted) {
+                    muxer.stop()
+                    muxerStopped = true
                 }
-                if (basePtsUs < 0L) {
-                    basePtsUs = ptsUs
-                }
-                info.offset = 0
-                info.size = sampleSize
-                info.presentationTimeUs = (ptsUs - basePtsUs).coerceAtLeast(0L)
-                val flags = extractor.sampleFlags
-                info.flags = if ((flags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
-                    MediaCodec.BUFFER_FLAG_KEY_FRAME
+                if (wroteAny && outFile.exists() && outFile.length() > 0L) {
+                    outFile.absolutePath
                 } else {
-                    0
+                    outFile.delete()
+                    null
                 }
-                muxer.writeSampleData(dstTrack, buffer, info)
-                wroteAny = true
-                extractor.advance()
-            }
-
-            if (wroteAny && outFile.exists() && outFile.length() > 0L) {
-                outFile.absolutePath
-            } else {
-                outFile.delete()
-                null
+            } finally {
+                if (muxerStarted && !muxerStopped) {
+                    runCatching { muxer.stop() }
+                }
             }
         } catch (_: Throwable) {
             runCatching { File(outputPath).delete() }
             null
         } finally {
-            runCatching { muxer?.stop() }
             runCatching { muxer?.release() }
             runCatching { extractor.release() }
         }
@@ -158,7 +187,7 @@ class NativeClipExporter(private val context: Context) {
                 retriever.setDataSource(uriString)
             }
 
-            val maxH = (safeMaxW * 9 / 16).coerceAtLeast(90)
+            val maxH = safeMaxW
             var tMs = startMs.coerceAtLeast(0L)
             val maxFrames = ((endMs - tMs) / stepMs).toInt().coerceIn(1, 96)
             var count = 0

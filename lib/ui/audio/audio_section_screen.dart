@@ -411,11 +411,8 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
-      unawaited(ref.read(audioPlaybackProvider.notifier).onAppPaused());
-    } else if (state == AppLifecycleState.resumed) {
-      unawaited(ref.read(audioPlaybackProvider.notifier).onAppResumed());
-    }
+    // Lifecycle pause/resume is handled centrally by OHMainShell to avoid
+    // duplicate concurrent onAppPaused() calls.
   }
 
   Future<void> _checkAndLoad() async {

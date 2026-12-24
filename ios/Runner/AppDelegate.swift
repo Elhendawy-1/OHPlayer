@@ -6,7 +6,7 @@ import Photos
 import UIKit
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterStreamHandler, PHPhotoLibraryChangeObserver {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, FlutterStreamHandler, PHPhotoLibraryChangeObserver {
   private let methodChannelName = "com.ohplayer.app/platform"
   private let eventChannelName = "com.ohplayer.app/events"
   private var eventSink: FlutterEventSink?
@@ -21,8 +21,6 @@ import UIKit
   private var channelsConfigured = false
   private weak var activeSceneWindow: UIWindow?
   private var privacyOverlay: UIVisualEffectView?
-  private var secureField: UITextField?
-  private weak var securedWindow: UIWindow?
   private var isPhotoObserverRegistered = false
   private let mediaScanner = IosMediaScanner()
   private let thumbnailEngine = IosThumbnailEngine()
@@ -44,27 +42,33 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    GeneratedPluginRegistrant.register(with: self)
     configureAudioSession()
     configureRemoteCommands()
     observeScreenCapture()
     cleanupStaleOpenInFiles()
     registerPhotoLibraryObserverIfAuthorized()
 
-    if let controller = window?.rootViewController as? FlutterViewController {
-      configureChannels(for: controller)
-    }
-
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "OHPlayerPlatform") {
+      configureChannels(messenger: registrar.messenger())
+    }
+  }
+
   func configureChannels(for controller: FlutterViewController) {
+    configureChannels(messenger: controller.binaryMessenger)
+  }
+
+  func configureChannels(messenger: FlutterBinaryMessenger) {
     guard !channelsConfigured else { return }
     channelsConfigured = true
 
     let methodChannel = FlutterMethodChannel(
       name: methodChannelName,
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     methodChannel.setMethodCallHandler { [weak self] call, result in
       self?.handleMethodCall(call: call, result: result)
@@ -72,7 +76,7 @@ import UIKit
 
     let eventChannel = FlutterEventChannel(
       name: eventChannelName,
-      binaryMessenger: controller.binaryMessenger
+      binaryMessenger: messenger
     )
     eventChannel.setStreamHandler(self)
   }
@@ -162,6 +166,7 @@ import UIKit
         .first?.standardizedFileURL.resolvingSymlinksInPath()
       result(docs?.path)
     case "getIosPhotosSizes":
+      registerPhotoLibraryObserverIfAuthorized()
       let ids = args?["ids"] as? [String] ?? []
       ioQueue.async { [weak self] in
         let sizes = self?.mediaScanner.getIosPhotosSizes(assetIds: ids) ?? [:]
@@ -346,11 +351,7 @@ import UIKit
 
   private func configureAudioSession() {
     let session = AVAudioSession.sharedInstance()
-    try? session.setCategory(
-      .playback,
-      mode: .moviePlayback,
-      options: [.allowAirPlay, .allowBluetoothA2DP]
-    )
+    try? session.setCategory(.playback, mode: .moviePlayback)
     try? session.setActive(true)
     NotificationCenter.default.addObserver(
       self,
@@ -432,36 +433,9 @@ import UIKit
   }
 
   private func updateSecureLayer(preferredWindow: UIWindow? = nil) {
-    DispatchQueue.main.async { [weak self] in
-      guard let self = self else { return }
-      guard let targetWindow = self.activeKeyWindow(preferred: preferredWindow) else { return }
-      if self.isSecureScreenEnabled {
-        if self.secureField == nil || self.securedWindow !== targetWindow {
-          guard let superlayer = targetWindow.layer.superlayer else { return }
-          let field = UITextField()
-          field.isUserInteractionEnabled = false
-          field.isSecureTextEntry = true
-          field.frame = .zero
-          targetWindow.addSubview(field)
-          field.layoutIfNeeded()
-          let secureSublayer = field.subviews.first?.layer ?? field.layer.sublayers?.first
-          if let secureSublayer = secureSublayer,
-             secureSublayer !== targetWindow.layer,
-             field.layer !== targetWindow.layer {
-            superlayer.addSublayer(field.layer)
-            secureSublayer.addSublayer(targetWindow.layer)
-            self.secureField = field
-            self.securedWindow = targetWindow
-          } else {
-            field.removeFromSuperview()
-            return
-          }
-        }
-        self.secureField?.isSecureTextEntry = true
-      } else {
-        self.secureField?.isSecureTextEntry = false
-      }
-    }
+    // Rely on official UIScreen.capturedDidChangeNotification + scene lifecycle
+    // privacy blur curtain instead of reparenting UIWindow.layer (unsafe on iOS 17/18).
+    updatePrivacyOverlay(preferredWindow: preferredWindow)
   }
 
   private func activeKeyWindow(preferred: UIWindow? = nil) -> UIWindow? {

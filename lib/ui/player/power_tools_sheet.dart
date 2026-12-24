@@ -722,34 +722,44 @@ class PowerToolsSheet extends StatelessWidget {
         const SizedBox(height: 10),
 
         // 6. Capture Original Frame & Playback Stats Side-by-Side Action Cards
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _ToolActionCard(
-                  icon: Icons.camera_alt_rounded,
-                  title: l10n.screenshotCaptureBtn,
-                  description: l10n.toolsDescScreenshot,
-                  accent: accent,
-                  highlighted: true,
-                  onTap: onCaptureScreenshot,
+        if (!state.isVaultPlayback) ...[
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _ToolActionCard(
+                    icon: Icons.camera_alt_rounded,
+                    title: l10n.screenshotCaptureBtn,
+                    description: l10n.toolsDescScreenshot,
+                    accent: accent,
+                    highlighted: true,
+                    onTap: onCaptureScreenshot,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _ToolActionCard(
-                  icon: Icons.query_stats_rounded,
-                  title: l10n.actionStats,
-                  description: l10n.toolsDescStats,
-                  accent: accent,
-                  highlighted: false,
-                  onTap: onOpenStats,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ToolActionCard(
+                    icon: Icons.query_stats_rounded,
+                    title: l10n.actionStats,
+                    description: l10n.toolsDescStats,
+                    accent: accent,
+                    highlighted: false,
+                    onTap: onOpenStats,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ] else
+          _ToolActionCard(
+            icon: Icons.query_stats_rounded,
+            title: l10n.actionStats,
+            description: l10n.toolsDescStats,
+            accent: accent,
+            highlighted: false,
+            onTap: onOpenStats,
+          ),
         if (state.lastScreenshotFeedback != null) ...[
           const SizedBox(height: 8),
           Container(
@@ -1165,7 +1175,7 @@ class _ToolSectionHeader extends StatelessWidget {
                   ),
                   if (trailing != null) ...[
                     const SizedBox(width: 8),
-                    trailing!,
+                    Flexible(child: trailing!),
                   ],
                 ],
               ),
@@ -1310,7 +1320,7 @@ class _ToolActionCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 title,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: OHPalette.textPrimary,

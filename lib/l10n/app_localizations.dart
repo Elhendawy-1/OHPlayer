@@ -1949,7 +1949,7 @@ abstract class AppLocalizations {
   /// No description provided for @vaultSubtitleCount.
   ///
   /// In en, this message translates to:
-  /// **'PIN & Biometrics · {count} videos'**
+  /// **'{count, plural, =0{PIN & Biometrics · 0 videos} =1{PIN & Biometrics · 1 video} other{PIN & Biometrics · {count} videos}}'**
   String vaultSubtitleCount(int count);
 
   /// No description provided for @playlistsYourSection.

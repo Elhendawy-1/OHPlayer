@@ -614,6 +614,7 @@ class PlayerController extends ChangeNotifier {
   bool _isSleepFading = false;
   int _lastPositionNotifyMs = -1;
   int _lastNotifiedSec = -1;
+  int _engineGen = 0;
   int? _pendingSeekTargetMs;
   DateTime? _pendingSeekGuardUntil;
   late final String _secureToken = 'vault_player_${identityHashCode(this)}';
@@ -1049,19 +1050,22 @@ class PlayerController extends ChangeNotifier {
     required int startPositionMs,
     required double speed,
   }) async {
+    final gen = ++_engineGen;
     _hwFallbackWatchdog?.cancel();
     _chaptersRetryAttempted = false;
     _lastPositionNotifyMs = -1;
     _lastNotifiedSec = -1;
+    _pendingSeekTargetMs = null;
+    _pendingSeekGuardUntil = null;
     await _disposeEngineOnly();
-    if (_disposed) return;
+    if (_disposed || gen != _engineGen) return;
 
     final engine = _createEngineForMode(decoderMode);
     _engine = engine;
 
     _subs.add(
       engine.playingStream.listen((playing) {
-        if (_disposed) return;
+        if (_disposed || gen != _engineGen) return;
         _state = _state.copyWith(isPlaying: playing);
         if (playing) {
           _pausedAt = null;
@@ -1107,7 +1111,7 @@ class PlayerController extends ChangeNotifier {
         final ms = pos.inMilliseconds < 0 ? 0 : pos.inMilliseconds;
         if (_pendingSeekTargetMs != null && _pendingSeekGuardUntil != null) {
           if (DateTime.now().isBefore(_pendingSeekGuardUntil!)) {
-            if ((ms - _pendingSeekTargetMs!).abs() <= 1500) {
+            if ((ms - _pendingSeekTargetMs!).abs() <= 350) {
               _pendingSeekTargetMs = null;
               _pendingSeekGuardUntil = null;
             } else {
@@ -1122,6 +1126,10 @@ class PlayerController extends ChangeNotifier {
             ABRepeatController.shouldLoopBack(_state.abRepeat, ms);
         if (loopBackMs != null) {
           _state = _state.copyWith(positionMs: loopBackMs);
+          _pendingSeekTargetMs = loopBackMs;
+          _pendingSeekGuardUntil = DateTime.now().add(
+            const Duration(milliseconds: 650),
+          );
           _refreshSubtitleCuesForPosition(loopBackMs);
           unawaited(engine.seek(Duration(milliseconds: loopBackMs)));
           notifyListeners();
@@ -1394,8 +1402,10 @@ class PlayerController extends ChangeNotifier {
         }
       }
       await engine.setRate(_state.playbackSpeed);
+      if (_disposed) return;
       await engine.play();
     }
+    if (_disposed) return;
     notifyListeners();
   }
 
@@ -1416,6 +1426,10 @@ class PlayerController extends ChangeNotifier {
       positionMs: burst.targetPositionMs,
       activeSkipBurst: burst,
       isEnded: false,
+    );
+    _pendingSeekTargetMs = burst.targetPositionMs;
+    _pendingSeekGuardUntil = DateTime.now().add(
+      const Duration(milliseconds: 650),
     );
     _lastPositionNotifyMs = -1;
     _lastNotifiedSec = -1;
@@ -1926,9 +1940,11 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> captureFrameScreenshot() async {
+    if (args.isVaultPlayback || _disposed) return;
     final engine = _engine;
     if (engine == null) return;
     final bytes = await engine.captureScreenshot();
+    if (_disposed) return;
     if (bytes == null || bytes.isEmpty) {
       _state = _state.copyWith(
         lastScreenshotFeedback: ScreenshotFeedback.unavailable,
@@ -1946,10 +1962,12 @@ class PlayerController extends ChangeNotifier {
     try {
       var albumGranted =
           await Gal.hasAccess(toAlbum: true) || await Gal.requestAccess(toAlbum: true);
+      if (_disposed) return;
       var saveGranted = albumGranted;
       if (!albumGranted) {
         saveGranted =
             await Gal.hasAccess(toAlbum: false) || await Gal.requestAccess(toAlbum: false);
+        if (_disposed) return;
       }
       if (!saveGranted) {
         _state = _state.copyWith(
@@ -1963,11 +1981,13 @@ class PlayerController extends ChangeNotifier {
         album: albumGranted ? 'OH Player' : null,
         name: 'OHPlayer_${DateTime.now().millisecondsSinceEpoch}',
       );
+      if (_disposed) return;
       _state = _state.copyWith(
         lastScreenshotFeedback: ScreenshotFeedback.saved,
       );
       notifyListeners();
     } catch (_) {
+      if (_disposed) return;
       _state = _state.copyWith(
         lastScreenshotFeedback: ScreenshotFeedback.failed,
       );
@@ -2007,6 +2027,7 @@ class PlayerController extends ChangeNotifier {
             await Gal.hasAccess(toAlbum: false) || await Gal.requestAccess(toAlbum: false);
       }
       if (!saveGranted) {
+        if (_disposed) return;
         _state = _state.copyWith(
           isExportingClip: false,
           lastClipExportStatus: ClipExportStatus.permissionDenied,
@@ -2042,6 +2063,7 @@ class PlayerController extends ChangeNotifier {
           outputPath: outPath,
         );
         if (savedPath == null || !await File(savedPath).exists()) {
+          if (_disposed) return;
           _state = _state.copyWith(
             isExportingClip: false,
             lastClipExportStatus: ClipExportStatus.unsupported,
@@ -2063,6 +2085,7 @@ class PlayerController extends ChangeNotifier {
           maxWidth: 360,
         );
         if (frames.isEmpty) {
+          if (_disposed) return;
           _state = _state.copyWith(
             isExportingClip: false,
             lastClipExportStatus: ClipExportStatus.unsupported,
@@ -2076,6 +2099,7 @@ class PlayerController extends ChangeNotifier {
           fps: 8,
         );
         if (gifBytes == null || gifBytes.isEmpty) {
+          if (_disposed) return;
           _state = _state.copyWith(
             isExportingClip: false,
             lastClipExportStatus: ClipExportStatus.failed,
@@ -2413,6 +2437,7 @@ class PlayerController extends ChangeNotifier {
   void _cancelSilenceAnalysis() {
     final prev = _silenceAnalysisId;
     _silenceAnalysisId = null;
+    _analyzedSilenceKey = null;
     if (prev != null) {
       unawaited(_bridge.cancelSilenceAnalysis(prev));
     }

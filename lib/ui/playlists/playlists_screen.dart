@@ -25,9 +25,7 @@ class PlaylistsScreen extends ConsumerWidget {
     final state = ref.watch(libraryProvider);
     final notifier = ref.read(libraryProvider.notifier);
 
-    final favVideos = state.videos
-        .where((v) => state.favoriteUris.contains(v.contentUri))
-        .toList();
+    final favVideos = state.favoriteVideos;
     final favDurationMs = favVideos.fold<int>(0, (sum, v) => sum + v.durationMs);
 
     final selectedId = state.selectedPlaylistId;
@@ -401,6 +399,8 @@ class PlaylistsScreen extends ConsumerWidget {
                               favVideos.isEmpty
                                   ? l10n.videosCountPlural(0)
                                   : '${l10n.videosCountPlural(favVideos.length)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(favDurationMs))}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: OHPalette.textSecondary,
                                 fontSize: 12,
@@ -999,6 +999,9 @@ class _QueueVideoRow extends StatelessWidget {
               ),
               if (canReorder) ...[
                 IconButton(
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                   padding: EdgeInsets.zero,
@@ -1012,6 +1015,9 @@ class _QueueVideoRow extends StatelessWidget {
                   ),
                 ),
                 IconButton(
+                  style: IconButton.styleFrom(
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   visualDensity: VisualDensity.compact,
                   constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                   padding: EdgeInsets.zero,
@@ -1026,6 +1032,9 @@ class _QueueVideoRow extends StatelessWidget {
                 ),
               ],
               IconButton(
+                style: IconButton.styleFrom(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 visualDensity: VisualDensity.compact,
                 constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                 padding: EdgeInsets.zero,
