@@ -1580,7 +1580,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 2.3.0';
+  String get whatsNewVersionBadge => 'Version 2.4.0';
 
   @override
   String get whatsNewBtn => 'What\'s New';
@@ -1698,4 +1698,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String folderDeleteEmptyConfirmMsg(String name) {
     return 'Delete empty folder \"$name\"?';
   }
+
+  @override
+  String get widgetAddToHome => 'Add to Home Screen';
+
+  @override
+  String get widgetPinnedNotice => 'Widget pin dialog opened';
+
+  @override
+  String get widgetPinFallbackNotice =>
+      'Long-press your home screen → Widgets → OH Player';
+
+  @override
+  String get widgetResumeCta => 'Resume';
+
+  @override
+  String get widgetOpenLibraryCta => 'Open Library';
+
+  @override
+  String get widgetEmptyTitle => 'Ready for Cinema';
+
+  @override
+  String widgetRemainingHours(int hours, int mins) {
+    return '${hours}h ${mins}m left';
+  }
+
+  @override
+  String widgetRemainingMins(int mins) {
+    return '${mins}m left';
+  }
+
+  @override
+  String widgetRemainingSecs(int secs) {
+    return '${secs}s left';
+  }
+
+  @override
+  String get widgetAlmostDone => 'Almost done';
+
+  @override
+  String pipRewindTooltip(int seconds) {
+    return 'Rewind ${seconds}s';
+  }
+
+  @override
+  String pipForwardTooltip(int seconds) {
+    return 'Forward ${seconds}s';
+  }
+
+  @override
+  String get pipSpeedTooltip => 'Cycle speed';
+
+  @override
+  String get pipExpandTooltip => 'Full screen';
+
+  @override
+  String get pipCloseTooltip => 'Close mini-player';
 }

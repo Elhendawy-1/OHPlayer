@@ -155,6 +155,29 @@ class OHPlatformBridge {
     } catch (_) {}
   }
 
+  Future<void> updatePipState({
+    required bool isPlaying,
+    int aspectWidth = 16,
+    int aspectHeight = 9,
+    double playbackSpeed = 1.0,
+    int skipBackwardSeconds = 10,
+    int skipForwardSeconds = 10,
+    String title = '',
+  }) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<void>('updatePipState', {
+        'isPlaying': isPlaying,
+        'aspectWidth': aspectWidth,
+        'aspectHeight': aspectHeight,
+        'playbackSpeed': playbackSpeed,
+        'skipBackwardSeconds': skipBackwardSeconds,
+        'skipForwardSeconds': skipForwardSeconds,
+        'title': title,
+      });
+    } catch (_) {}
+  }
+
   Future<void> startBackgroundAudio({
     required String title,
     required bool isPlaying,
@@ -341,6 +364,25 @@ class OHPlatformBridge {
         'folderName': folderName,
       });
     } catch (_) {}
+  }
+
+  Future<void> setWidgetAccentColor(int colorInt) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<void>('setWidgetAccentColor', {
+        'colorInt': colorInt,
+      });
+    } catch (_) {}
+  }
+
+  Future<bool> pinContinueWatchingWidget() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('pinContinueWatchingWidget') ??
+          false;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<List<Map<String, dynamic>>> getExternalStorageVolumes() async {

@@ -8,8 +8,26 @@
     <string name="shortcut_audio_long">مكتبة الصوتيات</string>
     <string name="shortcut_vault_short">الخزنة</string>
     <string name="shortcut_vault_long">الخزنة الخاصة</string>
-    <string name="widget_continue_desc">ويدجت متابعة المشاهدة بتصميم OLED</string>
-    <string name="widget_continue_header">OH PLAYER</string>
-    <string name="widget_continue_empty">اضغط لفتح مكتبتك</string>
+
+    <!-- Continue Watching Home Widget -->
+    <string name="widget_continue_desc">ويدجت متابعة المشاهدة بتصميم OLED مع صورة مصغّرة واستئناف فوري</string>
+    <string name="widget_continue_header">OH Player</string>
+    <string name="widget_continue_badge">متابعة المشاهدة</string>
+    <string name="widget_continue_empty">جاهز للمشاهدة</string>
+    <string name="widget_continue_empty_sub">اضغط لفتح مكتبتك المحلية</string>
     <string name="widget_continue_resume">استئناف</string>
+    <string name="widget_continue_open_library">المكتبة</string>
+    <string name="widget_continue_preview_title">أكمل مشاهدة آخر فيديو</string>
+    <string name="widget_continue_preview_meta">المكتبة المحلية · متبقي 18 د</string>
+    <string name="widget_time_left_hours">متبقي %1$d س %2$d د</string>
+    <string name="widget_time_left_mins">متبقي %1$d د</string>
+    <string name="widget_time_left_secs">متبقي %1$d ث</string>
+    <string name="widget_almost_done">شارف على الانتهاء</string>
+
+    <!-- Interactive Picture-in-Picture (PiP) Remote Actions -->
+    <string name="pip_action_play">تشغيل</string>
+    <string name="pip_action_pause">إيقاف مؤقت</string>
+    <string name="pip_action_rewind">رجوع %1$d ث</string>
+    <string name="pip_action_forward">تقديم %1$d ث</string>
+    <string name="pip_action_speed">السرعة %1$s</string>
 </resources>

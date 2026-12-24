@@ -25,46 +25,46 @@ class WhatsNewSheet extends StatelessWidget {
     final items = isAr
         ? const [
             (
+              Icons.widgets_rounded,
+              'ويدجت متابعة المشاهدة بتصميم OLED متكامل',
+              'تصميم سينمائي جديد بالكامل بحواف دائرية متوافقة مع النظام، صورة مصغّرة حقيقية من لحظة التوقف، الوقت المتبقي، شريط تقدم بلونك المفضل، وزر إضافة مباشر للشاشة الرئيسية.',
+            ),
+            (
+              Icons.picture_in_picture_alt_rounded,
+              'تحكم كامل داخل نافذة الصورة داخل صورة (PiP)',
+              'أوقف وشغّل الفيلم، ارجع للخلف، قدّم للأمام، أو بدّل السرعة (1x / 1.5x / 2x) مباشرة من نافذة PiP المصغّرة والمشغّل العائم بدون الحاجة لتكبير الفيديو.',
+            ),
+            (
               Icons.swipe_vertical_rounded,
               'إيماءات قابلة للتخصيص الكامل',
-              'الوضع الافتراضي الجديد: الصوت يمين والسطوع يسار! ويمكنك الآن تبديل الجهتين بضغطة واحدة أو تخصيص التكبير والتصغير والسرعة والتقديم لأي منطقة.',
+              'الوضع الافتراضي: الصوت يمين والسطوع يسار، مع تبديل بضغطة واحدة وتخصيص التكبير والتصغير والسرعة والتقديم لأي منطقة.',
             ),
             (
               Icons.folder_special_rounded,
-              'إجراءات المجلد بالضغط المطول',
-              'حذف المجلد، نقله، نقله إلى الخزنة الخاصة، إضافته إلى قائمة تشغيل، تثبيته، إخفاؤه وإعادة تسميته من نافذة OLED أنيقة.',
-            ),
-            (
-              Icons.timer_rounded,
-              'مؤقت وقت المشاهدة الفعلي',
-              'يحسب الوقت الفعلي الذي شاهدته فقط — مع استبعاد التخطي والتوقف المؤقت — لإحصائيات مشاهدة دقيقة.',
-            ),
-            (
-              Icons.notifications_active_rounded,
-              'إشعارات OLED علوية وتحسين المشغّل',
-              'تنبيهات عائمة من الأعلى لا تغطي الأيقونات، إخفاء تلقائي عند التوقف بعد 2.5ث، وتحسين libmpv وإزالة نافذة الفيديو التالي.',
+              'إجراءات المجلد ومؤقت المشاهدة الفعلي',
+              'حذف، نقل، خزنة خاصة، قوائم تشغيل، ومؤقت يحسب وقت المشاهدة الفعلي فقط بدون التخطي أو الإيقاف المؤقت.',
             ),
           ]
         : const [
             (
+              Icons.widgets_rounded,
+              'Redesigned OLED Continue Watching Widget',
+              'All-new cinematic media widget with live video thumbnail, rounded system corners, remaining time, dynamic accent progress bar, Resume/Library buttons, and 1-tap Add to Home Screen.',
+            ),
+            (
+              Icons.picture_in_picture_alt_rounded,
+              'Interactive Picture-in-Picture (PiP) Controls',
+              'Play/Pause, Rewind, Fast-Forward, and cycle Playback Speed (1x / 1.5x / 2x) directly from the compact Android PiP window and floating mini-player.',
+            ),
+            (
               Icons.swipe_vertical_rounded,
               'Fully Customizable Player Gestures',
-              'New default: Right = Volume & Boost, Left = Brightness! Swap sides in 1 tap or assign Zoom, Speed, Seek, or Off to any swipe zone.',
+              'Right = Volume & Boost, Left = Brightness by default — swap sides in 1 tap or assign Zoom, Speed, Seek, or Off to any swipe zone.',
             ),
             (
               Icons.folder_special_rounded,
-              'Folder Long-Press Actions',
-              'Delete, move, move to Private Vault, add to playlist, pin, hide & rename folders from a pure OLED sheet.',
-            ),
-            (
-              Icons.timer_rounded,
-              'Actual Watch Time Timer',
-              'Tracks real active viewing seconds only — excluding skips and pauses — for accurate Watch Stats.',
-            ),
-            (
-              Icons.notifications_active_rounded,
-              'Top OLED Toasts & Clean Pause',
-              'Smooth top pill toasts that never cover dock icons, 2.5s pause auto-hide, libmpv tuning & no Next-Video popup.',
+              'Folder Actions & Actual Watch Timer',
+              'Long-press folder management backed by MediaStore plus accurate Watch Stats tracking real active viewing time only.',
             ),
           ];
 

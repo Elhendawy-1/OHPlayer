@@ -200,6 +200,8 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
 
   Future<void> _handleQuickAction(String action) async {
     switch (action) {
+      case 'open_library':
+        _selectTab(MainTab.home);
       case 'resume_last':
         final last = ref.read(libraryProvider).continueWatching.firstOrNull;
         if (last != null) {

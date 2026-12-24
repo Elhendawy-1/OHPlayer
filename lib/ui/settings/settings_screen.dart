@@ -502,9 +502,15 @@ class SettingsScreen extends ConsumerWidget {
                                   label: presets[row * 3 + col].$2,
                                   selected: prefs.accentPreset ==
                                       presets[row * 3 + col].$1,
-                                  onTap: () => prefsNotifier.setAccentPreset(
-                                    presets[row * 3 + col].$1,
-                                  ),
+                                  onTap: () {
+                                    final chosen = presets[row * 3 + col].$1;
+                                    prefsNotifier.setAccentPreset(chosen);
+                                    ref
+                                        .read(platformBridgeProvider)
+                                        .setWidgetAccentColor(
+                                          chosen.color.toARGB32(),
+                                        );
+                                  },
                                 ),
                               ),
                               if (col < 2) const SizedBox(width: 8),

@@ -652,11 +652,55 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   ),
                 );
 
-                // In native PiP mode render ONLY the clean video surface
+                // In native PiP mode render the clean video surface + subtle transient skip/speed feedback pill
                 if (st.isInPipMode) {
+                  final pipFeedback = st.activeSkipBurst != null
+                      ? Formatters.ltrIsolate(
+                          Formatters.formatSkipLabel(
+                            st.activeSkipBurst!.totalDeltaSeconds,
+                            isForward: st.activeSkipBurst!.direction ==
+                                SkipDirection.forward,
+                          ),
+                        )
+                      : st.transientNotice;
                   return ColoredBox(
                     color: OHPalette.trueBlack,
-                    child: SizedBox.expand(child: videoSurface),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        videoSurface,
+                        if (pipFeedback != null)
+                          Align(
+                            alignment: Alignment.topCenter,
+                            child: IgnorePointer(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: OHPalette.glassFill,
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: accent.withValues(alpha: 0.65),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    pipFeedback,
+                                    style: TextStyle(
+                                      color: accent,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   );
                 }
 

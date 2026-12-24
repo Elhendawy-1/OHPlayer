@@ -1582,7 +1582,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 2.3.0';
+  String get whatsNewVersionBadge => 'الإصدار 2.4.0';
 
   @override
   String get whatsNewBtn => 'ما الجديد';
@@ -1702,4 +1702,60 @@ class AppLocalizationsAr extends AppLocalizations {
   String folderDeleteEmptyConfirmMsg(String name) {
     return 'هل تريد حذف المجلد الفارغ \"$name\"؟';
   }
+
+  @override
+  String get widgetAddToHome => 'إضافة للشاشة الرئيسية';
+
+  @override
+  String get widgetPinnedNotice => 'تم فتح نافذة إضافة الويدجت';
+
+  @override
+  String get widgetPinFallbackNotice =>
+      'اضغط مطولاً على الشاشة الرئيسية ← الويدجت ← OH Player';
+
+  @override
+  String get widgetResumeCta => 'استئناف';
+
+  @override
+  String get widgetOpenLibraryCta => 'فتح المكتبة';
+
+  @override
+  String get widgetEmptyTitle => 'جاهز للمشاهدة';
+
+  @override
+  String widgetRemainingHours(int hours, int mins) {
+    return 'متبقي $hours س $mins د';
+  }
+
+  @override
+  String widgetRemainingMins(int mins) {
+    return 'متبقي $mins د';
+  }
+
+  @override
+  String widgetRemainingSecs(int secs) {
+    return 'متبقي $secs ث';
+  }
+
+  @override
+  String get widgetAlmostDone => 'شارف على الانتهاء';
+
+  @override
+  String pipRewindTooltip(int seconds) {
+    return 'رجوع $seconds ث';
+  }
+
+  @override
+  String pipForwardTooltip(int seconds) {
+    return 'تقديم $seconds ث';
+  }
+
+  @override
+  String get pipSpeedTooltip => 'تبديل السرعة';
+
+  @override
+  String get pipExpandTooltip => 'ملء الشاشة';
+
+  @override
+  String get pipCloseTooltip => 'إغلاق المشغّل المصغّر';
 }

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 1.5x speed icon -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.8,7h1.9v10H4.8V9.4L3.3,10.4L2.5,9L4.8,7z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.5,15h1.9v2H8.5V15z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12.2,7h5.8v1.8h-4.1v2.1c0.4,-0.2 0.9,-0.3 1.5,-0.3c1.9,0 3.2,1.2 3.2,3.1c0,2 -1.5,3.4 -3.6,3.4c-1.8,0 -3.1,-0.9 -3.4,-2.5h1.9c0.2,0.6 0.7,0.9 1.5,0.9c1,0 1.7,-0.7 1.7,-1.7c0,-1 -0.7,-1.6 -1.7,-1.6c-0.7,0 -1.2,0.3 -1.5,0.7h-1.7L12.2,7z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M19.4,11.6l1.1,1.6l1.1,-1.6h1.5l-1.8,2.6l1.9,2.8h-1.5l-1.2,-1.7L19.3,17h-1.5l1.9,-2.8l-1.8,-2.6H19.4z" />
+</vector>

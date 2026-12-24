@@ -1,11 +1,16 @@
 package com.ohplayer.app
 
+import android.app.PendingIntent
 import android.app.PictureInPictureParams
+import android.app.RemoteAction
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.database.ContentObserver
+import android.graphics.drawable.Icon
 import android.hardware.display.DisplayManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -43,6 +48,12 @@ class MainActivity : FlutterFragmentActivity() {
     private var autoPipEnabled: Boolean = false
     private var autoPipW: Int = 16
     private var autoPipH: Int = 9
+    private var pipIsPlaying: Boolean = true
+    private var pipPlaybackSpeed: Double = 1.0
+    private var pipSkipBackwardSec: Int = 10
+    private var pipSkipForwardSec: Int = 10
+    private var pipTitle: String = ""
+    private var pipReceiverRegistered: Boolean = false
     private val callExecutor = PlatformCallExecutor()
     private val ioExecutor get() = callExecutor.ioExecutor
     private val mediaScanner by lazy { LocalMediaScanner(applicationContext) }
@@ -72,6 +83,29 @@ class MainActivity : FlutterFragmentActivity() {
     companion object {
         private const val REQ_DELETE_VIDEOS = 4101
         private const val REQ_WRITE_VIDEOS = 4102
+        private const val REQ_PIP_REWIND = 4201
+        private const val REQ_PIP_TOGGLE_PLAY = 4202
+        private const val REQ_PIP_FORWARD = 4203
+        private const val REQ_PIP_CYCLE_SPEED = 4204
+        private const val ACTION_PIP_REWIND = "com.ohplayer.app.ACTION_PIP_REWIND"
+        private const val ACTION_PIP_TOGGLE_PLAY = "com.ohplayer.app.ACTION_PIP_TOGGLE_PLAY"
+        private const val ACTION_PIP_FORWARD = "com.ohplayer.app.ACTION_PIP_FORWARD"
+        private const val ACTION_PIP_CYCLE_SPEED = "com.ohplayer.app.ACTION_PIP_CYCLE_SPEED"
+    }
+
+    private val pipActionReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val cmd = when (intent?.action) {
+                ACTION_PIP_REWIND -> "skipBackward"
+                ACTION_PIP_TOGGLE_PLAY -> "togglePlayPause"
+                ACTION_PIP_FORWARD -> "skipForward"
+                ACTION_PIP_CYCLE_SPEED -> "cycleSpeed"
+                else -> return
+            }
+            runOnUiThread {
+                eventSink?.success(mapOf("type" to "remoteCommand", "command" to cmd))
+            }
+        }
     }
 
     private val remoteCommandListener: (String) -> Unit = { cmd ->
@@ -86,6 +120,26 @@ class MainActivity : FlutterFragmentActivity() {
         initialExternalUriQueue = extractSafeUriList(intent)
         initialQuickAction = intent?.getStringExtra("oh_quick_action")
         BackgroundPlaybackService.commandListener = remoteCommandListener
+        registerPipActionReceiver()
+    }
+
+    private fun registerPipActionReceiver() {
+        if (pipReceiverRegistered) return
+        val filter = IntentFilter().apply {
+            addAction(ACTION_PIP_REWIND)
+            addAction(ACTION_PIP_TOGGLE_PLAY)
+            addAction(ACTION_PIP_FORWARD)
+            addAction(ACTION_PIP_CYCLE_SPEED)
+        }
+        runCatching {
+            ContextCompat.registerReceiver(
+                this,
+                pipActionReceiver,
+                filter,
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            pipReceiverRegistered = true
+        }
     }
 
     override fun getInitialRoute(): String = "/"
@@ -183,6 +237,13 @@ class MainActivity : FlutterFragmentActivity() {
                     "enterPip" -> {
                         val w = (call.argument<Int>("aspectWidth") ?: 16).coerceAtLeast(1)
                         val h = (call.argument<Int>("aspectHeight") ?: 9).coerceAtLeast(1)
+                        autoPipW = w
+                        autoPipH = h
+                        call.argument<Boolean>("isPlaying")?.let { pipIsPlaying = it }
+                        call.argument<Number>("playbackSpeed")?.toDouble()?.let { pipPlaybackSpeed = it }
+                        call.argument<Int>("skipBackwardSeconds")?.let { pipSkipBackwardSec = it.coerceIn(1, 300) }
+                        call.argument<Int>("skipForwardSeconds")?.let { pipSkipForwardSec = it.coerceIn(1, 300) }
+                        call.argument<String>("title")?.let { pipTitle = it }
                         val ok = enterSystemPip(w, h)
                         result.success(mapOf("supported" to ok, "fallback" to if (ok) "none" else "in_app_mini_player"))
                     }
@@ -194,6 +255,17 @@ class MainActivity : FlutterFragmentActivity() {
                         autoPipW = w
                         autoPipH = h
                         updateAutoPip(enabled, w, h)
+                        result.success(null)
+                    }
+                    "updatePipState" -> {
+                        call.argument<Boolean>("isPlaying")?.let { pipIsPlaying = it }
+                        call.argument<Int>("aspectWidth")?.let { autoPipW = it.coerceAtLeast(1) }
+                        call.argument<Int>("aspectHeight")?.let { autoPipH = it.coerceAtLeast(1) }
+                        call.argument<Number>("playbackSpeed")?.toDouble()?.let { pipPlaybackSpeed = it }
+                        call.argument<Int>("skipBackwardSeconds")?.let { pipSkipBackwardSec = it.coerceIn(1, 300) }
+                        call.argument<Int>("skipForwardSeconds")?.let { pipSkipForwardSec = it.coerceIn(1, 300) }
+                        call.argument<String>("title")?.let { pipTitle = it }
+                        runOnUiThread { refreshPipParams() }
                         result.success(null)
                     }
                     "startBackgroundAudio" -> {
@@ -261,6 +333,22 @@ class MainActivity : FlutterFragmentActivity() {
                                 folderName
                             )
                             runOnUiThread { result.success(null) }
+                        }
+                    }
+                    "setWidgetAccentColor" -> {
+                        val colorInt = (call.argument<Number>("colorInt")?.toInt()) ?: 0xFF4C9AFF.toInt()
+                        ioExecutor.execute {
+                            ContinueWatchingWidgetProvider.updateAccentColor(
+                                applicationContext,
+                                colorInt
+                            )
+                            runOnUiThread { result.success(null) }
+                        }
+                    }
+                    "pinContinueWatchingWidget" -> {
+                        runOnUiThread {
+                            val requested = ContinueWatchingWidgetProvider.requestPinWidget(this)
+                            result.success(requested)
                         }
                     }
                     "getExternalStorageVolumes" -> {
@@ -842,6 +930,10 @@ class MainActivity : FlutterFragmentActivity() {
         pendingWriteResult = null
         pendingWriteSourceFolderPath = null
         pendingWriteIsFolderOp = false
+        if (pipReceiverRegistered) {
+            runCatching { unregisterReceiver(pipActionReceiver) }
+            pipReceiverRegistered = false
+        }
         mediaObserver?.let { obs ->
             runCatching { contentResolver.unregisterContentObserver(obs) }
         }
@@ -849,6 +941,13 @@ class MainActivity : FlutterFragmentActivity() {
         silenceAnalyzer.cancelAll()
         callExecutor.shutdown()
         super.onDestroy()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) {
+            eventSink?.success(mapOf("type" to "remoteCommand", "command" to "pipDismissed"))
+        }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
@@ -865,6 +964,9 @@ class MainActivity : FlutterFragmentActivity() {
         newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (isInPictureInPictureMode) {
+            refreshPipParams()
+        }
         eventSink?.success(
             mapOf("type" to "pipChanged", "isInPip" to isInPictureInPictureMode)
         )
@@ -963,27 +1065,89 @@ class MainActivity : FlutterFragmentActivity() {
         )
     }
 
+    private fun buildPipActions(): List<RemoteAction> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return emptyList()
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+
+        fun makeAction(
+            iconRes: Int,
+            title: String,
+            actionName: String,
+            requestCode: Int
+        ): RemoteAction {
+            val intent = Intent(actionName).setPackage(packageName)
+            val pending = PendingIntent.getBroadcast(this, requestCode, intent, piFlags)
+            val icon = Icon.createWithResource(this, iconRes)
+            return RemoteAction(icon, title, title, pending)
+        }
+
+        val rewindLabel = getString(R.string.pip_action_rewind, pipSkipBackwardSec)
+        val forwardLabel = getString(R.string.pip_action_forward, pipSkipForwardSec)
+        val playPauseIcon = if (pipIsPlaying) R.drawable.ic_pip_pause else R.drawable.ic_pip_play
+        val playPauseLabel = getString(
+            if (pipIsPlaying) R.string.pip_action_pause else R.string.pip_action_play
+        )
+        val (speedIcon, speedText) = when {
+            pipPlaybackSpeed >= 1.85 -> R.drawable.ic_pip_speed_2x to "2x"
+            pipPlaybackSpeed >= 1.35 -> R.drawable.ic_pip_speed_1_5x to "1.5x"
+            else -> R.drawable.ic_pip_speed_1x to "1x"
+        }
+        val speedLabel = getString(R.string.pip_action_speed, speedText)
+
+        val allActions = listOf(
+            makeAction(R.drawable.ic_pip_rewind, rewindLabel, ACTION_PIP_REWIND, REQ_PIP_REWIND),
+            makeAction(playPauseIcon, playPauseLabel, ACTION_PIP_TOGGLE_PLAY, REQ_PIP_TOGGLE_PLAY),
+            makeAction(R.drawable.ic_pip_forward, forwardLabel, ACTION_PIP_FORWARD, REQ_PIP_FORWARD),
+            makeAction(speedIcon, speedLabel, ACTION_PIP_CYCLE_SPEED, REQ_PIP_CYCLE_SPEED)
+        )
+        val maxActions = runCatching { maxNumPictureInPictureActions }.getOrDefault(3).coerceAtLeast(3)
+        return allActions.take(maxActions)
+    }
+
+    private fun buildPipParams(
+        aspectW: Int,
+        aspectH: Int,
+        autoEnter: Boolean
+    ): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(clampAspectRatio(aspectW, aspectH))
+            .setActions(buildPipActions())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(autoEnter)
+            builder.setSeamlessResizeEnabled(true)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && pipTitle.isNotBlank()) {
+            builder.setTitle(pipTitle)
+        }
+        return builder.build()
+    }
+
+    private fun refreshPipParams() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        val canUpdate = isInPictureInPictureMode || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (!canUpdate) return
+        runCatching {
+            setPictureInPictureParams(buildPipParams(autoPipW, autoPipH, autoPipEnabled))
+        }
+    }
+
     private fun enterSystemPip(aspectW: Int, aspectH: Int): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
         return runCatching {
-            val safeRatio = clampAspectRatio(aspectW, aspectH)
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(safeRatio)
-                .build()
+            val params = buildPipParams(aspectW, aspectH, autoPipEnabled)
             enterPictureInPictureMode(params)
         }.getOrDefault(false)
     }
 
     private fun updateAutoPip(enabled: Boolean, aspectW: Int, aspectH: Int) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        val canUpdate = isInPictureInPictureMode || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (!canUpdate) return
         runCatching {
-            val params = PictureInPictureParams.Builder()
-                .setAspectRatio(clampAspectRatio(aspectW, aspectH))
-                .setAutoEnterEnabled(enabled)
-                .build()
-            setPictureInPictureParams(params)
+            setPictureInPictureParams(buildPipParams(aspectW, aspectH, enabled))
         }
     }
 

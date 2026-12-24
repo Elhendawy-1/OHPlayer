@@ -3,60 +3,213 @@
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FF000000"
-    android:orientation="vertical"
-    android:padding="14dp">
+    android:background="@drawable/widget_oled_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="12dp">
 
-    <TextView
-        android:id="@+id/widget_header"
-        android:layout_width="wrap_content"
+    <!-- 16:9 Cinema Thumbnail Frame -->
+    <FrameLayout
+        android:id="@+id/widget_thumb_container"
+        android:layout_width="134dp"
+        android:layout_height="96dp">
+
+        <ImageView
+            android:id="@+id/widget_thumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/widget_thumb_placeholder"
+            android:contentDescription="@string/widget_continue_badge"
+            android:scaleType="fitXY" />
+
+        <!-- Centered Glass Play Badge -->
+        <FrameLayout
+            android:id="@+id/widget_thumb_play_badge"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="center"
+            android:background="@drawable/widget_play_scrim_circle">
+
+            <ImageView
+                android:id="@+id/widget_thumb_play_icon"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_play" />
+        </FrameLayout>
+
+        <!-- Bottom-End Position Chip -->
+        <TextView
+            android:id="@+id/widget_time_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_margin="6dp"
+            android:background="@drawable/widget_time_chip_bg"
+            android:paddingStart="6dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="2dp"
+            android:text="12:34"
+            android:textColor="#FFF8FAFC"
+            android:textDirection="ltr"
+            android:textSize="9.5sp"
+            android:textStyle="bold" />
+    </FrameLayout>
+
+    <!-- Right Info & Controls Column -->
+    <LinearLayout
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:text="@string/widget_continue_header"
-        android:textColor="#FF60A5FA"
-        android:textSize="10sp"
-        android:textStyle="bold" />
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/widget_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:text="@string/widget_continue_empty"
-        android:textColor="#FFFFFFFF"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+        <!-- Brand & Progress Percentage Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/widget_subtitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textColor="#FF9CA3AF"
-        android:textSize="11sp" />
+            <ImageView
+                android:id="@+id/widget_brand_icon"
+                android:layout_width="15dp"
+                android:layout_height="15dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_brand_mark" />
 
-    <ProgressBar
-        android:id="@+id/widget_progress"
-        style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:layout_marginTop="10dp"
-        android:max="100"
-        android:progress="0"
-        android:progressTint="#FF60A5FA"
-        android:progressBackgroundTint="#FF1F2937" />
+            <TextView
+                android:id="@+id/widget_header"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_continue_badge"
+                android:textAlignment="viewStart"
+                android:textColor="#FFA0AAC0"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
 
-    <TextView
-        android:id="@+id/widget_cta"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/widget_continue_resume"
-        android:textColor="#FF60A5FA"
-        android:textSize="11sp"
-        android:textStyle="bold" />
+            <TextView
+                android:id="@+id/widget_percent_chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/widget_percent_chip_bg"
+                android:paddingStart="7dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="7dp"
+                android:paddingBottom="2dp"
+                android:text="42%"
+                android:textColor="#FF4C9AFF"
+                android:textDirection="ltr"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
+        <!-- Video Title -->
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:ellipsize="end"
+            android:lineSpacingExtra="1dp"
+            android:maxLines="1"
+            android:text="@string/widget_continue_preview_title"
+            android:textAlignment="viewStart"
+            android:textColor="#FFF8FAFC"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+
+        <!-- Folder & Remaining Time -->
+        <TextView
+            android:id="@+id/widget_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/widget_continue_preview_meta"
+            android:textAlignment="viewStart"
+            android:textColor="#FFA0AAC0"
+            android:textSize="11sp" />
+
+        <!-- Rounded OLED Progress Track -->
+        <ProgressBar
+            android:id="@+id/widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="8dp"
+            android:max="100"
+            android:progress="42"
+            android:progressDrawable="@drawable/widget_progress_drawable" />
+
+        <!-- Action Pills Row -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/widget_cta_button"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:background="@drawable/widget_cta_pill_bg"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="12dp">
+
+                <ImageView
+                    android:id="@+id/widget_cta_icon"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_play_dark" />
+
+                <TextView
+                    android:id="@+id/widget_cta"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:maxLines="1"
+                    android:text="@string/widget_continue_resume"
+                    android:textColor="#FF000000"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1"
+                android:importantForAccessibility="no" />
+
+            <FrameLayout
+                android:id="@+id/widget_library_button"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:background="@drawable/widget_secondary_circle_bg"
+                android:contentDescription="@string/widget_continue_open_library">
+
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_library" />
+            </FrameLayout>
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

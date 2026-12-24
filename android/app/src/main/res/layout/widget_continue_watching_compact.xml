@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_oled_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingTop="8dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="8dp">
+
+    <!-- Compact Thumbnail -->
+    <FrameLayout
+        android:id="@+id/widget_thumb_container"
+        android:layout_width="76dp"
+        android:layout_height="52dp">
+
+        <ImageView
+            android:id="@+id/widget_thumb"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:src="@drawable/widget_thumb_placeholder"
+            android:contentDescription="@string/widget_continue_badge"
+            android:scaleType="fitXY" />
+
+        <FrameLayout
+            android:id="@+id/widget_thumb_play_badge"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:background="@drawable/widget_play_scrim_circle">
+
+            <ImageView
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_gravity="center"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_widget_play" />
+        </FrameLayout>
+    </FrameLayout>
+
+    <!-- Title + Meta + Progress -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/widget_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/widget_continue_preview_title"
+            android:textAlignment="viewStart"
+            android:textColor="#FFF8FAFC"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/widget_continue_preview_meta"
+            android:textAlignment="viewStart"
+            android:textColor="#FFA0AAC0"
+            android:textSize="10.5sp" />
+
+        <ProgressBar
+            android:id="@+id/widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3.5dp"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:progress="42"
+            android:progressDrawable="@drawable/widget_progress_drawable" />
+    </LinearLayout>
+
+    <!-- Compact Circular Play CTA -->
+    <FrameLayout
+        android:id="@+id/widget_cta_button"
+        android:layout_width="34dp"
+        android:layout_height="34dp"
+        android:background="@drawable/widget_cta_pill_bg"
+        android:contentDescription="@string/widget_continue_resume">
+
+        <ImageView
+            android:layout_width="17dp"
+            android:layout_height="17dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_widget_play_dark" />
+    </FrameLayout>
+</LinearLayout>

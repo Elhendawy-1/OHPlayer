@@ -8,8 +8,26 @@
     <string name="shortcut_audio_long">Audio Library</string>
     <string name="shortcut_vault_short">Vault</string>
     <string name="shortcut_vault_long">Private Vault</string>
-    <string name="widget_continue_desc">Pure OLED Continue Watching widget</string>
-    <string name="widget_continue_header">OH PLAYER</string>
-    <string name="widget_continue_empty">Tap to open your library</string>
+
+    <!-- Continue Watching Home Widget -->
+    <string name="widget_continue_desc">Pure OLED Continue Watching media card with live thumbnail &amp; resume controls</string>
+    <string name="widget_continue_header">OH Player</string>
+    <string name="widget_continue_badge">Continue Watching</string>
+    <string name="widget_continue_empty">Ready for Cinema</string>
+    <string name="widget_continue_empty_sub">Tap to browse your local library</string>
     <string name="widget_continue_resume">Resume</string>
+    <string name="widget_continue_open_library">Open Library</string>
+    <string name="widget_continue_preview_title">Continue your latest video</string>
+    <string name="widget_continue_preview_meta">Local Library · 18m left</string>
+    <string name="widget_time_left_hours">%1$dh %2$dm left</string>
+    <string name="widget_time_left_mins">%1$dm left</string>
+    <string name="widget_time_left_secs">%1$ds left</string>
+    <string name="widget_almost_done">Almost done</string>
+
+    <!-- Interactive Picture-in-Picture (PiP) Remote Actions -->
+    <string name="pip_action_play">Play</string>
+    <string name="pip_action_pause">Pause</string>
+    <string name="pip_action_rewind">Rewind %1$ds</string>
+    <string name="pip_action_forward">Forward %1$ds</string>
+    <string name="pip_action_speed">Speed %1$s</string>
 </resources>

@@ -22,7 +22,7 @@
 
 <p>
   <a href="#download"><strong>Download</strong></a> ·
-  <a href="#whats-new-in-v230"><strong>What's New</strong></a> ·
+  <a href="#whats-new-in-v240"><strong>What's New</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#supported-formats"><strong>Formats</strong></a> ·
   <a href="#privacy--security"><strong>Privacy</strong></a> ·
@@ -92,18 +92,15 @@ Direct downloads always point to the **latest release** — every download autom
 
 ---
 
-## What's New in v2.3.0
+## What's New in v2.4.0
 
 > [!TIP]
-> **OH Player v2.3.0** swaps the default vertical gestures (**Right = Volume & Boost**, **Left = Brightness**) and introduces **Fully Customizable Player Gestures** — swap sides in 1 tap or assign **Zoom In / Out**, **Playback Speed**, **Brightness**, **Volume & Boost**, **Seek**, or **Off** to any swipe zone.
+> **OH Player v2.4.0** completely redesigns the **OLED Continue Watching Home Screen Widget** (live video thumbnail, rounded system corners, remaining time, dynamic accent color & 1-tap Home pinning) and adds **Interactive Picture-in-Picture (PiP) Playback Controls** (Play/Pause, Rewind, Fast-Forward & Speed toggle right inside the compact PiP window).
 
-- **Swapped Defaults + Full Gesture Customization:** Right swipe now controls **Volume & Boost (0–200%)** and Left swipe controls **Brightness (Extra-Dim to 100%)**. Open **Customize Player Gestures** in Settings or the Player's interactive gesture map to **Swap Left ↔ Right** in 1 tap, assign **Zoom (100%–400%)**, **Playback Speed (0.25x–3.0x)**, **Seek**, or **Off** to Left/Right/Horizontal swipes, toggle Double-Tap / Long-Press / Pinch Zoom, or reset to defaults.
-- **Smooth Zoom & Speed Gesture HUDs:** Live OLED progress bars for Zoom and Playback Speed gestures, committed automatically on release.
-
-- **Folder Long-Press Actions:** Long-press any folder (or tap `⋮`) to **Add to Playlist**, **Move Folder**, **Move to Private Vault**, **Pin/Unpin**, **Hide/Show**, **Rename**, open **Settings**, or **Delete Folder** from a pure OLED sheet backed by native Android `MediaStore` move/delete flows.
-- **Actual Watch Time Timer:** Watch Stats now track **real active viewing time only** — strictly excluding skipped segments, pauses, backgrounded time, Vault playback, and Incognito mode.
-- **Overhauled Cinema Player & Clean Pause:** 50/50 double-tap (**right `+10s`** / **left `-10s`**), vertical drag (**right Brightness** / **left Volume 0–200%**), long-press **`2x` speed**, **2.5s auto-hide on pause** for a clean video frame, tuned `libmpv` playback properties, and complete removal of the intrusive Next-Video popup.
-- **Top Floating OLED Toast:** Smooth top pill notifications replace bottom snackbars so bottom dock icons are never covered or blocked.
+- **Redesigned OLED Continue Watching Widget:** Cinematic media card matching Android 12–16 system corner radius with a real rounded video frame from your exact playback timestamp, glass Play badge, elapsed time chip, remaining duration, dynamic accent progress bar, crisp **Resume** pill & **Library** shortcut, responsive compact resize layout, live Settings preview, and 1-tap **Add to Home Screen** pinning.
+- **Interactive Picture-in-Picture (PiP) Controls:** Native Android `RemoteAction` transport buttons inside the compact PiP window — **Rewind**, **Play / Pause** (live icon sync), **Fast-Forward**, and **Playback Speed (`1x → 1.5x → 2x`)** — plus an upgraded **Floating Mini-Player** with full transport & speed controls and clean pause-on-dismiss lifecycle handling.
+- **Swapped Defaults + Full Gesture Customization:** Right swipe controls **Volume & Boost (0–200%)** and Left swipe controls **Brightness (Extra-Dim to 100%)**. Open **Customize Player Gestures** in Settings or the Player's interactive gesture map to **Swap Left ↔ Right** in 1 tap, assign **Zoom (100%–400%)**, **Playback Speed (0.25x–3.0x)**, **Seek**, or **Off** to Left/Right/Horizontal swipes, toggle Double-Tap / Long-Press / Pinch Zoom, or reset to defaults.
+- **Folder Long-Press Actions & Actual Watch Time Timer:** Long-press any folder to **Add to Playlist**, **Move**, **Move to Private Vault**, **Pin**, **Hide**, **Rename**, or **Delete** backed by native `MediaStore`, plus Watch Stats tracking **real active viewing seconds only** and top floating OLED toasts.
 
 ---
 
@@ -233,14 +230,12 @@ flutter build apk --release --split-per-abi
 
 **OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
 
-### أبرز ما يقدّمه OH Player v2.3.0
+### أبرز ما يقدّمه OH Player v2.4.0
 
-- **تبديل الافتراضي + تخصيص كامل للإيماءات:** السحب يميناً أصبح للصوت والتضخيم (`0–200%`) والسحب يساراً للسطوع، مع إمكانية التبديل بضغطة واحدة أو تخصيص **التكبير والتصغير (`100%–400%`)**، **سرعة التشغيل (`0.25x–3.0x`)**، **التقديم**، أو **التعطيل** لأي منطقة من الإعدادات أو داخل المشغّل.
-
-- **إجراءات المجلد بالضغط المطول:** اضغط مطولاً على أي مجلد (أو زر `⋮`) لإضافته إلى قائمة تشغيل، أو نقله، أو نقله إلى الخزنة الخاصة، أو تثبيته/إخفائه/إعادة تسميته/حذفه مع دعم Android `MediaStore`.
-- **مؤقت وقت المشاهدة الفعلي:** يحسب الوقت الفعلي للمشاهدة فقط مع استبعاد التخطي والتوقف المؤقت والخلفية والخزنة والتصفح الخفي.
-- **تطوير تجربة المشاهدة والإيماءات:** ضغطتان يمين `+10ث` / يسار `-10ث`، سحب يمين للإضاءة / يسار للصوت، ضغط مطول لسرعة `2x`، إخفاء تلقائي لعناصر الشاشة بعد 2.5ث عند التوقف، تحسين `libmpv`، وإزالة نافذة الفيديو التالي المزعجة.
-- **إشعارات OLED علوية سلسة:** تنبيهات عائمة من الأعلى لا تغطي أيقونات الشريط السفلي ولا تعيق اللمس.
+- **إعادة تصميم كاملة لويدجت متابعة المشاهدة (OLED Widget):** بطاقة سينمائية أنيقة بحواف دائرية متوافقة مع النظام، تعرض صورة مصغّرة حقيقية من لحظة توقف الفيديو، الوقت المتبقي، شريط تقدم بلونك المختار، زر **استئناف** وزر **المكتبة**، دعم التجاوب مع تصغير الحجم، معاينة حيّة مطابقة في الإعدادات، وزر **إضافة للشاشة الرئيسية** بضغطة واحدة.
+- **تحكم كامل في نافذة الصورة داخل صورة (PiP):** أزرار تحكم أصلية مباشرة على نافذة PiP المصغّرة — **رجوع للخلف**، **تشغيل / إيقاف مؤقت** (يتحدث فورياً)، **تقديم للأمام**، وتبديل **سرعة التشغيل (`1x → 1.5x → 2x`)** — بالإضافة إلى تطوير المشغّل العائم بنفس أزرار التحكم الكاملة.
+- **تخصيص كامل للإيماءات:** السحب يميناً للصوت والتضخيم (`0–200%`) والسحب يساراً للسطوع افتراضياً، مع التبديل بضغطة واحدة وتخصيص **التكبير والتصغير (`100%–400%`)**، **سرعة التشغيل (`0.25x–3.0x`)**، **التقديم**، أو **التعطيل** لأي منطقة.
+- **إجراءات المجلد ومؤقت المشاهدة الفعلي وإشعارات OLED العلوية:** إدارة كاملة للمجلدات بالضغط المطول مع Android `MediaStore`، حساب الوقت الفعلي للمشاهدة فقط، إخفاء تلقائي عند التوقف بعد 2.5ث، وتنبيهات علوية لا تغطي أيقونات الشريط السفلي.
 
 - **تشغيل سينمائي فائق:** محرك `libmpv + FFmpeg` مع تسريع عتادي `HW+ / HW / SW`، دعم `4K HDR10+`، شريط تقديم من أول ضغطة مع معاينة مصغّرة، تكرار `A–B`، مؤقت نوم مع خفض صوت تدريجي، وقص مقاطع `MP4 / GIF` أوفلاين.
 - **قسم الصوتيات والبودكاست المتكامل:** تشغيل أي فيديو كصوت فقط، قائمة تشغيل تالية (`Up Next Queue`) مع سحب وإفلات وعشوائي وتكرار، استئناف ذكي، مؤقت نوم للصوت، علامات صوتية، تخطي الصمت، واستخراج مسار الصوت `.m4a` أوفلاين.

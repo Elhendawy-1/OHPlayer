@@ -33,7 +33,6 @@ import 'package:oh_player/ui/player/player_controller.dart';
 import 'package:oh_player/ui/player/player_screen.dart';
 import 'package:oh_player/ui/search/universal_search_screen.dart';
 import 'package:oh_player/ui/settings/action_bar_customizer_screen.dart';
-import 'package:oh_player/ui/settings/widget_preview_card.dart';
 import 'package:oh_player/ui/stats/watch_stats_screen.dart';
 import 'package:oh_player/ui/vault/private_vault_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,6 +88,23 @@ class _AuditPlatformBridge extends OHPlatformBridge {
     widgetSyncCalls++;
     lastWidgetTitle = title;
   }
+
+  @override
+  Future<void> setWidgetAccentColor(int colorInt) async {}
+
+  @override
+  Future<bool> pinContinueWatchingWidget() async => true;
+
+  @override
+  Future<void> updatePipState({
+    required bool isPlaying,
+    int aspectWidth = 16,
+    int aspectHeight = 9,
+    double playbackSpeed = 1.0,
+    int skipBackwardSeconds = 10,
+    int skipForwardSeconds = 10,
+    String title = '',
+  }) async {}
 
   @override
   Future<List<Map<String, dynamic>>> getExternalStorageVolumes() async => const [
@@ -883,12 +899,13 @@ void main() {
 
         // Sync Continue Watching Widget preview card
         await tester.scrollUntilVisible(
-          find.byType(ContinueWatchingWidgetPreviewCard),
+          find.text('Sync Widget'),
           200,
           scrollable: settingsScroll,
         );
         await tester.tap(find.text('Sync Widget'));
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
         expect(bridge.widgetSyncCalls, 1);
 
         // Open Action Bar Customizer & verify info dialog + back
@@ -935,7 +952,7 @@ void main() {
         await tester.tap(find.text("What's New"));
         await tester.pumpAndSettle();
         expect(find.byType(WhatsNewSheet), findsOneWidget);
-        expect(find.text('Version 2.3.0'), findsOneWidget);
+        expect(find.text('Version 2.4.0'), findsOneWidget);
         await tester.tap(find.text('Awesome'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -1168,7 +1185,7 @@ void main() {
       expect(webManifest.contains('A new Flutter project'), isFalse);
     });
 
-    test('Client website (docs/index.html) is Android-only with favicon, OG identity, v2.3.0 & AR/EN toggle', () {
+    test('Client website (docs/index.html) is Android-only with favicon, OG identity, v2.4.0 & AR/EN toggle', () {
       final indexHtml = File('docs/index.html').readAsStringSync();
 
       expect(indexHtml, contains('rel="icon"'));
@@ -1177,7 +1194,7 @@ void main() {
       expect(indexHtml, contains('og:image'));
       expect(indexHtml, contains('focus-visible'));
       expect(indexHtml, contains('toggleLang()'));
-      expect(indexHtml, contains('v2.3.0'));
+      expect(indexHtml, contains('v2.4.0'));
       expect(indexHtml, contains('OH-Player.apk'));
       expect(indexHtml, contains('OH-Player-Universal.apk'));
       expect(indexHtml.contains('OH-Player.ipa'), isFalse);

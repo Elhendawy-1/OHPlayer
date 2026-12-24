@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- 1x speed icon -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.5,7h2v10h-2V9.4L5.8,10.5l-0.9,-1.5L7.5,7z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M13.2,9.5l1.6,2.1l1.6,-2.1h2.1l-2.6,3.4l2.8,3.6h-2.1l-1.8,-2.3l-1.8,2.3h-2.1l2.8,-3.6l-2.6,-3.4H13.2z" />
+</vector>

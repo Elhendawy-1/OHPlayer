@@ -380,18 +380,25 @@ class PlayerController extends ChangeNotifier {
     } else if (type == 'remoteCommand') {
       switch (event['command']) {
         case 'play':
-          if (!_state.isPlaying) togglePlayPause();
+          if (!_state.isPlaying) unawaited(togglePlayPause());
         case 'pause':
-          if (_state.isPlaying) togglePlayPause();
+          if (_state.isPlaying) unawaited(togglePlayPause());
         case 'togglePlayPause':
-          togglePlayPause();
+          unawaited(togglePlayPause());
         case 'skipForward':
-          triggerSkip(SkipDirection.forward);
+          unawaited(triggerSkip(SkipDirection.forward));
         case 'skipBackward':
-          triggerSkip(SkipDirection.backward);
+          unawaited(triggerSkip(SkipDirection.backward));
+        case 'cycleSpeed':
+          unawaited(cyclePipSpeed());
         case 'seekTo':
           final posMs = (event['positionMs'] as num?)?.toInt() ?? 0;
-          seekTo(posMs);
+          unawaited(seekTo(posMs));
+        case 'pipDismissed':
+          if (!_state.isBackgroundAudioActive && _state.isPlaying) {
+            unawaited(_engine?.pause());
+          }
+          setPipMode(false);
         case 'stop':
           _engine?.pause();
           stopBackgroundAudio();
@@ -445,6 +452,7 @@ class PlayerController extends ChangeNotifier {
         _exitSilenceSkip(restoreRate: true);
       }
     }
+    _syncAutoPipAndNowPlaying();
     notifyListeners();
   }
 
@@ -904,6 +912,17 @@ class PlayerController extends ChangeNotifier {
     if (args.isVaultPlayback) return;
     final autoPip = _state.isPlaying && !_state.isBackgroundAudioActive;
     unawaited(
+      _bridge.updatePipState(
+        isPlaying: _state.isPlaying,
+        aspectWidth: _state.videoWidth,
+        aspectHeight: _state.videoHeight,
+        playbackSpeed: _state.playbackSpeed,
+        skipBackwardSeconds: _state.skipBackwardSeconds,
+        skipForwardSeconds: _state.skipForwardSeconds,
+        title: _state.title,
+      ),
+    );
+    unawaited(
       _bridge.setAutoPip(
         enabled: autoPip,
         aspectWidth: _state.videoWidth,
@@ -1155,6 +1174,7 @@ class PlayerController extends ChangeNotifier {
 
   void commitSpeedGesture() {
     if (_state.isLocked) return;
+    _syncAutoPipAndNowPlaying();
     unawaited(persistHistory());
   }
 
@@ -1185,8 +1205,10 @@ class PlayerController extends ChangeNotifier {
   void unlock() => setLockMode(LockMode.unlocked);
 
   void setPipMode(bool inPip) {
+    final unlockTouchLock = inPip && _state.lockMode == LockMode.touchLock;
     _state = _state.copyWith(
       isInPipMode: inPip,
+      lockMode: unlockTouchLock ? LockMode.unlocked : _state.lockMode,
       controlsVisible: !inPip,
       clearGestureHud: inPip,
     );
@@ -1195,16 +1217,42 @@ class PlayerController extends ChangeNotifier {
     } else {
       _cancelControlsAutoHide();
     }
+    if (inPip) {
+      _syncAutoPipAndNowPlaying();
+    }
     notifyListeners();
   }
 
   Future<bool> enterPip() async {
     if (args.isVaultPlayback) return false;
+    await _bridge.updatePipState(
+      isPlaying: _state.isPlaying,
+      aspectWidth: _state.videoWidth,
+      aspectHeight: _state.videoHeight,
+      playbackSpeed: _state.playbackSpeed,
+      skipBackwardSeconds: _state.skipBackwardSeconds,
+      skipForwardSeconds: _state.skipForwardSeconds,
+      title: _state.title,
+    );
     final res = await _bridge.enterPip(
       aspectWidth: _state.videoWidth,
       aspectHeight: _state.videoHeight,
     );
     return res['supported'] == true;
+  }
+
+  /// Cycles playback speed cleanly for PiP & mini-player quick controls:
+  /// 1.0x -> 1.5x -> 2.0x -> 1.0x.
+  Future<double> cyclePipSpeed() async {
+    if (_state.isLocked) return _state.playbackSpeed;
+    final cur = _state.playbackSpeed;
+    final next = cur < 0.95
+        ? 1.0
+        : (cur < 1.45 ? 1.5 : (cur < 1.95 ? 2.0 : 1.0));
+    await setPlaybackSpeed(next);
+    final label = next == next.roundToDouble() ? '${next.toInt()}x' : '${next}x';
+    showTransientNotice(label);
+    return next;
   }
 
   Future<void> _ensureNotificationPermission() async {
@@ -1353,6 +1401,7 @@ class PlayerController extends ChangeNotifier {
         skipBackwardSeconds: safe,
         clearSkipPicker: true,
       );
+      _syncAutoPipAndNowPlaying();
       notifyListeners();
       await _prefsNotifier.setSkipBackwardSeconds(safe);
     } else {
@@ -1360,6 +1409,7 @@ class PlayerController extends ChangeNotifier {
         skipForwardSeconds: safe,
         clearSkipPicker: true,
       );
+      _syncAutoPipAndNowPlaying();
       notifyListeners();
       await _prefsNotifier.setSkipForwardSeconds(safe);
     }

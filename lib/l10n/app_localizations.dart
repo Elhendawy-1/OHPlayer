@@ -2921,7 +2921,7 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 2.3.0'**
+  /// **'Version 2.4.0'**
   String get whatsNewVersionBadge;
 
   /// No description provided for @whatsNewBtn.
@@ -3127,6 +3127,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete empty folder \"{name}\"?'**
   String folderDeleteEmptyConfirmMsg(String name);
+
+  /// No description provided for @widgetAddToHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Home Screen'**
+  String get widgetAddToHome;
+
+  /// No description provided for @widgetPinnedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Widget pin dialog opened'**
+  String get widgetPinnedNotice;
+
+  /// No description provided for @widgetPinFallbackNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press your home screen → Widgets → OH Player'**
+  String get widgetPinFallbackNotice;
+
+  /// No description provided for @widgetResumeCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get widgetResumeCta;
+
+  /// No description provided for @widgetOpenLibraryCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Library'**
+  String get widgetOpenLibraryCta;
+
+  /// No description provided for @widgetEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for Cinema'**
+  String get widgetEmptyTitle;
+
+  /// No description provided for @widgetRemainingHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {mins}m left'**
+  String widgetRemainingHours(int hours, int mins);
+
+  /// No description provided for @widgetRemainingMins.
+  ///
+  /// In en, this message translates to:
+  /// **'{mins}m left'**
+  String widgetRemainingMins(int mins);
+
+  /// No description provided for @widgetRemainingSecs.
+  ///
+  /// In en, this message translates to:
+  /// **'{secs}s left'**
+  String widgetRemainingSecs(int secs);
+
+  /// No description provided for @widgetAlmostDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost done'**
+  String get widgetAlmostDone;
+
+  /// No description provided for @pipRewindTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind {seconds}s'**
+  String pipRewindTooltip(int seconds);
+
+  /// No description provided for @pipForwardTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward {seconds}s'**
+  String pipForwardTooltip(int seconds);
+
+  /// No description provided for @pipSpeedTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle speed'**
+  String get pipSpeedTooltip;
+
+  /// No description provided for @pipExpandTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get pipExpandTooltip;
+
+  /// No description provided for @pipCloseTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Close mini-player'**
+  String get pipCloseTooltip;
 }
 
 class _AppLocalizationsDelegate
