@@ -52,10 +52,60 @@ class _FakePlayerBridge extends OHPlatformBridge {
   }) async {}
 }
 
+class _InMemoryPrefsNotifier extends UserPreferencesNotifier {
+  @override
+  Future<UserPreferences> build() async => const UserPreferences();
+
+  @override
+  Future<void> setLeftVerticalSwipe(VerticalSwipeAction action) async {
+    final c = state.value ?? const UserPreferences();
+    state = AsyncData(c.copyWith(leftVerticalSwipe: action));
+  }
+
+  @override
+  Future<void> setRightVerticalSwipe(VerticalSwipeAction action) async {
+    final c = state.value ?? const UserPreferences();
+    state = AsyncData(c.copyWith(rightVerticalSwipe: action));
+  }
+
+  @override
+  Future<void> swapVerticalSwipeSides() async {
+    final c = state.value ?? const UserPreferences();
+    state = AsyncData(
+      c.copyWith(
+        leftVerticalSwipe: c.rightVerticalSwipe,
+        rightVerticalSwipe: c.leftVerticalSwipe,
+      ),
+    );
+  }
+
+  @override
+  Future<void> setHorizontalSwipe(HorizontalSwipeAction action) async {
+    final c = state.value ?? const UserPreferences();
+    state = AsyncData(c.copyWith(horizontalSwipe: action));
+  }
+
+  @override
+  Future<void> resetGestureSettings() async {
+    final c = state.value ?? const UserPreferences();
+    state = AsyncData(
+      c.copyWith(
+        leftVerticalSwipe: PlayerGestureDefaults.leftVertical,
+        rightVerticalSwipe: PlayerGestureDefaults.rightVertical,
+        horizontalSwipe: PlayerGestureDefaults.horizontal,
+        doubleTapSeekEnabled: PlayerGestureDefaults.doubleTapSeekEnabled,
+        pinchZoomEnabled: PlayerGestureDefaults.pinchZoomEnabled,
+        longPressSpeedEnabled: PlayerGestureDefaults.longPressSpeedEnabled,
+      ),
+    );
+  }
+}
+
 Widget _wrapApp(Widget child, {Locale locale = const Locale('en')}) {
   return ProviderScope(
     overrides: [
       dataStoreProvider.overrideWithValue(InMemoryOHStore()),
+      userPreferencesProvider.overrideWith(_InMemoryPrefsNotifier.new),
     ],
     child: MaterialApp(
       locale: locale,
@@ -231,14 +281,14 @@ void main() {
   });
 
   group('Player Gesture Mapping, Pause Auto-Hide & No Next-Video Pill', () {
-    test('GestureMath maps right=brightness/forward and left=volume/backward', () {
+    test('GestureMath maps right=volume/forward and left=brightness/backward by default', () {
       expect(
         GestureMath.resolveVerticalDragZone(x: 300, viewportWidth: 400),
-        VerticalDragZone.brightness,
+        VerticalDragZone.volume,
       );
       expect(
         GestureMath.resolveVerticalDragZone(x: 100, viewportWidth: 400),
-        VerticalDragZone.volume,
+        VerticalDragZone.brightness,
       );
       expect(
         GestureMath.resolveDoubleTapSkipDirection(x: 300, viewportWidth: 400),
@@ -250,7 +300,100 @@ void main() {
       );
     });
 
-    testWidgets('VisualGestureMapSheet keeps Volume on physical LEFT and Brightness on RIGHT in AR RTL', (tester) async {
+    test('GestureMath supports custom swipe zoom, speed, seek, and dynamic sides', () {
+      expect(
+        GestureMath.resolveVerticalSwipeAction(
+          x: 100,
+          viewportWidth: 400,
+          leftAction: VerticalSwipeAction.zoom,
+          rightAction: VerticalSwipeAction.speed,
+        ),
+        VerticalSwipeAction.zoom,
+      );
+      expect(
+        GestureMath.resolveVerticalSwipeAction(
+          x: 300,
+          viewportWidth: 400,
+          leftAction: VerticalSwipeAction.zoom,
+          rightAction: VerticalSwipeAction.speed,
+        ),
+        VerticalSwipeAction.speed,
+      );
+      final zoomed = GestureMath.computeSwipeZoom(
+        currentScale: 1.0,
+        delta: -120,
+        viewportExtent: 400,
+        invertSign: true,
+      );
+      expect(zoomed, greaterThan(1.0));
+      expect(zoomed, lessThanOrEqualTo(GestureMath.maxZoom));
+
+      final sped = GestureMath.computeGestureSpeed(
+        currentSpeed: 1.0,
+        delta: -100,
+        viewportExtent: 400,
+        invertSign: true,
+      );
+      expect(GestureMath.snapGestureSpeed(sped), greaterThan(1.0));
+      expect(
+        GestureMath.computeVerticalSeekDeltaMs(
+          deltaY: -100,
+          viewportHeight: 400,
+          durationMs: 120000,
+        ),
+        greaterThan(0),
+      );
+    });
+
+    test('UserPreferencesNotifier persists custom gestures, swap & reset', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final n = container.read(userPreferencesProvider.notifier);
+
+      await container.read(userPreferencesProvider.future);
+      expect(
+        container.read(userPreferencesProvider).value!.leftVerticalSwipe,
+        VerticalSwipeAction.brightness,
+      );
+      expect(
+        container.read(userPreferencesProvider).value!.rightVerticalSwipe,
+        VerticalSwipeAction.volume,
+      );
+
+      await n.swapVerticalSwipeSides();
+      expect(
+        container.read(userPreferencesProvider).value!.leftVerticalSwipe,
+        VerticalSwipeAction.volume,
+      );
+      expect(
+        container.read(userPreferencesProvider).value!.rightVerticalSwipe,
+        VerticalSwipeAction.brightness,
+      );
+
+      await n.setLeftVerticalSwipe(VerticalSwipeAction.zoom);
+      await n.setRightVerticalSwipe(VerticalSwipeAction.speed);
+      await n.setHorizontalSwipe(HorizontalSwipeAction.zoom);
+      await n.setDoubleTapSeekEnabled(false);
+      await n.setPinchZoomEnabled(false);
+      await n.setLongPressSpeedEnabled(false);
+
+      final reloaded = await UserPreferencesRepository().load();
+      expect(reloaded.leftVerticalSwipe, VerticalSwipeAction.zoom);
+      expect(reloaded.rightVerticalSwipe, VerticalSwipeAction.speed);
+      expect(reloaded.horizontalSwipe, HorizontalSwipeAction.zoom);
+      expect(reloaded.doubleTapSeekEnabled, isFalse);
+      expect(reloaded.pinchZoomEnabled, isFalse);
+      expect(reloaded.longPressSpeedEnabled, isFalse);
+      expect(reloaded.hasCustomGestures, isTrue);
+
+      await n.resetGestureSettings();
+      final reset = await UserPreferencesRepository().load();
+      expect(reset.hasCustomGestures, isFalse);
+      expect(reset.leftVerticalSwipe, VerticalSwipeAction.brightness);
+      expect(reset.rightVerticalSwipe, VerticalSwipeAction.volume);
+    });
+
+    testWidgets('VisualGestureMapSheet keeps Brightness on physical LEFT and Volume on RIGHT by default in AR RTL', (tester) async {
       await tester.pumpWidget(
         _wrapApp(
           const Scaffold(body: VisualGestureMapSheet()),
@@ -259,10 +402,57 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final volX = tester.getCenter(find.byIcon(Icons.volume_up_rounded)).dx;
       final brightX =
-          tester.getCenter(find.byIcon(Icons.brightness_6_rounded)).dx;
-      expect(volX, lessThan(brightX));
+          tester.getCenter(find.byIcon(Icons.brightness_6_rounded).first).dx;
+      final volX =
+          tester.getCenter(find.byIcon(Icons.volume_up_rounded).first).dx;
+      expect(brightX, lessThan(volX));
+    });
+
+    testWidgets('VisualGestureMapSheet supports 1-tap swap, Zoom assignment & Reset Defaults', (tester) async {
+      await tester.pumpWidget(
+        _wrapApp(const Scaffold(body: VisualGestureMapSheet())),
+      );
+      await tester.pumpAndSettle();
+
+      // Default: Brightness LEFT, Volume RIGHT
+      expect(
+        tester.getCenter(find.byIcon(Icons.brightness_6_rounded).first).dx,
+        lessThan(
+          tester.getCenter(find.byIcon(Icons.volume_up_rounded).first).dx,
+        ),
+      );
+
+      // Tap Swap -> Volume LEFT, Brightness RIGHT
+      await tester.ensureVisible(find.text('Swap'));
+      await tester.tap(find.text('Swap'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        tester.getCenter(find.byIcon(Icons.volume_up_rounded).first).dx,
+        lessThan(
+          tester.getCenter(find.byIcon(Icons.brightness_6_rounded).first).dx,
+        ),
+      );
+
+      // Assign Zoom In / Out to selected Left side
+      await tester.ensureVisible(find.text('Zoom In / Out').first);
+      await tester.tap(find.text('Zoom In / Out').first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byIcon(Icons.zoom_in_rounded), findsWidgets);
+
+      // Reset Defaults restores Brightness LEFT, Volume RIGHT
+      await tester.ensureVisible(find.text('Reset Defaults'));
+      await tester.tap(find.text('Reset Defaults'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(
+        tester.getCenter(find.byIcon(Icons.brightness_6_rounded).first).dx,
+        lessThan(
+          tester.getCenter(find.byIcon(Icons.volume_up_rounded).first).dx,
+        ),
+      );
     });
 
     testWidgets(
@@ -361,23 +551,23 @@ void main() {
         expect(find.textContaining('-10s'), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 1000));
 
-        // Vertical drag UP on RIGHT side -> BrightnessHud
+        // Vertical drag UP on RIGHT side -> VolumeHud (swapped default)
         final rightDrag = await tester.startGesture(const Offset(650, 260));
         await rightDrag.moveBy(const Offset(0, -40));
         await tester.pump();
         await rightDrag.moveBy(const Offset(0, -60));
         await tester.pump();
-        expect(find.byIcon(Icons.brightness_6_rounded), findsWidgets);
+        expect(find.byIcon(Icons.volume_up_rounded), findsWidgets);
         await rightDrag.up();
         await tester.pump(const Duration(milliseconds: 400));
 
-        // Vertical drag UP on LEFT side -> VolumeHud
+        // Vertical drag UP on LEFT side -> BrightnessHud (swapped default)
         final leftDrag = await tester.startGesture(const Offset(180, 260));
         await leftDrag.moveBy(const Offset(0, -40));
         await tester.pump();
         await leftDrag.moveBy(const Offset(0, -60));
         await tester.pump();
-        expect(find.byIcon(Icons.volume_up_rounded), findsWidgets);
+        expect(find.byIcon(Icons.brightness_6_rounded), findsWidgets);
         await leftDrag.up();
         await tester.pump(const Duration(milliseconds: 400));
 

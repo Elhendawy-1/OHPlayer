@@ -1,3 +1,4 @@
+import '../../core/config/player_gesture_config.dart';
 import '../skip/custom_skip_controller.dart';
 
 enum VerticalDragZone { volume, brightness }
@@ -15,8 +16,58 @@ class GestureMath {
     required double viewportWidth,
   }) {
     return x >= viewportWidth / 2.0
-        ? VerticalDragZone.brightness
-        : VerticalDragZone.volume;
+        ? VerticalDragZone.volume
+        : VerticalDragZone.brightness;
+  }
+
+  static VerticalSwipeAction resolveVerticalSwipeAction({
+    required double x,
+    required double viewportWidth,
+    required VerticalSwipeAction leftAction,
+    required VerticalSwipeAction rightAction,
+  }) {
+    return x >= viewportWidth / 2.0 ? rightAction : leftAction;
+  }
+
+  static double computeSwipeZoom({
+    required double currentScale,
+    required double delta,
+    required double viewportExtent,
+    required bool invertSign,
+  }) {
+    if (viewportExtent <= 0) return currentScale.clamp(1.0, maxZoom);
+    final signed = invertSign ? -delta : delta;
+    final next =
+        currentScale + (signed / (viewportExtent * 0.72)) * (maxZoom - 1.0);
+    return next.clamp(1.0, maxZoom);
+  }
+
+  static double computeGestureSpeed({
+    required double currentSpeed,
+    required double delta,
+    required double viewportExtent,
+    required bool invertSign,
+  }) {
+    if (viewportExtent <= 0) return currentSpeed.clamp(0.25, 3.0);
+    final signed = invertSign ? -delta : delta;
+    final next = currentSpeed + (signed / (viewportExtent * 0.75)) * 2.75;
+    return next.clamp(0.25, 3.0);
+  }
+
+  static double snapGestureSpeed(double raw) {
+    return ((raw.clamp(0.25, 3.0) * 20.0).round() / 20.0).clamp(0.25, 3.0);
+  }
+
+  static int computeVerticalSeekDeltaMs({
+    required double deltaY,
+    required double viewportHeight,
+    required int durationMs,
+  }) {
+    if (viewportHeight <= 0) return 0;
+    final fullSwipeMs = durationMs > 0
+        ? (durationMs ~/ 3).clamp(15000, 90000)
+        : 60000;
+    return ((-deltaY / viewportHeight) * fullSwipeMs).round();
   }
 
   static SkipDirection resolveDoubleTapSkipDirection({

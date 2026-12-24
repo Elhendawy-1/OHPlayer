@@ -1488,14 +1488,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get gestureZoneBrightnessDesc =>
-      'اسحب لأعلى أو لأسفل على الجانب الأيمن لضبط إضاءة الشاشة بسلاسة.';
+      'اسحب لأعلى أو لأسفل على الجانب الأيسر لضبط إضاءة الشاشة بسلاسة.';
 
   @override
   String get gestureZoneVolume => 'الصوت والتضخيم';
 
   @override
   String get gestureZoneVolumeDesc =>
-      'اسحب لأعلى أو لأسفل على الجانب الأيسر لضبط الصوت حتى 200%.';
+      'اسحب لأعلى أو لأسفل على الجانب الأيمن لضبط الصوت حتى 200%.';
 
   @override
   String get gestureZoneSeek => 'تقديم وتأخير دقيق';
@@ -1582,7 +1582,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 2.2.0';
+  String get whatsNewVersionBadge => 'الإصدار 2.3.0';
 
   @override
   String get whatsNewBtn => 'ما الجديد';
@@ -1639,6 +1639,58 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get folderActionQuickSettings => 'إعدادات';
+
+  @override
+  String get gestureCustomizerTitle => 'تخصيص إيماءات المشغّل';
+
+  @override
+  String get gestureCustomizerHint =>
+      'بدّل اليمين واليسار أو خصّص التكبير والسرعة والسطوع والصوت والمزيد';
+
+  @override
+  String get gestureSideLeft => 'الجانب الأيسر';
+
+  @override
+  String get gestureSideRight => 'الجانب الأيمن';
+
+  @override
+  String get gestureSwapSidesBtn => 'تبديل';
+
+  @override
+  String get gestureResetDefaultsBtn => 'استعادة الافتراضي';
+
+  @override
+  String get gestureActionZoom => 'التكبير والتصغير';
+
+  @override
+  String get gestureActionZoomDesc =>
+      'اسحب لتكبير وتصغير الفيديو بسلاسة بين 100% و400%.';
+
+  @override
+  String get gestureActionSpeed => 'سرعة التشغيل';
+
+  @override
+  String get gestureActionSpeedDesc =>
+      'اسحب لضبط سرعة التشغيل بسلاسة من 0.25x حتى 3.0x.';
+
+  @override
+  String get gestureActionOff => 'معطّل';
+
+  @override
+  String get gestureActionOffDesc =>
+      'تجاهل السحب في هذه المنطقة لمنع اللمسات غير المقصودة.';
+
+  @override
+  String get gestureToggleDoubleTap => 'التقديم بالضغط المزدوج';
+
+  @override
+  String get gestureToggleLongPress => 'الضغط المطول للسرعة المضاعفة';
+
+  @override
+  String get gestureTogglePinchZoom => 'التكبير بأصبعين';
+
+  @override
+  String get gestureChooseActionHint => 'اختر الوظيفة لهذه المنطقة:';
 
   @override
   String get folderHiddenBadge => 'مخفي';

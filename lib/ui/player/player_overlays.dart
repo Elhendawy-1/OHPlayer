@@ -95,21 +95,110 @@ class GestureHudCard extends StatelessWidget {
               fontSize: 14,
             ),
           ),
-        ZoomHud(:final scale) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.zoom_in_rounded, color: accent, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                Formatters.ltrIsolate('${(scale * 100).round()}%'),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+        ZoomHud(:final scale) => _ZoomHudBody(
+            scale: scale,
+            accent: accent,
+          ),
+        SpeedHud(:final speed) => _SpeedHudBody(
+            speed: speed,
+            accent: accent,
           ),
       },
+    );
+  }
+}
+
+class _ZoomHudBody extends StatelessWidget {
+  const _ZoomHudBody({
+    required this.scale,
+    required this.accent,
+  });
+
+  final double scale;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final value =
+        ((scale - 1.0) / (GestureMath.maxZoom - 1.0)).clamp(0.0, 1.0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.zoom_in_rounded, color: accent, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              Formatters.ltrIsolate('${(scale * 100).round()}%'),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: 140,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: value,
+              color: accent,
+              backgroundColor: Colors.white.withValues(alpha: 0.25),
+              minHeight: 4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SpeedHudBody extends StatelessWidget {
+  const _SpeedHudBody({
+    required this.speed,
+    required this.accent,
+  });
+
+  final double speed;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = ((speed - 0.25) / 2.75).clamp(0.0, 1.0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.speed_rounded, color: accent, size: 20),
+            const SizedBox(width: 8),
+            Text(
+              Formatters.ltrIsolate(formatPlaybackSpeed(speed)),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: 140,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: value,
+              color: accent,
+              backgroundColor: Colors.white.withValues(alpha: 0.25),
+              minHeight: 4,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

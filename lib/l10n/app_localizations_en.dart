@@ -1486,14 +1486,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gestureZoneBrightnessDesc =>
-      'Swipe up or down on the right side to adjust screen brightness smoothly.';
+      'Swipe up or down on the left side to adjust screen brightness & Extra-Dim.';
 
   @override
   String get gestureZoneVolume => 'Volume & Boost';
 
   @override
   String get gestureZoneVolumeDesc =>
-      'Swipe up or down on the left side to adjust volume and up to 200% boost.';
+      'Swipe up or down on the right side to adjust volume and up to 200% boost.';
 
   @override
   String get gestureZoneSeek => 'Precision Scrub';
@@ -1580,7 +1580,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 2.2.0';
+  String get whatsNewVersionBadge => 'Version 2.3.0';
 
   @override
   String get whatsNewBtn => 'What\'s New';
@@ -1635,6 +1635,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get folderActionQuickSettings => 'Settings';
+
+  @override
+  String get gestureCustomizerTitle => 'Customize Player Gestures';
+
+  @override
+  String get gestureCustomizerHint =>
+      'Swap sides or assign Zoom, Speed, Brightness, Volume & more';
+
+  @override
+  String get gestureSideLeft => 'Left Side';
+
+  @override
+  String get gestureSideRight => 'Right Side';
+
+  @override
+  String get gestureSwapSidesBtn => 'Swap';
+
+  @override
+  String get gestureResetDefaultsBtn => 'Reset Defaults';
+
+  @override
+  String get gestureActionZoom => 'Zoom In / Out';
+
+  @override
+  String get gestureActionZoomDesc =>
+      'Swipe to smoothly zoom the video between 100% and 400%.';
+
+  @override
+  String get gestureActionSpeed => 'Playback Speed';
+
+  @override
+  String get gestureActionSpeedDesc =>
+      'Swipe to adjust playback speed smoothly from 0.25x to 3.0x.';
+
+  @override
+  String get gestureActionOff => 'Off';
+
+  @override
+  String get gestureActionOffDesc =>
+      'Ignore swipes on this zone to prevent accidental touches.';
+
+  @override
+  String get gestureToggleDoubleTap => 'Double-Tap Skip';
+
+  @override
+  String get gestureToggleLongPress => 'Long-Press Fast Speed';
+
+  @override
+  String get gestureTogglePinchZoom => 'Pinch to Zoom';
+
+  @override
+  String get gestureChooseActionHint => 'Choose action for this zone:';
 
   @override
   String get folderHiddenBadge => 'Hidden';

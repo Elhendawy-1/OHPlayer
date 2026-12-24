@@ -22,7 +22,7 @@
 
 <p>
   <a href="#download"><strong>Download</strong></a> ·
-  <a href="#whats-new-in-v220"><strong>What's New</strong></a> ·
+  <a href="#whats-new-in-v230"><strong>What's New</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#supported-formats"><strong>Formats</strong></a> ·
   <a href="#privacy--security"><strong>Privacy</strong></a> ·
@@ -92,10 +92,13 @@ Direct downloads always point to the **latest release** — every download autom
 
 ---
 
-## What's New in v2.2.0
+## What's New in v2.3.0
 
 > [!TIP]
-> **OH Player v2.2.0** brings **Folder Long-Press Actions**, a **True Actual Watch Time Timer**, **Top Floating OLED Notifications**, and a major **Player UX & `libmpv` Overhaul** — all while remaining **100% offline** with **zero `INTERNET` permission**.
+> **OH Player v2.3.0** swaps the default vertical gestures (**Right = Volume & Boost**, **Left = Brightness**) and introduces **Fully Customizable Player Gestures** — swap sides in 1 tap or assign **Zoom In / Out**, **Playback Speed**, **Brightness**, **Volume & Boost**, **Seek**, or **Off** to any swipe zone.
+
+- **Swapped Defaults + Full Gesture Customization:** Right swipe now controls **Volume & Boost (0–200%)** and Left swipe controls **Brightness (Extra-Dim to 100%)**. Open **Customize Player Gestures** in Settings or the Player's interactive gesture map to **Swap Left ↔ Right** in 1 tap, assign **Zoom (100%–400%)**, **Playback Speed (0.25x–3.0x)**, **Seek**, or **Off** to Left/Right/Horizontal swipes, toggle Double-Tap / Long-Press / Pinch Zoom, or reset to defaults.
+- **Smooth Zoom & Speed Gesture HUDs:** Live OLED progress bars for Zoom and Playback Speed gestures, committed automatically on release.
 
 - **Folder Long-Press Actions:** Long-press any folder (or tap `⋮`) to **Add to Playlist**, **Move Folder**, **Move to Private Vault**, **Pin/Unpin**, **Hide/Show**, **Rename**, open **Settings**, or **Delete Folder** from a pure OLED sheet backed by native Android `MediaStore` move/delete flows.
 - **Actual Watch Time Timer:** Watch Stats now track **real active viewing time only** — strictly excluding skipped segments, pauses, backgrounded time, Vault playback, and Incognito mode.
@@ -230,7 +233,9 @@ flutter build apk --release --split-per-abi
 
 **OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
 
-### أبرز ما يقدّمه OH Player v2.2.0
+### أبرز ما يقدّمه OH Player v2.3.0
+
+- **تبديل الافتراضي + تخصيص كامل للإيماءات:** السحب يميناً أصبح للصوت والتضخيم (`0–200%`) والسحب يساراً للسطوع، مع إمكانية التبديل بضغطة واحدة أو تخصيص **التكبير والتصغير (`100%–400%`)**، **سرعة التشغيل (`0.25x–3.0x`)**، **التقديم**، أو **التعطيل** لأي منطقة من الإعدادات أو داخل المشغّل.
 
 - **إجراءات المجلد بالضغط المطول:** اضغط مطولاً على أي مجلد (أو زر `⋮`) لإضافته إلى قائمة تشغيل، أو نقله، أو نقله إلى الخزنة الخاصة، أو تثبيته/إخفائه/إعادة تسميته/حذفه مع دعم Android `MediaStore`.
 - **مؤقت وقت المشاهدة الفعلي:** يحسب الوقت الفعلي للمشاهدة فقط مع استبعاد التخطي والتوقف المؤقت والخلفية والخزنة والتصفح الخفي.

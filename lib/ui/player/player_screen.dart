@@ -75,13 +75,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   // Unified gesture state (scale + 1-finger drag)
   TapDownDetails? _lastDoubleTapDetails;
   double _gestureBaseZoom = 1.0;
+  double _gestureZoomFloat = 1.0;
+  double _gestureSpeedFloat = 1.0;
   Offset _gestureBasePan = Offset.zero;
   Offset _gestureStartFocal = Offset.zero;
   Offset _gesturePrevFocal = Offset.zero;
   double _gestureStartBrightness = 0.65;
   double _gestureVolumeFloat = 70.0;
   int _gestureStartPosMs = 0;
-  int _dragMode = 0; // -1=edge, 0=undecided, 1=bright, 2=vol, 3=seek, 4=zoom/pan
+  _ActiveDragMode _dragMode = _ActiveDragMode.undecided;
 
   @override
   void initState() {
@@ -334,37 +336,48 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void _onScaleStart(ScaleStartDetails details, Size viewport) {
     final st = _controller.state;
     if (st.isLocked || st.isInPipMode) {
-      _dragMode = -1;
+      _dragMode = _ActiveDragMode.edgeIgnored;
       return;
     }
     _gestureStartFocal = details.localFocalPoint;
     _gesturePrevFocal = details.localFocalPoint;
     _gestureBaseZoom = st.zoomScale;
+    _gestureZoomFloat = st.zoomScale;
+    _gestureSpeedFloat = st.playbackSpeed;
     _gestureBasePan = Offset(st.panX, st.panY);
     _gestureStartBrightness = st.brightnessLevel;
     _gestureVolumeFloat = st.volumePercent.toDouble();
     _gestureStartPosMs = st.positionMs;
 
     if (details.pointerCount >= 2) {
-      _dragMode = 4;
+      _dragMode = st.pinchZoomEnabled
+          ? _ActiveDragMode.pinchPan
+          : _ActiveDragMode.edgeIgnored;
     } else if (GestureMath.isInCurvedEdgeZone(
       x: details.localFocalPoint.dx,
       viewportWidth: viewport.width,
       marginPx: AppConstants.curvedEdgeSafePadding,
     )) {
-      _dragMode = -1;
+      _dragMode = _ActiveDragMode.edgeIgnored;
     } else {
-      _dragMode = 0;
+      _dragMode = _ActiveDragMode.undecided;
     }
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details, Size viewport) {
     final st = _controller.state;
-    if (_dragMode == -1 || st.isLocked || st.isInPipMode) return;
+    if (_dragMode == _ActiveDragMode.edgeIgnored ||
+        st.isLocked ||
+        st.isInPipMode) {
+      return;
+    }
 
-    if (details.pointerCount >= 2 || _dragMode == 4) {
-      _dragMode = 4;
-      final newScale = GestureMath.clampZoomScale(_gestureBaseZoom * details.scale);
+    if ((details.pointerCount >= 2 && st.pinchZoomEnabled) ||
+        _dragMode == _ActiveDragMode.pinchPan) {
+      if (!st.pinchZoomEnabled && details.pointerCount >= 2) return;
+      _dragMode = _ActiveDragMode.pinchPan;
+      final newScale =
+          GestureMath.clampZoomScale(_gestureBaseZoom * details.scale);
       final delta = details.localFocalPoint - _gestureStartFocal;
       final clamped = GestureMath.clampPanOffset(
         offsetX: _gestureBasePan.dx + delta.dx,
@@ -380,31 +393,60 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     final frameDelta = details.localFocalPoint - _gesturePrevFocal;
     _gesturePrevFocal = details.localFocalPoint;
 
-    if (_dragMode == 0) {
+    if (_dragMode == _ActiveDragMode.undecided) {
       final totalDelta = details.localFocalPoint - _gestureStartFocal;
       if (totalDelta.distance < 10.0) return;
-      if (st.zoomScale > 1.02) {
-        _dragMode = 4;
-      } else if (totalDelta.dx.abs() > totalDelta.dy.abs() * 1.25) {
-        _dragMode = 3;
+      if (totalDelta.dx.abs() > totalDelta.dy.abs() * 1.25) {
+        if (st.zoomScale > 1.02 &&
+            st.horizontalSwipe != HorizontalSwipeAction.zoom) {
+          _dragMode = _ActiveDragMode.pinchPan;
+        } else {
+          _dragMode = switch (st.horizontalSwipe) {
+            HorizontalSwipeAction.seek => _ActiveDragMode.seekHorizontal,
+            HorizontalSwipeAction.zoom => _ActiveDragMode.zoomHorizontal,
+            HorizontalSwipeAction.speed => _ActiveDragMode.speedHorizontal,
+            HorizontalSwipeAction.volume => _ActiveDragMode.volumeHorizontal,
+            HorizontalSwipeAction.brightness =>
+              _ActiveDragMode.brightnessHorizontal,
+            HorizontalSwipeAction.none => _ActiveDragMode.edgeIgnored,
+          };
+        }
       } else {
-        final zone = GestureMath.resolveVerticalDragZone(
+        final action = GestureMath.resolveVerticalSwipeAction(
           x: _gestureStartFocal.dx,
           viewportWidth: viewport.width,
+          leftAction: st.leftVerticalSwipe,
+          rightAction: st.rightVerticalSwipe,
         );
-        _dragMode = zone == VerticalDragZone.brightness ? 1 : 2;
+        _dragMode = switch (action) {
+          VerticalSwipeAction.brightness => _ActiveDragMode.brightnessVertical,
+          VerticalSwipeAction.volume => _ActiveDragMode.volumeVertical,
+          VerticalSwipeAction.zoom => _ActiveDragMode.zoomVertical,
+          VerticalSwipeAction.speed => _ActiveDragMode.speedVertical,
+          VerticalSwipeAction.seek => _ActiveDragMode.seekVertical,
+          VerticalSwipeAction.none => st.zoomScale > 1.02
+              ? _ActiveDragMode.pinchPan
+              : _ActiveDragMode.edgeIgnored,
+        };
       }
     }
 
     switch (_dragMode) {
-      case 1:
+      case _ActiveDragMode.brightnessVertical:
         _gestureStartBrightness = GestureMath.computeBrightness(
           current: _gestureStartBrightness,
           deltaY: frameDelta.dy,
           viewportHeight: viewport.height,
         );
         _controller.updateBrightnessGesture(_gestureStartBrightness);
-      case 2:
+      case _ActiveDragMode.brightnessHorizontal:
+        _gestureStartBrightness = GestureMath.computeBrightness(
+          current: _gestureStartBrightness,
+          deltaY: -frameDelta.dx,
+          viewportHeight: viewport.width,
+        );
+        _controller.updateBrightnessGesture(_gestureStartBrightness);
+      case _ActiveDragMode.volumeVertical:
         _gestureVolumeFloat = GestureMath.computeVolumePercentFloat(
           currentPercent: _gestureVolumeFloat,
           deltaY: frameDelta.dy,
@@ -412,7 +454,61 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           allowBoost: st.volumeBoostEnabled,
         );
         _controller.updateVolumeGesture(_gestureVolumeFloat.round());
-      case 3:
+      case _ActiveDragMode.volumeHorizontal:
+        _gestureVolumeFloat = GestureMath.computeVolumePercentFloat(
+          currentPercent: _gestureVolumeFloat,
+          deltaY: -frameDelta.dx,
+          viewportHeight: viewport.width,
+          allowBoost: st.volumeBoostEnabled,
+        );
+        _controller.updateVolumeGesture(_gestureVolumeFloat.round());
+      case _ActiveDragMode.zoomVertical:
+        _gestureZoomFloat = GestureMath.computeSwipeZoom(
+          currentScale: _gestureZoomFloat,
+          delta: frameDelta.dy,
+          viewportExtent: viewport.height,
+          invertSign: true,
+        );
+        final clamped = GestureMath.clampPanOffset(
+          offsetX: st.panX,
+          offsetY: st.panY,
+          scale: _gestureZoomFloat,
+          width: viewport.width,
+          height: viewport.height,
+        );
+        _controller.updateZoomAndPan(_gestureZoomFloat, clamped.x, clamped.y);
+      case _ActiveDragMode.zoomHorizontal:
+        _gestureZoomFloat = GestureMath.computeSwipeZoom(
+          currentScale: _gestureZoomFloat,
+          delta: frameDelta.dx,
+          viewportExtent: viewport.width,
+          invertSign: false,
+        );
+        final clamped = GestureMath.clampPanOffset(
+          offsetX: st.panX,
+          offsetY: st.panY,
+          scale: _gestureZoomFloat,
+          width: viewport.width,
+          height: viewport.height,
+        );
+        _controller.updateZoomAndPan(_gestureZoomFloat, clamped.x, clamped.y);
+      case _ActiveDragMode.speedVertical:
+        _gestureSpeedFloat = GestureMath.computeGestureSpeed(
+          currentSpeed: _gestureSpeedFloat,
+          delta: frameDelta.dy,
+          viewportExtent: viewport.height,
+          invertSign: true,
+        );
+        _controller.updateSpeedGesture(_gestureSpeedFloat);
+      case _ActiveDragMode.speedHorizontal:
+        _gestureSpeedFloat = GestureMath.computeGestureSpeed(
+          currentSpeed: _gestureSpeedFloat,
+          delta: frameDelta.dx,
+          viewportExtent: viewport.width,
+          invertSign: false,
+        );
+        _controller.updateSpeedGesture(_gestureSpeedFloat);
+      case _ActiveDragMode.seekHorizontal:
         final totalDx = details.localFocalPoint.dx - _gestureStartFocal.dx;
         final deltaMs = GestureMath.computeHorizontalSeekDeltaMs(
           deltaX: totalDx,
@@ -423,22 +519,52 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             ? (_gestureStartPosMs + deltaMs).clamp(0, st.durationMs)
             : (_gestureStartPosMs + deltaMs).clamp(0, 1 << 31);
         _controller.showHorizontalSeekHud(target, deltaMs);
+      case _ActiveDragMode.seekVertical:
+        final totalDy = details.localFocalPoint.dy - _gestureStartFocal.dy;
+        final deltaMs = GestureMath.computeVerticalSeekDeltaMs(
+          deltaY: totalDy,
+          viewportHeight: viewport.height,
+          durationMs: st.durationMs,
+        );
+        final target = st.durationMs > 0
+            ? (_gestureStartPosMs + deltaMs).clamp(0, st.durationMs)
+            : (_gestureStartPosMs + deltaMs).clamp(0, 1 << 31);
+        _controller.showHorizontalSeekHud(target, deltaMs);
+      case _ActiveDragMode.edgeIgnored:
+      case _ActiveDragMode.undecided:
+      case _ActiveDragMode.pinchPan:
+        break;
     }
   }
 
   void _onScaleEnd(ScaleEndDetails details, Size viewport) {
     final st = _controller.state;
-    if (_dragMode == 3 && st.durationMs > 0 && !st.isLocked) {
-      final totalDx = _gesturePrevFocal.dx - _gestureStartFocal.dx;
-      final deltaMs = GestureMath.computeHorizontalSeekDeltaMs(
-        deltaX: totalDx,
-        viewportWidth: viewport.width,
-        durationMs: st.durationMs,
-      );
-      final target = (_gestureStartPosMs + deltaMs).clamp(0, st.durationMs);
-      _controller.seekTo(target);
+    if (!st.isLocked) {
+      if (_dragMode == _ActiveDragMode.seekHorizontal && st.durationMs > 0) {
+        final totalDx = _gesturePrevFocal.dx - _gestureStartFocal.dx;
+        final deltaMs = GestureMath.computeHorizontalSeekDeltaMs(
+          deltaX: totalDx,
+          viewportWidth: viewport.width,
+          durationMs: st.durationMs,
+        );
+        final target = (_gestureStartPosMs + deltaMs).clamp(0, st.durationMs);
+        _controller.seekTo(target);
+      } else if (_dragMode == _ActiveDragMode.seekVertical &&
+          st.durationMs > 0) {
+        final totalDy = _gesturePrevFocal.dy - _gestureStartFocal.dy;
+        final deltaMs = GestureMath.computeVerticalSeekDeltaMs(
+          deltaY: totalDy,
+          viewportHeight: viewport.height,
+          durationMs: st.durationMs,
+        );
+        final target = (_gestureStartPosMs + deltaMs).clamp(0, st.durationMs);
+        _controller.seekTo(target);
+      } else if (_dragMode == _ActiveDragMode.speedVertical ||
+          _dragMode == _ActiveDragMode.speedHorizontal) {
+        _controller.commitSpeedGesture();
+      }
     }
-    _dragMode = 0;
+    _dragMode = _ActiveDragMode.undecided;
   }
 
   @override
@@ -597,7 +723,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTapUp: (details) {
-                        if (!st.isLocked && st.activeSkipBurst != null) {
+                        if (!st.isLocked &&
+                            st.doubleTapSeekEnabled &&
+                            st.activeSkipBurst != null) {
                           final dir =
                               GestureMath.resolveDoubleTapSkipDirection(
                             x: details.localPosition.dx,
@@ -613,7 +741,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       },
                       onDoubleTapDown: (d) => _lastDoubleTapDetails = d,
                       onDoubleTap: () {
-                        if (st.isLocked) return;
+                        if (st.isLocked || !st.doubleTapSeekEnabled) return;
                         final x = _lastDoubleTapDetails?.localPosition.dx ??
                             viewport.width / 2.0;
                         final dir = GestureMath.resolveDoubleTapSkipDirection(
@@ -624,7 +752,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         _controller.triggerSkip(dir);
                       },
                       onLongPressStart: (_) {
-                        if (!st.isLocked && st.isPlaying && !st.isEnded) {
+                        if (!st.isLocked &&
+                            st.longPressSpeedEnabled &&
+                            st.isPlaying &&
+                            !st.isEnded) {
                           HapticFeedback.lightImpact();
                           _controller.setHoldFastForward(true);
                         }
@@ -1749,6 +1880,22 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       },
     );
   }
+}
+
+enum _ActiveDragMode {
+  edgeIgnored,
+  undecided,
+  brightnessVertical,
+  brightnessHorizontal,
+  volumeVertical,
+  volumeHorizontal,
+  seekHorizontal,
+  seekVertical,
+  zoomVertical,
+  zoomHorizontal,
+  speedVertical,
+  speedHorizontal,
+  pinchPan,
 }
 
 class _CinemaActionItem extends StatelessWidget {

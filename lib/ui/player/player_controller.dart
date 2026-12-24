@@ -82,6 +82,12 @@ class PlayerController extends ChangeNotifier {
           queueLength: args.isSequentialQueue ? args.playlistVideos.length : 0,
           autoPlayNextEnabled: initialPreferences.autoPlayNext,
           isVaultPlayback: args.isVaultPlayback,
+          leftVerticalSwipe: initialPreferences.leftVerticalSwipe,
+          rightVerticalSwipe: initialPreferences.rightVerticalSwipe,
+          horizontalSwipe: initialPreferences.horizontalSwipe,
+          doubleTapSeekEnabled: initialPreferences.doubleTapSeekEnabled,
+          pinchZoomEnabled: initialPreferences.pinchZoomEnabled,
+          longPressSpeedEnabled: initialPreferences.longPressSpeedEnabled,
         );
 
   final PlayerLaunchArgs args;
@@ -415,6 +421,12 @@ class PlayerController extends ChangeNotifier {
       forceSdr: prefs.forceSdr,
       sleepTimerFadeOut: prefs.sleepTimerFadeOut,
       autoPlayNextEnabled: prefs.autoPlayNext,
+      leftVerticalSwipe: prefs.leftVerticalSwipe,
+      rightVerticalSwipe: prefs.rightVerticalSwipe,
+      horizontalSwipe: prefs.horizontalSwipe,
+      doubleTapSeekEnabled: prefs.doubleTapSeekEnabled,
+      pinchZoomEnabled: prefs.pinchZoomEnabled,
+      longPressSpeedEnabled: prefs.longPressSpeedEnabled,
     );
     if (forceSdrChanged) {
       unawaited(_bridge.setHdrMode(forceSdr: prefs.forceSdr));
@@ -1125,6 +1137,25 @@ class PlayerController extends ChangeNotifier {
       clearGestureHud: true,
     );
     notifyListeners();
+  }
+
+  void updateSpeedGesture(double speed) {
+    if (_state.isLocked) return;
+    final snapped = GestureMath.snapGestureSpeed(speed);
+    if ((snapped - _state.playbackSpeed).abs() >= 0.005) {
+      unawaited(_engine?.setRate(snapped));
+    }
+    _state = _state.copyWith(
+      playbackSpeed: snapped,
+      activeGestureHud: SpeedHud(snapped),
+    );
+    _scheduleHudClear();
+    notifyListeners();
+  }
+
+  void commitSpeedGesture() {
+    if (_state.isLocked) return;
+    unawaited(persistHistory());
   }
 
   void cycleLockMode() {

@@ -211,9 +211,9 @@ void main() {
         await tester.pumpWidget(wrap(const VisualGestureMapSheet(), locale: const Locale('ar')));
         await tester.pump();
         expect(find.text('دليل الإيماءات التفاعلي'), findsOneWidget);
-        await tester.tap(find.text('السطوع'));
+        await tester.tap(find.text('السطوع').first);
         await tester.pump();
-        expect(find.textContaining('الجانب الأيمن'), findsOneWidget);
+        expect(find.textContaining('الجانب الأيسر'), findsWidgets);
         expect(tester.takeException(), isNull);
 
         // 10.3 MediaInfoSheet
@@ -259,7 +259,7 @@ void main() {
         // 10.5 WhatsNewSheet
         await tester.pumpWidget(wrap(const WhatsNewSheet(), locale: const Locale('ar')));
         await tester.pump();
-        expect(find.text('الإصدار 2.2.0'), findsOneWidget);
+        expect(find.text('الإصدار 2.3.0'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

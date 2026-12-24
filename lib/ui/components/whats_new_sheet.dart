@@ -25,6 +25,11 @@ class WhatsNewSheet extends StatelessWidget {
     final items = isAr
         ? const [
             (
+              Icons.swipe_vertical_rounded,
+              'إيماءات قابلة للتخصيص الكامل',
+              'الوضع الافتراضي الجديد: الصوت يمين والسطوع يسار! ويمكنك الآن تبديل الجهتين بضغطة واحدة أو تخصيص التكبير والتصغير والسرعة والتقديم لأي منطقة.',
+            ),
+            (
               Icons.folder_special_rounded,
               'إجراءات المجلد بالضغط المطول',
               'حذف المجلد، نقله، نقله إلى الخزنة الخاصة، إضافته إلى قائمة تشغيل، تثبيته، إخفاؤه وإعادة تسميته من نافذة OLED أنيقة.',
@@ -35,17 +40,17 @@ class WhatsNewSheet extends StatelessWidget {
               'يحسب الوقت الفعلي الذي شاهدته فقط — مع استبعاد التخطي والتوقف المؤقت — لإحصائيات مشاهدة دقيقة.',
             ),
             (
-              Icons.touch_app_rounded,
-              'تطوير تجربة المشاهدة والإيماءات',
-              'ضغطتان يمين +10ث / يسار -10ث، سحب يمين للإضاءة / يسار للصوت، ضغط مطول لسرعة 2x، إخفاء تلقائي عند التوقف بعد 2.5ث، تحسين libmpv وإزالة نافذة الفيديو التالي.',
-            ),
-            (
               Icons.notifications_active_rounded,
-              'إشعارات OLED علوية سلسة',
-              'تنبيهات عائمة من الأعلى لا تغطي أيقونات الشريط السفلي ولا تعيق اللمس.',
+              'إشعارات OLED علوية وتحسين المشغّل',
+              'تنبيهات عائمة من الأعلى لا تغطي الأيقونات، إخفاء تلقائي عند التوقف بعد 2.5ث، وتحسين libmpv وإزالة نافذة الفيديو التالي.',
             ),
           ]
         : const [
+            (
+              Icons.swipe_vertical_rounded,
+              'Fully Customizable Player Gestures',
+              'New default: Right = Volume & Boost, Left = Brightness! Swap sides in 1 tap or assign Zoom, Speed, Seek, or Off to any swipe zone.',
+            ),
             (
               Icons.folder_special_rounded,
               'Folder Long-Press Actions',
@@ -57,14 +62,9 @@ class WhatsNewSheet extends StatelessWidget {
               'Tracks real active viewing seconds only — excluding skips and pauses — for accurate Watch Stats.',
             ),
             (
-              Icons.touch_app_rounded,
-              'Overhauled Player & Clean Pause',
-              'Right +10s / Left -10s double-tap, Right brightness / Left volume drag, hold 2x, 2.5s pause auto-hide, libmpv tuning & no Next-Video popup.',
-            ),
-            (
               Icons.notifications_active_rounded,
-              'Top Floating OLED Notifications',
-              'Smooth top pill toasts that never cover bottom dock icons or block taps.',
+              'Top OLED Toasts & Clean Pause',
+              'Smooth top pill toasts that never cover dock icons, 2.5s pause auto-hide, libmpv tuning & no Next-Video popup.',
             ),
           ];
 

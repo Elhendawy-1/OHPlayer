@@ -4,9 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/config/player_action_config.dart';
+import '../../core/config/player_gesture_config.dart';
 import '../../core/security/vault_pin_crypto.dart';
 import 'user_preferences_model.dart';
 
+export '../../core/config/player_gesture_config.dart';
 export '../db/oh_data_store.dart' show dataStoreProvider;
 export 'user_preferences_model.dart';
 
@@ -51,6 +53,12 @@ class UserPreferencesRepository {
   static const _kHasSeenTips = 'has_seen_onboarding_tips';
   static const _kSleepTimerFadeOut = 'sleep_timer_fade_out';
   static const _kLastSeenAppVersion = 'last_seen_app_version';
+  static const _kLeftVerticalSwipe = 'gesture_left_vertical';
+  static const _kRightVerticalSwipe = 'gesture_right_vertical';
+  static const _kHorizontalSwipe = 'gesture_horizontal';
+  static const _kDoubleTapSeekEnabled = 'gesture_double_tap_seek';
+  static const _kPinchZoomEnabled = 'gesture_pinch_zoom';
+  static const _kLongPressSpeedEnabled = 'gesture_long_press_speed';
 
   Future<SharedPreferences> get _prefs async =>
       _injectedPrefs ?? await SharedPreferences.getInstance();
@@ -139,6 +147,24 @@ class UserPreferencesRepository {
       hasSeenOnboardingTips: _readBool(p, _kHasSeenTips) ?? false,
       sleepTimerFadeOut: _readBool(p, _kSleepTimerFadeOut) ?? true,
       lastSeenAppVersion: _readString(p, _kLastSeenAppVersion) ?? '',
+      leftVerticalSwipe: VerticalSwipeAction.fromKey(
+        _readString(p, _kLeftVerticalSwipe),
+        fallback: PlayerGestureDefaults.leftVertical,
+      ),
+      rightVerticalSwipe: VerticalSwipeAction.fromKey(
+        _readString(p, _kRightVerticalSwipe),
+        fallback: PlayerGestureDefaults.rightVertical,
+      ),
+      horizontalSwipe: HorizontalSwipeAction.fromKey(
+        _readString(p, _kHorizontalSwipe),
+        fallback: PlayerGestureDefaults.horizontal,
+      ),
+      doubleTapSeekEnabled: _readBool(p, _kDoubleTapSeekEnabled) ??
+          PlayerGestureDefaults.doubleTapSeekEnabled,
+      pinchZoomEnabled: _readBool(p, _kPinchZoomEnabled) ??
+          PlayerGestureDefaults.pinchZoomEnabled,
+      longPressSpeedEnabled: _readBool(p, _kLongPressSpeedEnabled) ??
+          PlayerGestureDefaults.longPressSpeedEnabled,
     );
   }
 
@@ -250,6 +276,64 @@ class UserPreferencesRepository {
   Future<void> setLastSeenAppVersion(String version) async {
     final p = await _prefs;
     await p.setString(_kLastSeenAppVersion, version);
+  }
+
+  Future<void> setLeftVerticalSwipe(VerticalSwipeAction action) async {
+    final p = await _prefs;
+    await p.setString(_kLeftVerticalSwipe, action.key);
+  }
+
+  Future<void> setRightVerticalSwipe(VerticalSwipeAction action) async {
+    final p = await _prefs;
+    await p.setString(_kRightVerticalSwipe, action.key);
+  }
+
+  Future<void> setHorizontalSwipe(HorizontalSwipeAction action) async {
+    final p = await _prefs;
+    await p.setString(_kHorizontalSwipe, action.key);
+  }
+
+  Future<void> setDoubleTapSeekEnabled(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kDoubleTapSeekEnabled, enabled);
+  }
+
+  Future<void> setPinchZoomEnabled(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kPinchZoomEnabled, enabled);
+  }
+
+  Future<void> setLongPressSpeedEnabled(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kLongPressSpeedEnabled, enabled);
+  }
+
+  Future<void> resetGestureSettings() async {
+    final p = await _prefs;
+    await p.setString(
+      _kLeftVerticalSwipe,
+      PlayerGestureDefaults.leftVertical.key,
+    );
+    await p.setString(
+      _kRightVerticalSwipe,
+      PlayerGestureDefaults.rightVertical.key,
+    );
+    await p.setString(
+      _kHorizontalSwipe,
+      PlayerGestureDefaults.horizontal.key,
+    );
+    await p.setBool(
+      _kDoubleTapSeekEnabled,
+      PlayerGestureDefaults.doubleTapSeekEnabled,
+    );
+    await p.setBool(
+      _kPinchZoomEnabled,
+      PlayerGestureDefaults.pinchZoomEnabled,
+    );
+    await p.setBool(
+      _kLongPressSpeedEnabled,
+      PlayerGestureDefaults.longPressSpeedEnabled,
+    );
   }
 
   Future<String> setVaultPin(String pin) async {
@@ -429,6 +513,68 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
   Future<void> setLastSeenAppVersion(String version) => _update(
         (r) => r.setLastSeenAppVersion(version),
         (c) => c.copyWith(lastSeenAppVersion: version),
+      );
+
+  Future<void> setLeftVerticalSwipe(VerticalSwipeAction action) => _update(
+        (r) => r.setLeftVerticalSwipe(action),
+        (c) => c.copyWith(leftVerticalSwipe: action),
+      );
+
+  Future<void> setRightVerticalSwipe(VerticalSwipeAction action) => _update(
+        (r) => r.setRightVerticalSwipe(action),
+        (c) => c.copyWith(rightVerticalSwipe: action),
+      );
+
+  Future<void> swapVerticalSwipeSides() {
+    final next = _writeQueue.then((_) async {
+      if (!ref.mounted) return;
+      final current = state.value ?? await future;
+      final newLeft = current.rightVerticalSwipe;
+      final newRight = current.leftVerticalSwipe;
+      await _repo.setLeftVerticalSwipe(newLeft);
+      await _repo.setRightVerticalSwipe(newRight);
+      if (!ref.mounted) return;
+      state = AsyncData(
+        current.copyWith(
+          leftVerticalSwipe: newLeft,
+          rightVerticalSwipe: newRight,
+        ),
+      );
+    });
+    _writeQueue = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> setHorizontalSwipe(HorizontalSwipeAction action) => _update(
+        (r) => r.setHorizontalSwipe(action),
+        (c) => c.copyWith(horizontalSwipe: action),
+      );
+
+  Future<void> setDoubleTapSeekEnabled(bool enabled) => _update(
+        (r) => r.setDoubleTapSeekEnabled(enabled),
+        (c) => c.copyWith(doubleTapSeekEnabled: enabled),
+      );
+
+  Future<void> setPinchZoomEnabled(bool enabled) => _update(
+        (r) => r.setPinchZoomEnabled(enabled),
+        (c) => c.copyWith(pinchZoomEnabled: enabled),
+      );
+
+  Future<void> setLongPressSpeedEnabled(bool enabled) => _update(
+        (r) => r.setLongPressSpeedEnabled(enabled),
+        (c) => c.copyWith(longPressSpeedEnabled: enabled),
+      );
+
+  Future<void> resetGestureSettings() => _update(
+        (r) => r.resetGestureSettings(),
+        (c) => c.copyWith(
+          leftVerticalSwipe: PlayerGestureDefaults.leftVertical,
+          rightVerticalSwipe: PlayerGestureDefaults.rightVertical,
+          horizontalSwipe: PlayerGestureDefaults.horizontal,
+          doubleTapSeekEnabled: PlayerGestureDefaults.doubleTapSeekEnabled,
+          pinchZoomEnabled: PlayerGestureDefaults.pinchZoomEnabled,
+          longPressSpeedEnabled: PlayerGestureDefaults.longPressSpeedEnabled,
+        ),
       );
 
   Future<void> setVaultPin(String pin) {

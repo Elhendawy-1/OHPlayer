@@ -2753,7 +2753,7 @@ abstract class AppLocalizations {
   /// No description provided for @gestureZoneBrightnessDesc.
   ///
   /// In en, this message translates to:
-  /// **'Swipe up or down on the right side to adjust screen brightness smoothly.'**
+  /// **'Swipe up or down on the left side to adjust screen brightness & Extra-Dim.'**
   String get gestureZoneBrightnessDesc;
 
   /// No description provided for @gestureZoneVolume.
@@ -2765,7 +2765,7 @@ abstract class AppLocalizations {
   /// No description provided for @gestureZoneVolumeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Swipe up or down on the left side to adjust volume and up to 200% boost.'**
+  /// **'Swipe up or down on the right side to adjust volume and up to 200% boost.'**
   String get gestureZoneVolumeDesc;
 
   /// No description provided for @gestureZoneSeek.
@@ -2921,7 +2921,7 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 2.2.0'**
+  /// **'Version 2.3.0'**
   String get whatsNewVersionBadge;
 
   /// No description provided for @whatsNewBtn.
@@ -3013,6 +3013,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings'**
   String get folderActionQuickSettings;
+
+  /// No description provided for @gestureCustomizerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize Player Gestures'**
+  String get gestureCustomizerTitle;
+
+  /// No description provided for @gestureCustomizerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap sides or assign Zoom, Speed, Brightness, Volume & more'**
+  String get gestureCustomizerHint;
+
+  /// No description provided for @gestureSideLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Left Side'**
+  String get gestureSideLeft;
+
+  /// No description provided for @gestureSideRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right Side'**
+  String get gestureSideRight;
+
+  /// No description provided for @gestureSwapSidesBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap'**
+  String get gestureSwapSidesBtn;
+
+  /// No description provided for @gestureResetDefaultsBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Defaults'**
+  String get gestureResetDefaultsBtn;
+
+  /// No description provided for @gestureActionZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom In / Out'**
+  String get gestureActionZoom;
+
+  /// No description provided for @gestureActionZoomDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe to smoothly zoom the video between 100% and 400%.'**
+  String get gestureActionZoomDesc;
+
+  /// No description provided for @gestureActionSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback Speed'**
+  String get gestureActionSpeed;
+
+  /// No description provided for @gestureActionSpeedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe to adjust playback speed smoothly from 0.25x to 3.0x.'**
+  String get gestureActionSpeedDesc;
+
+  /// No description provided for @gestureActionOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get gestureActionOff;
+
+  /// No description provided for @gestureActionOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore swipes on this zone to prevent accidental touches.'**
+  String get gestureActionOffDesc;
+
+  /// No description provided for @gestureToggleDoubleTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Double-Tap Skip'**
+  String get gestureToggleDoubleTap;
+
+  /// No description provided for @gestureToggleLongPress.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-Press Fast Speed'**
+  String get gestureToggleLongPress;
+
+  /// No description provided for @gestureTogglePinchZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinch to Zoom'**
+  String get gestureTogglePinchZoom;
+
+  /// No description provided for @gestureChooseActionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose action for this zone:'**
+  String get gestureChooseActionHint;
 
   /// No description provided for @folderHiddenBadge.
   ///

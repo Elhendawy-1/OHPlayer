@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../../core/config/app_config.dart';
 import '../../core/config/player_action_config.dart';
+import '../../core/config/player_gesture_config.dart';
 import '../../data/db/oh_database.dart';
 import '../../data/media/video_models.dart';
 import '../../data/store/extended_metadata_models.dart';
@@ -51,6 +52,11 @@ class SeekHud extends GestureHudState {
 class ZoomHud extends GestureHudState {
   const ZoomHud(this.scale);
   final double scale;
+}
+
+class SpeedHud extends GestureHudState {
+  const SpeedHud(this.speed);
+  final double speed;
 }
 
 class PlaybackTelemetry {
@@ -202,6 +208,12 @@ class PlayerUiState {
     this.errorMessage,
     this.transientNotice,
     this.isVaultPlayback = false,
+    this.leftVerticalSwipe = PlayerGestureDefaults.leftVertical,
+    this.rightVerticalSwipe = PlayerGestureDefaults.rightVertical,
+    this.horizontalSwipe = PlayerGestureDefaults.horizontal,
+    this.doubleTapSeekEnabled = PlayerGestureDefaults.doubleTapSeekEnabled,
+    this.pinchZoomEnabled = PlayerGestureDefaults.pinchZoomEnabled,
+    this.longPressSpeedEnabled = PlayerGestureDefaults.longPressSpeedEnabled,
   });
 
   final String title;
@@ -287,6 +299,12 @@ class PlayerUiState {
   final String? errorMessage;
   final String? transientNotice;
   final bool isVaultPlayback;
+  final VerticalSwipeAction leftVerticalSwipe;
+  final VerticalSwipeAction rightVerticalSwipe;
+  final HorizontalSwipeAction horizontalSwipe;
+  final bool doubleTapSeekEnabled;
+  final bool pinchZoomEnabled;
+  final bool longPressSpeedEnabled;
 
   bool get isLocked => lockMode != LockMode.unlocked;
 
@@ -389,6 +407,12 @@ class PlayerUiState {
     bool clearError = false,
     String? transientNotice,
     bool clearTransientNotice = false,
+    VerticalSwipeAction? leftVerticalSwipe,
+    VerticalSwipeAction? rightVerticalSwipe,
+    HorizontalSwipeAction? horizontalSwipe,
+    bool? doubleTapSeekEnabled,
+    bool? pinchZoomEnabled,
+    bool? longPressSpeedEnabled,
   }) {
     return PlayerUiState(
       title: title ?? this.title,
@@ -513,6 +537,14 @@ class PlayerUiState {
           ? null
           : (transientNotice ?? this.transientNotice),
       isVaultPlayback: isVaultPlayback,
+      leftVerticalSwipe: leftVerticalSwipe ?? this.leftVerticalSwipe,
+      rightVerticalSwipe: rightVerticalSwipe ?? this.rightVerticalSwipe,
+      horizontalSwipe: horizontalSwipe ?? this.horizontalSwipe,
+      doubleTapSeekEnabled:
+          doubleTapSeekEnabled ?? this.doubleTapSeekEnabled,
+      pinchZoomEnabled: pinchZoomEnabled ?? this.pinchZoomEnabled,
+      longPressSpeedEnabled:
+          longPressSpeedEnabled ?? this.longPressSpeedEnabled,
     );
   }
 }
