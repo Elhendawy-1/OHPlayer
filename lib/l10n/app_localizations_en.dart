@@ -1317,4 +1317,273 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get vaultUnlockFolder => 'Unlock';
+
+  @override
+  String get vaultCurrentPin => 'Current 4-digit PIN';
+
+  @override
+  String get vaultNewPin => 'New 4-digit PIN';
+
+  @override
+  String get vaultUnhideConfirmTitle => 'Restore to Library?';
+
+  @override
+  String vaultUnhideConfirmBody(String title) {
+    return 'Move \"$title\" back to your public library?';
+  }
+
+  @override
+  String vaultUnlockFolderConfirmBody(String name) {
+    return 'Unlock folder \"$name\" and make its videos visible in the library?';
+  }
+
+  @override
+  String get actionPlayAsAudio => 'Play as Audio-Only';
+
+  @override
+  String get actionExtractAudio => 'Extract Audio (.m4a)';
+
+  @override
+  String get audioExtractingNotice => 'Extracting audio track...';
+
+  @override
+  String get audioExtractedSuccess => 'Audio saved to your library';
+
+  @override
+  String get audioExtractFailed => 'Could not extract audio track';
+
+  @override
+  String get audioQueueTitle => 'Up Next Queue';
+
+  @override
+  String get audioQueueEmpty => 'Queue is empty';
+
+  @override
+  String get audioPlayNext => 'Play Next';
+
+  @override
+  String get audioAddToQueue => 'Add to Queue';
+
+  @override
+  String get audioAddedToQueue => 'Added to audio queue';
+
+  @override
+  String get audioClearUpcoming => 'Clear Upcoming';
+
+  @override
+  String get audioRepeatOff => 'Repeat Off';
+
+  @override
+  String get audioRepeatAll => 'Repeat All';
+
+  @override
+  String get audioRepeatOne => 'Repeat One';
+
+  @override
+  String get audioShuffleOn => 'Shuffle On';
+
+  @override
+  String get audioShuffleOff => 'Shuffle Off';
+
+  @override
+  String get audioSleepTimerTitle => 'Audio Sleep Timer';
+
+  @override
+  String get audioSleepOff => 'Off';
+
+  @override
+  String get audioSleepEndOfTrack => 'End of track';
+
+  @override
+  String get audioBookmarksTitle => 'Audio Bookmarks';
+
+  @override
+  String get audioBookmarkAdd => 'Save Current Moment';
+
+  @override
+  String get audioBookmarksEmpty => 'No bookmarks for this audio yet';
+
+  @override
+  String get audioSkipSilence => 'Skip Silence';
+
+  @override
+  String get audioPlayingVideoNotice => 'Playing video as audio-only';
+
+  @override
+  String get externalStorageTitle => 'USB OTG & SD Card';
+
+  @override
+  String get externalStorageSubtitle =>
+      'Browse & play directly without copying';
+
+  @override
+  String get externalStoragePickFiles => 'Open from System Files / USB';
+
+  @override
+  String get externalStorageEmpty => 'No media files found in this folder';
+
+  @override
+  String get externalStorageNoVolumes =>
+      'No external USB or SD storage detected';
+
+  @override
+  String get externalStorageDirectBadge => 'Direct Play';
+
+  @override
+  String get widgetPreviewTitle => 'Continue Watching Widget';
+
+  @override
+  String get widgetPreviewSubtitle =>
+      'Add OH Player widget from your home screen';
+
+  @override
+  String get widgetPreviewEmpty =>
+      'Play any video to populate your OLED widget';
+
+  @override
+  String get widgetSyncNow => 'Sync Widget';
+
+  @override
+  String get widgetSyncedNotice => 'Home screen widget updated';
+
+  @override
+  String get watchStatsTitle => 'Watch Stats & Insights';
+
+  @override
+  String get watchStatsSubtitle => 'Total watch time, time saved & top folders';
+
+  @override
+  String get watchStatsTotalTime => 'Total Watch Time';
+
+  @override
+  String get watchStatsCompleted => 'Completed';
+
+  @override
+  String get watchStatsTimeSaved => 'Time Saved';
+
+  @override
+  String get watchStatsLibraryCount => 'In Library';
+
+  @override
+  String get watchStatsBreakdown => 'Library Breakdown';
+
+  @override
+  String get watchStatsTopFolders => 'Top Folders';
+
+  @override
+  String get watchStatsEmpty =>
+      'Start watching videos to build your local stats';
+
+  @override
+  String get gestureMapTitle => 'Visual Gesture Guide';
+
+  @override
+  String get gestureMapSubtitle => 'Tap any screen zone to learn its gesture';
+
+  @override
+  String get gestureZoneBrightness => 'Brightness';
+
+  @override
+  String get gestureZoneBrightnessDesc =>
+      'Swipe up or down on the left edge to adjust screen brightness smoothly.';
+
+  @override
+  String get gestureZoneVolume => 'Volume & Boost';
+
+  @override
+  String get gestureZoneVolumeDesc =>
+      'Swipe up or down on the right edge to adjust volume and up to 200% boost.';
+
+  @override
+  String get gestureZoneSeek => 'Precision Scrub';
+
+  @override
+  String get gestureZoneSeekDesc =>
+      'Drag horizontally anywhere in the center to scrub with live time preview.';
+
+  @override
+  String get gestureZoneDoubleTap => 'Double-Tap Skip';
+
+  @override
+  String get gestureZoneDoubleTapDesc =>
+      'Double-tap the left or right side to jump backward or forward instantly.';
+
+  @override
+  String get gestureZoneHoldSpeed => 'Hold 2x & Pinch Zoom';
+
+  @override
+  String get gestureZoneHoldSpeedDesc =>
+      'Press and hold for temporary 2x speed, or pinch with two fingers to zoom.';
+
+  @override
+  String get mediaInfoTitle => 'Media Info';
+
+  @override
+  String get mediaInfoResolution => 'Resolution';
+
+  @override
+  String get mediaInfoAspectRatio => 'Aspect Ratio';
+
+  @override
+  String get mediaInfoDuration => 'Duration';
+
+  @override
+  String get mediaInfoFileSize => 'File Size';
+
+  @override
+  String get mediaInfoBitrate => 'Est. Bitrate';
+
+  @override
+  String get mediaInfoContainer => 'Format / MIME';
+
+  @override
+  String get mediaInfoFolder => 'Folder';
+
+  @override
+  String get mediaInfoProgress => 'Watch Progress';
+
+  @override
+  String get mediaInfoSavedSpeed => 'Saved Speed';
+
+  @override
+  String get mediaInfoPath => 'File Path';
+
+  @override
+  String get mediaInfoCopyPath => 'Copy Path';
+
+  @override
+  String get mediaInfoPathCopied => 'Path copied to clipboard';
+
+  @override
+  String smartHintDuplicatesTitle(String size) {
+    return 'Reclaim $size from duplicates';
+  }
+
+  @override
+  String smartHintWatchedTitle(int count, String size) {
+    return 'Clean $count watched videos ($size)';
+  }
+
+  @override
+  String smartHintPresetTitle(String folder) {
+    return 'Set speed preset for $folder';
+  }
+
+  @override
+  String get smartHintOpenCleaner => 'Open Cleaner';
+
+  @override
+  String get smartHintConfigure => 'Configure';
+
+  @override
+  String get whatsNewTitle => 'What\'s New in OH Player';
+
+  @override
+  String get whatsNewVersionBadge => 'Version 1.1.0';
+
+  @override
+  String get whatsNewBtn => 'What\'s New';
+
+  @override
+  String get whatsNewClose => 'Awesome';
 }

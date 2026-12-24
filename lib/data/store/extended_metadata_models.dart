@@ -327,6 +327,7 @@ class ExtendedMetadataState {
     this.studyNotes = const {},
     this.subtitleIndex = const {},
     this.incognitoMode = false,
+    this.totalTimeSavedSec = 0,
   });
 
   final Map<String, FolderExtraConfig> folders;
@@ -335,6 +336,7 @@ class ExtendedMetadataState {
   final Map<int, StudyNoteExtra> studyNotes;
   final Map<String, SubtitleSearchDoc> subtitleIndex;
   final bool incognitoMode;
+  final int totalTimeSavedSec;
 
   FolderExtraConfig folderFor(String folderId) =>
       folders[folderId] ?? FolderExtraConfig(folderId: folderId);
@@ -348,6 +350,7 @@ class ExtendedMetadataState {
     Map<int, StudyNoteExtra>? studyNotes,
     Map<String, SubtitleSearchDoc>? subtitleIndex,
     bool? incognitoMode,
+    int? totalTimeSavedSec,
   }) {
     return ExtendedMetadataState(
       folders: folders ?? this.folders,
@@ -356,6 +359,7 @@ class ExtendedMetadataState {
       studyNotes: studyNotes ?? this.studyNotes,
       subtitleIndex: subtitleIndex ?? this.subtitleIndex,
       incognitoMode: incognitoMode ?? this.incognitoMode,
+      totalTimeSavedSec: totalTimeSavedSec ?? this.totalTimeSavedSec,
     );
   }
 
@@ -366,6 +370,7 @@ class ExtendedMetadataState {
         'trash': trash.map((k, v) => MapEntry(k, v.toJson())),
         'studyNotes': studyNotes.map((k, v) => MapEntry('$k', v.toJson())),
         'subtitleIndex': subtitleIndex.map((k, v) => MapEntry(k, v.toJson())),
+        'totalTimeSavedSec': totalTimeSavedSec,
       };
 
   factory ExtendedMetadataState.fromBackupJson(Map<String, dynamic> json) {
@@ -433,6 +438,7 @@ class ExtendedMetadataState {
       trash: trash,
       studyNotes: studyNotes,
       subtitleIndex: subtitleIndex,
+      totalTimeSavedSec: (json['totalTimeSavedSec'] as num?)?.toInt() ?? 0,
     );
   }
 }

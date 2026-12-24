@@ -2073,6 +2073,15 @@ class PlayerController extends ChangeNotifier {
         isCompleted: Value(completed),
       ),
     );
+    unawaited(
+      _bridge.updateContinueWatchingWidget(
+        uri: _currentContentUri,
+        title: _currentTitle,
+        positionMs: completed && dur > 0 ? dur : pos,
+        durationMs: dur,
+        folderName: args.folderId ?? '',
+      ),
+    );
   }
 
   void _showResumePrompt(int posMs) {

@@ -27,6 +27,7 @@ class UserPreferences {
     this.audioSectionEnabled = false,
     this.hasSeenOnboardingTips = false,
     this.sleepTimerFadeOut = true,
+    this.lastSeenAppVersion = '',
   });
 
   final int skipBackwardSeconds;
@@ -53,6 +54,7 @@ class UserPreferences {
   final bool audioSectionEnabled;
   final bool hasSeenOnboardingTips;
   final bool sleepTimerFadeOut;
+  final String lastSeenAppVersion;
 
   UserPreferences copyWith({
     int? skipBackwardSeconds,
@@ -79,6 +81,7 @@ class UserPreferences {
     bool? audioSectionEnabled,
     bool? hasSeenOnboardingTips,
     bool? sleepTimerFadeOut,
+    String? lastSeenAppVersion,
   }) {
     return UserPreferences(
       skipBackwardSeconds: skipBackwardSeconds ?? this.skipBackwardSeconds,
@@ -106,6 +109,7 @@ class UserPreferences {
       hasSeenOnboardingTips:
           hasSeenOnboardingTips ?? this.hasSeenOnboardingTips,
       sleepTimerFadeOut: sleepTimerFadeOut ?? this.sleepTimerFadeOut,
+      lastSeenAppVersion: lastSeenAppVersion ?? this.lastSeenAppVersion,
     );
   }
 }

@@ -243,6 +243,22 @@ class OHPlatformBridge {
     }
   }
 
+  Future<String?> extractAudioTrack({
+    required String uri,
+    required String outputFileName,
+  }) async {
+    if (uri.isEmpty || outputFileName.isEmpty) return null;
+    if (kIsWeb) return 'qa://audio/$outputFileName';
+    try {
+      return await _channel.invokeMethod<String>('extractAudioTrack', {
+        'uri': uri,
+        'outputFileName': outputFileName,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<List<Uint8List>> extractClipFrames({
     required String uri,
     required int startMs,
@@ -284,6 +300,119 @@ class OHPlatformBridge {
       return await _channel.invokeMethod<String>('getInitialExternalUri');
     } catch (_) {
       return null;
+    }
+  }
+
+  Future<List<String>> getInitialExternalUriQueue() async {
+    if (kIsWeb) return const [];
+    try {
+      final res = await _channel
+          .invokeMethod<List<dynamic>>('getInitialExternalUriQueue');
+      if (res == null) return const [];
+      return res.whereType<String>().where((s) => s.trim().isNotEmpty).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<String?> getInitialQuickAction() async {
+    if (kIsWeb) return null;
+    try {
+      return await _channel.invokeMethod<String>('getInitialQuickAction');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> updateContinueWatchingWidget({
+    required String uri,
+    required String title,
+    required int positionMs,
+    required int durationMs,
+    String folderName = '',
+  }) async {
+    if (kIsWeb || uri.trim().isEmpty) return;
+    try {
+      await _channel.invokeMethod<void>('updateContinueWatchingWidget', {
+        'uri': uri,
+        'title': title,
+        'positionMs': positionMs,
+        'durationMs': durationMs,
+        'folderName': folderName,
+      });
+    } catch (_) {}
+  }
+
+  Future<List<Map<String, dynamic>>> getExternalStorageVolumes() async {
+    if (kIsWeb) {
+      return const [
+        {
+          'name': 'USB Flash Drive (OTG)',
+          'path': '/storage/USB-OTG',
+          'isRemovable': true,
+          'isPrimary': false,
+        },
+      ];
+    }
+    try {
+      final res = await _channel
+          .invokeMethod<List<dynamic>>('getExternalStorageVolumes');
+      if (res == null) return const [];
+      return res
+          .whereType<Map<dynamic, dynamic>>()
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> browseDirectory(String path) async {
+    if (path.trim().isEmpty) return const [];
+    if (kIsWeb) {
+      if (path == '/storage/USB-OTG') {
+        return const [
+          {
+            'name': 'Trips 4K',
+            'path': '/storage/USB-OTG/Trips 4K',
+            'contentUri': 'file:///storage/USB-OTG/Trips%204K',
+            'isDirectory': true,
+            'sizeBytes': 0,
+            'modifiedAtSec': 1700000000,
+          },
+          {
+            'name': 'Direct_USB_Sample.mkv',
+            'path': '/storage/USB-OTG/Direct_USB_Sample.mkv',
+            'contentUri': 'qa://video/usb_direct.mkv',
+            'isDirectory': false,
+            'sizeBytes': 420000000,
+            'modifiedAtSec': 1700001000,
+          },
+        ];
+      }
+      return const [
+        {
+          'name': 'Sunset_Clip_4K.mp4',
+          'path': '/storage/USB-OTG/Trips 4K/Sunset_Clip_4K.mp4',
+          'contentUri': 'qa://video/sunset_4k.mp4',
+          'isDirectory': false,
+          'sizeBytes': 185000000,
+          'modifiedAtSec': 1700002000,
+        },
+      ];
+    }
+    try {
+      final res = await _channel.invokeMethod<List<dynamic>>(
+        'browseDirectory',
+        {'path': path},
+      );
+      if (res == null) return const [];
+      return res
+          .whereType<Map<dynamic, dynamic>>()
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
+          .toList();
+    } catch (_) {
+      return const [];
     }
   }
 

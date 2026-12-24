@@ -22,6 +22,9 @@ class VideoActionsBottomSheet extends StatefulWidget {
     this.onAddToPlaylist,
     this.onStartOver,
     this.onMarkWatched,
+    this.onPlayAsAudio,
+    this.onExtractAudio,
+    this.onShowMediaInfo,
     this.onRename,
     this.onMoveToVault,
     this.onMoveToFolder,
@@ -35,6 +38,9 @@ class VideoActionsBottomSheet extends StatefulWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onStartOver;
   final VoidCallback? onMarkWatched;
+  final VoidCallback? onPlayAsAudio;
+  final VoidCallback? onExtractAudio;
+  final VoidCallback? onShowMediaInfo;
   final VoidCallback? onRename;
   final VoidCallback? onMoveToVault;
   final VoidCallback? onMoveToFolder;
@@ -49,6 +55,9 @@ class VideoActionsBottomSheet extends StatefulWidget {
     VoidCallback? onAddToPlaylist,
     VoidCallback? onStartOver,
     VoidCallback? onMarkWatched,
+    VoidCallback? onPlayAsAudio,
+    VoidCallback? onExtractAudio,
+    VoidCallback? onShowMediaInfo,
     VoidCallback? onRename,
     VoidCallback? onMoveToVault,
     VoidCallback? onMoveToFolder,
@@ -67,6 +76,9 @@ class VideoActionsBottomSheet extends StatefulWidget {
         onAddToPlaylist: onAddToPlaylist,
         onStartOver: onStartOver,
         onMarkWatched: onMarkWatched,
+        onPlayAsAudio: onPlayAsAudio,
+        onExtractAudio: onExtractAudio,
+        onShowMediaInfo: onShowMediaInfo,
         onRename: onRename,
         onMoveToVault: onMoveToVault,
         onMoveToFolder: onMoveToFolder,
@@ -86,6 +98,9 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
   bool get _hasSecondary =>
       widget.onStartOver != null ||
       widget.onMarkWatched != null ||
+      widget.onPlayAsAudio != null ||
+      widget.onExtractAudio != null ||
+      widget.onShowMediaInfo != null ||
       widget.onRename != null ||
       widget.onMoveToVault != null ||
       widget.onMoveToFolder != null ||
@@ -318,6 +333,24 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                               icon: Icons.check_circle_outline_rounded,
                               label: l10n.sheetMarkWatched,
                               onTap: () => _run(widget.onMarkWatched),
+                            ),
+                          if (widget.onPlayAsAudio != null)
+                            _SecondarySheetRow(
+                              icon: Icons.headphones_rounded,
+                              label: l10n.actionPlayAsAudio,
+                              onTap: () => _run(widget.onPlayAsAudio),
+                            ),
+                          if (widget.onExtractAudio != null)
+                            _SecondarySheetRow(
+                              icon: Icons.audiotrack_rounded,
+                              label: l10n.actionExtractAudio,
+                              onTap: () => _run(widget.onExtractAudio),
+                            ),
+                          if (widget.onShowMediaInfo != null)
+                            _SecondarySheetRow(
+                              icon: Icons.info_outline_rounded,
+                              label: l10n.mediaInfoTitle,
+                              onTap: () => _run(widget.onShowMediaInfo),
                             ),
                           if (widget.onRename != null)
                             _SecondarySheetRow(

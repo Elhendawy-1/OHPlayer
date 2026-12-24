@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_resume_short">استئناف</string>
+    <string name="shortcut_resume_long">استئناف آخر فيديو</string>
+    <string name="shortcut_open_short">فتح ملف</string>
+    <string name="shortcut_open_long">فتح ملف محلي</string>
+    <string name="shortcut_audio_short">الصوتيات</string>
+    <string name="shortcut_audio_long">مكتبة الصوتيات</string>
+    <string name="shortcut_vault_short">الخزنة</string>
+    <string name="shortcut_vault_long">الخزنة الخاصة</string>
+    <string name="widget_continue_desc">ويدجت متابعة المشاهدة بتصميم OLED</string>
+    <string name="widget_continue_header">OH PLAYER</string>
+    <string name="widget_continue_empty">اضغط لفتح مكتبتك</string>
+    <string name="widget_continue_resume">استئناف</string>
+</resources>

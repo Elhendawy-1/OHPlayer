@@ -12,10 +12,14 @@ class UniversalSearchScreen extends ConsumerStatefulWidget {
   const UniversalSearchScreen({
     super.key,
     required this.onPlayVideo,
+    this.onSelectFolder,
+    this.onSelectPlaylist,
     this.bookmarks = const [],
   });
 
   final ValueChanged<VideoItem> onPlayVideo;
+  final ValueChanged<FolderSummary>? onSelectFolder;
+  final ValueChanged<PlaylistSummary>? onSelectPlaylist;
   final List<VideoBookmark> bookmarks;
 
   @override
@@ -47,10 +51,13 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     final lib = ref.watch(libraryProvider);
     final ext = ref.watch(extendedMetadataProvider);
+    final allVideos = lib.allUnvaultedVideos.isNotEmpty
+        ? lib.allUnvaultedVideos
+        : lib.videos;
 
     final hits = UniversalSearchEngine.search(
       query: _query,
-      videos: lib.videos,
+      videos: allVideos,
       folders: lib.visibleFolders,
       playlists: lib.playlists,
       bookmarks: widget.bookmarks,
@@ -162,6 +169,26 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                           if (v != null) {
                             widget.onPlayVideo(v);
                             Navigator.of(context).pop();
+                            return;
+                          }
+                          if (hit.folder != null) {
+                            widget.onSelectFolder?.call(hit.folder!);
+                            Navigator.of(context).pop();
+                            return;
+                          }
+                          if (hit.playlist != null) {
+                            widget.onSelectPlaylist?.call(hit.playlist!);
+                            Navigator.of(context).pop();
+                            return;
+                          }
+                          if (hit.contentUri != null) {
+                            for (final candidate in allVideos) {
+                              if (candidate.contentUri == hit.contentUri) {
+                                widget.onPlayVideo(candidate);
+                                Navigator.of(context).pop();
+                                return;
+                              }
+                            }
                           }
                         },
                       ),

@@ -64,6 +64,41 @@
 		<true/>
 		<key>LSSupportsOpeningDocumentsInPlace</key>
 		<true/>
+		<key>UIApplicationShortcutItems</key>
+		<array>
+			<dict>
+				<key>UIApplicationShortcutItemType</key>
+				<string>resume_last</string>
+				<key>UIApplicationShortcutItemTitle</key>
+				<string>Resume Last Video</string>
+				<key>UIApplicationShortcutItemIconType</key>
+				<string>UIApplicationShortcutIconTypePlay</string>
+			</dict>
+			<dict>
+				<key>UIApplicationShortcutItemType</key>
+				<string>open_file</string>
+				<key>UIApplicationShortcutItemTitle</key>
+				<string>Open Local File</string>
+				<key>UIApplicationShortcutItemIconType</key>
+				<string>UIApplicationShortcutIconTypeAdd</string>
+			</dict>
+			<dict>
+				<key>UIApplicationShortcutItemType</key>
+				<string>open_audio</string>
+				<key>UIApplicationShortcutItemTitle</key>
+				<string>Audio Library</string>
+				<key>UIApplicationShortcutItemIconType</key>
+				<string>UIApplicationShortcutIconTypeAudio</string>
+			</dict>
+			<dict>
+				<key>UIApplicationShortcutItemType</key>
+				<string>open_vault</string>
+				<key>UIApplicationShortcutItemTitle</key>
+				<string>Private Vault</string>
+				<key>UIApplicationShortcutItemIconType</key>
+				<string>UIApplicationShortcutIconTypeProhibit</string>
+			</dict>
+		</array>
 		<key>CFBundleDocumentTypes</key>
 		<array>
 			<dict>

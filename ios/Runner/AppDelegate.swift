@@ -11,6 +11,8 @@ import UIKit
   private let eventChannelName = "com.ohplayer.app/events"
   private var eventSink: FlutterEventSink?
   private var initialExternalUri: String?
+  private var initialExternalUriQueue: [String]?
+  private var initialQuickAction: String?
   private var isSecureScreenEnabled = false
   private var isForceSdrEnabled = false
   private var isKidsLockActive = false
@@ -139,6 +141,31 @@ import UIKit
     case "getInitialExternalUri":
       result(initialExternalUri)
       initialExternalUri = nil
+    case "getInitialExternalUriQueue":
+      result(initialExternalUriQueue)
+      initialExternalUriQueue = nil
+    case "getInitialQuickAction":
+      result(initialQuickAction)
+      initialQuickAction = nil
+    case "updateContinueWatchingWidget":
+      result(nil)
+    case "getExternalStorageVolumes":
+      if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
+        result([[
+          "name": "OH Player Documents",
+          "path": docs.path,
+          "isRemovable": false,
+          "isPrimary": true
+        ]])
+      } else {
+        result([])
+      }
+    case "browseDirectory":
+      let dirPath = args?["path"] as? String ?? ""
+      ioQueue.async { [weak self] in
+        let entries = self?.browseSafeDirectory(dirPath: dirPath) ?? []
+        DispatchQueue.main.async { result(entries) }
+      }
     case "resolveUriDisplayName":
       let rawUri = args?["uri"] as? String ?? ""
       if rawUri.isEmpty {
@@ -282,6 +309,17 @@ import UIKit
           startMs: startMs,
           endMs: endMs,
           outputPath: outputPath
+        ) { outPath in
+          DispatchQueue.main.async { result(outPath) }
+        }
+      }
+    case "extractAudioTrack":
+      let uri = args?["uri"] as? String ?? ""
+      let outputFileName = args?["outputFileName"] as? String ?? ""
+      ioQueue.async { [weak self] in
+        self?.clipExporter.extractAudioTrack(
+          uriString: uri,
+          outputFileName: outputFileName
         ) { outPath in
           DispatchQueue.main.async { result(outPath) }
         }
@@ -711,6 +749,96 @@ import UIKit
         self.initialExternalUri = uri
       }
     }
+  }
+
+  func handleQuickAction(_ action: String) {
+    guard !action.isEmpty else { return }
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
+      if let sink = self.eventSink {
+        self.initialQuickAction = nil
+        sink(["type": "quickAction", "action": action])
+      } else {
+        self.initialQuickAction = action
+      }
+    }
+  }
+
+  func handleIncomingUrls(_ urls: [URL]) {
+    let localUrls = urls.filter { $0.isFileURL }
+    guard !localUrls.isEmpty else { return }
+    if localUrls.count == 1 {
+      _ = handleIncomingUrl(localUrls[0])
+      return
+    }
+    let fm = FileManager.default
+    let docsDir = fm.urls(for: .documentDirectory, in: .userDomainMask).first?
+      .standardizedFileURL.resolvingSymlinksInPath()
+    ioQueue.async { [weak self] in
+      var resolved: [String] = []
+      let openInDir = fm.temporaryDirectory.appendingPathComponent("oh_open_in", isDirectory: true)
+      try? fm.createDirectory(at: openInDir, withIntermediateDirectories: true)
+      for url in localUrls {
+        let canonical = url.standardizedFileURL.resolvingSymlinksInPath()
+        if let docs = docsDir, canonical.path.hasPrefix(docs.path + "/") {
+          resolved.append(url.absoluteString)
+          continue
+        }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        let safeName = url.lastPathComponent.replacingOccurrences(of: "..", with: "")
+        let dest = openInDir.appendingPathComponent("\(UUID().uuidString.prefix(8))_\(safeName.isEmpty ? "video.mp4" : safeName)")
+        if (try? fm.copyItem(at: url, to: dest)) != nil {
+          resolved.append(dest.absoluteString)
+        }
+      }
+      guard !resolved.isEmpty else { return }
+      DispatchQueue.main.async { [weak self] in
+        guard let self = self else { return }
+        if let sink = self.eventSink {
+          self.initialExternalUriQueue = nil
+          sink(["type": "externalUriQueue", "uris": resolved])
+        } else {
+          self.initialExternalUriQueue = resolved
+        }
+      }
+    }
+  }
+
+  private func browseSafeDirectory(dirPath: String) -> [[String: Any]] {
+    guard !dirPath.isEmpty, !dirPath.contains("..") else { return [] }
+    let fm = FileManager.default
+    let targetUrl = URL(fileURLWithPath: dirPath).standardizedFileURL.resolvingSymlinksInPath()
+    guard let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first?.standardizedFileURL.resolvingSymlinksInPath(),
+          targetUrl.path == docs.path || targetUrl.path.hasPrefix(docs.path + "/") else {
+      return []
+    }
+    let mediaExts: Set<String> = [
+      "mp4", "mkv", "mov", "webm", "avi", "ts", "flv", "wmv", "m4v", "3gp",
+      "mp3", "m4a", "flac", "wav", "ogg", "aac", "opus"
+    ]
+    guard let items = try? fm.contentsOfDirectory(
+      at: targetUrl,
+      includingPropertiesForKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey],
+      options: [.skipsHiddenFiles]
+    ) else { return [] }
+    var out: [[String: Any]] = []
+    for item in items.sorted(by: { $0.lastPathComponent.lowercased() < $1.lastPathComponent.lowercased() }) {
+      let vals = try? item.resourceValues(forKeys: [.isDirectoryKey, .fileSizeKey, .contentModificationDateKey])
+      let isDir = vals?.isDirectory ?? false
+      if !isDir && !mediaExts.contains(item.pathExtension.lowercased()) {
+        continue
+      }
+      out.append([
+        "name": item.lastPathComponent,
+        "path": item.path,
+        "contentUri": item.absoluteString,
+        "isDirectory": isDir,
+        "sizeBytes": isDir ? 0 : (vals?.fileSize ?? 0),
+        "modifiedAtSec": Int(vals?.contentModificationDate?.timeIntervalSince1970 ?? 0)
+      ])
+    }
+    return out
   }
 
   func handleIncomingUrl(_ url: URL) -> Bool {

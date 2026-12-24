@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/db/oh_database.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
+import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_section_screen.dart';
+import '../components/oh_dialogs.dart';
+import '../components/whats_new_sheet.dart';
 import '../folders/folders_screen.dart';
 import '../library/file_operations_sheets.dart';
 import '../library/home_library_screen.dart';
@@ -41,6 +45,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   bool _showPlaylistsScreen = false;
   bool _showQuickTipsManual = false;
   bool _tipsDialogScheduled = false;
+  bool _whatsNewScheduled = false;
   int _activePlayerRoutes = 0;
   StreamSubscription<Map<String, dynamic>>? _externalUriSub;
 
@@ -54,11 +59,38 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         _openExternalUri(uri);
       }
     });
+    bridge.getInitialExternalUriQueue().then((uris) {
+      if (mounted && uris.isNotEmpty) {
+        _openExternalUriQueue(uris);
+      }
+    });
+    bridge.getInitialQuickAction().then((action) {
+      if (mounted && action != null && action.trim().isNotEmpty) {
+        _handleQuickAction(action);
+      }
+    });
     _externalUriSub = bridge.events.listen((event) {
-      if (event['type'] == 'externalUri') {
+      final type = event['type'];
+      if (type == 'externalUri') {
         final uri = event['uri'] as String?;
         if (mounted && uri != null && uri.trim().isNotEmpty) {
           _openExternalUri(uri);
+        }
+      } else if (type == 'externalUriQueue') {
+        final raw = event['uris'];
+        if (mounted && raw is List) {
+          final uris = raw
+              .whereType<String>()
+              .where((s) => s.trim().isNotEmpty)
+              .toList();
+          if (uris.isNotEmpty) {
+            _openExternalUriQueue(uris);
+          }
+        }
+      } else if (type == 'quickAction') {
+        final action = event['action'] as String?;
+        if (mounted && action != null && action.trim().isNotEmpty) {
+          _handleQuickAction(action);
         }
       }
     });
@@ -115,6 +147,84 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
     );
   }
 
+  Future<void> _openExternalUriQueue(List<String> uris) async {
+    if (uris.isEmpty) return;
+    if (uris.length == 1) {
+      await _openExternalUri(uris.first);
+      return;
+    }
+    ref.read(audioStopSignalProvider.notifier).trigger();
+    ref.read(miniPlayerProvider.notifier).close();
+    final bridge = ref.read(platformBridgeProvider);
+    final items = <VideoItem>[];
+    for (var i = 0; i < uris.length; i++) {
+      final uri = uris[i];
+      final resolved = await bridge.resolveUriDisplayName(uri);
+      final rawName = (resolved != null && resolved.trim().isNotEmpty)
+          ? resolved
+          : (Uri.tryParse(uri)?.pathSegments.lastOrNull ?? 'Video ${i + 1}');
+      final title = Formatters.cleanDisplayTitle(rawName);
+      items.add(
+        VideoItem(
+          id: uri.hashCode,
+          contentUri: uri,
+          displayName: rawName,
+          title: title.isNotEmpty ? title : 'Video ${i + 1}',
+          folderId: 'external_queue',
+          folderName: 'Open-In Queue',
+          durationMs: 0,
+          sizeBytes: 0,
+          width: 0,
+          height: 0,
+          mimeType: 'video/*',
+          dateAddedSec: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        ),
+      );
+    }
+    if (!mounted) return;
+    if (_activePlayerRoutes > 0 && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+    _pushPlayerRoute(
+      PlayerScreen(
+        args: PlayerLaunchArgs(
+          contentUri: items.first.contentUri,
+          title: items.first.title,
+          displayName: items.first.displayName,
+          playlistVideos: items,
+          isSequentialQueue: true,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _handleQuickAction(String action) async {
+    switch (action) {
+      case 'resume_last':
+        final last = ref.read(libraryProvider).continueWatching.firstOrNull;
+        if (last != null) {
+          _openVideoInPlayer(last);
+        } else {
+          _selectTab(MainTab.home);
+        }
+      case 'open_file':
+        await ref.read(libraryProvider.notifier).pickSingleFile();
+      case 'open_audio':
+        final prefs = ref.read(userPreferencesProvider).value;
+        if (prefs != null && !prefs.audioSectionEnabled) {
+          await ref
+              .read(userPreferencesProvider.notifier)
+              .setAudioSectionEnabled(true);
+        }
+        if (mounted) _selectTab(MainTab.audio);
+      case 'open_vault':
+        _selectTab(MainTab.folders);
+        if (mounted) {
+          setState(() => _showPrivateVaultPlaceholder = true);
+        }
+    }
+  }
+
   void _openVideoInPlayer(VideoItem video) {
     if (_activePlayerRoutes > 0) return;
     ref.read(audioStopSignalProvider.notifier).trigger();
@@ -145,6 +255,24 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
           contentUri: entry.contentUri,
           title: entry.title,
           initialDurationMs: entry.durationMs,
+          isVaultPlayback: true,
+        ),
+      ),
+    );
+  }
+
+  void _openLockedVideoInPlayer(VideoItem video) {
+    if (_activePlayerRoutes > 0) return;
+    ref.read(audioStopSignalProvider.notifier).trigger();
+    ref.read(miniPlayerProvider.notifier).close();
+    _pushPlayerRoute(
+      PlayerScreen(
+        args: PlayerLaunchArgs(
+          contentUri: video.contentUri,
+          title: video.title,
+          displayName: video.displayName,
+          initialDurationMs: video.durationMs,
+          folderId: video.folderId,
           isVaultPlayback: true,
         ),
       ),
@@ -186,6 +314,11 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         }
       },
     );
+
+    ref.listen<int>(openAudioTabSignalProvider, (_, _) {
+      if (!mounted) return;
+      _selectTab(MainTab.audio);
+    });
 
     ref.listen<LibraryState>(libraryProvider, (prev, next) {
       final queueLaunch = next.pendingQueueLaunch;
@@ -255,6 +388,22 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _showQuickTipsDialog();
       });
+    } else if (prefsAsync.hasValue &&
+        prefs.hasSeenOnboardingTips &&
+        prefs.lastSeenAppVersion.isNotEmpty &&
+        prefs.lastSeenAppVersion != AppConstants.currentAppVersion &&
+        !_whatsNewScheduled) {
+      _whatsNewScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        WhatsNewSheet.show(context).whenComplete(() {
+          if (mounted) {
+            ref
+                .read(userPreferencesProvider.notifier)
+                .setLastSeenAppVersion(AppConstants.currentAppVersion);
+          }
+        });
+      });
     }
 
     if (_showQuickTipsManual) {
@@ -312,12 +461,38 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                     language: prefs.language,
                     onToggleLanguage: (lang) =>
                         ref.read(userPreferencesProvider.notifier).setLanguage(lang),
+                    onOpenFolderFromSearch: (folder) {
+                      libraryNotifier.selectFolder(folder);
+                      setState(() {
+                        _activeTab = MainTab.folders;
+                        _showPrivateVaultPlaceholder = false;
+                        _showPlaylistsScreen = false;
+                      });
+                    },
+                    onOpenPlaylistFromSearch: (playlist) {
+                      libraryNotifier.selectPlaylist(playlist.id);
+                      setState(() {
+                        _activeTab = MainTab.folders;
+                        _showPrivateVaultPlaceholder = false;
+                        _showPlaylistsScreen = true;
+                      });
+                    },
                   ),
                 MainTab.folders => _showPrivateVaultPlaceholder
                     ? PrivateVaultScreen(
                         entries: libraryState.vaultEntries,
+                        lockedFolders: libraryState.lockedVaultFolders,
+                        lockedFolderVideos:
+                            libraryState.lockedVaultFolderVideos,
                         onPlayEntry: _openVaultEntryInPlayer,
+                        onPlayLockedVideo: _openLockedVideoInPlayer,
                         onRemoveEntry: libraryNotifier.removeFromVault,
+                        onUnlockFolder: (folder) {
+                          ref
+                              .read(extendedMetadataProvider.notifier)
+                              .setFolderVaultLocked(folder.folderId, false);
+                          showOhSnackBar(context, l10n.folderVaultUnlockedNotice);
+                        },
                         onBack: () =>
                             setState(() => _showPrivateVaultPlaceholder = false),
                       )
@@ -384,7 +559,16 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                           );
                         },
                         onMove: () => _openBatchMoveSheet(libraryNotifier),
-                        onVault: libraryNotifier.moveSelectedToVault,
+                        onVault: () {
+                          if ((prefs.vaultPinHash ?? '').isEmpty) {
+                            showOhSnackBar(
+                              context,
+                              l10n.folderVaultPinRequired,
+                            );
+                            return;
+                          }
+                          libraryNotifier.moveSelectedToVault();
+                        },
                         onDelete: () => _openBatchDeleteDialog(
                           libraryState.selectedUris.length,
                           libraryNotifier,
@@ -557,7 +741,13 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
       ),
     ).whenComplete(() {
       if (mounted) {
-        ref.read(userPreferencesProvider.notifier).setHasSeenOnboardingTips(true);
+        final prefsNotifier = ref.read(userPreferencesProvider.notifier);
+        prefsNotifier.setHasSeenOnboardingTips(true);
+        final currentVer =
+            ref.read(userPreferencesProvider).value?.lastSeenAppVersion ?? '';
+        if (currentVer.isEmpty) {
+          prefsNotifier.setLastSeenAppVersion(AppConstants.currentAppVersion);
+        }
       }
     });
   }

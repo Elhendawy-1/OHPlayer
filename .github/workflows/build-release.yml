@@ -67,8 +67,8 @@ jobs:
       - name: Stage Named Android APKs
         run: |
           mkdir -p release-android
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release-android/OHPlayer-Android-arm64-v8a.apk
-          cp build/app/outputs/flutter-apk/app-release.apk release-android/OHPlayer-Android-universal.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release-android/OH-Player.apk
+          cp build/app/outputs/flutter-apk/app-release.apk release-android/OH-Player-Universal.apk
       - uses: actions/upload-artifact@v4
         with:
           name: oh-player-android-apks
@@ -91,7 +91,7 @@ jobs:
         run: |
           mkdir -p Payload
           cp -r build/ios/iphoneos/Runner.app Payload/Runner.app
-          zip -r OHPlayer-iOS-unsigned.ipa Payload
+          zip -r OH-Player.ipa Payload
       - name: Optional Sign iOS IPA for Direct Safari OTA
         env:
           IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
@@ -136,17 +136,17 @@ jobs:
             fi
             codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS_PATH" --timestamp=none SignedStage/Payload/Runner.app
 
-            (cd SignedStage && zip -r ../OHPlayer-iOS-signed.ipa Payload)
+            (cd SignedStage && zip -r ../OH-Player-Signed.ipa Payload)
             security delete-keychain "$KEYCHAIN_PATH" || true
             rm -f "$P12_PATH" "$PROFILE_PATH" "$RUNNER_TEMP/profile.plist" "$ENTITLEMENTS_PATH"
-            echo "Signed OHPlayer-iOS-signed.ipa created."
+            echo "Signed OH-Player-Signed.ipa created."
           else
             echo "No iOS signing secrets configured; skipping signed OTA IPA."
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: oh-player-ios-ipa
-          path: OHPlayer-iOS-*.ipa
+          path: OH-Player*.ipa
 
   publish-release:
     needs: [build-android, build-ios]
@@ -160,9 +160,18 @@ jobs:
           path: artifacts
       - uses: softprops/action-gh-release@v2
         with:
-          name: OH Player ${{ github.ref_name }}
+          name: "OH Player ${{ github.ref_name }} — Pure OLED Local Cinema Player"
+          generate_release_notes: true
+          body: |
+            ## Direct Downloads
+
+            - **Android (arm64-v8a · Recommended):** `OH-Player.apk`
+            - **Android (Universal · All Devices):** `OH-Player-Universal.apk`
+            - **iPhone / iPad (iOS 15+):** `OH-Player.ipa`
+
+            **100% Offline · Zero Ads · Zero `INTERNET` Permission**
           fail_on_unmatched_files: true
           files: |
-            artifacts/oh-player-android-apks/OHPlayer-Android-arm64-v8a.apk
-            artifacts/oh-player-android-apks/OHPlayer-Android-universal.apk
+            artifacts/oh-player-android-apks/OH-Player.apk
+            artifacts/oh-player-android-apks/OH-Player-Universal.apk
             artifacts/oh-player-ios-ipa/*.ipa

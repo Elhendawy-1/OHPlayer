@@ -98,10 +98,13 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Custom Skip Defaults'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Customize Action Bar'), 200);
     expect(find.text('Customize Action Bar'), findsOneWidget);
     expect(tester.takeException(), isNull, reason: 'Settings overflow');
 
     // Open Action Bar Customizer
+    await tester.ensureVisible(find.text('Customize Action Bar'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Customize Action Bar'));
     await tester.pumpAndSettle();
     expect(find.text('LIVE PLAYER BAR PREVIEW'), findsOneWidget);

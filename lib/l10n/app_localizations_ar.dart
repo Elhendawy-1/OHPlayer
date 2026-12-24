@@ -1322,4 +1322,270 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get vaultUnlockFolder => 'فتح';
+
+  @override
+  String get vaultCurrentPin => 'الرمز الحالي (4 أرقام)';
+
+  @override
+  String get vaultNewPin => 'الرمز الجديد (4 أرقام)';
+
+  @override
+  String get vaultUnhideConfirmTitle => 'استعادة إلى المكتبة؟';
+
+  @override
+  String vaultUnhideConfirmBody(String title) {
+    return 'هل تريد إعادة \"$title\" إلى المكتبة العامة؟';
+  }
+
+  @override
+  String vaultUnlockFolderConfirmBody(String name) {
+    return 'هل تريد فتح مجلد \"$name\" وإظهار فيديوهاته في المكتبة؟';
+  }
+
+  @override
+  String get actionPlayAsAudio => 'تشغيل كصوت فقط';
+
+  @override
+  String get actionExtractAudio => 'استخراج الصوت (.m4a)';
+
+  @override
+  String get audioExtractingNotice => 'جارٍ استخراج المسار الصوتي...';
+
+  @override
+  String get audioExtractedSuccess => 'تم حفظ الصوت في مكتبتك';
+
+  @override
+  String get audioExtractFailed => 'تعذر استخراج المسار الصوتي';
+
+  @override
+  String get audioQueueTitle => 'قائمة التشغيل التالية';
+
+  @override
+  String get audioQueueEmpty => 'قائمة التشغيل فارغة';
+
+  @override
+  String get audioPlayNext => 'تشغيل التالي';
+
+  @override
+  String get audioAddToQueue => 'إضافة إلى القائمة';
+
+  @override
+  String get audioAddedToQueue => 'تمت الإضافة لقائمة الصوت';
+
+  @override
+  String get audioClearUpcoming => 'مسح القادم';
+
+  @override
+  String get audioRepeatOff => 'التكرار مغلق';
+
+  @override
+  String get audioRepeatAll => 'تكرار الكل';
+
+  @override
+  String get audioRepeatOne => 'تكرار المقطع';
+
+  @override
+  String get audioShuffleOn => 'عشوائي مفعّل';
+
+  @override
+  String get audioShuffleOff => 'عشوائي مغلق';
+
+  @override
+  String get audioSleepTimerTitle => 'مؤقت نوم الصوت';
+
+  @override
+  String get audioSleepOff => 'إيقاف';
+
+  @override
+  String get audioSleepEndOfTrack => 'نهاية المقطع';
+
+  @override
+  String get audioBookmarksTitle => 'علامات الصوت';
+
+  @override
+  String get audioBookmarkAdd => 'حفظ اللحظة الحالية';
+
+  @override
+  String get audioBookmarksEmpty => 'لا توجد علامات محفوظة لهذا المقطع بعد';
+
+  @override
+  String get audioSkipSilence => 'تخطي الصمت';
+
+  @override
+  String get audioPlayingVideoNotice => 'جارٍ تشغيل الفيديو كصوت فقط';
+
+  @override
+  String get externalStorageTitle => 'فلاشة USB وكارت الذاكرة';
+
+  @override
+  String get externalStorageSubtitle => 'تصفح وشغّل مباشرة بدون نسخ';
+
+  @override
+  String get externalStoragePickFiles => 'فتح من ملفات النظام / USB';
+
+  @override
+  String get externalStorageEmpty => 'لا توجد ملفات وسائط في هذا المجلد';
+
+  @override
+  String get externalStorageNoVolumes =>
+      'لم يتم اكتشاف فلاشة USB أو كارت ذاكرة';
+
+  @override
+  String get externalStorageDirectBadge => 'تشغيل مباشر';
+
+  @override
+  String get widgetPreviewTitle => 'ويدجت متابعة المشاهدة';
+
+  @override
+  String get widgetPreviewSubtitle => 'أضف ويدجت OH Player من الشاشة الرئيسية';
+
+  @override
+  String get widgetPreviewEmpty => 'شغّل أي فيديو ليظهر في الويدجت';
+
+  @override
+  String get widgetSyncNow => 'تحديث الويدجت';
+
+  @override
+  String get widgetSyncedNotice => 'تم تحديث ويدجت الشاشة الرئيسية';
+
+  @override
+  String get watchStatsTitle => 'إحصائيات المشاهدة';
+
+  @override
+  String get watchStatsSubtitle => 'وقت المشاهدة والوقت الموفّر وأكثر المجلدات';
+
+  @override
+  String get watchStatsTotalTime => 'إجمالي وقت المشاهدة';
+
+  @override
+  String get watchStatsCompleted => 'مكتمل';
+
+  @override
+  String get watchStatsTimeSaved => 'الوقت الموفّر';
+
+  @override
+  String get watchStatsLibraryCount => 'في المكتبة';
+
+  @override
+  String get watchStatsBreakdown => 'توزيع المكتبة';
+
+  @override
+  String get watchStatsTopFolders => 'أكثر المجلدات مشاهدة';
+
+  @override
+  String get watchStatsEmpty =>
+      'ابدأ بمشاهدة الفيديوهات لعرض إحصائياتك المحلية';
+
+  @override
+  String get gestureMapTitle => 'دليل الإيماءات التفاعلي';
+
+  @override
+  String get gestureMapSubtitle => 'اضغط على أي منطقة لمعرفة وظيفتها';
+
+  @override
+  String get gestureZoneBrightness => 'السطوع';
+
+  @override
+  String get gestureZoneBrightnessDesc =>
+      'اسحب لأعلى أو لأسفل على الحافة اليسرى لضبط سطوع الشاشة بسلاسة.';
+
+  @override
+  String get gestureZoneVolume => 'الصوت والتضخيم';
+
+  @override
+  String get gestureZoneVolumeDesc =>
+      'اسحب لأعلى أو لأسفل على الحافة اليمنى لضبط الصوت حتى 200%.';
+
+  @override
+  String get gestureZoneSeek => 'تقديم وتأخير دقيق';
+
+  @override
+  String get gestureZoneSeekDesc =>
+      'اسحب أفقيًا في المنتصف للتنقل الدقيق مع معاينة الوقت مباشرة.';
+
+  @override
+  String get gestureZoneDoubleTap => 'نقر مزدوج للتخطي';
+
+  @override
+  String get gestureZoneDoubleTapDesc =>
+      'انقر مرتين على اليمين أو اليسار للتخطي السريع للأمام أو للخلف.';
+
+  @override
+  String get gestureZoneHoldSpeed => 'ضغط مطوّل وتكبير';
+
+  @override
+  String get gestureZoneHoldSpeedDesc =>
+      'اضغط مطوّلًا لتسريع مؤقت 2x، أو استخدم إصبعين للتكبير حتى 400%.';
+
+  @override
+  String get mediaInfoTitle => 'معلومات الملف';
+
+  @override
+  String get mediaInfoResolution => 'الدقة';
+
+  @override
+  String get mediaInfoAspectRatio => 'نسبة العرض';
+
+  @override
+  String get mediaInfoDuration => 'المدة';
+
+  @override
+  String get mediaInfoFileSize => 'حجم الملف';
+
+  @override
+  String get mediaInfoBitrate => 'معدل البت التقريبي';
+
+  @override
+  String get mediaInfoContainer => 'الصيغة';
+
+  @override
+  String get mediaInfoFolder => 'المجلد';
+
+  @override
+  String get mediaInfoProgress => 'تقدّم المشاهدة';
+
+  @override
+  String get mediaInfoSavedSpeed => 'السرعة المحفوظة';
+
+  @override
+  String get mediaInfoPath => 'مسار الملف';
+
+  @override
+  String get mediaInfoCopyPath => 'نسخ المسار';
+
+  @override
+  String get mediaInfoPathCopied => 'تم نسخ المسار';
+
+  @override
+  String smartHintDuplicatesTitle(String size) {
+    return 'وفّر $size من الملفات المكررة';
+  }
+
+  @override
+  String smartHintWatchedTitle(int count, String size) {
+    return 'نظّف $count فيديو مكتمل ($size)';
+  }
+
+  @override
+  String smartHintPresetTitle(String folder) {
+    return 'اضبط سرعة افتراضية لمجلد $folder';
+  }
+
+  @override
+  String get smartHintOpenCleaner => 'فتح المنظّف';
+
+  @override
+  String get smartHintConfigure => 'إعداد';
+
+  @override
+  String get whatsNewTitle => 'ما الجديد في OH Player';
+
+  @override
+  String get whatsNewVersionBadge => 'الإصدار 1.1.0';
+
+  @override
+  String get whatsNewBtn => 'ما الجديد';
+
+  @override
+  String get whatsNewClose => 'رائع';
 }

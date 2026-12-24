@@ -4,15 +4,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
+import '../../data/media/audio_extractor_service.dart';
 import '../../data/media/episode_grouper.dart';
+import '../../data/media/media_source_service.dart';
 import '../../data/media/video_models.dart';
+import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
+import '../audio/audio_section_screen.dart';
+import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../playlists/playlists_screen.dart';
+import '../search/universal_search_screen.dart';
 import 'file_operations_sheets.dart';
 import 'library_notifier.dart';
+import 'media_info_sheet.dart';
 import 'video_actions_sheet.dart';
 
 class HomeLibraryScreen extends ConsumerStatefulWidget {
@@ -20,10 +28,14 @@ class HomeLibraryScreen extends ConsumerStatefulWidget {
     super.key,
     required this.language,
     required this.onToggleLanguage,
+    this.onOpenFolderFromSearch,
+    this.onOpenPlaylistFromSearch,
   });
 
   final AppLanguage language;
   final ValueChanged<AppLanguage> onToggleLanguage;
+  final ValueChanged<FolderSummary>? onOpenFolderFromSearch;
+  final ValueChanged<PlaylistSummary>? onOpenPlaylistFromSearch;
 
   @override
   ConsumerState<HomeLibraryScreen> createState() => _HomeLibraryScreenState();
@@ -186,20 +198,46 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                       Icons.search_rounded,
                       color: OHPalette.textSecondary,
                     ),
-                    suffixIcon: IconButton(
-                      onPressed: () {
-                        if (state.searchQuery.isNotEmpty) {
-                          _searchCtrl.clear();
-                          notifier.setSearchQuery('');
-                        } else {
-                          _searchCtrl.clear();
-                          notifier.toggleSearch(false);
-                        }
-                      },
-                      icon: const Icon(
-                        Icons.close_rounded,
-                        color: OHPalette.textSecondary,
-                      ),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: Localizations.localeOf(context).languageCode == 'ar'
+                              ? 'بحث شامل في المكتبة والترجمة'
+                              : 'Universal Search (folders, playlists, subtitles)',
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => UniversalSearchScreen(
+                                  onPlayVideo: notifier.openVideoPreview,
+                                  onSelectFolder: widget.onOpenFolderFromSearch,
+                                  onSelectPlaylist:
+                                      widget.onOpenPlaylistFromSearch,
+                                ),
+                              ),
+                            );
+                          },
+                          icon: Icon(
+                            Icons.manage_search_rounded,
+                            color: accent,
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () {
+                            if (state.searchQuery.isNotEmpty) {
+                              _searchCtrl.clear();
+                              notifier.setSearchQuery('');
+                            } else {
+                              _searchCtrl.clear();
+                              notifier.toggleSearch(false);
+                            }
+                          },
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            color: OHPalette.textSecondary,
+                          ),
+                        ),
+                      ],
                     ),
                     filled: true,
                     fillColor: OHPalette.surfaceCard,
@@ -571,7 +609,13 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                           context,
                           [video.contentUri],
                         ),
-                        onMoveToVault: () => notifier.addToVault(video),
+                        onPlayAsAudio: () => _playVideoAsAudio(context, ref, video),
+                        onExtractAudio: () => _extractAudio(context, ref, video),
+                        onShowMediaInfo: () =>
+                            MediaInfoSheet.show(context, video: video),
+                        onRename: () => _renameVideo(context, video, notifier),
+                        onMoveToVault: () =>
+                            _moveToVaultGuarded(context, ref, notifier, video),
                         onMoveToFolder: video.contentUri.startsWith('ph://')
                             ? null
                             : () =>
@@ -624,7 +668,13 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                           context,
                           [video.contentUri],
                         ),
-                        onMoveToVault: () => notifier.addToVault(video),
+                        onPlayAsAudio: () => _playVideoAsAudio(context, ref, video),
+                        onExtractAudio: () => _extractAudio(context, ref, video),
+                        onShowMediaInfo: () =>
+                            MediaInfoSheet.show(context, video: video),
+                        onRename: () => _renameVideo(context, video, notifier),
+                        onMoveToVault: () =>
+                            _moveToVaultGuarded(context, ref, notifier, video),
                         onMoveToFolder: video.contentUri.startsWith('ph://')
                             ? null
                             : () =>
@@ -642,6 +692,83 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _playVideoAsAudio(
+    BuildContext context,
+    WidgetRef ref,
+    VideoItem video,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final prefs = ref.read(userPreferencesProvider).value;
+    if (prefs != null && !prefs.audioSectionEnabled) {
+      await ref.read(userPreferencesProvider.notifier).setAudioSectionEnabled(true);
+    }
+    await ref.read(audioPlaybackProvider.notifier).playVideoAsAudio(video);
+    ref.read(openAudioTabSignalProvider.notifier).trigger();
+    if (context.mounted) {
+      showOhSnackBar(context, l10n.audioPlayingVideoNotice);
+    }
+  }
+
+  Future<void> _extractAudio(
+    BuildContext context,
+    WidgetRef ref,
+    VideoItem video,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    showOhSnackBar(context, l10n.audioExtractingNotice);
+    final out = await AudioExtractorService.extractFromVideo(
+      video: video,
+      bridge: ref.read(platformBridgeProvider),
+      mediaService: ref.read(mediaSourceServiceProvider),
+    );
+    if (out != null) {
+      ref.read(audioLibraryRefreshSignalProvider.notifier).trigger();
+      if (context.mounted) {
+        showOhSnackBar(context, l10n.audioExtractedSuccess);
+      }
+    } else if (context.mounted) {
+      showOhSnackBar(context, l10n.audioExtractFailed);
+    }
+  }
+
+  Future<void> _renameVideo(
+    BuildContext context,
+    VideoItem video,
+    LibraryNotifier notifier,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final nextName = await OhTextInputDialog.show(
+      context,
+      title: l10n.videoRenameTitle,
+      initialValue: video.title,
+      confirmLabel: l10n.applyBtn,
+      cancelLabel: l10n.cancelBtn,
+    );
+    if (nextName == null || nextName.trim().isEmpty) return;
+    final res = await notifier.renameVideo(video, nextName);
+    if (context.mounted && res.ok) {
+      showOhSnackBar(
+        context,
+        res.usedAlias ? l10n.videoRenamedAlias : l10n.videoRenamedSuccess,
+      );
+    }
+  }
+
+  void _moveToVaultGuarded(
+    BuildContext context,
+    WidgetRef ref,
+    LibraryNotifier notifier,
+    VideoItem video,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    final pinHash = ref.read(userPreferencesProvider).value?.vaultPinHash;
+    if (pinHash == null || pinHash.isEmpty) {
+      showOhSnackBar(context, l10n.folderVaultPinRequired);
+      return;
+    }
+    notifier.addToVault(video);
   }
 
   Future<void> _openSingleMoveSheet(
@@ -1476,6 +1603,10 @@ class _VideoGridCard extends StatelessWidget {
     required this.onStartOver,
     required this.onMarkWatched,
     required this.onMoveToVault,
+    this.onPlayAsAudio,
+    this.onExtractAudio,
+    this.onShowMediaInfo,
+    this.onRename,
     this.isSelectionMode = false,
     this.isSelected = false,
     this.isFavorite = false,
@@ -1491,6 +1622,10 @@ class _VideoGridCard extends StatelessWidget {
   final VoidCallback onStartOver;
   final VoidCallback onMarkWatched;
   final VoidCallback onMoveToVault;
+  final VoidCallback? onPlayAsAudio;
+  final VoidCallback? onExtractAudio;
+  final VoidCallback? onShowMediaInfo;
+  final VoidCallback? onRename;
   final bool isSelectionMode;
   final bool isSelected;
   final bool isFavorite;
@@ -1621,6 +1756,10 @@ class _VideoGridCard extends StatelessWidget {
                   onAddToPlaylist: onAddToPlaylist,
                   onStartOver: onStartOver,
                   onMarkWatched: onMarkWatched,
+                  onPlayAsAudio: onPlayAsAudio,
+                  onExtractAudio: onExtractAudio,
+                  onShowMediaInfo: onShowMediaInfo,
+                  onRename: onRename,
                   onMoveToVault: onMoveToVault,
                   onMoveToFolder: onMoveToFolder,
                   onDelete: onDelete,
@@ -1646,6 +1785,10 @@ class VideoListRowCard extends StatelessWidget {
     this.onAddToPlaylist,
     this.onStartOver,
     this.onMarkWatched,
+    this.onPlayAsAudio,
+    this.onExtractAudio,
+    this.onShowMediaInfo,
+    this.onRename,
     this.onMoveToVault,
     this.onMoveToFolder,
     this.onDelete,
@@ -1661,6 +1804,10 @@ class VideoListRowCard extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onStartOver;
   final VoidCallback? onMarkWatched;
+  final VoidCallback? onPlayAsAudio;
+  final VoidCallback? onExtractAudio;
+  final VoidCallback? onShowMediaInfo;
+  final VoidCallback? onRename;
   final VoidCallback? onMoveToVault;
   final VoidCallback? onMoveToFolder;
   final VoidCallback? onDelete;
@@ -1807,6 +1954,10 @@ class VideoListRowCard extends StatelessWidget {
               onAddToPlaylist: onAddToPlaylist,
               onStartOver: onStartOver,
               onMarkWatched: onMarkWatched,
+              onPlayAsAudio: onPlayAsAudio,
+              onExtractAudio: onExtractAudio,
+              onShowMediaInfo: onShowMediaInfo,
+              onRename: onRename,
               onMoveToVault: onMoveToVault,
               onMoveToFolder: onMoveToFolder,
               onDelete: onDelete,
@@ -1826,6 +1977,10 @@ class _VideoOverflowMenu extends StatelessWidget {
     this.onAddToPlaylist,
     this.onStartOver,
     this.onMarkWatched,
+    this.onPlayAsAudio,
+    this.onExtractAudio,
+    this.onShowMediaInfo,
+    this.onRename,
     this.onMoveToVault,
     this.onMoveToFolder,
     this.onDelete,
@@ -1838,6 +1993,10 @@ class _VideoOverflowMenu extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onStartOver;
   final VoidCallback? onMarkWatched;
+  final VoidCallback? onPlayAsAudio;
+  final VoidCallback? onExtractAudio;
+  final VoidCallback? onShowMediaInfo;
+  final VoidCallback? onRename;
   final VoidCallback? onMoveToVault;
   final VoidCallback? onMoveToFolder;
   final VoidCallback? onDelete;
@@ -1859,6 +2018,10 @@ class _VideoOverflowMenu extends StatelessWidget {
         onAddToPlaylist: onAddToPlaylist,
         onStartOver: onStartOver,
         onMarkWatched: onMarkWatched,
+        onPlayAsAudio: onPlayAsAudio,
+        onExtractAudio: onExtractAudio,
+        onShowMediaInfo: onShowMediaInfo,
+        onRename: onRename,
         onMoveToVault: onMoveToVault,
         onMoveToFolder: onMoveToFolder,
         onDelete: onDelete,

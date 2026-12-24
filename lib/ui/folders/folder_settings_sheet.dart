@@ -357,7 +357,7 @@ class FolderSettingsSheet extends ConsumerWidget {
                       context,
                       title: l10n.folderRename,
                       initialValue: displayName,
-                      confirmLabel: l10n.bookmarkSaveBtn,
+                      confirmLabel: l10n.applyBtn,
                       cancelLabel: l10n.cancelBtn,
                       resetLabel: extra.customDisplayName != null
                           ? l10n.videoResetAlias

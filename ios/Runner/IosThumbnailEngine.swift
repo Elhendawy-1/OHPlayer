@@ -526,6 +526,60 @@ final class IosClipExporter {
     runExport(preset: AVAssetExportPresetPassthrough, fallbackPreset: AVAssetExportPresetHighestQuality)
   }
 
+  func extractAudioTrack(
+    uriString: String,
+    outputFileName: String,
+    completion: @escaping (String?) -> Void
+  ) {
+    guard let asset = resolveAsset(uriString: uriString),
+          !asset.tracks(withMediaType: .audio).isEmpty else {
+      completion(nil)
+      return
+    }
+    let rawName = outputFileName
+      .replacingOccurrences(of: "\\", with: "/")
+      .components(separatedBy: "/")
+      .last?
+      .replacingOccurrences(of: "..", with: "")
+      .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let baseName = rawName.isEmpty ? "extracted_audio.m4a" : rawName
+    let safeName = baseName.lowercased().hasSuffix(".m4a")
+      ? baseName
+      : "\((baseName as NSString).deletingPathExtension).m4a"
+
+    let fm = FileManager.default
+    guard let docsUrl = fm.urls(for: .documentDirectory, in: .userDomainMask).first else {
+      completion(nil)
+      return
+    }
+    let ohDir = docsUrl.appendingPathComponent("OH Player", isDirectory: true)
+    try? fm.createDirectory(at: ohDir, withIntermediateDirectories: true)
+
+    var outUrl = ohDir.appendingPathComponent(safeName)
+    let stem = (safeName as NSString).deletingPathExtension
+    var counter = 1
+    while fm.fileExists(atPath: outUrl.path) && counter < 100 {
+      outUrl = ohDir.appendingPathComponent("\(stem) (\(counter)).m4a")
+      counter += 1
+    }
+
+    guard let session = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A),
+          session.supportedFileTypes.contains(.m4a) else {
+      completion(nil)
+      return
+    }
+    session.outputURL = outUrl
+    session.outputFileType = .m4a
+    session.exportAsynchronously {
+      if session.status == .completed && fm.fileExists(atPath: outUrl.path) {
+        completion(outUrl.path)
+      } else {
+        try? fm.removeItem(at: outUrl)
+        completion(nil)
+      }
+    }
+  }
+
   func extractClipFrames(
     uriString: String,
     startMs: Int,

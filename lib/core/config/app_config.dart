@@ -169,6 +169,7 @@ enum FlipMode {
 class AppConstants {
   const AppConstants._();
 
+  static const String currentAppVersion = '1.1.0';
   static const int defaultSkipBackwardSeconds = 10;
   static const int defaultSkipForwardSeconds = 10;
   static const int minSkipSeconds = 1;

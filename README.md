@@ -1,15 +1,17 @@
 <div align="center">
 
-<img src="assets/brand/oh_brand_logo.png" alt="OH Player Logo" width="96" />
+<img src="assets/brand/oh_app_icon.png" alt="OH Player Logo" width="112" />
 
 # OH Player
 
-**Pure `#000000` OLED Local Cinema Player for Android & iOS — 100% Offline · Zero Ads**
+**Pure `#000000` OLED Local Cinema & Audio Player for Android & iOS**  
+*100% Offline · Zero Ads · Zero Trackers · Zero `INTERNET` Permission*
 
 <p>
-  <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/Release-v1.0.0-4C9AFF?style=flat-square&logo=github&logoColor=white" height="22" alt="Release v1.0.0" /></a>
-  <img src="https://img.shields.io/badge/Platform-Android%20%26%20iOS-22C55E?style=flat-square" height="22" alt="Android and iOS" />
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest"><img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Latest%20Release&color=F01D3A&logo=github&logoColor=white" height="22" alt="Latest Release" /></a>
+  <img src="https://img.shields.io/badge/Platform-Android%208.0%2B%20%26%20iOS%2015%2B-22C55E?style=flat-square" height="22" alt="Android and iOS" />
   <img src="https://img.shields.io/badge/Privacy-100%25%20Offline-111827?style=flat-square" height="22" alt="100% Offline" />
+  <img src="https://img.shields.io/badge/Engine-libmpv%20%2B%20FFmpeg-4C9AFF?style=flat-square" height="22" alt="libmpv + FFmpeg" />
   <img src="https://img.shields.io/badge/Theme-OLED%20%23000000-000000?style=flat-square" height="22" alt="Pure OLED Black" />
 </p>
 
@@ -19,30 +21,45 @@
   <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fios.json" height="22" alt="iOS Downloads" /></a>
 </p>
 
+<p>
+  <a href="#download"><strong>Download</strong></a> ·
+  <a href="#whats-new-in-v110"><strong>What's New</strong></a> ·
+  <a href="#features"><strong>Features</strong></a> ·
+  <a href="#supported-formats"><strong>Formats</strong></a> ·
+  <a href="#privacy--security"><strong>Privacy</strong></a> ·
+  <a href="#installation"><strong>Installation</strong></a> ·
+  <a href="#architecture--build"><strong>Build</strong></a> ·
+  <a href="#نظرة-شاملة-بالعربية"><strong>العربية</strong></a>
+</p>
+
 </div>
 
 ---
 
 ## Download
 
-Tap the button for your device to download **OH Player v1.0.0**:
+Direct downloads always point to the **latest release** — every download automatically increments the live counters below:
 
 <table>
   <thead>
     <tr>
       <th align="left">Platform</th>
-      <th align="left">Build Info</th>
-      <th align="center">Download</th>
+      <th align="center">Version</th>
+      <th align="center">Direct Download</th>
       <th align="center">Downloads</th>
     </tr>
   </thead>
   <tbody>
     <tr>
-      <td><strong>Android</strong><br /><sub>arm64-v8a · Recommended</sub></td>
-      <td>Lighter &amp; faster for modern 64-bit phones (<code>35.9 MB</code>).</td>
+      <td><strong>Android</strong><br /><sub>arm64-v8a · Recommended · <code>OH-Player.apk</code></sub></td>
       <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-arm64-v8a.apk">
-          <img src="https://img.shields.io/badge/Download%20APK-4C9AFF?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download Android arm64-v8a APK" />
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
+          <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version" />
+        </a>
+      </td>
+      <td align="center">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player.apk">
+          <img src="https://img.shields.io/badge/OH%20Player-Download%20APK-4C9AFF?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download OH Player APK (arm64-v8a)" />
         </a>
       </td>
       <td align="center" rowspan="2">
@@ -53,20 +70,28 @@ Tap the button for your device to download **OH Player v1.0.0**:
       </td>
     </tr>
     <tr>
-      <td><strong>Android</strong><br /><sub>Universal · All Devices</sub></td>
-      <td>Supports 64-bit &amp; 32-bit Android phones (<code>105.3 MB</code>).</td>
+      <td><strong>Android</strong><br /><sub>Universal · All Devices · <code>OH-Player-Universal.apk</code></sub></td>
       <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-universal.apk">
-          <img src="https://img.shields.io/badge/Download%20APK-1F2937?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download Android Universal APK" />
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
+          <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version" />
+        </a>
+      </td>
+      <td align="center">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk">
+          <img src="https://img.shields.io/badge/OH%20Player-Universal%20APK-1F2937?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download OH Player Universal APK" />
         </a>
       </td>
     </tr>
     <tr>
-      <td><strong>iPhone / iPad</strong><br /><sub>iOS 15+ · Safari OTA</sub></td>
-      <td>Direct Safari install (<code>itms-services://</code>) or raw <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">IPA</a> (<code>16.8 MB</code>).</td>
+      <td><strong>iPhone / iPad</strong><br /><sub>iOS 15+ · IPA · <code>OH-Player.ipa</code></sub></td>
       <td align="center">
-        <a href="https://elhendawy-1.github.io/OHPlayer/?open=ota">
-          <img src="https://img.shields.io/badge/Install%20iOS-111827?style=for-the-badge&logo=apple&logoColor=white" height="30" alt="Install on iPhone via Safari OTA" />
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
+          <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version" />
+        </a>
+      </td>
+      <td align="center">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player.ipa">
+          <img src="https://img.shields.io/badge/OH%20Player-Download%20IPA-111827?style=for-the-badge&logo=apple&logoColor=white" height="30" alt="Download OH Player IPA" />
         </a>
       </td>
       <td align="center">
@@ -79,36 +104,117 @@ Tap the button for your device to download **OH Player v1.0.0**:
 </table>
 
 <div align="center">
-  <sub>View all builds &amp; release notes on <a href="https://github.com/Elhendawy-1/OHPlayer/releases">GitHub Releases</a> · Open the <a href="https://elhendawy-1.github.io/OHPlayer/">Mobile Download Hub</a></sub>
-</div>
-
-<div align="center">
+  <a href="https://elhendawy-1.github.io/OHPlayer/"><img src="https://img.shields.io/badge/Mobile%20Download%20Hub-F01D3A?style=for-the-badge" height="28" alt="Mobile Download Hub" /></a>
+  <a href="https://elhendawy-1.github.io/OHPlayer/ios-free-guide.html"><img src="https://img.shields.io/badge/Free%20iPhone%20Guide-22C55E?style=for-the-badge&logo=apple&logoColor=black" height="28" alt="Free iPhone Guide" /></a>
+  <a href="https://elhendawy-1.github.io/OHPlayer/?open=feather"><img src="https://img.shields.io/badge/Add%20to-Feather-1F2937?style=for-the-badge" height="28" alt="Add to Feather" /></a>
+  <a href="https://elhendawy-1.github.io/OHPlayer/?open=sidestore"><img src="https://img.shields.io/badge/Add%20to-SideStore-1F2937?style=for-the-badge" height="28" alt="Add to SideStore" /></a>
+  <a href="https://elhendawy-1.github.io/OHPlayer/?open=altstore"><img src="https://img.shields.io/badge/Add%20to-AltStore-1F2937?style=for-the-badge" height="28" alt="Add to AltStore" /></a>
   <br />
-  <a href="https://elhendawy-1.github.io/OHPlayer/ios-free-guide.html"><img src="https://img.shields.io/badge/Free%20iPhone%20Guide-22C55E?style=for-the-badge&logo=apple&logoColor=black" height="30" alt="Free iPhone Installation Guide" /></a>
-  <br />
-  <a href="https://elhendawy-1.github.io/OHPlayer/?open=feather"><img src="https://img.shields.io/badge/Add%20to-Feather-F01D3A?style=for-the-badge" height="30" alt="Add to Feather" /></a>
-  <a href="https://elhendawy-1.github.io/OHPlayer/?open=sidestore"><img src="https://img.shields.io/badge/Add%20to-SideStore-1F2937?style=for-the-badge" height="30" alt="Add to SideStore" /></a>
-  <a href="https://elhendawy-1.github.io/OHPlayer/?open=altstore"><img src="https://img.shields.io/badge/Add%20to-AltStore-1F2937?style=for-the-badge" height="30" alt="Add to AltStore" /></a>
-  <br />
-  <sub>iOS Source URL: <code>https://elhendawy-1.github.io/OHPlayer/altstore-source.json</code></sub>
+  <sub>iOS Source URL: <code>https://elhendawy-1.github.io/OHPlayer/altstore-source.json</code> · <a href="https://github.com/Elhendawy-1/OHPlayer/releases">All Releases &amp; Changelogs</a></sub>
 </div>
 
 ---
 
-## What is OH Player?
+## What's New in v1.1.0
 
-**OH Player** is a fast, ad-free, **100% offline** local video & audio player crafted for pure `#000000` OLED screens on both **Android** and **iOS**. It requests **zero `INTERNET` permission** — your videos, watch history, playlists, and Private Vault never leave your device.
+> [!TIP]
+> **OH Player v1.1.0** is a massive upgrade across **Audio & Podcasts**, **System Integration**, **Analytics & Discoverability**, and **Vault Security** — all while remaining **100% offline** with **zero `INTERNET` permission**.
 
-### Key Highlights
+- **Audio & Podcast Suite:** Play any video as **Audio-Only**, interactive **Up-Next Queue** (reorder, shuffle, repeat off/all/one), **Smart Resume**, **Audio Sleep Timer** (`15m / 30m / 45m / 60m / End of Track`), **Audio Bookmarks**, **Audio Skip Silence**, and offline **`.m4a` Audio Track Extraction** (Android `MediaMuxer` & iOS `AVAssetExportSession`).
+- **System & Hardware Integration:** Direct **USB OTG & SD Card Browser** (zero copy), pure OLED **Continue Watching Home Screen Widget** + live preview card, **App Icon Quick Shortcuts** (Android & iOS), and **Multi-File Open-In Queue**.
+- **Discoverability & Insights:** **Local Watch Stats** (watch hours, completed count, time saved via speed & Skip Silence, category breakdown bar, top folders), interactive **Visual Gesture Guide**, **Rich Media Info Sheet** (resolution, aspect ratio, estimated bitrate, copyable path), **Smart Library Suggestions Banner**, and **What's New** changelog modal.
+- **Hardened Private Vault:** Current-PIN verification required before changing the PIN, confirmation dialogs before unhiding files or unlocking folders, full **Locked Folders** management inside the Vault, and fail-closed lockout protection.
+- **Brand Identity & Website Polish:** Unified pure `#000000` OLED crimson **OH** app icon across Android, iOS, Web, and client download site.
 
-- **Universal Playback Engine (`libmpv` + `FFmpeg`)**
-  Hardware acceleration via `MediaCodec` (Android) and `VideoToolbox` (iOS), live `HW+` / `HW` / `SW` decoder switching, `4K HDR10+`, `MKV / MP4 / HEVC / DTS / AC3`, and a precision **single-tap direct seekbar** with live thumbnail scrub preview.
-- **Pro Audio & Arabic Subtitles**
-  `Dialogue Boost`, `Night Mode`, true offline `Skip Silence`, per-device Bluetooth A/V sync (`±2000ms`), embedded & external `.srt / .vtt / .ass`, **Dual Subtitles**, `Sync Here`, and automatic Arabic charset detection (`Windows-1256`, `ISO-8859-6`, `UTF-8`, `UTF-16 LE/BE`).
-- **Power Tools & Organization**
-  `A–B Repeat`, `Sleep Timer` (with 10s audio fade-out), offline **MP4 / GIF clip export**, original-resolution frame capture, custom **Playlists & Favorites**, **create empty folders & add videos**, biometric / `PBKDF2` **Private Vault**, and an optional **Audio Library** with floating mini player.
-- **Bilingual & OLED Customization**
-  Full English (LTR) & Arabic (RTL) interface, **9 OLED accent themes**, customizable 5-button player bar, symmetric custom skip (`1–300s`), `Touch Lock` & `Kids Lock`, and hold-to-fast-forward.
+---
+
+## Features
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Cinema Playback Engine</h3>
+      <ul>
+        <li><code>libmpv</code> + <code>FFmpeg</code> universal engine</li>
+        <li>Live <code>HW+</code> / <code>HW</code> / <code>SW</code> decoder switching</li>
+        <li><code>MediaCodec</code> (Android) &amp; <code>VideoToolbox</code> (iOS)</li>
+        <li><code>4K HDR10+</code> tone-mapping &amp; Force SDR mode</li>
+        <li>Single-tap direct seekbar with live thumbnail preview</li>
+        <li><code>A–B Repeat</code>, <code>Sleep Timer</code> (10s audio fade-out)</li>
+        <li>Offline <strong>MP4 / GIF clip export</strong> &amp; frame capture</li>
+        <li>Flip/mirror, pinch zoom (up to 400%), Hold <code>2x</code></li>
+        <li>Customizable 5-button player bar &amp; 1-Tap Quick Profiles</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>Audio Library &amp; Podcasts</h3>
+      <ul>
+        <li><strong>Play Video as Audio-Only</strong> from Home or Folders</li>
+        <li><strong>Up-Next Queue</strong> with drag reorder, shuffle &amp; repeat</li>
+        <li><strong>Smart Resume</strong> remembers exact podcast position</li>
+        <li><strong>Audio Sleep Timer</strong> (<code>15m–60m</code> or End of Track)</li>
+        <li><strong>Audio Bookmarks</strong> to save &amp; jump to key moments</li>
+        <li><strong>Audio Skip Silence</strong> offline analysis</li>
+        <li><strong>Extract Audio (.m4a)</strong> directly from videos offline</li>
+        <li><code>Dialogue Boost</code>, <code>Night Mode</code>, <code>200%</code> volume boost</li>
+        <li>Per-device Bluetooth A/V sync (<code>±2000ms</code>)</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Subtitles &amp; Organization</h3>
+      <ul>
+        <li>Embedded &amp; external <code>.srt / .vtt / .ass</code></li>
+        <li><strong>Dual Subtitles</strong> &amp; 1-tap <code>Sync Here</code></li>
+        <li>Auto Arabic charset (<code>Windows-1256</code>, <code>UTF-8/16</code>)</li>
+        <li><strong>Flat &amp; Tree Folder View</strong> with pin &amp; tags</li>
+        <li><strong>Per-Folder Presets</strong> (speed, Skip Silence, langs)</li>
+        <li><strong>Course &amp; Series Progress</strong> tracking</li>
+        <li><strong>Storage Cleaner</strong> (duplicates, largest, watched)</li>
+        <li><strong>7-Day Recycle Bin</strong> &amp; <strong>Universal Search</strong></li>
+        <li><strong>Rich Media Info Sheet</strong> &amp; <strong>Smart Library Hints</strong></li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>System, Stats &amp; Privacy</h3>
+      <ul>
+        <li><strong>USB OTG &amp; SD Card Browser</strong> (direct play)</li>
+        <li><strong>OLED Continue Watching Widget</strong> + preview card</li>
+        <li><strong>App Icon Quick Shortcuts</strong> (Android &amp; iOS)</li>
+        <li><strong>Multi-File Open-In Queue</strong></li>
+        <li><strong>Local Watch Stats</strong> &amp; time-saved breakdown</li>
+        <li><strong>Interactive Visual Gesture Guide</strong></li>
+        <li><strong>Private Vault</strong> (<code>PBKDF2-HMAC-SHA256</code> + Biometrics)</li>
+        <li><strong>Locked Folders</strong>, <code>FLAG_SECURE</code> &amp; iOS privacy curtain</li>
+        <li><strong>Incognito Mode</strong>, <code>Kids Lock</code> &amp; offline JSON backup</li>
+      </ul>
+    </td>
+  </tr>
+</table>
+
+---
+
+## Supported Formats
+
+| Type | Supported Formats |
+| :--- | :--- |
+| **Video Containers** | `MKV`, `MP4`, `MOV`, `WEBM`, `AVI`, `FLV`, `TS`, `M2TS`, `MTS`, `WMV`, `3GP`, `M4V`, `VOB`, `MPG`, `MPEG`, `OGV`, `DIVX` |
+| **Video Codecs** | `H.264 (AVC)`, `H.265 (HEVC)`, `VP8`, `VP9`, `AV1`, `MPEG-4`, `10-bit HDR10 / HDR10+ / HLG` |
+| **Audio Formats** | `MP3`, `M4A`, `AAC`, `FLAC`, `WAV`, `OGG`, `OPUS`, `AC3`, `EAC3`, `DTS`, `DTS-HD` |
+| **Subtitles** | `SRT`, `VTT`, `ASS`, `SSA`, `PGS` (embedded &amp; external · auto Arabic encoding detection) |
+
+---
+
+## Privacy & Security
+
+| Guarantee | Implementation |
+| :--- | :--- |
+| **Zero Internet** | `android.permission.INTERNET` is **absent** — enforced automatically in CI on every push. |
+| **Zero Ads / Tracking** | No analytics SDKs, no crash reporters, no remote requests, no accounts. |
+| **Private Vault** | `PBKDF2-HMAC-SHA256` (65,536 iterations) + `FlutterSecureStorage` + Biometrics + Fail-Closed lock. |
+| **Screen Protection** | Android `FLAG_SECURE` &amp; iOS screenshot/background privacy blur curtain. |
+| **Local URI Safety** | Strict allowlist blocking network schemes, path traversal (`..`), and app-private storage. |
 
 ---
 
@@ -117,28 +223,37 @@ Tap the button for your device to download **OH Player v1.0.0**:
 <details>
 <summary><strong>Android (APK)</strong></summary>
 
-1. Tap **Download APK** in the table above (`arm64-v8a` is recommended for modern phones).
-2. Open the downloaded `.apk` from your browser or **Files / Downloads** app.
-3. Allow **Install unknown apps** if prompted, then tap **Install**.
-4. Open **OH Player** and grant local video access.
+1. Click **Download APK** in the table above (`OH-Player.apk` for modern 64-bit phones, or `OH-Player-Universal.apk` for all devices).
+2. Open the downloaded file from your browser or **Files / Downloads**.
+3. If prompted, allow **Install unknown apps**, then tap **Install**.
+4. Open **OH Player** and grant local media access.
 
 </details>
 
 <details>
 <summary><strong>iPhone / iPad (IPA)</strong></summary>
 
-1. **Free Step-by-Step Guide (Recommended):** Open the [Interactive Free iPhone Install Guide](https://elhendawy-1.github.io/OHPlayer/ios-free-guide.html) (`SideStore` & `Sideloadly`).
-2. Tap **Install iOS** in the table above (or grab raw `OHPlayer-iOS-unsigned.ipa`).
-3. Add `MKV`, `MP4`, `SRT`, or `MP3` files via **Files → On My iPhone → OH Player** or grant Photos Library access.
-4. For **1-tap Safari OTA (`itms-services://`)**, **SideStore / AltStore**, and **TestFlight / Unlisted App Store** setup, see the [iOS Direct Install Guide](docs/IOS_DIRECT_INSTALL.md).
+1. **Interactive Step-by-Step Guide:** Open the [Free iPhone Installation Guide](https://elhendawy-1.github.io/OHPlayer/ios-free-guide.html) (`SideStore` &amp; `Sideloadly`).
+2. Or click **Download IPA** above (`OH-Player.ipa`) and install via **Feather**, **SideStore**, **AltStore**, or **Sideloadly**.
+3. Add videos/subtitles via **Files → On My iPhone → OH Player** or grant Photos Library access.
+4. For advanced OTA &amp; App Store options, see [docs/IOS_DIRECT_INSTALL.md](docs/IOS_DIRECT_INSTALL.md).
 
 </details>
 
 ---
 
-## Tech Stack & Build from Source
+## Architecture & Build
 
-Built with **Flutter**, **Riverpod**, **Drift (SQLite)**, and **media_kit (`libmpv` + `FFmpeg`)**.
+Built with **Flutter**, **Riverpod 3**, **Drift (SQLite)**, **media_kit (`libmpv` + `FFmpeg`)**, and pure native Android (`Kotlin`) / iOS (`Swift`) integrations.
+
+```text
+lib/
+├── core/         # Theme, config, platform bridge, security guards, formatters
+├── data/         # Drift DB, prefs, extended metadata, media scanners, stats
+├── l10n/         # Full EN (LTR) & AR (RTL) localization
+├── player/       # libmpv adapter, QA preview engine, gestures, silence skip, tools
+└── ui/           # Home, Folders, USB OTG, Audio/Podcast, Vault, Stats, Settings
+```
 
 ```bash
 flutter pub get
@@ -151,9 +266,21 @@ flutter build ios --release --no-codesign
 
 ---
 
-## نبذة بالعربية
+## نظرة شاملة بالعربية
 
-**OH Player** هو مشغّل فيديو وصوتيات محلي مجاني وخالٍ تمامًا من الإعلانات، مصمّم لشاشات **`#000000` OLED** على **Android و iOS**. يعمل **بدون إنترنت بنسبة 100%** وبدون صلاحية `INTERNET`، للحفاظ على خصوصيتك الكاملة وسرعة أداء عالية.
+**OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android و iOS**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
 
-- **التحميل المباشر:** اختر زر **Download APK** لأندرويد أو **Download IPA** للآيفون من الجدول بالأعلى.
-- **أبرز المزايا:** تنقل من أول ضغطة في شريط الفيديو، ترجمة عربية مزدوجة مع كشف الترميز التلقائي، تخطي الصمت الحقيقي أوفلاين، تصدير مقاطع `MP4` و`GIF`، إنشاء مجلدات وإضافة فيديوهات إليها، قوائم تشغيل ومفضلة، خزنة خاصة ببصمة الإصبع و`PBKDF2`، و9 ثيمات OLED أنيقة.
+### أبرز ما يقدّمه OH Player v1.1.0
+
+- **تشغيل سينمائي فائق:** محرك `libmpv + FFmpeg` مع تسريع عتادي `HW+ / HW / SW`، دعم `4K HDR10+`، شريط تقديم من أول ضغطة مع معاينة مصغّرة، تكرار `A–B`، مؤقت نوم مع خفض صوت تدريجي، وقص مقاطع `MP4 / GIF` أوفلاين.
+- **قسم الصوتيات والبودكاست المتكامل:** تشغيل أي فيديو كصوت فقط، قائمة تشغيل تالية (`Up Next Queue`) مع سحب وإفلات وعشوائي وتكرار، استئناف ذكي، مؤقت نوم للصوت، علامات صوتية، تخطي الصمت، واستخراج مسار الصوت `.m4a` أوفلاين.
+- **ترجمة عربية مزدوجة:** دعم `SRT / VTT / ASS` مع كشف تلقائي للترميز العربي (`Windows-1256 / UTF-8 / UTF-16`) ومزامنة فورية.
+- **إدارة المجلدات والمساحة:** عرض مسطّح وشجري، تثبيت وتصنيف المجلدات، قواعد تشغيل تلقائية لكل مجلد، منظّف المساحة، سلة محذوفات 7 أيام، وبحث شامل.
+- **تكامل النظام والإحصائيات:** متصفح فلاشة `USB OTG` وكارت الذاكرة بدون نسخ، ويدجت متابعة المشاهدة بتصميم OLED، اختصارات أيقونة التطبيق، فتح عدة ملفات كقائمة تشغيل، إحصائيات المشاهدة المحلية والوقت الموفّر، ودليل الإيماءات التفاعلي.
+- **خصوصية مطلقة وخزنة خاصة:** قفل ببصمة الإصبع و`PBKDF2-HMAC-SHA256`، تحقق من الرمز الحالي عند تغييره، قفل مجلدات كاملة داخل الخزنة، حماية الشاشة من التصوير، ووضع التصفح الخفي.
+
+---
+
+<div align="center">
+  <sub>Crafted with pure <code>#000000</code> OLED precision · <a href="https://github.com/Elhendawy-1/OHPlayer/releases">Releases</a> · <a href="https://elhendawy-1.github.io/OHPlayer/">Download Hub</a></sub>
+</div>

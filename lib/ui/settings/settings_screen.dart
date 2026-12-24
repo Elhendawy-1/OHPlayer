@@ -7,8 +7,12 @@ import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
+import '../components/visual_gesture_map_sheet.dart';
+import '../components/whats_new_sheet.dart';
 import '../library/library_notifier.dart';
+import '../stats/watch_stats_screen.dart';
 import 'quick_profiles_card.dart';
+import 'widget_preview_card.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({
@@ -84,6 +88,61 @@ class SettingsScreen extends ConsumerWidget {
 
             // 1-Tap Quick Profiles (Default / Study / Night)
             const QuickProfilesCard(),
+
+            const SizedBox(height: 14),
+
+            // Local Watch Stats Tile
+            Material(
+              color: OHPalette.surfaceCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: const BorderSide(color: OHPalette.borderHairline),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const WatchStatsScreen(),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(18),
+                  child: Row(
+                    children: [
+                      Icon(Icons.bar_chart_rounded, color: accent, size: 22),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.watchStatsTitle,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            Text(
+                              l10n.watchStatsSubtitle,
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right_rounded,
+                        color: OHPalette.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Continue Watching Home Widget Preview
+            const ContinueWatchingWidgetPreviewCard(),
 
             const SizedBox(height: 14),
 
@@ -542,6 +601,38 @@ class SettingsScreen extends ConsumerWidget {
             ),
 
             const SizedBox(height: 14),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              onPressed: () => VisualGestureMapSheet.show(context),
+              icon: Icon(Icons.touch_app_rounded, color: accent, size: 18),
+              label: Text(
+                l10n.gestureMapTitle,
+                style: TextStyle(color: accent, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+              ),
+              onPressed: () => WhatsNewSheet.show(context),
+              icon: Icon(Icons.new_releases_outlined, color: accent, size: 18),
+              label: Text(
+                l10n.whatsNewBtn,
+                style: TextStyle(color: accent, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 10),
             OutlinedButton(
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: accent.withValues(alpha: 0.45)),

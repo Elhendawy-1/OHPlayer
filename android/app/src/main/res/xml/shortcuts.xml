@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="resume_last"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_resume_short"
+        android:shortcutLongLabel="@string/shortcut_resume_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.ohplayer.app"
+            android:targetClass="com.ohplayer.app.MainActivity">
+            <extra android:name="oh_quick_action" android:value="resume_last" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_file"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_open_short"
+        android:shortcutLongLabel="@string/shortcut_open_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.ohplayer.app"
+            android:targetClass="com.ohplayer.app.MainActivity">
+            <extra android:name="oh_quick_action" android:value="open_file" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_audio"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_audio_short"
+        android:shortcutLongLabel="@string/shortcut_audio_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.ohplayer.app"
+            android:targetClass="com.ohplayer.app.MainActivity">
+            <extra android:name="oh_quick_action" android:value="open_audio" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_vault"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_vault_short"
+        android:shortcutLongLabel="@string/shortcut_vault_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.ohplayer.app"
+            android:targetClass="com.ohplayer.app.MainActivity">
+            <extra android:name="oh_quick_action" android:value="open_vault" />
+        </intent>
+    </shortcut>
+</shortcuts>

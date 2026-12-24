@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_resume_short">Resume</string>
+    <string name="shortcut_resume_long">Resume Last Video</string>
+    <string name="shortcut_open_short">Open File</string>
+    <string name="shortcut_open_long">Open Local File</string>
+    <string name="shortcut_audio_short">Audio</string>
+    <string name="shortcut_audio_long">Audio Library</string>
+    <string name="shortcut_vault_short">Vault</string>
+    <string name="shortcut_vault_long">Private Vault</string>
+    <string name="widget_continue_desc">Pure OLED Continue Watching widget</string>
+    <string name="widget_continue_header">OH PLAYER</string>
+    <string name="widget_continue_empty">Tap to open your library</string>
+    <string name="widget_continue_resume">Resume</string>
+</resources>

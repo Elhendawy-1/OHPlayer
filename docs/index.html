@@ -3,71 +3,260 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OH Player — Download for Android &amp; iOS</title>
-  <meta name="description" content="Pure #000000 OLED Local Cinema Player — 100% Offline, Zero Ads. Direct downloads for Android APK and iPhone OTA / SideStore / AltStore." />
+  <title>OH Player — مشغّل سينما OLED محلي لأندرويد وآيفون</title>
+  <meta name="description" content="OH Player — Pure #000000 OLED Local Cinema Player powered by libmpv &amp; FFmpeg. 100% Offline, Zero Ads. Direct downloads for Android APK and iPhone SideStore / AltStore / Feather." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="icon" type="image/png" href="icon.png" />
+  <link rel="apple-touch-icon" href="icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="OH Player — Pure OLED Local Cinema Player" />
+  <meta property="og:description" content="Pure #000000 OLED Local Cinema Player — 100% Offline, Zero Ads. Download for Android &amp; iOS." />
+  <meta property="og:image" content="https://elhendawy-1.github.io/OHPlayer/icon.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="OH Player — Pure OLED Local Cinema Player" />
+  <meta name="twitter:description" content="100% Offline, Zero Ads local video &amp; audio cinema player for Android &amp; iOS." />
+  <meta name="twitter:image" content="https://elhendawy-1.github.io/OHPlayer/icon.png" />
   <style>
     :root {
       --bg: #000000;
       --card: #0c0d12;
-      --elevated: #14161f;
-      --border: rgba(255, 255, 255, 0.10);
+      --elevated: #141722;
+      --border: rgba(255, 255, 255, 0.11);
+      --border-strong: rgba(255, 255, 255, 0.20);
       --text: #f8fafc;
-      --muted: #94a3b8;
+      --muted: #a0aac0;
       --accent: #f01d3a;
+      --accent-soft: rgba(240, 29, 58, 0.16);
       --blue: #4c9aff;
       --green: #22c55e;
+      --gold: #eab308;
+      --cyan: #22d3ee;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: var(--bg); color-scheme: dark; }
     body {
-      background: var(--bg);
+      background: radial-gradient(680px 360px at 50% -40px, rgba(240, 29, 58, 0.15), transparent 70%), var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
       min-height: 100vh;
-      padding: 28px 16px 48px;
-      line-height: 1.5;
+      padding: 20px 16px 56px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
     }
-    .container { max-width: 560px; margin: 0 auto; }
-    .hero { text-align: center; margin-bottom: 28px; }
-    .hero img {
-      width: 92px; height: 92px;
-      border-radius: 22px;
+    .container { max-width: 620px; margin: 0 auto; }
+
+    /* Top Brand Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .brand-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      text-decoration: none;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+    }
+    .brand-chip img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
       border: 1px solid var(--border);
-      margin-bottom: 14px;
+      display: block;
+    }
+    .lang-btn {
+      min-height: 40px;
+      min-width: 64px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .lang-btn:hover { background: var(--elevated); border-color: var(--border-strong); }
+
+    /* Focus Accessibility */
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Hero */
+    .hero { text-align: center; margin-bottom: 26px; }
+    .logo-wrap {
+      position: relative;
+      display: inline-flex;
+      padding: 4px;
+      border-radius: 28px;
+      background: linear-gradient(145deg, rgba(240, 29, 58, 0.45), rgba(255, 255, 255, 0.08));
+      box-shadow: 0 18px 46px rgba(240, 29, 58, 0.22);
+      margin-bottom: 16px;
+    }
+    .hero img {
+      width: 96px;
+      height: 96px;
+      border-radius: 24px;
+      display: block;
       background: #000000;
     }
-    h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.4px; }
-    .tagline { color: var(--muted); font-size: 14px; margin-top: 6px; }
-    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+    h1 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      line-height: 1.15;
+    }
+    .tagline {
+      color: var(--muted);
+      font-size: 14.5px;
+      max-width: 480px;
+      margin: 8px auto 0;
+    }
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      justify-content: center;
+      margin-top: 14px;
+    }
     .pill {
-      font-size: 11px; font-weight: 600;
-      padding: 4px 10px; border-radius: 999px;
-      background: var(--elevated); border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--border);
       color: var(--text);
     }
-    .pill.accent { border-color: rgba(240, 29, 58, 0.45); color: #ff6b81; }
+    .pill.accent {
+      background: var(--accent-soft);
+      border-color: rgba(240, 29, 58, 0.48);
+      color: #ff6b81;
+    }
+    .pill.green {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: rgba(34, 197, 94, 0.42);
+      color: #4ade80;
+    }
+
+    /* Feature Identity Grid */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 460px) {
+      .features-grid { grid-template-columns: 1fr; }
+    }
+    .feat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+    }
+    .feat-icon {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+    }
+    .feat-icon.blue { color: var(--blue); }
+    .feat-icon.cyan { color: var(--cyan); }
+    .feat-icon.green { color: var(--green); }
+    .feat-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 2px;
+    }
+    .feat-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.42;
+    }
+
+    /* Download Cards */
     .card {
       background: var(--card);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px;
+      border-radius: 22px;
+      padding: 20px;
       margin-bottom: 14px;
     }
-    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
-    .card-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
-    .btn {
-      display: flex; align-items: center; justify-content: center; gap: 8px;
-      width: 100%; padding: 13px 16px;
-      border-radius: 13px; text-decoration: none;
-      font-size: 14px; font-weight: 700;
-      border: 1px solid transparent; cursor: pointer;
-      transition: opacity 0.15s ease;
+    .card-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
     }
-    .btn:active { opacity: 0.85; }
+    .card-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+    .card-title { font-size: 17px; font-weight: 800; }
+    .card-sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 700;
+      border: 1px solid transparent;
+      cursor: pointer;
+      text-align: center;
+      transition: opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .btn:hover { opacity: 0.92; }
+    .btn:active { opacity: 0.82; }
     .btn + .btn { margin-top: 9px; }
+    .btn svg { flex-shrink: 0; }
     .btn-primary { background: var(--accent); color: #ffffff; }
     .btn-green { background: var(--green); color: #000000; }
     .btn-blue { background: var(--blue); color: #000000; }
-    .btn-ghost { background: var(--elevated); color: var(--text); border-color: var(--border); }
+    .btn-ghost {
+      background: var(--elevated);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-ghost:hover { border-color: var(--border-strong); }
+
     .hidden { display: none !important; }
     .note {
       background: var(--elevated);
@@ -75,75 +264,220 @@
       border-radius: 14px;
       padding: 12px 14px;
       margin-top: 12px;
-      font-size: 12px;
+      font-size: 12.5px;
       color: var(--muted);
     }
     .note strong { color: var(--text); }
+    .note a { color: #ff6b81; font-weight: 600; }
     .source-box {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px; direction: ltr; text-align: left;
-      background: #050608; border: 1px solid var(--border);
-      border-radius: 10px; padding: 8px 10px; margin-top: 10px;
-      word-break: break-all; color: #cbd5e1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      direction: ltr;
+      text-align: left;
+      background: #050608;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      word-break: break-all;
+      color: #cbd5e1;
     }
-    .footer { text-align: center; margin-top: 24px; font-size: 12px; color: var(--muted); }
-    .footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
+    .footer {
+      text-align: center;
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px 14px;
+    }
+    .footer a {
+      color: var(--text);
+      text-decoration: none;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1px;
+    }
+    .footer a:hover { border-bottom-color: var(--accent); }
+    @media (prefers-reduced-motion: reduce) {
+      .btn, .lang-btn { transition: none; }
+    }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="hero">
-      <img src="icon.png" alt="OH Player Icon" />
-      <h1><bdi dir="ltr">OH Player</bdi></h1>
-      <p class="tagline">مشغّل سينما محلي لشاشات <bdi dir="ltr">OLED</bdi> النقية · بدون إنترنت · بدون إعلانات</p>
-      <div class="pill-row">
-        <span class="pill accent"><bdi dir="ltr">v1.0.0</bdi></span>
-        <span class="pill"><bdi dir="ltr">Android &amp; iOS</bdi></span>
-        <span class="pill"><bdi dir="ltr">100% Offline</bdi></span>
-      </div>
-    </div>
+  <main class="container">
+    <header class="topbar">
+      <a class="brand-chip" href="index.html">
+        <img src="icon.png" alt="" aria-hidden="true" width="30" height="30" />
+        <span><bdi dir="ltr">OH Player</bdi></span>
+      </a>
+      <button class="lang-btn" id="lang-btn" type="button" onclick="toggleLang()" aria-label="Switch language">EN</button>
+    </header>
 
-    <div class="card">
-      <div class="card-title"><bdi dir="ltr">iPhone / iPad (iOS 15+)</bdi></div>
-      <div class="card-sub">أضف مصدر <bdi dir="ltr">OH Player</bdi> إلى <bdi dir="ltr">SideStore</bdi> أو <bdi dir="ltr">AltStore</bdi> أو <bdi dir="ltr">Feather</bdi> للتثبيت والتحديث بضغطة واحدة، أو حمّل ملف <bdi dir="ltr">IPA</bdi> مباشرة.</div>
-      <div id="ota-pending" class="note hidden" style="border-color:rgba(245,158,11,0.45);margin-bottom:10px;margin-top:0;">
-        <strong>تنبيه <bdi dir="ltr">Safari OTA</bdi>:</strong> تم تجهيز رابط التثبيت المباشر (<code>itms-services://</code>)، لكنه ينتظر إضافة شهادة التوقيع في <bdi dir="ltr">GitHub Secrets</bdi> وإصدار نسخة موقّعة (<code>OHPlayer-iOS-signed.ipa</code>). يمكنك استخدام <strong><bdi dir="ltr">SideStore</bdi></strong> أو <strong><bdi dir="ltr">AltStore</bdi></strong> أو تحميل ملف <strong><bdi dir="ltr">IPA</bdi></strong> مباشرة بالأسفل.
+    <section class="hero">
+      <div class="logo-wrap">
+        <img src="icon.png" alt="OH Player Official Logo" width="96" height="96" />
       </div>
-      <div id="scheme-banner" class="note hidden" style="border-color:rgba(76,154,255,0.45);margin-bottom:10px;margin-top:0;"></div>
-      <a id="ota-btn" class="btn btn-green hidden" href="itms-services://?action=download-manifest&url=https://elhendawy-1.github.io/OHPlayer/manifest.plist">تثبيت مباشر عبر <bdi dir="ltr">Safari (OTA)</bdi></a>
-      <a class="btn btn-green" href="ios-free-guide.html">دليل التثبيت المجاني خطوة بخطوة (بدون حساب مدفوع)</a>
-      <a class="btn btn-primary" href="feather://source/https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('feather', event);">إضافة إلى <bdi dir="ltr">Feather</bdi> (بدون كمبيوتر)</a>
-      <a class="btn btn-ghost" href="sidestore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('sidestore', event);">إضافة إلى <bdi dir="ltr">SideStore</bdi> (مجاني)</a>
-      <a class="btn btn-ghost" href="altstore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('altstore', event);">إضافة إلى <bdi dir="ltr">AltStore</bdi></a>
-      <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">تحميل ملف <bdi dir="ltr">IPA</bdi> مباشرة (<bdi dir="ltr">16.8 MB</bdi>)</a>
-      <button class="btn btn-ghost" type="button" onclick="copySource(this)">نسخ رابط المصدر (<bdi dir="ltr">Source URL</bdi>)</button>
+      <h1><bdi dir="ltr">OH Player</bdi></h1>
+      <p class="tagline"
+         data-ar="مشغّل سينما وصوتيات محلي لشاشات OLED النقية (#000000) · يعمل أوفلاين 100% بدون أي إعلانات أو تتبّع"
+         data-en="Pure #000000 OLED Local Cinema &amp; Audio Player — 100% Offline, Zero Ads, Zero Tracking">
+        مشغّل سينما وصوتيات محلي لشاشات <bdi dir="ltr">OLED</bdi> النقية (<bdi dir="ltr">#000000</bdi>) · يعمل أوفلاين 100% بدون أي إعلانات أو تتبّع
+      </p>
+      <div class="pill-row">
+        <span class="pill accent"><bdi dir="ltr">v1.1.0</bdi></span>
+        <span class="pill"><bdi dir="ltr">Android &amp; iOS</bdi></span>
+        <span class="pill green" data-ar="100% أوفلاين" data-en="100% Offline">100% أوفلاين</span>
+        <span class="pill"><bdi dir="ltr">libmpv + FFmpeg</bdi></span>
+      </div>
+    </section>
+
+    <section class="features-grid" aria-label="Key Features">
+      <div class="feat-card">
+        <div class="feat-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+        </div>
+        <div>
+          <div class="feat-title" data-ar="سينما OLED 4K HDR" data-en="Pure OLED 4K HDR">سينما <bdi dir="ltr">OLED 4K HDR</bdi></div>
+          <div class="feat-desc" data-ar="تشغيل كل الصيغ مع ترجمة عربية مزدوجة، تخطي الصمت، وقص مقاطع MP4/GIF أوفلاين." data-en="Universal playback with dual Arabic subtitles, Skip Silence, and offline MP4/GIF clip export.">تشغيل كل الصيغ مع ترجمة عربية مزدوجة، تخطي الصمت، وقص مقاطع <bdi dir="ltr">MP4/GIF</bdi> أوفلاين.</div>
+        </div>
+      </div>
+
+      <div class="feat-card">
+        <div class="feat-icon blue" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+        </div>
+        <div>
+          <div class="feat-title" data-ar="صوتيات وبودكاست متكاملة" data-en="Audio &amp; Podcast Suite">صوتيات وبودكاست متكاملة</div>
+          <div class="feat-desc" data-ar="قائمة التشغيل التالية، مؤقت النوم، علامات صوتية، تشغيل الفيديو كصوت فقط واستخراج M4A." data-en="Up-Next queue, Sleep Timer, Audio Bookmarks, Play Video as Audio-Only &amp; .m4a extraction.">قائمة التشغيل التالية، مؤقت النوم، علامات صوتية، تشغيل الفيديو كصوت فقط واستخراج <bdi dir="ltr">M4A</bdi>.</div>
+        </div>
+      </div>
+
+      <div class="feat-card">
+        <div class="feat-icon cyan" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+        </div>
+        <div>
+          <div class="feat-title" data-ar="فلاشة USB ومنظّف المساحة" data-en="USB OTG &amp; Storage Cleaner">فلاشة <bdi dir="ltr">USB</bdi> ومنظّف المساحة</div>
+          <div class="feat-desc" data-ar="تصفح مباشر من USB و SD بدون نسخ، عرض شجري للمجلدات، وإحصائيات المشاهدة المحلية." data-en="Direct USB/SD playback without copying, folder tree view, cleaner &amp; local Watch Stats.">تصفح مباشر من <bdi dir="ltr">USB</bdi> و <bdi dir="ltr">SD</bdi> بدون نسخ، عرض شجري للمجلدات، وإحصائيات المشاهدة المحلية.</div>
+        </div>
+      </div>
+
+      <div class="feat-card">
+        <div class="feat-icon green" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+        <div>
+          <div class="feat-title" data-ar="خزنة خاصة وخصوصية مطلقة" data-en="Hardened Private Vault">خزنة خاصة وخصوصية مطلقة</div>
+          <div class="feat-desc" data-ar="قفل مجلدات وفيديوهات بالبصمة والرمز السري مع صفر صلاحيات إنترنت في التطبيق." data-en="Lock folders &amp; videos behind Face ID / Biometrics + PIN with zero internet permission.">قفل مجلدات وفيديوهات بالبصمة والرمز السري مع صفر صلاحيات إنترنت في التطبيق.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="ios-heading">
+      <div class="card-head">
+        <span class="card-badge" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg>
+        </span>
+        <h2 class="card-title" id="ios-heading"><bdi dir="ltr">iPhone / iPad (iOS 15+)</bdi></h2>
+      </div>
+      <p class="card-sub"
+         data-ar="أضف مصدر OH Player إلى SideStore أو AltStore أو Feather للتثبيت والتحديث بضغطة واحدة، أو حمّل ملف IPA مباشرة."
+         data-en="Add the official OH Player source to SideStore, AltStore, or Feather for 1-tap installs &amp; updates, or download the IPA directly.">
+        أضف مصدر <bdi dir="ltr">OH Player</bdi> إلى <bdi dir="ltr">SideStore</bdi> أو <bdi dir="ltr">AltStore</bdi> أو <bdi dir="ltr">Feather</bdi> للتثبيت والتحديث بضغطة واحدة، أو حمّل ملف <bdi dir="ltr">IPA</bdi> مباشرة.
+      </p>
+
+      <div id="ota-pending" class="note hidden" style="border-color:rgba(245,158,11,0.45);margin-bottom:10px;margin-top:0;">
+        <strong><span data-ar="تنبيه Safari OTA:" data-en="Safari OTA Notice:">تنبيه <bdi dir="ltr">Safari OTA</bdi>:</span></strong>
+        <span data-ar="تم تجهيز رابط التثبيت المباشر (itms-services://)، لكنه ينتظر إضافة شهادة التوقيع وإصدار نسخة موقّعة. استخدم SideStore أو AltStore أو حمّل ملف IPA بالأسفل."
+              data-en="Direct Safari OTA (itms-services://) is configured and awaits a signing certificate. Use SideStore, AltStore, or download the IPA below.">
+          تم تجهيز رابط التثبيت المباشر (<code>itms-services://</code>)، لكنه ينتظر إضافة شهادة التوقيع في <bdi dir="ltr">GitHub Secrets</bdi> وإصدار نسخة موقّعة (<code>OHPlayer-iOS-signed.ipa</code>). يمكنك استخدام <strong><bdi dir="ltr">SideStore</bdi></strong> أو <strong><bdi dir="ltr">AltStore</bdi></strong> أو تحميل ملف <strong><bdi dir="ltr">IPA</bdi></strong> مباشرة بالأسفل.
+        </span>
+      </div>
+      <div id="scheme-banner" class="note hidden" role="status" aria-live="polite" style="border-color:rgba(76,154,255,0.45);margin-bottom:10px;margin-top:0;"></div>
+
+      <a id="ota-btn" class="btn btn-green hidden" href="itms-services://?action=download-manifest&url=https://elhendawy-1.github.io/OHPlayer/manifest.plist">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span data-ar="تثبيت مباشر عبر Safari (OTA)" data-en="Direct Install via Safari (OTA)">تثبيت مباشر عبر <bdi dir="ltr">Safari (OTA)</bdi></span>
+      </a>
+
+      <a class="btn btn-green" href="ios-free-guide.html">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg>
+        <span data-ar="دليل التثبيت المجاني خطوة بخطوة (بدون حساب مدفوع)" data-en="Free Step-by-Step iPhone Guide (No Paid Account)">دليل التثبيت المجاني خطوة بخطوة (بدون حساب مدفوع)</span>
+      </a>
+
+      <a class="btn btn-primary" href="feather://source/https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('feather', event);">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        <span data-ar="إضافة إلى Feather (بدون كمبيوتر)" data-en="Add to Feather (No PC Needed)">إضافة إلى <bdi dir="ltr">Feather</bdi> (بدون كمبيوتر)</span>
+      </a>
+
+      <a class="btn btn-ghost" href="sidestore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('sidestore', event);">
+        <span data-ar="إضافة إلى SideStore (مجاني)" data-en="Add to SideStore (Free)">إضافة إلى <bdi dir="ltr">SideStore</bdi> (مجاني)</span>
+      </a>
+
+      <a class="btn btn-ghost" href="altstore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('altstore', event);">
+        <span data-ar="إضافة إلى AltStore" data-en="Add to AltStore">إضافة إلى <bdi dir="ltr">AltStore</bdi></span>
+      </a>
+
+      <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player.ipa">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span data-ar="تحميل ملف IPA مباشرة (16.8 MB)" data-en="Download IPA Directly (16.8 MB)">تحميل ملف <bdi dir="ltr">IPA</bdi> مباشرة (<bdi dir="ltr">16.8 MB</bdi>)</span>
+      </a>
+
+      <button class="btn btn-ghost" id="copy-src-btn" type="button" onclick="copySource(this)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        <span id="copy-src-label" data-ar="نسخ رابط المصدر (Source URL)" data-en="Copy Source URL">نسخ رابط المصدر (<bdi dir="ltr">Source URL</bdi>)</span>
+      </button>
+
       <div class="source-box" id="src-url">https://elhendawy-1.github.io/OHPlayer/altstore-source.json</div>
       <div class="note">
-        <strong>ملاحظة:</strong> خارج الاتحاد الأوروبي، تثبيت <strong><bdi dir="ltr">SideStore</bdi></strong> يحتاج كمبيوتر <strong>مرة واحدة فقط</strong> عند أول إعداد، وبعدها يمكنك تثبيت وتجديد <strong><bdi dir="ltr">OH Player</bdi></strong> تلقائيًا من الآيفون عبر الواي فاي بدون كمبيوتر.
-        وللتثبيت المباشر من <strong><bdi dir="ltr">Safari</bdi></strong> عبر <code>itms-services://</code>، أضف شهادة التوقيع في <bdi dir="ltr">GitHub Secrets</bdi> كما هو موضح في <a href="https://github.com/Elhendawy-1/OHPlayer/blob/main/docs/IOS_DIRECT_INSTALL.md" style="color:#ff6b81;">دليل التثبيت المباشر لـ iOS</a>.
+        <span data-ar="ملاحظة: تثبيت SideStore يحتاج كمبيوتر مرة واحدة فقط عند أول إعداد، وبعدها يمكنك تثبيت وتجديد OH Player تلقائيًا من الآيفون عبر الواي فاي بدون كمبيوتر."
+              data-en="Note: SideStore only needs a PC once for initial setup. Afterwards, install and refresh OH Player wirelessly on your iPhone over Wi-Fi with no computer.">
+          <strong>ملاحظة:</strong> خارج الاتحاد الأوروبي، تثبيت <strong><bdi dir="ltr">SideStore</bdi></strong> يحتاج كمبيوتر <strong>مرة واحدة فقط</strong> عند أول إعداد، وبعدها يمكنك تثبيت وتجديد <strong><bdi dir="ltr">OH Player</bdi></strong> تلقائيًا من الآيفون عبر الواي فاي بدون كمبيوتر.
+        </span>
+        <a href="https://github.com/Elhendawy-1/OHPlayer/blob/main/docs/IOS_DIRECT_INSTALL.md"
+           data-ar="دليل التثبيت المباشر لـ iOS"
+           data-en="iOS Direct Install Guide">دليل التثبيت المباشر لـ iOS</a>
       </div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="card-title"><bdi dir="ltr">Android (8.0+)</bdi></div>
-      <div class="card-sub">تحميل مباشر وتثبيت فوري بدون أي متجر وسيط.</div>
-      <a class="btn btn-blue" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-arm64-v8a.apk">تحميل <bdi dir="ltr">APK</bdi> — <bdi dir="ltr">arm64-v8a</bdi> الموصى به (<bdi dir="ltr">35.9 MB</bdi>)</a>
-      <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-universal.apk">تحميل <bdi dir="ltr">APK</bdi> — <bdi dir="ltr">Universal</bdi> لكل الأجهزة (<bdi dir="ltr">105.3 MB</bdi>)</a>
-    </div>
+    <section class="card" aria-labelledby="android-heading">
+      <div class="card-head">
+        <span class="card-badge" style="color:var(--blue);" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        </span>
+        <h2 class="card-title" id="android-heading"><bdi dir="ltr">Android (8.0+)</bdi></h2>
+      </div>
+      <p class="card-sub"
+         data-ar="تحميل مباشر وتثبيت فوري بدون أي متجر وسيط · صفر صلاحيات إنترنت."
+         data-en="Direct APK download &amp; instant install with no store required — zero internet permissions.">
+        تحميل مباشر وتثبيت فوري بدون أي متجر وسيط · صفر صلاحيات إنترنت.
+      </p>
+      <a class="btn btn-blue" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player.apk">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span data-ar="تحميل APK — arm64-v8a الموصى به (35.9 MB)" data-en="Download APK — arm64-v8a Recommended (35.9 MB)">تحميل <bdi dir="ltr">APK</bdi> — <bdi dir="ltr">arm64-v8a</bdi> الموصى به (<bdi dir="ltr">35.9 MB</bdi>)</span>
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk">
+        <span data-ar="تحميل APK — Universal لكل الأجهزة (105.3 MB)" data-en="Download APK — Universal All Devices (105.3 MB)">تحميل <bdi dir="ltr">APK</bdi> — <bdi dir="ltr">Universal</bdi> لكل الأجهزة (<bdi dir="ltr">105.3 MB</bdi>)</span>
+      </a>
+    </section>
 
-    <div class="footer">
-      <a href="https://github.com/Elhendawy-1/OHPlayer">GitHub Repository</a> ·
-      <a href="https://github.com/Elhendawy-1/OHPlayer/releases">All Releases</a> ·
-      <a href="ios-free-guide.html">Free iPhone Guide</a> ·
-      <a href="https://github.com/Elhendawy-1/OHPlayer/blob/main/docs/IOS_DIRECT_INSTALL.md">iOS Direct Install Guide</a>
-    </div>
-  </div>
+    <footer class="footer">
+      <a href="https://github.com/Elhendawy-1/OHPlayer" data-ar="مستودع GitHub" data-en="GitHub Repository">مستودع GitHub</a>
+      <a href="https://github.com/Elhendawy-1/OHPlayer/releases" data-ar="كل الإصدارات" data-en="All Releases">كل الإصدارات</a>
+      <a href="ios-free-guide.html" data-ar="دليل الآيفون المجاني" data-en="Free iPhone Guide">دليل الآيفون المجاني</a>
+      <a href="https://github.com/Elhendawy-1/OHPlayer/blob/main/docs/IOS_DIRECT_INSTALL.md" data-ar="دليل التثبيت المباشر لـ iOS" data-en="iOS Direct Install Guide">دليل التثبيت المباشر لـ iOS</a>
+    </footer>
+  </main>
 
   <script>
     const SOURCE_URL = "https://elhendawy-1.github.io/OHPlayer/altstore-source.json";
     const MANIFEST_URL = "https://elhendawy-1.github.io/OHPlayer/manifest.plist";
     const params = new URLSearchParams(window.location.search);
     const openTarget = (params.get("open") || "").toLowerCase();
+    let currentLang = "ar";
     const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
       (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     const STORE_META = {
@@ -174,11 +508,19 @@
       const meta = STORE_META[key];
       if (!meta) return false;
       if (!isIOS) {
-        showSchemeBanner(
-          "<strong>هذا الزر يعمل على <bdi dir=\"ltr\">iPhone / iPad</bdi> فقط:</strong> " +
-          "يجب أن يكون تطبيق <strong><bdi dir=\"ltr\">" + meta.name + "</bdi></strong> مثبتًا على الآيفون ليُفتح تلقائيًا. " +
-          "انسخ رابط المصدر بالأسفل أو حمّل نسخة <bdi dir=\"ltr\">Android APK</bdi> إذا كنت تستخدم أندرويد."
-        );
+        if (currentLang === "en") {
+          showSchemeBanner(
+            "<strong>iPhone / iPad only:</strong> " +
+            "<strong>" + meta.name + "</strong> must be installed on your iPhone to open automatically. " +
+            "Copy the Source URL below or download the Android APK if you are on Android."
+          );
+        } else {
+          showSchemeBanner(
+            "<strong>هذا الزر يعمل على <bdi dir=\"ltr\">iPhone / iPad</bdi> فقط:</strong> " +
+            "يجب أن يكون تطبيق <strong><bdi dir=\"ltr\">" + meta.name + "</bdi></strong> مثبتًا على الآيفون ليُفتح تلقائيًا. " +
+            "انسخ رابط المصدر بالأسفل أو حمّل نسخة <bdi dir=\"ltr\">Android APK</bdi> إذا كنت تستخدم أندرويد."
+          );
+        }
         return false;
       }
       let opened = false;
@@ -189,9 +531,11 @@
         document.removeEventListener("visibilitychange", onVis);
         if (!opened) {
           showSchemeBanner(
-            "<strong>لم يُعثر على <bdi dir=\"ltr\">" + meta.name + "</bdi> على هذا الجهاز:</strong> " +
-            "ثبّت <a href=\"" + meta.installUrl + "\" target=\"_blank\" rel=\"noopener\" style=\"color:#4c9aff;font-weight:700;\">" +
-            meta.name + "</a> أولًا، ثم اضغط هذا الزر مرة أخرى (أو انسخ رابط المصدر بالأسفل وأضفه يدويًا داخل التطبيق)."
+            currentLang === "en"
+              ? "<strong>" + meta.name + " was not detected on this device:</strong> Install <a href=\"" + meta.installUrl + "\" target=\"_blank\" rel=\"noopener\" style=\"color:#4c9aff;font-weight:700;\">" + meta.name + "</a> first, then tap again or copy the Source URL below."
+              : "<strong>لم يُعثر على <bdi dir=\"ltr\">" + meta.name + "</bdi> على هذا الجهاز:</strong> " +
+                "ثبّت <a href=\"" + meta.installUrl + "\" target=\"_blank\" rel=\"noopener\" style=\"color:#4c9aff;font-weight:700;\">" +
+                meta.name + "</a> أولًا، ثم اضغط هذا الزر مرة أخرى (أو انسخ رابط المصدر بالأسفل وأضفه يدويًا داخل التطبيق)."
           );
         }
       }, 1400);
@@ -200,12 +544,11 @@
     if (STORE_META[openTarget]) {
       openStoreScheme(openTarget);
     }
-    // Auto-reveal direct Safari OTA button when OHPlayer-iOS-signed.ipa is attached to latest release
     fetch("https://api.github.com/repos/Elhendawy-1/OHPlayer/releases/latest")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         const hasSigned = Boolean(
-          data && Array.isArray(data.assets) && data.assets.some((a) => a.name === "OHPlayer-iOS-signed.ipa")
+          data && Array.isArray(data.assets) && data.assets.some((a) => a.name === "OH-Player-Signed.ipa")
         );
         if (hasSigned) {
           document.getElementById("ota-btn")?.classList.remove("hidden");
@@ -221,11 +564,50 @@
           document.getElementById("ota-pending")?.classList.remove("hidden");
         }
       });
+
+    function fallbackCopy(text) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand("copy"); } catch (_) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
     function copySource(btn) {
-      navigator.clipboard?.writeText(SOURCE_URL).then(() => {
-        const old = btn.textContent;
-        btn.textContent = "تم نسخ الرابط ✓";
-        setTimeout(() => { btn.textContent = old; }, 2000);
+      const label = document.getElementById("copy-src-label") || btn;
+      const doneText = currentLang === "ar" ? "تم نسخ الرابط ✓" : "Source URL Copied ✓";
+      const restore = () => {
+        label.textContent = label.getAttribute("data-" + currentLang) || (currentLang === "ar" ? "نسخ رابط المصدر (Source URL)" : "Copy Source URL");
+      };
+      const showDone = () => {
+        label.textContent = doneText;
+        setTimeout(restore, 2000);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(SOURCE_URL).then(showDone).catch(() => {
+          if (fallbackCopy(SOURCE_URL)) showDone();
+        });
+      } else if (fallbackCopy(SOURCE_URL)) {
+        showDone();
+      }
+    }
+
+    function toggleLang() {
+      currentLang = currentLang === "ar" ? "en" : "ar";
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+      document.title = currentLang === "ar"
+        ? "OH Player — مشغّل سينما OLED محلي لأندرويد وآيفون"
+        : "OH Player — Pure OLED Local Cinema Player for Android & iOS";
+      document.getElementById("lang-btn").textContent = currentLang === "ar" ? "EN" : "عربي";
+      document.querySelectorAll("[data-ar][data-en]").forEach((el) => {
+        el.textContent = el.getAttribute("data-" + currentLang);
       });
     }
   </script>

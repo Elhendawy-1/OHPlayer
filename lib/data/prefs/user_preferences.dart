@@ -50,6 +50,7 @@ class UserPreferencesRepository {
   static const _kAudioSectionEnabled = 'audio_section_enabled';
   static const _kHasSeenTips = 'has_seen_onboarding_tips';
   static const _kSleepTimerFadeOut = 'sleep_timer_fade_out';
+  static const _kLastSeenAppVersion = 'last_seen_app_version';
 
   Future<SharedPreferences> get _prefs async =>
       _injectedPrefs ?? await SharedPreferences.getInstance();
@@ -137,6 +138,7 @@ class UserPreferencesRepository {
       audioSectionEnabled: _readBool(p, _kAudioSectionEnabled) ?? false,
       hasSeenOnboardingTips: _readBool(p, _kHasSeenTips) ?? false,
       sleepTimerFadeOut: _readBool(p, _kSleepTimerFadeOut) ?? true,
+      lastSeenAppVersion: _readString(p, _kLastSeenAppVersion) ?? '',
     );
   }
 
@@ -243,6 +245,11 @@ class UserPreferencesRepository {
   Future<void> setSleepTimerFadeOut(bool enabled) async {
     final p = await _prefs;
     await p.setBool(_kSleepTimerFadeOut, enabled);
+  }
+
+  Future<void> setLastSeenAppVersion(String version) async {
+    final p = await _prefs;
+    await p.setString(_kLastSeenAppVersion, version);
   }
 
   Future<String> setVaultPin(String pin) async {
@@ -417,6 +424,11 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
   Future<void> setSleepTimerFadeOut(bool enabled) => _update(
         (r) => r.setSleepTimerFadeOut(enabled),
         (c) => c.copyWith(sleepTimerFadeOut: enabled),
+      );
+
+  Future<void> setLastSeenAppVersion(String version) => _update(
+        (r) => r.setLastSeenAppVersion(version),
+        (c) => c.copyWith(lastSeenAppVersion: version),
       );
 
   Future<void> setVaultPin(String pin) {

@@ -560,5 +560,114 @@
     }
   },
   "vaultLockedFoldersSection": "Locked Folders",
-  "vaultUnlockFolder": "Unlock"
+  "vaultUnlockFolder": "Unlock",
+  "vaultCurrentPin": "Current 4-digit PIN",
+  "vaultNewPin": "New 4-digit PIN",
+  "vaultUnhideConfirmTitle": "Restore to Library?",
+  "vaultUnhideConfirmBody": "Move \"{title}\" back to your public library?",
+  "@vaultUnhideConfirmBody": {
+    "placeholders": {
+      "title": { "type": "String" }
+    }
+  },
+  "vaultUnlockFolderConfirmBody": "Unlock folder \"{name}\" and make its videos visible in the library?",
+  "@vaultUnlockFolderConfirmBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "actionPlayAsAudio": "Play as Audio-Only",
+  "actionExtractAudio": "Extract Audio (.m4a)",
+  "audioExtractingNotice": "Extracting audio track...",
+  "audioExtractedSuccess": "Audio saved to your library",
+  "audioExtractFailed": "Could not extract audio track",
+  "audioQueueTitle": "Up Next Queue",
+  "audioQueueEmpty": "Queue is empty",
+  "audioPlayNext": "Play Next",
+  "audioAddToQueue": "Add to Queue",
+  "audioAddedToQueue": "Added to audio queue",
+  "audioClearUpcoming": "Clear Upcoming",
+  "audioRepeatOff": "Repeat Off",
+  "audioRepeatAll": "Repeat All",
+  "audioRepeatOne": "Repeat One",
+  "audioShuffleOn": "Shuffle On",
+  "audioShuffleOff": "Shuffle Off",
+  "audioSleepTimerTitle": "Audio Sleep Timer",
+  "audioSleepOff": "Off",
+  "audioSleepEndOfTrack": "End of track",
+  "audioBookmarksTitle": "Audio Bookmarks",
+  "audioBookmarkAdd": "Save Current Moment",
+  "audioBookmarksEmpty": "No bookmarks for this audio yet",
+  "audioSkipSilence": "Skip Silence",
+  "audioPlayingVideoNotice": "Playing video as audio-only",
+  "externalStorageTitle": "USB OTG & SD Card",
+  "externalStorageSubtitle": "Browse & play directly without copying",
+  "externalStoragePickFiles": "Open from System Files / USB",
+  "externalStorageEmpty": "No media files found in this folder",
+  "externalStorageNoVolumes": "No external USB or SD storage detected",
+  "externalStorageDirectBadge": "Direct Play",
+  "widgetPreviewTitle": "Continue Watching Widget",
+  "widgetPreviewSubtitle": "Add OH Player widget from your home screen",
+  "widgetPreviewEmpty": "Play any video to populate your OLED widget",
+  "widgetSyncNow": "Sync Widget",
+  "widgetSyncedNotice": "Home screen widget updated",
+  "watchStatsTitle": "Watch Stats & Insights",
+  "watchStatsSubtitle": "Total watch time, time saved & top folders",
+  "watchStatsTotalTime": "Total Watch Time",
+  "watchStatsCompleted": "Completed",
+  "watchStatsTimeSaved": "Time Saved",
+  "watchStatsLibraryCount": "In Library",
+  "watchStatsBreakdown": "Library Breakdown",
+  "watchStatsTopFolders": "Top Folders",
+  "watchStatsEmpty": "Start watching videos to build your local stats",
+  "gestureMapTitle": "Visual Gesture Guide",
+  "gestureMapSubtitle": "Tap any screen zone to learn its gesture",
+  "gestureZoneBrightness": "Brightness",
+  "gestureZoneBrightnessDesc": "Swipe up or down on the left edge to adjust screen brightness smoothly.",
+  "gestureZoneVolume": "Volume & Boost",
+  "gestureZoneVolumeDesc": "Swipe up or down on the right edge to adjust volume and up to 200% boost.",
+  "gestureZoneSeek": "Precision Scrub",
+  "gestureZoneSeekDesc": "Drag horizontally anywhere in the center to scrub with live time preview.",
+  "gestureZoneDoubleTap": "Double-Tap Skip",
+  "gestureZoneDoubleTapDesc": "Double-tap the left or right side to jump backward or forward instantly.",
+  "gestureZoneHoldSpeed": "Hold 2x & Pinch Zoom",
+  "gestureZoneHoldSpeedDesc": "Press and hold for temporary 2x speed, or pinch with two fingers to zoom.",
+  "mediaInfoTitle": "Media Info",
+  "mediaInfoResolution": "Resolution",
+  "mediaInfoAspectRatio": "Aspect Ratio",
+  "mediaInfoDuration": "Duration",
+  "mediaInfoFileSize": "File Size",
+  "mediaInfoBitrate": "Est. Bitrate",
+  "mediaInfoContainer": "Format / MIME",
+  "mediaInfoFolder": "Folder",
+  "mediaInfoProgress": "Watch Progress",
+  "mediaInfoSavedSpeed": "Saved Speed",
+  "mediaInfoPath": "File Path",
+  "mediaInfoCopyPath": "Copy Path",
+  "mediaInfoPathCopied": "Path copied to clipboard",
+  "smartHintDuplicatesTitle": "Reclaim {size} from duplicates",
+  "@smartHintDuplicatesTitle": {
+    "placeholders": {
+      "size": { "type": "String" }
+    }
+  },
+  "smartHintWatchedTitle": "Clean {count} watched videos ({size})",
+  "@smartHintWatchedTitle": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "size": { "type": "String" }
+    }
+  },
+  "smartHintPresetTitle": "Set speed preset for {folder}",
+  "@smartHintPresetTitle": {
+    "placeholders": {
+      "folder": { "type": "String" }
+    }
+  },
+  "smartHintOpenCleaner": "Open Cleaner",
+  "smartHintConfigure": "Configure",
+  "whatsNewTitle": "What's New in OH Player",
+  "whatsNewVersionBadge": "Version 1.1.0",
+  "whatsNewBtn": "What's New",
+  "whatsNewClose": "Awesome"
 }

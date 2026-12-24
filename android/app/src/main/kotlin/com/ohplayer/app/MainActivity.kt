@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Rational
@@ -36,6 +37,8 @@ class MainActivity : FlutterFragmentActivity() {
     private val eventChannelName = "com.ohplayer.app/events"
     private var eventSink: EventChannel.EventSink? = null
     private var initialExternalUri: String? = null
+    private var initialExternalUriQueue: List<String>? = null
+    private var initialQuickAction: String? = null
     private var isKidsLockActive: Boolean = false
     private var autoPipEnabled: Boolean = false
     private var autoPipW: Int = 16
@@ -75,14 +78,38 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initialExternalUri = extractSafeUri(intent)
+        initialExternalUriQueue = extractSafeUriList(intent)
+        initialQuickAction = intent?.getStringExtra("oh_quick_action")
         BackgroundPlaybackService.commandListener = remoteCommandListener
     }
 
     override fun getInitialRoute(): String = "/"
 
     override fun onNewIntent(intent: Intent) {
+        val quickAction = intent.getStringExtra("oh_quick_action")
+        val uriQueue = extractSafeUriList(intent)
         val uri = extractSafeUri(intent)
-        if (uri != null) {
+        if (quickAction != null && quickAction.isNotBlank()) {
+            super.onNewIntent(intent)
+            setIntent(intent)
+            val sink = eventSink
+            if (sink != null) {
+                initialQuickAction = null
+                sink.success(mapOf("type" to "quickAction", "action" to quickAction))
+            } else {
+                initialQuickAction = quickAction
+            }
+        } else if (!uriQueue.isNullOrEmpty()) {
+            super.onNewIntent(intent)
+            setIntent(intent)
+            val sink = eventSink
+            if (sink != null) {
+                initialExternalUriQueue = null
+                sink.success(mapOf("type" to "externalUriQueue", "uris" to uriQueue))
+            } else {
+                initialExternalUriQueue = uriQueue
+            }
+        } else if (uri != null) {
             super.onNewIntent(Intent(intent).setData(null))
             setIntent(intent)
             val sink = eventSink
@@ -204,6 +231,45 @@ class MainActivity : FlutterFragmentActivity() {
                     "getInitialExternalUri" -> {
                         result.success(initialExternalUri)
                         initialExternalUri = null
+                    }
+                    "getInitialExternalUriQueue" -> {
+                        result.success(initialExternalUriQueue)
+                        initialExternalUriQueue = null
+                    }
+                    "getInitialQuickAction" -> {
+                        result.success(initialQuickAction)
+                        initialQuickAction = null
+                    }
+                    "updateContinueWatchingWidget" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val title = call.argument<String>("title").orEmpty()
+                        val positionMs = (call.argument<Number>("positionMs")?.toLong()) ?: 0L
+                        val durationMs = (call.argument<Number>("durationMs")?.toLong()) ?: 0L
+                        val folderName = call.argument<String>("folderName").orEmpty()
+                        ioExecutor.execute {
+                            ContinueWatchingWidgetProvider.updateWidgetState(
+                                applicationContext,
+                                uri,
+                                title,
+                                positionMs,
+                                durationMs,
+                                folderName
+                            )
+                            runOnUiThread { result.success(null) }
+                        }
+                    }
+                    "getExternalStorageVolumes" -> {
+                        ioExecutor.execute {
+                            val volumes = readExternalStorageVolumes()
+                            runOnUiThread { result.success(volumes) }
+                        }
+                    }
+                    "browseDirectory" -> {
+                        val dirPath = call.argument<String>("path").orEmpty()
+                        ioExecutor.execute {
+                            val entries = browseSafeDirectory(dirPath)
+                            runOnUiThread { result.success(entries) }
+                        }
                     }
                     "resolveUriDisplayName" -> {
                         val rawUri = call.argument<String>("uri").orEmpty()
@@ -418,6 +484,14 @@ class MainActivity : FlutterFragmentActivity() {
                         val outputPath = call.argument<String>("outputPath").orEmpty()
                         ioExecutor.execute {
                             val outPath = clipExporter.trimVideoClip(uri, startMs, endMs, outputPath)
+                            runOnUiThread { result.success(outPath) }
+                        }
+                    }
+                    "extractAudioTrack" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val outputFileName = call.argument<String>("outputFileName").orEmpty()
+                        ioExecutor.execute {
+                            val outPath = clipExporter.extractAudioTrack(uri, outputFileName)
                             runOnUiThread { result.success(outPath) }
                         }
                     }
@@ -753,9 +827,105 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun extractSafeUri(intent: Intent?): String? {
+        val widgetUri = intent?.getStringExtra(ContinueWatchingWidgetProvider.EXTRA_WIDGET_URI)
+        if (!widgetUri.isNullOrBlank() && UriSafetyGuard.isPlayableOrReadableUri(this, widgetUri)) {
+            return widgetUri
+        }
         if (intent?.action != Intent.ACTION_VIEW) return null
         val uri: Uri = intent.data ?: return null
         val raw = uri.toString()
         return if (UriSafetyGuard.isPlayableOrReadableUri(this, raw)) raw else null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractSafeUriList(intent: Intent?): List<String>? {
+        if (intent?.action != Intent.ACTION_SEND_MULTIPLE) return null
+        val collected = ArrayList<String>()
+        val seen = HashSet<String>()
+        val streamList = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
+        if (streamList != null) {
+            for (u in streamList) {
+                val raw = u.toString()
+                if (UriSafetyGuard.isPlayableOrReadableUri(this, raw) && seen.add(raw)) {
+                    collected.add(raw)
+                }
+            }
+        }
+        val clip = intent.clipData
+        if (clip != null) {
+            for (i in 0 until clip.itemCount) {
+                val raw = clip.getItemAt(i).uri?.toString().orEmpty()
+                if (raw.isNotEmpty() &&
+                    UriSafetyGuard.isPlayableOrReadableUri(this, raw) &&
+                    seen.add(raw)
+                ) {
+                    collected.add(raw)
+                }
+            }
+        }
+        return if (collected.isNotEmpty()) collected else null
+    }
+
+    private fun readExternalStorageVolumes(): List<Map<String, Any>> {
+        val results = ArrayList<Map<String, Any>>()
+        val sm = getSystemService(Context.STORAGE_SERVICE) as? StorageManager ?: return results
+        val volumes = sm.storageVolumes
+        for (vol in volumes) {
+            val path = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                vol.directory?.absolutePath
+            } else {
+                runCatching {
+                    val m = vol.javaClass.getMethod("getPath")
+                    m.invoke(vol) as? String
+                }.getOrNull()
+            }
+            if (path.isNullOrBlank()) continue
+            val desc = runCatching { vol.getDescription(this) }.getOrNull()
+                ?.takeIf { it.isNotBlank() } ?: File(path).name.ifBlank { "Storage" }
+            results.add(
+                mapOf(
+                    "name" to desc,
+                    "path" to path,
+                    "isRemovable" to vol.isRemovable,
+                    "isPrimary" to vol.isPrimary
+                )
+            )
+        }
+        return results
+    }
+
+    private fun browseSafeDirectory(dirPath: String): List<Map<String, Any>> {
+        if (dirPath.isBlank() ||
+            UriSafetyGuard.hasTraversalSegment(dirPath) ||
+            UriSafetyGuard.isInsideAppPrivateDir(this, dirPath)
+        ) {
+            return emptyList()
+        }
+        val dir = File(dirPath)
+        if (!dir.exists() || !dir.isDirectory) return emptyList()
+        val mediaExts = setOf(
+            "mp4", "mkv", "mov", "webm", "avi", "ts", "flv", "wmv", "m4v", "3gp",
+            "mp3", "m4a", "flac", "wav", "ogg", "aac", "opus"
+        )
+        val entries = dir.listFiles() ?: return emptyList()
+        val out = ArrayList<Map<String, Any>>()
+        for (f in entries.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))) {
+            if (f.name.startsWith(".")) continue
+            if (!f.isDirectory) {
+                val ext = f.extension.lowercase()
+                if (ext !in mediaExts) continue
+            }
+            out.add(
+                mapOf(
+                    "name" to f.name,
+                    "path" to f.absolutePath,
+                    "contentUri" to Uri.fromFile(f).toString(),
+                    "isDirectory" to f.isDirectory,
+                    "sizeBytes" to if (f.isDirectory) 0L else f.length(),
+                    "modifiedAtSec" to (f.lastModified() / 1000L)
+                )
+            )
+        }
+        return out
     }
 }

@@ -70,7 +70,7 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final libState = ref.watch(libraryProvider);
-    final allVideos = libState.videos;
+    final allVideos = libState.allUnvaultedVideos;
     final report = StorageCleanerAnalyzer.analyze(allVideos);
     final selBytes = _selectedBytes(allVideos);
     final maxSize = report.largestVideos.isNotEmpty

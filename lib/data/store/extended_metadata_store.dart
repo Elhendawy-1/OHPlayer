@@ -292,6 +292,13 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
     _commit(state.copyWith(folders: nextFolders));
   }
 
+  void addTimeSavedSeconds(int seconds) {
+    if (seconds <= 0) return;
+    _commit(
+      state.copyWith(totalTimeSavedSec: state.totalTimeSavedSec + seconds),
+    );
+  }
+
   Map<String, dynamic> exportBackupMap() => state.toBackupJson();
 
   void restoreFromBackupMap(Map<String, dynamic> data) {

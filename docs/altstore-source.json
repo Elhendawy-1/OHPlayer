@@ -21,6 +21,14 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "1.1.0",
+          "date": "2026-12-24",
+          "localizedDescription": "Major v1.1.0 update: Full Audio & Podcast suite (Queue, Sleep Timer, Bookmarks, Skip Silence, Play Video as Audio-Only, offline .m4a extraction), USB OTG & SD Card browser, App Icon Quick Shortcuts, Multi-File Open-In Queue, Watch Stats & Insights, Visual Gesture Guide, Rich Media Info, Smart Library Hints, What's New modal, and hardened Private Vault security.",
+          "downloadURL": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v1.1.0/OH-Player.ipa",
+          "size": 17627788,
+          "minOSVersion": "15.0"
+        },
+        {
           "version": "1.0.0",
           "date": "2026-12-24",
           "localizedDescription": "Initial v1.0.0 release for iPhone & iPad.",

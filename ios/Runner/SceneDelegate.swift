@@ -13,8 +13,11 @@ class SceneDelegate: FlutterSceneDelegate {
       if let controller = window?.rootViewController as? FlutterViewController {
         appDelegate.configureChannels(for: controller)
       }
-      if let urlContext = connectionOptions.urlContexts.first {
-        _ = appDelegate.handleIncomingUrl(urlContext.url)
+      if let shortcutItem = connectionOptions.shortcutItem {
+        appDelegate.handleQuickAction(shortcutItem.type)
+      }
+      if !connectionOptions.urlContexts.isEmpty {
+        appDelegate.handleIncomingUrls(connectionOptions.urlContexts.map { $0.url })
       }
     }
   }
@@ -37,14 +40,23 @@ class SceneDelegate: FlutterSceneDelegate {
       .handleSceneDidBecomeActive(window: window)
   }
 
+  func windowScene(
+    _ windowScene: UIWindowScene,
+    performActionFor shortcutItem: UIApplicationShortcutItem,
+    completionHandler: @escaping (Bool) -> Void
+  ) {
+    (UIApplication.shared.delegate as? AppDelegate)?.handleQuickAction(shortcutItem.type)
+    completionHandler(true)
+  }
+
   override func scene(
     _ scene: UIScene,
     openURLContexts URLContexts: Set<UIOpenURLContext>
   ) {
     super.scene(scene, openURLContexts: URLContexts)
-    if let urlContext = URLContexts.first,
+    if !URLContexts.isEmpty,
        let appDelegate = UIApplication.shared.delegate as? AppDelegate {
-      _ = appDelegate.handleIncomingUrl(urlContext.url)
+      appDelegate.handleIncomingUrls(URLContexts.map { $0.url })
     }
   }
 }

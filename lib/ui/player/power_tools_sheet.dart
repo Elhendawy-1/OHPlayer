@@ -9,6 +9,7 @@ import '../../player/tools/bookmark_label_formatter.dart';
 import '../../player/tools/clip_export_service.dart';
 import '../../player/tools/sleep_timer_controller.dart';
 import '../../player/tools/video_chapter.dart';
+import '../components/visual_gesture_map_sheet.dart';
 import 'player_controller.dart';
 import 'player_overlays.dart';
 
@@ -210,7 +211,7 @@ class PowerToolsSheet extends StatelessWidget {
                           child: SingleChildScrollView(
                             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                             child: switch (safeTab) {
-                              0 => _buildToolsTab(l10n, accent),
+                              0 => _buildToolsTab(context, l10n, accent),
                               1 => _buildBookmarksTab(context, l10n, accent),
                               _ => _buildChaptersTab(l10n, accent),
                             },
@@ -228,7 +229,11 @@ class PowerToolsSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildToolsTab(AppLocalizations l10n, Color accent) {
+  Widget _buildToolsTab(
+    BuildContext context,
+    AppLocalizations l10n,
+    Color accent,
+  ) {
     final sleepLabel = SleepTimerController.formatRemaining(state.sleepTimerMode);
     final aStr = state.abRepeat.pointAMs != null
         ? Formatters.formatDurationMs(state.abRepeat.pointAMs!)
@@ -760,6 +765,15 @@ class PowerToolsSheet extends StatelessWidget {
             highlighted: false,
             onTap: onOpenStats,
           ),
+        const SizedBox(height: 10),
+        _ToolActionCard(
+          icon: Icons.touch_app_rounded,
+          title: l10n.gestureMapTitle,
+          description: l10n.gestureMapSubtitle,
+          accent: accent,
+          highlighted: false,
+          onTap: () => VisualGestureMapSheet.show(context),
+        ),
         if (state.lastScreenshotFeedback != null) ...[
           const SizedBox(height: 8),
           Container(

@@ -2,21 +2,30 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
+import '../../data/media/audio_extractor_service.dart';
 import '../../data/media/episode_grouper.dart';
+import '../../data/media/media_source_service.dart';
+import '../../data/media/smart_library_hints.dart';
 import '../../data/media/storage_cleaner_analyzer.dart';
 import '../../data/media/video_models.dart';
+import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../audio/audio_section_screen.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
+import '../components/smart_library_hint_banner.dart';
 import '../library/file_operations_sheets.dart';
 import '../library/home_library_screen.dart';
 import '../library/library_notifier.dart';
+import '../library/media_info_sheet.dart';
 import '../library/recycle_bin_screen.dart';
 import '../playlists/playlists_screen.dart';
 import '../study/course_progress_card.dart';
+import 'external_storage_browser_screen.dart';
 import 'folder_settings_sheet.dart';
 import 'folder_tree_view.dart';
 import 'storage_cleaner_screen.dart';
@@ -38,6 +47,7 @@ class FoldersScreen extends ConsumerStatefulWidget {
 class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   bool _showHidden = false;
   bool _isTreeView = false;
+  final Set<String> _dismissedHintIds = {};
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +415,96 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                             video.durationMs,
                             isCompleted: true,
                           ),
-                          onMoveToVault: () => notifier.addToVault(video),
+                          onShowMediaInfo: () =>
+                              MediaInfoSheet.show(context, video: video),
+                          onRename: () async {
+                            final nextName = await OhTextInputDialog.show(
+                              context,
+                              title: l10n.videoRenameTitle,
+                              initialValue: video.title,
+                              confirmLabel: l10n.applyBtn,
+                              cancelLabel: l10n.cancelBtn,
+                            );
+                            if (nextName == null || nextName.trim().isEmpty) {
+                              return;
+                            }
+                            final res =
+                                await notifier.renameVideo(video, nextName);
+                            if (context.mounted && res.ok) {
+                              showOhSnackBar(
+                                context,
+                                res.usedAlias
+                                    ? l10n.videoRenamedAlias
+                                    : l10n.videoRenamedSuccess,
+                              );
+                            }
+                          },
+                          onPlayAsAudio: () async {
+                            final prefs =
+                                ref.read(userPreferencesProvider).value;
+                            if (prefs != null && !prefs.audioSectionEnabled) {
+                              await ref
+                                  .read(userPreferencesProvider.notifier)
+                                  .setAudioSectionEnabled(true);
+                            }
+                            await ref
+                                .read(audioPlaybackProvider.notifier)
+                                .playVideoAsAudio(video);
+                            ref
+                                .read(openAudioTabSignalProvider.notifier)
+                                .trigger();
+                            if (context.mounted) {
+                              showOhSnackBar(
+                                context,
+                                l10n.audioPlayingVideoNotice,
+                              );
+                            }
+                          },
+                          onExtractAudio: () async {
+                            showOhSnackBar(
+                              context,
+                              l10n.audioExtractingNotice,
+                            );
+                            final out =
+                                await AudioExtractorService.extractFromVideo(
+                              video: video,
+                              bridge: ref.read(platformBridgeProvider),
+                              mediaService:
+                                  ref.read(mediaSourceServiceProvider),
+                            );
+                            if (out != null) {
+                              ref
+                                  .read(
+                                    audioLibraryRefreshSignalProvider.notifier,
+                                  )
+                                  .trigger();
+                              if (context.mounted) {
+                                showOhSnackBar(
+                                  context,
+                                  l10n.audioExtractedSuccess,
+                                );
+                              }
+                            } else if (context.mounted) {
+                              showOhSnackBar(
+                                context,
+                                l10n.audioExtractFailed,
+                              );
+                            }
+                          },
+                          onMoveToVault: () {
+                            final pinHash = ref
+                                .read(userPreferencesProvider)
+                                .value
+                                ?.vaultPinHash;
+                            if (pinHash == null || pinHash.isEmpty) {
+                              showOhSnackBar(
+                                context,
+                                l10n.folderVaultPinRequired,
+                              );
+                              return;
+                            }
+                            notifier.addToVault(video);
+                          },
                           onMoveToFolder: video.contentUri.startsWith('ph://')
                               ? null
                               : () => _openSingleMoveSheet(
@@ -473,6 +572,33 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               ],
             ),
             const SizedBox(height: 18),
+            Builder(
+              builder: (context) {
+                final hint = SmartLibraryHintsEngine.pickTopHint(
+                  videos: state.allUnvaultedVideos,
+                  folders: state.visibleFolders,
+                  extMeta: ref.watch(extendedMetadataProvider),
+                  dismissedIds: _dismissedHintIds,
+                );
+                if (hint == null) return const SizedBox.shrink();
+                return SmartLibraryHintBanner(
+                  hint: hint,
+                  onDismiss: () => setState(() => _dismissedHintIds.add(hint.id)),
+                  onAction: () {
+                    if (hint.type == SmartLibraryHintType.folderPreset &&
+                        hint.folder != null) {
+                      notifier.selectFolder(hint.folder);
+                    } else {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const StorageCleanerScreen(),
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
             // Device Folders Section Header + New Folder pill
             Row(
               children: [
@@ -707,6 +833,21 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               subtitle: l10n.vaultSubtitleCount(state.vaultCount),
               accent: accent,
               onTap: widget.onOpenVault,
+            ),
+            const SizedBox(height: 10),
+            _CollectionListCard(
+              icon: Icons.usb_rounded,
+              iconColor: OHPalette.electricCyan,
+              iconBg: OHPalette.electricCyan.withValues(alpha: 0.14),
+              iconBorder: OHPalette.electricCyan.withValues(alpha: 0.30),
+              title: l10n.externalStorageTitle,
+              subtitle: l10n.externalStorageSubtitle,
+              accent: accent,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ExternalStorageBrowserScreen(),
+                ),
+              ),
             ),
           ],
         ),

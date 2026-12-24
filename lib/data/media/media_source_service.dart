@@ -25,6 +25,13 @@ class MediaSourceService {
   bool _iosPhotosPermissionDenied = false;
   bool get iosPhotosPermissionDenied => _iosPhotosPermissionDenied;
 
+  final List<AudioItem> _webExtractedAudio = [];
+
+  void registerWebExtractedAudio(AudioItem item) {
+    if (_webExtractedAudio.any((a) => a.contentUri == item.contentUri)) return;
+    _webExtractedAudio.insert(0, item);
+  }
+
   static String canonicalVideoKey(VideoItem item) {
     return 'uri:${item.contentUri.toLowerCase()}';
   }
@@ -201,7 +208,7 @@ class MediaSourceService {
 
   Future<List<AudioItem>> scanLocalAudio() async {
     if (kIsWeb) {
-      return WebQaMediaCatalog.sampleAudio();
+      return [..._webExtractedAudio, ...WebQaMediaCatalog.sampleAudio()];
     }
     final raw = await _bridge.scanLocalAudio();
     return raw.map(AudioItem.fromMap).toList();
