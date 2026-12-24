@@ -92,10 +92,55 @@ jobs:
           mkdir -p Payload
           cp -r build/ios/iphoneos/Runner.app Payload/Runner.app
           zip -r OHPlayer-iOS-unsigned.ipa Payload
+      - name: Optional Sign iOS IPA for Direct Safari OTA
+        env:
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_PROVISION_PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+        run: |
+          if [ -n "$IOS_P12_BASE64" ] && [ -n "$IOS_PROVISION_PROFILE_BASE64" ]; then
+            echo "Signing iOS IPA for direct Safari OTA (itms-services://)..."
+            KEYCHAIN_PATH="$RUNNER_TEMP/oh-signing.keychain-db"
+            KEYCHAIN_PASS=$(openssl rand -base64 24)
+            P12_PATH="$RUNNER_TEMP/cert.p12"
+            PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+            ENTITLEMENTS_PATH="$RUNNER_TEMP/entitlements.plist"
+
+            echo "$IOS_P12_BASE64" | base64 --decode > "$P12_PATH"
+            echo "$IOS_PROVISION_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security import "$P12_PATH" -P "$IOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security list-keychains -d user -s "$KEYCHAIN_PATH"
+
+            IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | head -n 1 | awk '{print $2}')
+            security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
+            /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' "$RUNNER_TEMP/profile.plist" > "$ENTITLEMENTS_PATH"
+
+            rm -rf SignedPayload
+            mkdir -p SignedPayload
+            cp -r build/ios/iphoneos/Runner.app SignedPayload/Runner.app
+            cp "$PROFILE_PATH" SignedPayload/Runner.app/embedded.mobileprovision
+
+            if [ -d SignedPayload/Runner.app/Frameworks ]; then
+              find SignedPayload/Runner.app/Frameworks -maxdepth 2 \( -name "*.framework" -o -name "*.dylib" \) -print0 | xargs -0 -I {} codesign --force --sign "$IDENTITY" --preserve-metadata=identifier,entitlements,flags "{}"
+            fi
+            codesign --force --sign "$IDENTITY" --entitlements "$ENTITLEMENTS_PATH" SignedPayload/Runner.app
+
+            (cd SignedPayload && zip -r ../OHPlayer-iOS-signed.ipa Payload 2>/dev/null || zip -r ../OHPlayer-iOS-signed.ipa Runner.app)
+            security delete-keychain "$KEYCHAIN_PATH" || true
+            rm -f "$P12_PATH" "$PROFILE_PATH" "$RUNNER_TEMP/profile.plist" "$ENTITLEMENTS_PATH"
+            echo "Signed OHPlayer-iOS-signed.ipa created."
+          else
+            echo "No iOS signing secrets configured; skipping signed OTA IPA."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: oh-player-ios-ipa
-          path: OHPlayer-iOS-unsigned.ipa
+          path: OHPlayer-iOS-*.ipa
 
   publish-release:
     needs: [build-android, build-ios]

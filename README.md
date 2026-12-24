@@ -109,6 +109,7 @@ Tap the button for your device to download **OH Player v1.0.0**:
 1. Tap **Download IPA** in the table above to grab `OHPlayer-iOS-unsigned.ipa`.
 2. Sideload using **AltStore**, **SideStore**, **Sideloadly**, or sign with **Xcode** on macOS.
 3. Add `MKV`, `MP4`, `SRT`, or `MP3` files via **Files → On My iPhone → OH Player** or grant Photos Library access.
+4. For **1-tap Safari OTA (`itms-services://`)**, **SideStore / AltStore**, and **TestFlight / Unlisted App Store** setup, see the [iOS Direct Install Guide](docs/IOS_DIRECT_INSTALL.md).
 
 </details>
 
