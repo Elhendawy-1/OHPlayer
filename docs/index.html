@@ -109,10 +109,11 @@
       <div id="ota-pending" class="note hidden" style="border-color:rgba(245,158,11,0.45);margin-bottom:10px;margin-top:0;">
         <strong>تنبيه <bdi dir="ltr">Safari OTA</bdi>:</strong> تم تجهيز رابط التثبيت المباشر (<code>itms-services://</code>)، لكنه ينتظر إضافة شهادة التوقيع في <bdi dir="ltr">GitHub Secrets</bdi> وإصدار نسخة موقّعة (<code>OHPlayer-iOS-signed.ipa</code>). يمكنك استخدام <strong><bdi dir="ltr">SideStore</bdi></strong> أو <strong><bdi dir="ltr">AltStore</bdi></strong> أو تحميل ملف <strong><bdi dir="ltr">IPA</bdi></strong> مباشرة بالأسفل.
       </div>
+      <div id="scheme-banner" class="note hidden" style="border-color:rgba(76,154,255,0.45);margin-bottom:10px;margin-top:0;"></div>
       <a id="ota-btn" class="btn btn-green hidden" href="itms-services://?action=download-manifest&url=https://elhendawy-1.github.io/OHPlayer/manifest.plist">تثبيت مباشر عبر <bdi dir="ltr">Safari (OTA)</bdi></a>
-      <a class="btn btn-primary" href="feather://source/https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">Feather</bdi> (بدون كمبيوتر)</a>
-      <a class="btn btn-ghost" href="sidestore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">SideStore</bdi> (مجاني)</a>
-      <a class="btn btn-ghost" href="altstore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى <bdi dir="ltr">AltStore</bdi></a>
+      <a class="btn btn-primary" href="feather://source/https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('feather', event);">إضافة إلى <bdi dir="ltr">Feather</bdi> (بدون كمبيوتر)</a>
+      <a class="btn btn-ghost" href="sidestore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('sidestore', event);">إضافة إلى <bdi dir="ltr">SideStore</bdi> (مجاني)</a>
+      <a class="btn btn-ghost" href="altstore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json" onclick="return openStoreScheme('altstore', event);">إضافة إلى <bdi dir="ltr">AltStore</bdi></a>
       <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">تحميل ملف <bdi dir="ltr">IPA</bdi> مباشرة (<bdi dir="ltr">16.8 MB</bdi>)</a>
       <button class="btn btn-ghost" type="button" onclick="copySource(this)">نسخ رابط المصدر (<bdi dir="ltr">Source URL</bdi>)</button>
       <div class="source-box" id="src-url">https://elhendawy-1.github.io/OHPlayer/altstore-source.json</div>
@@ -141,12 +142,61 @@
     const MANIFEST_URL = "https://elhendawy-1.github.io/OHPlayer/manifest.plist";
     const params = new URLSearchParams(window.location.search);
     const openTarget = (params.get("open") || "").toLowerCase();
-    if (openTarget === "sidestore") {
-      window.location.replace("sidestore://source?url=" + encodeURIComponent(SOURCE_URL));
-    } else if (openTarget === "altstore") {
-      window.location.replace("altstore://source?url=" + encodeURIComponent(SOURCE_URL));
-    } else if (openTarget === "feather") {
-      window.location.replace("feather://source/" + SOURCE_URL);
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const STORE_META = {
+      feather: {
+        name: "Feather",
+        scheme: () => "feather://source/" + SOURCE_URL,
+        installUrl: "https://github.com/khcrysalis/Feather/releases/latest",
+      },
+      sidestore: {
+        name: "SideStore",
+        scheme: () => "sidestore://source?url=" + encodeURIComponent(SOURCE_URL),
+        installUrl: "https://sidestore.io/",
+      },
+      altstore: {
+        name: "AltStore",
+        scheme: () => "altstore://source?url=" + encodeURIComponent(SOURCE_URL),
+        installUrl: "https://altstore.io/",
+      },
+    };
+    function showSchemeBanner(html) {
+      const el = document.getElementById("scheme-banner");
+      if (!el) return;
+      el.innerHTML = html;
+      el.classList.remove("hidden");
+    }
+    function openStoreScheme(key, evt) {
+      if (evt) evt.preventDefault();
+      const meta = STORE_META[key];
+      if (!meta) return false;
+      if (!isIOS) {
+        showSchemeBanner(
+          "<strong>هذا الزر يعمل على <bdi dir=\"ltr\">iPhone / iPad</bdi> فقط:</strong> " +
+          "يجب أن يكون تطبيق <strong><bdi dir=\"ltr\">" + meta.name + "</bdi></strong> مثبتًا على الآيفون ليُفتح تلقائيًا. " +
+          "انسخ رابط المصدر بالأسفل أو حمّل نسخة <bdi dir=\"ltr\">Android APK</bdi> إذا كنت تستخدم أندرويد."
+        );
+        return false;
+      }
+      let opened = false;
+      const onVis = () => { if (document.hidden) opened = true; };
+      document.addEventListener("visibilitychange", onVis, { once: true });
+      window.location.href = meta.scheme();
+      setTimeout(() => {
+        document.removeEventListener("visibilitychange", onVis);
+        if (!opened) {
+          showSchemeBanner(
+            "<strong>لم يُعثر على <bdi dir=\"ltr\">" + meta.name + "</bdi> على هذا الجهاز:</strong> " +
+            "ثبّت <a href=\"" + meta.installUrl + "\" target=\"_blank\" rel=\"noopener\" style=\"color:#4c9aff;font-weight:700;\">" +
+            meta.name + "</a> أولًا، ثم اضغط هذا الزر مرة أخرى (أو انسخ رابط المصدر بالأسفل وأضفه يدويًا داخل التطبيق)."
+          );
+        }
+      }, 1400);
+      return false;
+    }
+    if (STORE_META[openTarget]) {
+      openStoreScheme(openTarget);
     }
     // Auto-reveal direct Safari OTA button when OHPlayer-iOS-signed.ipa is attached to latest release
     fetch("https://api.github.com/repos/Elhendawy-1/OHPlayer/releases/latest")
