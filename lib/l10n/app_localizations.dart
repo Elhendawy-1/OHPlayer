@@ -2921,7 +2921,7 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 1.1.0'**
+  /// **'Version 2.1.0'**
   String get whatsNewVersionBadge;
 
   /// No description provided for @whatsNewBtn.

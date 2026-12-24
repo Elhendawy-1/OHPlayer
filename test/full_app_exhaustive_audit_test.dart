@@ -935,7 +935,7 @@ void main() {
         await tester.tap(find.text("What's New"));
         await tester.pumpAndSettle();
         expect(find.byType(WhatsNewSheet), findsOneWidget);
-        expect(find.text('Version 1.1.0'), findsOneWidget);
+        expect(find.text('Version 2.1.0'), findsOneWidget);
         await tester.tap(find.text('Awesome'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -1168,7 +1168,7 @@ void main() {
       expect(webManifest.contains('A new Flutter project'), isFalse);
     });
 
-    test('Client website (docs/index.html & docs/ios-free-guide.html) has favicon, OG identity, v1.1.0, AR/EN toggle & copy fallback', () {
+    test('Client website (docs/index.html & docs/ios-free-guide.html) has favicon, OG identity, v2.1.0, AR/EN toggle & copy fallback', () {
       final indexHtml = File('docs/index.html').readAsStringSync();
       final guideHtml = File('docs/ios-free-guide.html').readAsStringSync();
 
@@ -1181,7 +1181,7 @@ void main() {
         expect(html, contains('toggleLang()'));
         expect(html, contains('execCommand("copy")'));
       }
-      expect(indexHtml, contains('v1.1.0'));
+      expect(indexHtml, contains('v2.1.0'));
       expect(indexHtml, contains('OH-Player.apk'));
       expect(indexHtml, contains('OH-Player.ipa'));
       expect(indexHtml, contains('ios-free-guide.html'));

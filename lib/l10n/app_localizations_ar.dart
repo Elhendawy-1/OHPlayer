@@ -1581,7 +1581,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 1.1.0';
+  String get whatsNewVersionBadge => 'الإصدار 2.1.0';
 
   @override
   String get whatsNewBtn => 'ما الجديد';

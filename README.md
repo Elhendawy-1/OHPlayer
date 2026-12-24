@@ -23,7 +23,7 @@
 
 <p>
   <a href="#download"><strong>Download</strong></a> ·
-  <a href="#whats-new-in-v110"><strong>What's New</strong></a> ·
+  <a href="#whats-new-in-v210"><strong>What's New</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#supported-formats"><strong>Formats</strong></a> ·
   <a href="#privacy--security"><strong>Privacy</strong></a> ·
@@ -115,10 +115,10 @@ Direct downloads always point to the **latest release** — every download autom
 
 ---
 
-## What's New in v1.1.0
+## What's New in v2.1.0
 
 > [!TIP]
-> **OH Player v1.1.0** is a massive upgrade across **Audio & Podcasts**, **System Integration**, **Analytics & Discoverability**, and **Vault Security** — all while remaining **100% offline** with **zero `INTERNET` permission**.
+> **OH Player v2.1.0** is a massive upgrade across **Audio & Podcasts**, **System Integration**, **Analytics & Discoverability**, and **Vault Security** — all while remaining **100% offline** with **zero `INTERNET` permission**.
 
 - **Audio & Podcast Suite:** Play any video as **Audio-Only**, interactive **Up-Next Queue** (reorder, shuffle, repeat off/all/one), **Smart Resume**, **Audio Sleep Timer** (`15m / 30m / 45m / 60m / End of Track`), **Audio Bookmarks**, **Audio Skip Silence**, and offline **`.m4a` Audio Track Extraction** (Android `MediaMuxer` & iOS `AVAssetExportSession`).
 - **System & Hardware Integration:** Direct **USB OTG & SD Card Browser** (zero copy), pure OLED **Continue Watching Home Screen Widget** + live preview card, **App Icon Quick Shortcuts** (Android & iOS), and **Multi-File Open-In Queue**.
@@ -270,7 +270,7 @@ flutter build ios --release --no-codesign
 
 **OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android و iOS**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
 
-### أبرز ما يقدّمه OH Player v1.1.0
+### أبرز ما يقدّمه OH Player v2.1.0
 
 - **تشغيل سينمائي فائق:** محرك `libmpv + FFmpeg` مع تسريع عتادي `HW+ / HW / SW`، دعم `4K HDR10+`، شريط تقديم من أول ضغطة مع معاينة مصغّرة، تكرار `A–B`، مؤقت نوم مع خفض صوت تدريجي، وقص مقاطع `MP4 / GIF` أوفلاين.
 - **قسم الصوتيات والبودكاست المتكامل:** تشغيل أي فيديو كصوت فقط، قائمة تشغيل تالية (`Up Next Queue`) مع سحب وإفلات وعشوائي وتكرار، استئناف ذكي، مؤقت نوم للصوت، علامات صوتية، تخطي الصمت، واستخراج مسار الصوت `.m4a` أوفلاين.

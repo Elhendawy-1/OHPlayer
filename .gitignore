@@ -33,7 +33,6 @@ migrate_working_dir/
 /build/
 **/build/
 /coverage/
-/web/
 ios/Pods/
 ios/.symlinks/
 
