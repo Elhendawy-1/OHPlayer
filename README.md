@@ -66,6 +66,8 @@ Tap the button for your device to download **OH Player v1.0.0**:
 
 <div align="center">
   <br />
+  <a href="https://elhendawy-1.github.io/OHPlayer/ios-free-guide.html"><img src="https://img.shields.io/badge/Free%20iPhone%20Guide-22C55E?style=for-the-badge&logo=apple&logoColor=black" height="30" alt="Free iPhone Installation Guide" /></a>
+  <br />
   <a href="https://elhendawy-1.github.io/OHPlayer/?open=feather"><img src="https://img.shields.io/badge/Add%20to-Feather-F01D3A?style=for-the-badge" height="30" alt="Add to Feather" /></a>
   <a href="https://elhendawy-1.github.io/OHPlayer/?open=sidestore"><img src="https://img.shields.io/badge/Add%20to-SideStore-1F2937?style=for-the-badge" height="30" alt="Add to SideStore" /></a>
   <a href="https://elhendawy-1.github.io/OHPlayer/?open=altstore"><img src="https://img.shields.io/badge/Add%20to-AltStore-1F2937?style=for-the-badge" height="30" alt="Add to AltStore" /></a>
@@ -107,8 +109,8 @@ Tap the button for your device to download **OH Player v1.0.0**:
 <details>
 <summary><strong>iPhone / iPad (IPA)</strong></summary>
 
-1. Tap **Download IPA** in the table above to grab `OHPlayer-iOS-unsigned.ipa`.
-2. Sideload using **AltStore**, **SideStore**, **Sideloadly**, or sign with **Xcode** on macOS.
+1. **Free Step-by-Step Guide (Recommended):** Open the [Interactive Free iPhone Install Guide](https://elhendawy-1.github.io/OHPlayer/ios-free-guide.html) (`SideStore` & `Sideloadly`).
+2. Tap **Install iOS** in the table above (or grab raw `OHPlayer-iOS-unsigned.ipa`).
 3. Add `MKV`, `MP4`, `SRT`, or `MP3` files via **Files → On My iPhone → OH Player** or grant Photos Library access.
 4. For **1-tap Safari OTA (`itms-services://`)**, **SideStore / AltStore**, and **TestFlight / Unlisted App Store** setup, see the [iOS Direct Install Guide](docs/IOS_DIRECT_INSTALL.md).
 

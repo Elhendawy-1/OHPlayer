@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OH Player — Free iPhone Installation Guide</title>
+  <meta name="description" content="Interactive step-by-step guide to install OH Player on iPhone & iPad for free using SideStore or Sideloadly." />
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #0c0d12;
+      --elevated: #14161f;
+      --border: rgba(255, 255, 255, 0.10);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f01d3a;
+      --blue: #4c9aff;
+      --green: #22c55e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
+      min-height: 100vh;
+      padding: 18px 16px 56px;
+      line-height: 1.55;
+    }
+    .container { max-width: 640px; margin: 0 auto; }
+
+    /* Top Nav */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 22px;
+    }
+    .back-link {
+      color: var(--text); text-decoration: none;
+      font-size: 13px; font-weight: 600;
+      background: var(--card); border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .lang-btn {
+      background: var(--elevated); color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 13px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+
+    /* Hero */
+    .hero { text-align: center; margin-bottom: 22px; }
+    .hero img {
+      width: 76px; height: 76px; border-radius: 20px;
+      border: 1px solid var(--border); margin-bottom: 12px; background: #000;
+    }
+    h1 { font-size: 24px; font-weight: 800; letter-spacing: -0.3px; }
+    .tagline { color: var(--muted); font-size: 13.5px; margin-top: 6px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+    .pill {
+      font-size: 11px; font-weight: 600; padding: 4px 10px;
+      border-radius: 999px; background: var(--elevated);
+      border: 1px solid var(--border); color: var(--text);
+    }
+    .pill.green { border-color: rgba(34, 197, 94, 0.45); color: #4ade80; }
+
+    /* Progress */
+    .progress-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 14px 16px; margin-bottom: 14px;
+    }
+    .progress-head {
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 12.5px; font-weight: 700; margin-bottom: 8px;
+    }
+    .progress-track {
+      height: 7px; border-radius: 999px; background: var(--elevated);
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--accent), #ff5c72);
+      border-radius: 999px; transition: width 0.25s ease;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+      background: #07080c; border: 1px solid var(--border);
+      border-radius: 16px; padding: 5px; margin-bottom: 16px;
+    }
+    .tab-btn {
+      background: transparent; color: var(--muted);
+      border: 1px solid transparent; border-radius: 12px;
+      padding: 11px 8px; font-size: 13px; font-weight: 700;
+      cursor: pointer; text-align: center; transition: all 0.15s ease;
+    }
+    .tab-btn small { display: block; font-size: 10.5px; font-weight: 500; margin-top: 2px; opacity: 0.85; }
+    .tab-btn.active {
+      background: rgba(240, 29, 58, 0.16);
+      border-color: rgba(240, 29, 58, 0.45);
+      color: #ffffff;
+    }
+
+    /* Requirements */
+    .req-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+    .req-chip {
+      font-size: 11.5px; padding: 5px 10px; border-radius: 10px;
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    }
+
+    /* Step Cards */
+    .step {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 18px; padding: 15px 16px; margin-bottom: 11px;
+      transition: border-color 0.2s ease;
+    }
+    .step.done { border-color: rgba(34, 197, 94, 0.45); }
+    .step-head {
+      display: flex; align-items: flex-start; gap: 11px; cursor: pointer;
+    }
+    .step-check {
+      flex-shrink: 0; width: 32px; height: 32px; border-radius: 10px;
+      background: var(--elevated); border: 1px solid var(--border);
+      color: var(--text); font-size: 13px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .step.done .step-check {
+      background: var(--green); border-color: var(--green); color: #000000;
+    }
+    .step-title { font-size: 14.5px; font-weight: 700; margin-top: 4px; }
+    .step-body { margin-top: 10px; font-size: 13px; color: #cbd5e1; }
+    .step-body p + p { margin-top: 6px; }
+
+    /* Breadcrumb UI path */
+    .path {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 5px;
+      margin-top: 10px; padding: 8px 10px;
+      background: #06070b; border: 1px solid var(--border); border-radius: 12px;
+      font-size: 11.5px;
+    }
+    .k {
+      background: var(--elevated); border: 1px solid var(--border);
+      padding: 2px 8px; border-radius: 7px; font-weight: 600; color: var(--text);
+    }
+    .arr { color: var(--muted); font-weight: 700; }
+
+    /* Buttons */
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px; border-radius: 12px; text-decoration: none;
+      font-size: 12.5px; font-weight: 700; border: 1px solid transparent; cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-blue { background: var(--blue); color: #000; }
+    .btn-ghost { background: var(--elevated); color: var(--text); border-color: var(--border); }
+
+    .source-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; direction: ltr; text-align: left;
+      background: #050608; border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; margin-top: 9px;
+      word-break: break-all; color: #cbd5e1;
+    }
+
+    /* Post-install & Troubleshooting */
+    .section-title { font-size: 16px; font-weight: 800; margin: 24px 0 10px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 480px) { .grid-2 { grid-template-columns: 1fr; } }
+    .mini-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; font-size: 12.5px; color: #cbd5e1;
+    }
+    .mini-card h3 { font-size: 14px; color: var(--text); margin-bottom: 6px; }
+    details {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 14px; margin-bottom: 8px;
+    }
+    summary {
+      cursor: pointer; font-size: 13px; font-weight: 700; color: var(--text);
+      list-style: none; display: flex; justify-content: space-between; align-items: center;
+    }
+    details p { margin-top: 8px; font-size: 12.5px; color: var(--muted); }
+    .hidden { display: none !important; }
+    .footer { text-align: center; margin-top: 26px; font-size: 12px; color: var(--muted); }
+    .footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="topbar">
+      <a class="back-link" href="index.html" id="back-link">← صفحة التحميل الرئيسية</a>
+      <button class="lang-btn" id="lang-btn" type="button" onclick="toggleLang()">EN</button>
+    </div>
+
+    <div class="hero">
+      <img src="icon.png" alt="OH Player" />
+      <h1 data-ar="دليل التثبيت المجاني على iPhone" data-en="Free iPhone Installation Guide">دليل التثبيت المجاني على <bdi dir="ltr">iPhone</bdi></h1>
+      <p class="tagline" data-ar="شرح تفصيلي خطوة بخطوة لتشغيل OH Player مجانًا بدون حساب مطوّر مدفوع وبدون جيلبريك" data-en="Step-by-step instructions to install OH Player free with no paid developer account and no jailbreak">شرح تفصيلي خطوة بخطوة لتشغيل <bdi dir="ltr">OH Player</bdi> مجانًا بدون حساب مطوّر مدفوع وبدون جيلبريك</p>
+      <div class="pill-row">
+        <span class="pill green" data-ar="100% مجاني" data-en="100% Free">100% مجاني</span>
+        <span class="pill"><bdi dir="ltr">iOS 15+</bdi></span>
+        <span class="pill" data-ar="بدون جيلبريك" data-en="No Jailbreak">بدون جيلبريك</span>
+      </div>
+    </div>
+
+    <div class="progress-card">
+      <div class="progress-head">
+        <span id="prog-label">تقدّم الخطوات</span>
+        <span id="prog-count"><bdi dir="ltr">0 / 6</bdi></span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" id="tab-sidestore" type="button" onclick="switchMethod('sidestore')">
+        <bdi dir="ltr">SideStore</bdi>
+        <small data-ar="موصى به · كمبيوتر أول مرة فقط" data-en="Recommended · PC once only">موصى به · كمبيوتر أول مرة فقط</small>
+      </button>
+      <button class="tab-btn" id="tab-sideloadly" type="button" onclick="switchMethod('sideloadly')">
+        <bdi dir="ltr">Sideloadly</bdi>
+        <small data-ar="الأسرع · خلال 3 دقائق" data-en="Fastest · 3-minute install">الأسرع · خلال 3 دقائق</small>
+      </button>
+    </div>
+
+    <!-- METHOD 1: SIDESTORE -->
+    <section id="panel-sidestore">
+      <div class="req-row">
+        <span class="req-chip"><bdi dir="ltr">iPhone / iPad (iOS 15+)</bdi></span>
+        <span class="req-chip" data-ar="Apple ID مجاني" data-en="Free Apple ID"><bdi dir="ltr">Apple ID</bdi> مجاني</span>
+        <span class="req-chip" data-ar="كمبيوتر + كابل أول مرة فقط" data-en="PC + USB once only">كمبيوتر + كابل أول مرة فقط</span>
+        <span class="req-chip" data-ar="اتصال واي فاي" data-en="Wi-Fi connection">اتصال واي فاي</span>
+      </div>
+
+      <article class="step" data-method="sidestore" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">1</div>
+          <div class="step-title" data-ar="تجهيز الآيفون: تحميل LocalDevVPN وتفعيل وضع المطوّر" data-en="Prepare iPhone: Install LocalDevVPN & enable Developer Mode">تجهيز الآيفون: تحميل <bdi dir="ltr">LocalDevVPN</bdi> وتفعيل وضع المطوّر</div>
+        </div>
+        <div class="step-body">
+          <p data-ar="من متجر App Store على الآيفون، حمّل تطبيق LocalDevVPN المجاني (يُستخدم محليًا فقط لتجديد التطبيق بدون كمبيوتر)." data-en="From the App Store on your iPhone, install the free LocalDevVPN app (used locally to refresh apps without a PC).">من متجر <bdi dir="ltr">App Store</bdi> على الآيفون، حمّل تطبيق <strong><bdi dir="ltr">LocalDevVPN</bdi></strong> المجاني (يُستخدم محليًا فقط لتجديد التطبيق بدون كمبيوتر).</p>
+          <p data-ar="بعد ذلك افتح الإعدادات على الآيفون وفعّل وضع المطوّر ثم أعد تشغيل الهاتف إن طُلب منك:" data-en="Then open Settings on your iPhone, turn on Developer Mode, and restart if prompted:">بعد ذلك افتح الإعدادات على الآيفون وفعّل وضع المطوّر ثم أعد تشغيل الهاتف إن طُلب منك:</p>
+          <div class="path"><span class="k"><bdi dir="ltr">Settings</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Privacy &amp; Security</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Developer Mode</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">ON</bdi></span></div>
+          <div class="btn-row">
+            <a class="btn btn-ghost" href="https://docs.sidestore.io/docs/installation/prerequisites" target="_blank" rel="noopener" data-ar="متطلبات SideStore الرسمية" data-en="Official SideStore Prerequisites">متطلبات <bdi dir="ltr">SideStore</bdi> الرسمية</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="step" data-method="sidestore" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">2</div>
+          <div class="step-title" data-ar="تثبيت SideStore مرة واحدة فقط عبر الكمبيوتر" data-en="Install SideStore once using your computer">تثبيت <bdi dir="ltr">SideStore</bdi> مرة واحدة فقط عبر الكمبيوتر</div>
+        </div>
+        <div class="step-body">
+          <p data-ar="افتح موقع SideStore الرسمي على الكمبيوتر (Windows أو Mac) وحمّل أداة iloader، ثم وصّل الآيفون بكابل USB واضغط تثبيت SideStore. على Windows ثبّت نسختي iTunes وiCloud المباشرتين من موقع Apple (ليس من Microsoft Store)." data-en="Open sidestore.io on your computer (Windows/Mac), download iloader, plug in your iPhone via USB, and install SideStore. On Windows, use Apple's direct iTunes & iCloud installers (not Microsoft Store).">افتح موقع <strong><bdi dir="ltr">SideStore</bdi></strong> الرسمي على الكمبيوتر (<bdi dir="ltr">Windows / Mac</bdi>) وحمّل أداة <strong><bdi dir="ltr">iloader</bdi></strong>، ثم وصّل الآيفون بكابل <bdi dir="ltr">USB</bdi> واضغط تثبيت <bdi dir="ltr">SideStore</bdi>. <em>(بعد هذه الخطوة لن تحتاج الكمبيوتر مرة أخرى!)</em></p>
+          <div class="btn-row">
+            <a class="btn btn-blue" href="https://sidestore.io/" target="_blank" rel="noopener" data-ar="فتح موقع sidestore.io" data-en="Open sidestore.io">فتح موقع <bdi dir="ltr">sidestore.io</bdi></a>
+          </div>
+        </div>
+      </article>
+
+      <article class="step" data-method="sidestore" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">3</div>
+          <div class="step-title" data-ar="الوثوق بتطبيق SideStore من إعدادات الآيفون" data-en="Trust SideStore in iPhone Settings">الوثوق بتطبيق <bdi dir="ltr">SideStore</bdi> من إعدادات الآيفون</div>
+        </div>
+        <div class="step-body">
+          <p data-ar="افصل الكابل من الكمبيوتر. على الآيفون اتبع هذا المسار ثم اضغط Trust مرتين:" data-en="Unplug the USB cable. On your iPhone follow this path and tap Trust twice:">افصل الكابل من الكمبيوتر. على الآيفون اتبع هذا المسار ثم اضغط <strong><bdi dir="ltr">Trust</bdi></strong> مرتين:</p>
+          <div class="path"><span class="k"><bdi dir="ltr">Settings</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">General</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">VPN &amp; Device Management</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Apple ID</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Trust</bdi></span></div>
+        </div>
+      </article>
+
+      <article class="step" data-method="sidestore" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">4</div>
+          <div class="step-title" data-ar="شغّل LocalDevVPN وسجّل الدخول داخل SideStore" data-en="Enable LocalDevVPN & sign in to SideStore">شغّل <bdi dir="ltr">LocalDevVPN</bdi> وسجّل الدخول داخل <bdi dir="ltr">SideStore</bdi></div>
+        </div>
+        <div class="step-body">
+          <p data-ar="تأكد أن الآيفون متصل بشبكة Wi-Fi (وليس بيانات الهاتف)، افتح تطبيق LocalDevVPN واضغط Connect، ثم افتح SideStore وسجّل الدخول بحساب Apple ID المجاني نفسه." data-en="Make sure iPhone is on Wi-Fi (not cellular), open LocalDevVPN and tap Connect, then open SideStore and sign in with your free Apple ID.">تأكد أن الآيفون متصل بشبكة <strong><bdi dir="ltr">Wi-Fi</bdi></strong> (وليس بيانات الهاتف)، افتح <strong><bdi dir="ltr">LocalDevVPN</bdi></strong> واضغط <strong><bdi dir="ltr">Connect</bdi></strong>، ثم افتح <strong><bdi dir="ltr">SideStore</bdi></strong> وسجّل الدخول بحساب <bdi dir="ltr">Apple ID</bdi> المجاني نفسه.</p>
+          <div class="path"><span class="k"><bdi dir="ltr">SideStore</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">My Apps</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Refresh All</bdi></span></div>
+        </div>
+      </article>
+
+      <article class="step" data-method="sidestore" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">5</div>
+          <div class="step-title" data-ar="أضف OH Player وثبّته بضغطة واحدة" data-en="Add OH Player & tap Install">أضف <bdi dir="ltr">OH Player</bdi> وثبّته بضغطة واحدة</div>
+        </div>
+        <div class="step-body">
+          <p data-ar="اضغط زر «إضافة إلى SideStore» بالأسفل من Safari على الآيفون، أو انسخ رابط المصدر وأضفه يدويًا داخل SideStore من تبويب Sources ثم علامة +." data-en="Tap Add to SideStore below from Safari on your iPhone, or copy the Source URL and add it inside SideStore via Sources → +.">اضغط زر <strong>إضافة إلى <bdi dir="ltr">SideStore</bdi></strong> بالأسفل من <bdi dir="ltr">Safari</bdi> على الآيفون، أو انسخ رابط المصدر وأضفه يدويًا داخل <bdi dir="ltr">SideStore</bdi>:</p>
+          <div class="path"><span class="k"><bdi dir="ltr">Sources</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">+</bdi></span><span class="arr">→</span><span class="k" data-ar="لصق الرابط" data-en="Paste URL">لصق الرابط</span><span class="arr">→</span><span class="k"><bdi dir="ltr">Add Source</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">OH Player</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">FREE</bdi></span></div>
+          <div class="source-box">https://elhendawy-1.github.io/OHPlayer/altstore-source.json</div>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="sidestore://source?url=https%3A%2F%2Felhendawy-1.github.io%2FOHPlayer%2Faltstore-source.json" data-ar="إضافة إلى SideStore" data-en="Add to SideStore">إضافة إلى <bdi dir="ltr">SideStore</bdi></a>
+            <button class="btn btn-ghost" type="button" onclick="copySource(this)" data-ar="نسخ رابط المصدر" data-en="Copy Source URL">نسخ رابط المصدر</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="step" data-method="sidestore" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">6</div>
+          <div class="step-title" data-ar="التجديد كل 7 أيام (في 5 ثوانٍ بدون كمبيوتر)" data-en="Refresh every 7 days (5 seconds, no PC)">التجديد كل 7 أيام (في 5 ثوانٍ بدون كمبيوتر)</div>
+        </div>
+        <div class="step-body">
+          <p data-ar="التطبيقات المجانية من Apple تنتهي كل 7 أيام. لتجديد OH Player: اتصل بـ Wi-Fi → شغّل LocalDevVPN → افتح SideStore → اضغط Refresh بجانب OH Player. بدون أي كمبيوتر!" data-en="Free Apple-signed apps expire every 7 days. To refresh OH Player: connect to Wi-Fi → enable LocalDevVPN → open SideStore → tap Refresh next to OH Player. No computer needed!">التطبيقات المجانية من <bdi dir="ltr">Apple</bdi> تنتهي كل 7 أيام. لتجديد <strong><bdi dir="ltr">OH Player</bdi></strong>: اتصل بـ <bdi dir="ltr">Wi-Fi</bdi> ← شغّل <bdi dir="ltr">LocalDevVPN</bdi> ← افتح <bdi dir="ltr">SideStore</bdi> ← اضغط <strong><bdi dir="ltr">Refresh</bdi></strong> بجانب التطبيق. بدون أي كمبيوتر!</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- METHOD 2: SIDELOADLY -->
+    <section id="panel-sideloadly" class="hidden">
+      <div class="req-row">
+        <span class="req-chip"><bdi dir="ltr">iPhone / iPad (iOS 15+)</bdi></span>
+        <span class="req-chip" data-ar="Windows أو Mac" data-en="Windows or Mac"><bdi dir="ltr">Windows / Mac</bdi></span>
+        <span class="req-chip" data-ar="Apple ID مجاني" data-en="Free Apple ID"><bdi dir="ltr">Apple ID</bdi> مجاني</span>
+        <span class="req-chip" data-ar="كابل USB" data-en="USB Cable">كابل <bdi dir="ltr">USB</bdi></span>
+      </div>
+
+      <article class="step" data-method="sideloadly" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">1</div>
+          <div class="step-title" data-ar="تحميل ملف OHPlayer-iOS-unsigned.ipa" data-en="Download OHPlayer-iOS-unsigned.ipa">تحميل ملف <bdi dir="ltr">OHPlayer-iOS-unsigned.ipa</bdi></div>
+        </div>
+        <div class="step-body">
+          <p data-ar="حمّل ملف التطبيق الجاهز (16.8 MB) على الكمبيوتر:" data-en="Download the ready IPA package (16.8 MB) onto your computer:">حمّل ملف التطبيق الجاهز (<bdi dir="ltr">16.8 MB</bdi>) على الكمبيوتر:</p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa" data-ar="تحميل IPA (16.8 MB)" data-en="Download IPA (16.8 MB)">تحميل <bdi dir="ltr">IPA (16.8 MB)</bdi></a>
+          </div>
+        </div>
+      </article>
+
+      <article class="step" data-method="sideloadly" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">2</div>
+          <div class="step-title" data-ar="تثبيت برنامج Sideloadly المجاني" data-en="Install free Sideloadly app">تثبيت برنامج <bdi dir="ltr">Sideloadly</bdi> المجاني</div>
+        </div>
+        <div class="step-body">
+          <p data-ar="حمّل Sideloadly وثبّته على Windows أو Mac من الموقع الرسمي." data-en="Download and install Sideloadly for Windows or macOS from the official site.">حمّل <strong><bdi dir="ltr">Sideloadly</bdi></strong> وثبّته على <bdi dir="ltr">Windows</bdi> أو <bdi dir="ltr">Mac</bdi> من الموقع الرسمي.</p>
+          <div class="btn-row">
+            <a class="btn btn-blue" href="https://sideloadly.io/" target="_blank" rel="noopener" data-ar="فتح موقع sideloadly.io" data-en="Open sideloadly.io">فتح موقع <bdi dir="ltr">sideloadly.io</bdi></a>
+          </div>
+        </div>
+      </article>
+
+      <article class="step" data-method="sideloadly" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">3</div>
+          <div class="step-title" data-ar="اسحب ملف IPA واضغط Start" data-en="Drop the IPA and click Start">اسحب ملف <bdi dir="ltr">IPA</bdi> واضغط <bdi dir="ltr">Start</bdi></div>
+        </div>
+        <div class="step-body">
+          <p data-ar="وصّل الآيفون بكابل USB، افتح Sideloadly، اسحب ملف OHPlayer-iOS-unsigned.ipa داخل مربع IPA، اكتب بريد Apple ID المجاني، ثم اضغط Start وانتظر حوالي دقيقة." data-en="Connect iPhone via USB, open Sideloadly, drag OHPlayer-iOS-unsigned.ipa into the IPA box, enter your free Apple ID, and click Start.">وصّل الآيفون بكابل <bdi dir="ltr">USB</bdi>، افتح <bdi dir="ltr">Sideloadly</bdi>، اسحب ملف <bdi dir="ltr">OHPlayer-iOS-unsigned.ipa</bdi> داخل مربع <bdi dir="ltr">IPA</bdi>، اكتب بريد <bdi dir="ltr">Apple ID</bdi> المجاني، ثم اضغط <strong><bdi dir="ltr">Start</bdi></strong> وانتظر حوالي دقيقة.</p>
+        </div>
+      </article>
+
+      <article class="step" data-method="sideloadly" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">4</div>
+          <div class="step-title" data-ar="الوثوق بالتطبيق وتفعيل وضع المطوّر" data-en="Trust the app & enable Developer Mode">الوثوق بالتطبيق وتفعيل وضع المطوّر</div>
+        </div>
+        <div class="step-body">
+          <p data-ar="على الآيفون اتبع المسارين التاليين:" data-en="On your iPhone follow these two paths:">على الآيفون اتبع المسارين التاليين:</p>
+          <div class="path"><span class="k"><bdi dir="ltr">Settings</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">General</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">VPN &amp; Device Management</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Apple ID</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Trust</bdi></span></div>
+          <div class="path"><span class="k"><bdi dir="ltr">Settings</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Privacy &amp; Security</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">Developer Mode</bdi></span><span class="arr">→</span><span class="k"><bdi dir="ltr">ON</bdi></span></div>
+        </div>
+      </article>
+
+      <article class="step" data-method="sideloadly" onclick="toggleStep(this, event)">
+        <div class="step-head">
+          <div class="step-check">5</div>
+          <div class="step-title" data-ar="افتح OH Player واستمتع بالمشاهدة!" data-en="Open OH Player and enjoy!">افتح <bdi dir="ltr">OH Player</bdi> واستمتع بالمشاهدة!</div>
+        </div>
+        <div class="step-body">
+          <p data-ar="ستجد أيقونة OH Player على الشاشة الرئيسية. يمكنك تفعيل خيار Auto Refresh عبر Wi-Fi داخل Sideloadly ليتجدد التطبيق تلقائيًا كل 7 أيام." data-en="You'll find OH Player on your Home Screen. Enable Wi-Fi Auto Refresh inside Sideloadly to automatically renew every 7 days.">ستجد أيقونة <strong><bdi dir="ltr">OH Player</bdi></strong> على الشاشة الرئيسية. يمكنك تفعيل خيار <strong><bdi dir="ltr">Auto Refresh</bdi></strong> عبر <bdi dir="ltr">Wi-Fi</bdi> داخل <bdi dir="ltr">Sideloadly</bdi> ليتجدد تلقائيًا كل 7 أيام.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- POST-INSTALL: ADDING VIDEOS -->
+    <h2 class="section-title" data-ar="بعد التثبيت: كيف تضيف فيديوهاتك وترجماتك؟" data-en="After Install: How to add videos & subtitles?">بعد التثبيت: كيف تضيف فيديوهاتك وترجماتك؟</h2>
+    <div class="grid-2">
+      <div class="mini-card">
+        <h3 data-ar="تطبيق الملفات (Files)" data-en="Files App">تطبيق الملفات (<bdi dir="ltr">Files</bdi>)</h3>
+        <p data-ar="افتح Files → On My iPhone → مجلد OH Player، وانقل إليه أي ملفات MKV أو MP4 أو SRT أو ASS أو MP3." data-en="Open Files → On My iPhone → OH Player folder, and drop any MKV, MP4, SRT, ASS, or MP3 files.">افتح <strong><bdi dir="ltr">Files</bdi></strong> ← <strong><bdi dir="ltr">On My iPhone</bdi></strong> ← مجلد <strong><bdi dir="ltr">OH Player</bdi></strong>، وانقل إليه أي ملفات <bdi dir="ltr">MKV / MP4 / SRT / ASS / MP3</bdi>.</p>
+      </div>
+      <div class="mini-card">
+        <h3 data-ar="مكتبة الصور (Photos)" data-en="Photos Library">مكتبة الصور (<bdi dir="ltr">Photos</bdi>)</h3>
+        <p data-ar="عند فتح OH Player لأول مرة اسمح له بالوصول إلى Photos ليظهر كل محتوى الفيديو فورًا أوفلاين." data-en="Allow Photos access on first launch to browse and play all local videos offline immediately.">عند فتح <bdi dir="ltr">OH Player</bdi> لأول مرة اسمح له بالوصول إلى <strong><bdi dir="ltr">Photos</bdi></strong> لتظهر فيديوهاتك فورًا أوفلاين.</p>
+      </div>
+    </div>
+
+    <!-- TROUBLESHOOTING -->
+    <h2 class="section-title" data-ar="حل أشهر المشاكل السريعة" data-en="Quick Troubleshooting">حل أشهر المشاكل السريعة</h2>
+    <details>
+      <summary><span data-ar="ظهرت رسالة Untrusted Developer عند فتح التطبيق" data-en="Untrusted Developer popup appears">ظهرت رسالة <bdi dir="ltr">Untrusted Developer</bdi> عند فتح التطبيق</span><span>＋</span></summary>
+      <p data-ar="اذهب إلى Settings → General → VPN & Device Management → اختر حساب Apple ID الخاص بك → اضغط Trust." data-en="Go to Settings → General → VPN & Device Management → select your Apple ID → tap Trust.">اذهب إلى <strong><bdi dir="ltr">Settings → General → VPN &amp; Device Management</bdi></strong> ← اختر حساب <bdi dir="ltr">Apple ID</bdi> ← اضغط <strong><bdi dir="ltr">Trust</bdi></strong>.</p>
+    </details>
+    <details>
+      <summary><span data-ar="خيار Developer Mode غير ظاهر في الإعدادات" data-en="Developer Mode is missing in Settings">خيار <bdi dir="ltr">Developer Mode</bdi> غير ظاهر في الإعدادات</span><span>＋</span></summary>
+      <p data-ar="يظهر خيار Developer Mode تلقائيًا فقط بعد تثبيت أول تطبيق (SideStore أو OH Player). أعد فتح Settings → Privacy & Security وستجده في الأسفل." data-en="Developer Mode only appears after your first sideloaded app is installed. Reopen Settings → Privacy & Security and scroll to the bottom.">يظهر تلقائيًا فقط بعد تثبيت أول تطبيق (<bdi dir="ltr">SideStore</bdi> أو <bdi dir="ltr">OH Player</bdi>). أعد فتح <strong><bdi dir="ltr">Settings → Privacy &amp; Security</bdi></strong> وستجده في الأسفل.</p>
+    </details>
+    <details>
+      <summary><span data-ar="التطبيق توقف عن الفتح بعد 7 أيام" data-en="App stopped opening after 7 days">التطبيق توقف عن الفتح بعد 7 أيام</span><span>＋</span></summary>
+      <p data-ar="هذا طبيعي مع حساب Apple ID المجاني. اتصل بـ Wi-Fi ← شغّل LocalDevVPN ← افتح SideStore ← اضغط Refresh (لا تحذف التطبيق حتى لا تضيع بياناتك)." data-en="This is normal on free Apple IDs. Connect Wi-Fi → turn on LocalDevVPN → open SideStore → tap Refresh (do not delete the app so your data stays intact).">هذا طبيعي مع حساب <bdi dir="ltr">Apple ID</bdi> المجاني. اتصل بـ <bdi dir="ltr">Wi-Fi</bdi> ← شغّل <bdi dir="ltr">LocalDevVPN</bdi> ← افتح <bdi dir="ltr">SideStore</bdi> ← اضغط <strong><bdi dir="ltr">Refresh</bdi></strong> (لا تحذف التطبيق حتى تبقى بياناتك).</p>
+    </details>
+
+    <div class="footer">
+      <a href="index.html">Download Hub</a> ·
+      <a href="https://github.com/Elhendawy-1/OHPlayer">GitHub Repository</a> ·
+      <a href="https://github.com/Elhendawy-1/OHPlayer/releases">Releases</a>
+    </div>
+  </div>
+
+  <script>
+    const SOURCE_URL = "https://elhendawy-1.github.io/OHPlayer/altstore-source.json";
+    let currentMethod = "sidestore";
+    let currentLang = "ar";
+
+    function switchMethod(m) {
+      currentMethod = m;
+      document.getElementById("panel-sidestore").classList.toggle("hidden", m !== "sidestore");
+      document.getElementById("panel-sideloadly").classList.toggle("hidden", m !== "sideloadly");
+      document.getElementById("tab-sidestore").classList.toggle("active", m === "sidestore");
+      document.getElementById("tab-sideloadly").classList.toggle("active", m === "sideloadly");
+      updateProgress();
+    }
+
+    function toggleStep(el, evt) {
+      if (evt.target.closest("a, button")) return;
+      el.classList.toggle("done");
+      const check = el.querySelector(".step-check");
+      const idx = [...el.parentElement.querySelectorAll(".step")].indexOf(el) + 1;
+      check.textContent = el.classList.contains("done") ? "✓" : String(idx);
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const steps = [...document.querySelectorAll(`#panel-${currentMethod} .step`)];
+      const done = steps.filter((s) => s.classList.contains("done")).length;
+      const pct = steps.length ? Math.round((done / steps.length) * 100) : 0;
+      document.getElementById("prog-fill").style.width = pct + "%";
+      document.getElementById("prog-count").innerHTML = `<bdi dir="ltr">${done} / ${steps.length}</bdi>`;
+    }
+
+    function copySource(btn) {
+      navigator.clipboard?.writeText(SOURCE_URL).then(() => {
+        const old = btn.textContent;
+        btn.textContent = currentLang === "ar" ? "تم نسخ الرابط ✓" : "Copied ✓";
+        setTimeout(() => { btn.textContent = old; }, 1800);
+      });
+    }
+
+    function toggleLang() {
+      currentLang = currentLang === "ar" ? "en" : "ar";
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
+      document.getElementById("lang-btn").textContent = currentLang === "ar" ? "EN" : "عربي";
+      document.getElementById("back-link").textContent = currentLang === "ar" ? "← صفحة التحميل الرئيسية" : "← Download Hub";
+      document.getElementById("prog-label").textContent = currentLang === "ar" ? "تقدّم الخطوات" : "Your Progress";
+      document.querySelectorAll("[data-ar][data-en]").forEach((el) => {
+        el.textContent = el.getAttribute("data-" + currentLang);
+      });
+    }
+
+    updateProgress();
+  </script>
+</body>
+</html>
