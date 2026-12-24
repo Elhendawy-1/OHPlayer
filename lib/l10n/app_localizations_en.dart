@@ -216,7 +216,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String nextPhaseCta(String version) {
-    return 'OH Player for Android · v$version';
+    return 'OH Player Version $version';
   }
 
   @override
@@ -1582,7 +1582,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 2.5.1';
+  String get whatsNewVersionBadge => 'Version 2.5.2';
 
   @override
   String get whatsNewBtn => 'What\'s New';

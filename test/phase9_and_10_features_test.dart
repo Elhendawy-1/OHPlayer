@@ -261,7 +261,7 @@ void main() {
         // 10.5 WhatsNewSheet
         await tester.pumpWidget(wrap(const WhatsNewSheet(), locale: const Locale('ar')));
         await tester.pump();
-        expect(find.text('الإصدار 2.5.1'), findsOneWidget);
+        expect(find.text('الإصدار 2.5.2'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

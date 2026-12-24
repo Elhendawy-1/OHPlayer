@@ -219,7 +219,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String nextPhaseCta(String version) {
-    return 'OH Player للأندرويد · الإصدار v$version';
+    return 'OH Player Version $version';
   }
 
   @override
@@ -1584,7 +1584,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 2.5.1';
+  String get whatsNewVersionBadge => 'الإصدار 2.5.2';
 
   @override
   String get whatsNewBtn => 'ما الجديد';

@@ -742,7 +742,9 @@ class SettingsScreen extends ConsumerWidget {
                 border: Border.all(color: OHPalette.borderHairline),
               ),
               child: Text(
-                l10n.nextPhaseCta(AppConstants.currentAppVersion),
+                Formatters.ltrIsolate(
+                  l10n.nextPhaseCta(AppConstants.currentAppVersion),
+                ),
                 style: Theme.of(context).textTheme.labelMedium,
               ),
             ),

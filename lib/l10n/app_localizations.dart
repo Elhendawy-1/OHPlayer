@@ -479,7 +479,7 @@ abstract class AppLocalizations {
   /// No description provided for @nextPhaseCta.
   ///
   /// In en, this message translates to:
-  /// **'OH Player for Android · v{version}'**
+  /// **'OH Player Version {version}'**
   String nextPhaseCta(String version);
 
   /// No description provided for @skipPickerBackwardTitle.
@@ -2921,7 +2921,7 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 2.5.1'**
+  /// **'Version 2.5.2'**
   String get whatsNewVersionBadge;
 
   /// No description provided for @whatsNewBtn.

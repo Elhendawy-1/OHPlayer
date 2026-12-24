@@ -77,7 +77,7 @@
   "hideShortClipsHint": "Keeps status fragments and tiny clips out of your library",
   "clearHistoryBtn": "Clear Watch History",
   "languageSectionTitle": "App Language",
-  "nextPhaseCta": "OH Player for Android · v{version}",
+  "nextPhaseCta": "OH Player Version {version}",
   "@nextPhaseCta": {
     "placeholders": {
       "version": { "type": "String" }
@@ -672,7 +672,7 @@
   "smartHintOpenCleaner": "Open Cleaner",
   "smartHintConfigure": "Configure",
   "whatsNewTitle": "What's New in OH Player",
-  "whatsNewVersionBadge": "Version 2.5.1",
+  "whatsNewVersionBadge": "Version 2.5.2",
   "whatsNewBtn": "What's New",
   "whatsNewClose": "Awesome",
   "folderActionAddToPlaylist": "Add to Playlist",

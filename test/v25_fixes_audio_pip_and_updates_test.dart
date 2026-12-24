@@ -181,7 +181,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'has_seen_onboarding_tips': true,
-      'last_seen_app_version': '2.5.1',
+      'last_seen_app_version': '2.5.2',
       'audio_section_enabled': true,
     });
   });
