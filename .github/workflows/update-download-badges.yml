@@ -39,7 +39,6 @@ jobs:
               releases = json.load(f)
 
           android_downloads = 0
-          ios_downloads = 0
 
           for release in releases:
               if release.get("draft"):
@@ -49,10 +48,8 @@ jobs:
                   count = int(asset.get("download_count", 0))
                   if name.endswith((".apk", ".aab")):
                       android_downloads += count
-                  elif name.endswith(".ipa"):
-                      ios_downloads += count
 
-          total_downloads = android_downloads + ios_downloads
+          total_downloads = android_downloads
 
           os.makedirs("/tmp/badges", exist_ok=True)
 
@@ -77,16 +74,6 @@ jobs:
                   "style": "flat-square",
                   "cacheSeconds": 300,
               },
-              "ios.json": {
-                  "schemaVersion": 1,
-                  "label": "iOS Downloads",
-                  "message": f"{ios_downloads:,}",
-                  "color": "#111827",
-                  "namedLogo": "apple",
-                  "logoColor": "white",
-                  "style": "flat-square",
-                  "cacheSeconds": 300,
-              },
           }
 
           for filename, payload in badges.items():
@@ -94,7 +81,7 @@ jobs:
                   json.dump(payload, f, indent=2)
                   f.write("\n")
 
-          print(f"Total: {total_downloads:,} | Android: {android_downloads:,} | iOS: {ios_downloads:,}")
+          print(f"Total: {total_downloads:,} | Android: {android_downloads:,}")
           EOF
 
       - name: Publish badges branch if changed
@@ -108,8 +95,7 @@ jobs:
           rm -rf /tmp/existing-badges
           if git -c "http.extraheader=$AUTH_HEADER" clone --depth 1 --branch badges "$REPO_URL" /tmp/existing-badges 2>/dev/null; then
             if diff -q /tmp/existing-badges/total.json /tmp/badges/total.json >/dev/null 2>&1 \
-              && diff -q /tmp/existing-badges/android.json /tmp/badges/android.json >/dev/null 2>&1 \
-              && diff -q /tmp/existing-badges/ios.json /tmp/badges/ios.json >/dev/null 2>&1; then
+              && diff -q /tmp/existing-badges/android.json /tmp/badges/android.json >/dev/null 2>&1; then
               echo "Download counts unchanged; skipping push."
               exit 0
             fi
@@ -117,13 +103,12 @@ jobs:
 
           TOTAL_MSG=$(jq -r '.message' /tmp/badges/total.json)
           ANDROID_MSG=$(jq -r '.message' /tmp/badges/android.json)
-          IOS_MSG=$(jq -r '.message' /tmp/badges/ios.json)
 
           cd /tmp/badges
           git init -b badges
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add total.json android.json ios.json
-          git commit -m "Update download badges (total: ${TOTAL_MSG}, android: ${ANDROID_MSG}, ios: ${IOS_MSG})"
+          git add total.json android.json
+          git commit -m "Update download badges (total: ${TOTAL_MSG}, android: ${ANDROID_MSG})"
           git remote add origin "$REPO_URL"
           git -c "http.extraheader=$AUTH_HEADER" push --force origin badges

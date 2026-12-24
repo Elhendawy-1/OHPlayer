@@ -187,7 +187,7 @@ class NativeClipExporter(private val context: Context) {
         var muxer: MediaMuxer? = null
         var muxerStarted = false
         var muxerStopped = false
-        try {
+        return try {
             if (uriString.startsWith("content://", ignoreCase = true)) {
                 extractor.setDataSource(context, Uri.parse(uriString), null)
             } else if (uriString.startsWith("file://", ignoreCase = true)) {
@@ -265,7 +265,7 @@ class NativeClipExporter(private val context: Context) {
                 return null
             }
 
-            return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val values = ContentValues().apply {
                     put(MediaStore.Audio.Media.DISPLAY_NAME, safeName)
                     put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")

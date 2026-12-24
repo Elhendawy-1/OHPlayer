@@ -1168,23 +1168,25 @@ void main() {
       expect(webManifest.contains('A new Flutter project'), isFalse);
     });
 
-    test('Client website (docs/index.html & docs/ios-free-guide.html) has favicon, OG identity, v2.1.0, AR/EN toggle & copy fallback', () {
+    test('Client website (docs/index.html) is Android-only with favicon, OG identity, v2.1.0 & AR/EN toggle', () {
       final indexHtml = File('docs/index.html').readAsStringSync();
-      final guideHtml = File('docs/ios-free-guide.html').readAsStringSync();
 
-      for (final html in [indexHtml, guideHtml]) {
-        expect(html, contains('rel="icon"'));
-        expect(html, contains('href="icon.png"'));
-        expect(html, contains('name="theme-color" content="#000000"'));
-        expect(html, contains('og:image'));
-        expect(html, contains('focus-visible'));
-        expect(html, contains('toggleLang()'));
-        expect(html, contains('execCommand("copy")'));
-      }
+      expect(indexHtml, contains('rel="icon"'));
+      expect(indexHtml, contains('href="icon.png"'));
+      expect(indexHtml, contains('name="theme-color" content="#000000"'));
+      expect(indexHtml, contains('og:image'));
+      expect(indexHtml, contains('focus-visible'));
+      expect(indexHtml, contains('toggleLang()'));
       expect(indexHtml, contains('v2.1.0'));
       expect(indexHtml, contains('OH-Player.apk'));
-      expect(indexHtml, contains('OH-Player.ipa'));
-      expect(indexHtml, contains('ios-free-guide.html'));
+      expect(indexHtml, contains('OH-Player-Universal.apk'));
+      expect(indexHtml.contains('OH-Player.ipa'), isFalse);
+      expect(indexHtml.contains('ios-free-guide.html'), isFalse);
+
+      expect(File('docs/ios-free-guide.html').existsSync(), isFalse);
+      expect(File('docs/altstore-source.json').existsSync(), isFalse);
+      expect(File('docs/manifest.plist').existsSync(), isFalse);
+      expect(File('docs/IOS_DIRECT_INSTALL.md').existsSync(), isFalse);
     });
 
     test('All square brand icons across Web, Docs, Android & iOS are 1:1 OLED #000000 with crimson OH brand mark (never Flutter blue or squished white)', () {
