@@ -7,9 +7,7 @@
 **Pure `#000000` OLED Local Cinema Player for Android & iOS — 100% Offline · Zero Ads**
 
 <p>
-  <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v1.0.0">
-    <img src="https://img.shields.io/badge/Release-v1.0.0-4C9AFF?style=flat-square&logo=github&logoColor=white" height="22" alt="Release v1.0.0" />
-  </a>
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/Release-v1.0.0-4C9AFF?style=flat-square&logo=github&logoColor=white" height="22" alt="Release v1.0.0" /></a>
   <img src="https://img.shields.io/badge/Platform-Android%20%26%20iOS-22C55E?style=flat-square" height="22" alt="Android and iOS" />
   <img src="https://img.shields.io/badge/Privacy-100%25%20Offline-111827?style=flat-square" height="22" alt="100% Offline" />
   <img src="https://img.shields.io/badge/Theme-OLED%20%23000000-000000?style=flat-square" height="22" alt="Pure OLED Black" />
@@ -52,7 +50,7 @@ Tap the button for your device to download **OH Player v1.0.0**:
     </tr>
     <tr>
       <td><strong>iPhone / iPad</strong><br /><sub>iOS 15+ · Unsigned IPA</sub></td>
-      <td>Sideload via AltStore, SideStore, Sideloadly, or Xcode.</td>
+      <td>Sideload via AltStore, SideStore, Sideloadly, or Xcode (<code>16.8 MB</code>).</td>
       <td align="center">
         <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">
           <img src="https://img.shields.io/badge/Download%20IPA-111827?style=for-the-badge&logo=apple&logoColor=white" height="30" alt="Download iOS IPA" />
