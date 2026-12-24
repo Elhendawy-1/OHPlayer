@@ -1,3 +1,7 @@
+import '../skip/custom_skip_controller.dart';
+
+enum VerticalDragZone { volume, brightness }
+
 class GestureMath {
   const GestureMath._();
 
@@ -5,6 +9,24 @@ class GestureMath {
   static const double maxBrightness = 1.0;
   static const double minZoom = 0.5;
   static const double maxZoom = 4.0;
+
+  static VerticalDragZone resolveVerticalDragZone({
+    required double x,
+    required double viewportWidth,
+  }) {
+    return x >= viewportWidth / 2.0
+        ? VerticalDragZone.brightness
+        : VerticalDragZone.volume;
+  }
+
+  static SkipDirection resolveDoubleTapSkipDirection({
+    required double x,
+    required double viewportWidth,
+  }) {
+    return x >= viewportWidth / 2.0
+        ? SkipDirection.forward
+        : SkipDirection.backward;
+  }
 
   static double computeBrightness({
     required double current,

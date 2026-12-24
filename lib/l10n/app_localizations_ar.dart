@@ -718,7 +718,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tips3 =>
-      'اسحب يساراً للسطوع ويميناً للصوت، أو اضغط مطوّلاً على الفيديو لتسريع 2x.';
+      'اسحب يمينًا للإضاءة ويسارًا للصوت، انقر مرتين يمينًا/يسارًا للتقديم والترجيع 10 ثوانٍ، أو اضغط مطوّلًا لتسريع 2x.';
 
   @override
   String get tips4 =>
@@ -1452,10 +1452,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get watchStatsTitle => 'إحصائيات المشاهدة';
 
   @override
-  String get watchStatsSubtitle => 'وقت المشاهدة والوقت الموفّر وأكثر المجلدات';
+  String get watchStatsTotalTime => 'وقت المشاهدة الفعلي';
 
   @override
-  String get watchStatsTotalTime => 'إجمالي وقت المشاهدة';
+  String get watchStatsSubtitle =>
+      'الوقت الحقيقي الذي قضيته في المشاهدة (بدون التخطي أو الإيقاف)';
 
   @override
   String get watchStatsCompleted => 'مكتمل';
@@ -1487,14 +1488,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get gestureZoneBrightnessDesc =>
-      'اسحب لأعلى أو لأسفل على الحافة اليسرى لضبط سطوع الشاشة بسلاسة.';
+      'اسحب لأعلى أو لأسفل على الجانب الأيمن لضبط إضاءة الشاشة بسلاسة.';
 
   @override
   String get gestureZoneVolume => 'الصوت والتضخيم';
 
   @override
   String get gestureZoneVolumeDesc =>
-      'اسحب لأعلى أو لأسفل على الحافة اليمنى لضبط الصوت حتى 200%.';
+      'اسحب لأعلى أو لأسفل على الجانب الأيسر لضبط الصوت حتى 200%.';
 
   @override
   String get gestureZoneSeek => 'تقديم وتأخير دقيق';
@@ -1508,7 +1509,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get gestureZoneDoubleTapDesc =>
-      'انقر مرتين على اليمين أو اليسار للتخطي السريع للأمام أو للخلف.';
+      'انقر مرتين على اليمين للتقديم 10 ثوانٍ، أو على اليسار للترجيع 10 ثوانٍ.';
 
   @override
   String get gestureZoneHoldSpeed => 'ضغط مطوّل وتكبير';
@@ -1581,11 +1582,72 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 2.1.0';
+  String get whatsNewVersionBadge => 'الإصدار 2.2.0';
 
   @override
   String get whatsNewBtn => 'ما الجديد';
 
   @override
   String get whatsNewClose => 'رائع';
+
+  @override
+  String get folderActionAddToPlaylist => 'إضافة إلى قائمة التشغيل';
+
+  @override
+  String folderActionAddToPlaylistHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'إضافة كل $count فيديو إلى قائمة تشغيل',
+      many: 'إضافة كل $count فيديو إلى قائمة تشغيل',
+      few: 'إضافة كل $count فيديوهات إلى قائمة تشغيل',
+      two: 'إضافة الفيديوهين إلى قائمة تشغيل',
+      one: 'إضافة فيديو واحد إلى قائمة تشغيل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get folderEmptyNoVideosHint => 'هذا المجلد لا يحتوي على فيديوهات بعد';
+
+  @override
+  String get folderActionMove => 'نقل المجلد';
+
+  @override
+  String get folderActionMoveHint => 'نقل المجلد وفيديوهاته إلى موقع آخر';
+
+  @override
+  String get folderMoveToTitle => 'نقل المجلد إلى';
+
+  @override
+  String get folderMovedSuccess => 'تم نقل المجلد بنجاح';
+
+  @override
+  String get folderMoveInvalidDest => 'لا يمكن نقل المجلد إلى داخل نفسه';
+
+  @override
+  String get folderActionMoveToVault => 'نقل إلى الخزنة الخاصة';
+
+  @override
+  String get folderActionQuickPin => 'تثبيت';
+
+  @override
+  String get folderActionQuickUnpin => 'إلغاء التثبيت';
+
+  @override
+  String get folderActionQuickRename => 'تسمية';
+
+  @override
+  String get folderActionQuickSettings => 'إعدادات';
+
+  @override
+  String get folderHiddenBadge => 'مخفي';
+
+  @override
+  String get folderDeleteEmptyFolderHint => 'حذف هذا المجلد الفارغ';
+
+  @override
+  String folderDeleteEmptyConfirmMsg(String name) {
+    return 'هل تريد حذف المجلد الفارغ \"$name\"؟';
+  }
 }

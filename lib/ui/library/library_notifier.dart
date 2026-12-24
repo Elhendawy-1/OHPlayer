@@ -17,7 +17,14 @@ import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
 
-enum FileOpFeedbackType { moved, deleted, folderCreated, createFolderFailed }
+enum FileOpFeedbackType {
+  moved,
+  deleted,
+  folderCreated,
+  createFolderFailed,
+  folderMoved,
+  folderDeleted,
+}
 
 class FileOpFeedback {
   const FileOpFeedback({
@@ -659,22 +666,23 @@ class LibraryNotifier extends Notifier<LibraryState> {
     return (ok: true, usedAlias: true);
   }
 
-  Future<void> deleteFolderWithData(
+  Future<bool> deleteFolderWithData(
     FolderSummary folder, {
     required bool deleteDirectory,
+    List<VideoItem>? overrideVideos,
   }) async {
-    if (_isFileOperationInProgress) return;
+    if (_isFileOperationInProgress) return false;
     _isFileOperationInProgress = true;
     _recompute();
     try {
-      final targets = _rawVideos
-          .where((v) => v.folderId == folder.folderId)
-          .toList();
+      final targets = overrideVideos ??
+          _rawVideos.where((v) => v.folderId == folder.folderId).toList();
       if (kIsWeb) {
         final removeUris = targets.map((v) => v.contentUri).toSet();
         _rawVideos =
             _rawVideos.where((v) => !removeUris.contains(v.contentUri)).toList();
         if (deleteDirectory) {
+          await _store.deleteFolderConfig(folder.folderId);
           ref
               .read(extendedMetadataProvider.notifier)
               .removeFolderExtra(folder.folderId);
@@ -684,10 +692,10 @@ class LibraryNotifier extends Notifier<LibraryState> {
           _selectedFolderName = null;
         }
         _fileOpFeedback = FileOpFeedback(
-          type: FileOpFeedbackType.deleted,
-          succeeded: targets.length,
+          type: FileOpFeedbackType.folderDeleted,
+          succeeded: targets.isEmpty ? 1 : targets.length,
         );
-        return;
+        return true;
       }
 
       final dirPath = await resolveFolderDirectoryPath(
@@ -709,29 +717,220 @@ class LibraryNotifier extends Notifier<LibraryState> {
         deleteDirectory: deleteDirectory,
         items: items,
       );
-      if (!ref.mounted) return;
-      for (final v in targets) {
-        await _store.deleteVideoMetadata(v.contentUri);
-        if (!ref.mounted) return;
-        ref
-            .read(extendedMetadataProvider.notifier)
-            .deleteVideoExtra(v.contentUri);
+      if (!ref.mounted) return false;
+      if (res.success || res.deletedCount > 0) {
+        for (final v in targets) {
+          await _store.deleteVideoMetadata(v.contentUri);
+          if (!ref.mounted) return false;
+          ref
+              .read(extendedMetadataProvider.notifier)
+              .deleteVideoExtra(v.contentUri);
+        }
       }
-      if (deleteDirectory) {
+      if (deleteDirectory && res.failedCount == 0 && res.success) {
+        await _store.deleteFolderConfig(folder.folderId);
         ref
             .read(extendedMetadataProvider.notifier)
             .removeFolderExtra(folder.folderId);
       }
-      if (_selectedFolderId == folder.folderId) {
+      if (_selectedFolderId == folder.folderId && res.failedCount == 0) {
         _selectedFolderId = null;
         _selectedFolderName = null;
       }
       _fileOpFeedback = FileOpFeedback(
-        type: FileOpFeedbackType.deleted,
-        succeeded: res.deletedCount,
+        type: FileOpFeedbackType.folderDeleted,
+        succeeded:
+            targets.isEmpty && res.success ? 1 : res.deletedCount,
         failed: res.failedCount,
       );
       await refreshLibrary();
+      return res.success && res.failedCount == 0;
+    } finally {
+      _isFileOperationInProgress = false;
+      _recompute();
+    }
+  }
+
+  Future<bool> moveFolder(
+    FolderSummary folder,
+    String targetParentPath, {
+    String? createSubfolderName,
+    List<VideoItem>? overrideVideos,
+  }) async {
+    if (_isFileOperationInProgress) return false;
+    _isFileOperationInProgress = true;
+    _recompute();
+    try {
+      final cleanFolderName =
+          VideoFileOperationMath.sanitizeFolderName(folder.folderName);
+      if (cleanFolderName.isEmpty) return false;
+      var effectiveParent =
+          targetParentPath.trim().replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
+      if (createSubfolderName != null && createSubfolderName.trim().isNotEmpty) {
+        final cleanSub =
+            VideoFileOperationMath.sanitizeFolderName(createSubfolderName);
+        if (cleanSub.isEmpty) return false;
+        final createdMap = await _bridge.createVideoFolder(
+          parentPath: effectiveParent,
+          folderName: cleanSub,
+        );
+        if (createdMap == null) {
+          _fileOpFeedback = const FileOpFeedback(
+            type: FileOpFeedbackType.createFolderFailed,
+          );
+          return false;
+        }
+        effectiveParent = (createdMap['path']?.toString() ?? '')
+            .replaceAll('\\', '/')
+            .replaceAll(RegExp(r'/+$'), '');
+      }
+
+      final sourceDirPath = (await resolveFolderDirectoryPath(
+                folder.folderId,
+                folder.folderName,
+              ) ??
+              '')
+          .replaceAll('\\', '/')
+          .replaceAll(RegExp(r'/+$'), '');
+      final destDirPath = effectiveParent.isEmpty
+          ? '/storage/emulated/0/Movies/$cleanFolderName'
+          : '$effectiveParent/$cleanFolderName';
+
+      if (sourceDirPath.isNotEmpty) {
+        final srcLower = sourceDirPath.toLowerCase();
+        final dstLower = destDirPath.toLowerCase();
+        if (dstLower == srcLower || dstLower.startsWith('$srcLower/')) {
+          _fileOpFeedback = const FileOpFeedback(
+            type: FileOpFeedbackType.folderMoved,
+            succeeded: 0,
+            failed: 1,
+          );
+          return false;
+        }
+      }
+
+      final targets = overrideVideos ??
+          _rawVideos.where((v) => v.folderId == folder.folderId).toList();
+
+      if (kIsWeb) {
+        final targetUris = targets.map((v) => v.contentUri).toSet();
+        _rawVideos = _rawVideos.map((v) {
+          if (!targetUris.contains(v.contentUri)) return v;
+          return v.copyWith(
+            folderId: destDirPath,
+            folderName: cleanFolderName,
+            filePath: '$destDirPath/${v.displayName}',
+          );
+        }).toList();
+        final oldCfg = await _store.getFolderConfig(folder.folderId);
+        if (oldCfg != null) {
+          await _store.deleteFolderConfig(folder.folderId);
+          await _store.upsertFolderConfig(
+            FolderConfigsCompanion.insert(
+              folderId: destDirPath,
+              folderName: cleanFolderName,
+              isExcluded: Value(oldCfg.isExcluded),
+              customSkipIntroSec: Value(oldCfg.customSkipIntroSec),
+            ),
+          );
+        } else if (targets.isEmpty) {
+          await _store.upsertFolderConfig(
+            FolderConfigsCompanion.insert(
+              folderId: destDirPath,
+              folderName: cleanFolderName,
+              isExcluded: Value(folder.isExcluded),
+            ),
+          );
+        }
+        ref
+            .read(extendedMetadataProvider.notifier)
+            .migrateFolderExtra(folder.folderId, destDirPath);
+        if (_selectedFolderId == folder.folderId) {
+          _selectedFolderId = destDirPath;
+          _selectedFolderName = cleanFolderName;
+        }
+        _fileOpFeedback = FileOpFeedback(
+          type: FileOpFeedbackType.folderMoved,
+          succeeded: targets.isEmpty ? 1 : targets.length,
+        );
+        return true;
+      }
+
+      final payload = targets
+          .map(
+            (v) => <String, String>{
+              'contentUri': v.contentUri,
+              'filePath': v.filePath,
+              'displayName': v.displayName,
+            },
+          )
+          .toList();
+      final resMap = await _bridge.moveFolder(
+        sourceFolderPath: sourceDirPath,
+        folderName: cleanFolderName,
+        targetParentPath: effectiveParent,
+        items: payload,
+      );
+      if (!ref.mounted) return false;
+      final success = resMap['success'] == true;
+      final succeeded = (resMap['succeededCount'] as num?)?.toInt() ?? 0;
+      final failed = (resMap['failedCount'] as num?)?.toInt() ?? 0;
+      final newFolderPath = (resMap['newFolderPath']?.toString() ?? destDirPath)
+          .replaceAll('\\', '/')
+          .replaceAll(RegExp(r'/+$'), '');
+      final rawMoved = resMap['movedUriMap'];
+      if (rawMoved is Map) {
+        for (final entry in rawMoved.entries) {
+          final oldUri = entry.key.toString();
+          final newUri = entry.value.toString();
+          if (oldUri != newUri) {
+            await _store.migrateVideoUri(oldUri, newUri);
+            if (!ref.mounted) return false;
+            ref
+                .read(extendedMetadataProvider.notifier)
+                .migrateVideoUri(oldUri, newUri);
+          }
+        }
+      }
+      final oldCfg = await _store.getFolderConfig(folder.folderId);
+      if (success && oldCfg != null && folder.folderId.startsWith('/')) {
+        await _store.deleteFolderConfig(folder.folderId);
+        if (targets.isEmpty) {
+          await _store.upsertFolderConfig(
+            FolderConfigsCompanion.insert(
+              folderId: newFolderPath,
+              folderName: cleanFolderName,
+              isExcluded: Value(oldCfg.isExcluded),
+              customSkipIntroSec: Value(oldCfg.customSkipIntroSec),
+            ),
+          );
+        }
+      }
+      await refreshLibrary();
+      var resolvedNewId = newFolderPath;
+      final newLower = newFolderPath.toLowerCase();
+      for (final v in _rawVideos) {
+        if (v.filePath.isNotEmpty &&
+            _parentDirPath(v.filePath).toLowerCase() == newLower) {
+          resolvedNewId = v.folderId;
+          break;
+        }
+      }
+      if (success || succeeded > 0) {
+        ref
+            .read(extendedMetadataProvider.notifier)
+            .migrateFolderExtra(folder.folderId, resolvedNewId);
+        if (_selectedFolderId == folder.folderId) {
+          _selectedFolderId = resolvedNewId;
+          _selectedFolderName = cleanFolderName;
+        }
+      }
+      _fileOpFeedback = FileOpFeedback(
+        type: FileOpFeedbackType.folderMoved,
+        succeeded: targets.isEmpty && success ? 1 : succeeded,
+        failed: failed,
+      );
+      return success && failed == 0;
     } finally {
       _isFileOperationInProgress = false;
       _recompute();
@@ -1053,6 +1252,27 @@ class LibraryNotifier extends Notifier<LibraryState> {
       ...lockedFoldersGrouped.visible,
       ...lockedFoldersGrouped.excluded,
     ].map(_applyFolderAlias).toList();
+    final existingLockedIds =
+        lockedVaultFolders.map((f) => f.folderId).toSet();
+    for (final cfg in _folderConfigs) {
+      if (!cfg.folderId.startsWith('/')) continue;
+      if (!lockedFolderIds.contains(cfg.folderId)) continue;
+      if (existingLockedIds.contains(cfg.folderId)) continue;
+      lockedVaultFolders.add(
+        _applyFolderAlias(
+          FolderSummary(
+            folderId: cfg.folderId,
+            folderName: cfg.folderName,
+            videoCount: 0,
+            totalDurationMs: 0,
+            totalSizeBytes: 0,
+            coverUri: null,
+            isExcluded: cfg.isExcluded,
+            customSkipIntroSec: cfg.customSkipIntroSec ?? 0,
+          ),
+        ),
+      );
+    }
 
     final unvaulted = aliasedRaw
         .where(

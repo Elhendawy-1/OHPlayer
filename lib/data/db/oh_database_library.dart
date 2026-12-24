@@ -56,6 +56,12 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
     });
   }
 
+  @override
+  Future<int> deleteFolderConfig(String folderId) {
+    return (delete(folderConfigs)..where((t) => t.folderId.equals(folderId)))
+        .go();
+  }
+
   // --- Favorites ---
   @override
   Future<bool> toggleFavorite(String contentUri) async {

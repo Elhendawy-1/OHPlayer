@@ -256,6 +256,12 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     await setMpvProperty('sub-auto', 'no');
     await setMpvProperty('hr-seek', 'yes');
     await setMpvProperty('hr-seek-framedrop', 'yes');
+    await setMpvProperty('audio-pitch-correction', 'yes');
+    await setMpvProperty('demuxer-max-bytes', '64MiB');
+    await setMpvProperty('demuxer-max-back-bytes', '32MiB');
+    await setMpvProperty('hwdec-codecs', 'all');
+    await setMpvProperty('framedrop', 'vo');
+    await setMpvProperty('video-sync', 'audio');
     if (!_observedTracksProps && !kIsWeb && !_disposed) {
       final platform = _player.platform;
       if (platform is NativePlayer) {

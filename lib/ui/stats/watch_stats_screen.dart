@@ -12,12 +12,15 @@ class WatchStatsScreen extends ConsumerWidget {
   const WatchStatsScreen({super.key});
 
   String _formatHoursMinutes(int totalSeconds) {
-    if (totalSeconds <= 0) return '0m';
+    if (totalSeconds <= 0) return '0s';
     final hours = totalSeconds ~/ 3600;
     final mins = (totalSeconds % 3600) ~/ 60;
+    final secs = totalSeconds % 60;
     if (hours > 0) return '${hours}h ${mins}m';
-    if (mins > 0) return '${mins}m';
-    return '${totalSeconds}s';
+    if (mins > 0) {
+      return secs > 0 ? '${mins}m ${secs}s' : '${mins}m';
+    }
+    return '${secs}s';
   }
 
   @override
@@ -28,6 +31,8 @@ class WatchStatsScreen extends ConsumerWidget {
     final ext = ref.watch(extendedMetadataProvider);
     final stats = WatchStatsAnalyzer.analyze(
       lib.allUnvaultedVideos,
+      actualWatchedSec: ext.actualWatchedSec,
+      folderActualWatchedSec: ext.folderActualWatchedSec,
       extraTimeSavedSec: ext.totalTimeSavedSec,
     );
 

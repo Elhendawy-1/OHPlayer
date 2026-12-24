@@ -5,6 +5,7 @@ import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/media/video_models.dart';
 import '../../l10n/app_localizations.dart';
+import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../library/library_notifier.dart';
 
@@ -1057,9 +1058,13 @@ class AddToPlaylistBottomSheet extends ConsumerStatefulWidget {
   const AddToPlaylistBottomSheet({
     super.key,
     required this.contentUris,
+    this.suggestedNewName,
+    this.headerSubtitle,
   });
 
   final List<String> contentUris;
+  final String? suggestedNewName;
+  final String? headerSubtitle;
 
   @override
   ConsumerState<AddToPlaylistBottomSheet> createState() =>
@@ -1070,6 +1075,18 @@ class _AddToPlaylistBottomSheetState
     extends ConsumerState<AddToPlaylistBottomSheet> {
   final TextEditingController _nameCtrl = TextEditingController();
   bool _creating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final suggested = widget.suggestedNewName?.trim();
+    if (suggested != null && suggested.isNotEmpty) {
+      _nameCtrl.text = suggested;
+      if (ref.read(libraryProvider).playlists.isEmpty) {
+        _creating = true;
+      }
+    }
+  }
 
   @override
   void dispose() {
@@ -1110,12 +1127,30 @@ class _AddToPlaylistBottomSheetState
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    l10n.playlistAddBtn,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: OHPalette.textPrimary,
-                          fontWeight: FontWeight.w700,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.playlistAddBtn,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              color: OHPalette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      if (widget.headerSubtitle != null &&
+                          widget.headerSubtitle!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.headerSubtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: OHPalette.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
+                      ],
+                    ],
                   ),
                 ),
                 OutlinedButton.icon(
@@ -1187,16 +1222,10 @@ class _AddToPlaylistBottomSheetState
                       await notifier.addVideosToPlaylist(id, widget.contentUris);
                       if (context.mounted) {
                         Navigator.pop(context);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            backgroundColor: OHPalette.surfaceElevated,
-                            content: Text(
-                              l10n.playlistAddedNotice,
-                              style: const TextStyle(
-                                color: OHPalette.textPrimary,
-                              ),
-                            ),
-                          ),
+                        showOhSnackBar(
+                          context,
+                          l10n.playlistAddedNotice,
+                          icon: Icons.playlist_add_check_rounded,
                         );
                       }
                     },
@@ -1242,16 +1271,10 @@ class _AddToPlaylistBottomSheetState
                           );
                           if (context.mounted) {
                             Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                backgroundColor: OHPalette.surfaceElevated,
-                                content: Text(
-                                  l10n.playlistAddedNotice,
-                                  style: const TextStyle(
-                                    color: OHPalette.textPrimary,
-                                  ),
-                                ),
-                              ),
+                            showOhSnackBar(
+                              context,
+                              l10n.playlistAddedNotice,
+                              icon: Icons.playlist_add_check_rounded,
                             );
                           }
                         },

@@ -57,12 +57,17 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingDeleteFailed: Int = 0
     private var pendingDeleteAlreadyDeleted: List<String> = emptyList()
     private var pendingDeleteConsentUris: List<String> = emptyList()
+    private var pendingDeleteFolderPath: String? = null
+    private var pendingDeleteFolderRemoveDir: Boolean = false
+    private var pendingDeleteIsFolderOp: Boolean = false
     private var pendingWriteResult: MethodChannel.Result? = null
     private var pendingWriteSucceeded: Int = 0
     private var pendingWriteFailed: Int = 0
     private var pendingWriteMovedMap: Map<String, String> = emptyMap()
     private var pendingWriteConsentItems: List<Map<String, String>> = emptyList()
     private var pendingWriteTargetDir: String = ""
+    private var pendingWriteSourceFolderPath: String? = null
+    private var pendingWriteIsFolderOp: Boolean = false
 
     companion object {
         private const val REQ_DELETE_VIDEOS = 4101
@@ -291,6 +296,141 @@ class MainActivity : FlutterFragmentActivity() {
                         ioExecutor.execute {
                             val created = fileManager.createVideoFolder(parentPath, folderName)
                             runOnUiThread { result.success(created) }
+                        }
+                    }
+                    "moveFolder" -> {
+                        val sourceFolderPath = call.argument<String>("sourceFolderPath").orEmpty()
+                        val folderName = call.argument<String>("folderName").orEmpty()
+                        val targetParentPath = call.argument<String>("targetParentPath").orEmpty()
+                        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
+                        if (pendingWriteResult != null) {
+                            result.success(
+                                mapOf(
+                                    "success" to false,
+                                    "succeededCount" to 0,
+                                    "failedCount" to rawItems.size,
+                                    "movedUriMap" to emptyMap<String, String>(),
+                                    "errorMessage" to "Another file operation is awaiting confirmation"
+                                )
+                            )
+                            return@setMethodCallHandler
+                        }
+                        ioExecutor.execute {
+                            val outcome = fileManager.moveFolder(
+                                sourceFolderPath = sourceFolderPath,
+                                rawFolderName = folderName,
+                                targetParentPath = targetParentPath,
+                                items = rawItems
+                            )
+                            runOnUiThread {
+                                if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    val consentSet = outcome.pendingConsentUris.map { it.toString() }.toSet()
+                                    val consentItems = rawItems.filter { it["contentUri"] in consentSet }
+                                    pendingWriteResult = result
+                                    pendingWriteSucceeded = outcome.succeededCount
+                                    pendingWriteFailed = outcome.failedCount
+                                    pendingWriteMovedMap = outcome.movedUriMap
+                                    pendingWriteConsentItems = consentItems.ifEmpty { rawItems }
+                                    pendingWriteTargetDir = outcome.newFolderPath.orEmpty()
+                                    pendingWriteSourceFolderPath = sourceFolderPath
+                                    pendingWriteIsFolderOp = true
+                                    runCatching {
+                                        val pi = MediaStore.createWriteRequest(contentResolver, outcome.pendingConsentUris)
+                                        startIntentSenderForResult(pi.intentSender, REQ_WRITE_VIDEOS, null, 0, 0, 0)
+                                    }.onFailure {
+                                        pendingWriteResult = null
+                                        pendingWriteSucceeded = 0
+                                        pendingWriteFailed = 0
+                                        pendingWriteMovedMap = emptyMap()
+                                        pendingWriteConsentItems = emptyList()
+                                        pendingWriteTargetDir = ""
+                                        pendingWriteSourceFolderPath = null
+                                        pendingWriteIsFolderOp = false
+                                        result.success(
+                                            mapOf(
+                                                "success" to false,
+                                                "succeededCount" to outcome.succeededCount,
+                                                "failedCount" to (outcome.failedCount + outcome.pendingConsentUris.size),
+                                                "newFolderPath" to outcome.newFolderPath,
+                                                "movedUriMap" to outcome.movedUriMap,
+                                                "errorMessage" to it.message
+                                            )
+                                        )
+                                    }
+                                } else {
+                                    result.success(
+                                        mapOf(
+                                            "success" to outcome.success,
+                                            "succeededCount" to outcome.succeededCount,
+                                            "failedCount" to outcome.failedCount,
+                                            "newFolderPath" to outcome.newFolderPath,
+                                            "movedUriMap" to outcome.movedUriMap,
+                                            "errorMessage" to outcome.errorMessage
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    "deleteFolder" -> {
+                        val folderPath = call.argument<String>("folderPath").orEmpty()
+                        val deleteDirectory = call.argument<Boolean>("deleteDirectory") ?: false
+                        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
+                        if (pendingDeleteResult != null) {
+                            result.success(
+                                mapOf(
+                                    "success" to false,
+                                    "deletedCount" to 0,
+                                    "failedCount" to rawItems.size,
+                                    "errorMessage" to "Another file operation is awaiting confirmation"
+                                )
+                            )
+                            return@setMethodCallHandler
+                        }
+                        ioExecutor.execute {
+                            val outcome = fileManager.deleteFolder(folderPath, deleteDirectory, rawItems)
+                            runOnUiThread {
+                                if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    pendingDeleteResult = result
+                                    pendingDeleteSucceeded = outcome.succeededCount
+                                    pendingDeleteFailed = outcome.failedCount
+                                    pendingDeleteAlreadyDeleted = outcome.deletedUris
+                                    pendingDeleteConsentUris = outcome.pendingConsentUris.map { it.toString() }
+                                    pendingDeleteFolderPath = folderPath
+                                    pendingDeleteFolderRemoveDir = deleteDirectory
+                                    pendingDeleteIsFolderOp = true
+                                    runCatching {
+                                        val pi = MediaStore.createDeleteRequest(contentResolver, outcome.pendingConsentUris)
+                                        startIntentSenderForResult(pi.intentSender, REQ_DELETE_VIDEOS, null, 0, 0, 0)
+                                    }.onFailure {
+                                        pendingDeleteResult = null
+                                        pendingDeleteSucceeded = 0
+                                        pendingDeleteFailed = 0
+                                        pendingDeleteAlreadyDeleted = emptyList()
+                                        pendingDeleteConsentUris = emptyList()
+                                        pendingDeleteFolderPath = null
+                                        pendingDeleteFolderRemoveDir = false
+                                        pendingDeleteIsFolderOp = false
+                                        result.success(
+                                            mapOf(
+                                                "success" to false,
+                                                "deletedCount" to outcome.succeededCount,
+                                                "failedCount" to (outcome.failedCount + outcome.pendingConsentUris.size),
+                                                "errorMessage" to it.message
+                                            )
+                                        )
+                                    }
+                                } else {
+                                    result.success(
+                                        mapOf(
+                                            "success" to (outcome.failedCount == 0),
+                                            "deletedCount" to outcome.succeededCount,
+                                            "failedCount" to outcome.failedCount,
+                                            "errorMessage" to outcome.errorMessage
+                                        )
+                                    )
+                                }
+                            }
                         }
                     }
                     "moveVideos" -> {
@@ -554,12 +694,51 @@ class MainActivity : FlutterFragmentActivity() {
                 val alreadyFailed = pendingDeleteFailed
                 val alreadyDeleted = pendingDeleteAlreadyDeleted
                 val consentUris = pendingDeleteConsentUris
+                val folderPath = pendingDeleteFolderPath
+                val removeDir = pendingDeleteFolderRemoveDir
+                val isFolderOp = pendingDeleteIsFolderOp
                 pendingDeleteResult = null
                 pendingDeleteSucceeded = 0
                 pendingDeleteFailed = 0
                 pendingDeleteAlreadyDeleted = emptyList()
                 pendingDeleteConsentUris = emptyList()
-                if (resultCode == RESULT_OK) {
+                pendingDeleteFolderPath = null
+                pendingDeleteFolderRemoveDir = false
+                pendingDeleteIsFolderOp = false
+                if (isFolderOp) {
+                    if (resultCode == RESULT_OK) {
+                        if (removeDir && !folderPath.isNullOrBlank()) {
+                            ioExecutor.execute {
+                                fileManager.tryDeleteEmptyDirectory(folderPath)
+                                runOnUiThread {
+                                    res.success(
+                                        mapOf(
+                                            "success" to (alreadyFailed == 0),
+                                            "deletedCount" to (alreadySucceeded + consentUris.size),
+                                            "failedCount" to alreadyFailed
+                                        )
+                                    )
+                                }
+                            }
+                        } else {
+                            res.success(
+                                mapOf(
+                                    "success" to (alreadyFailed == 0),
+                                    "deletedCount" to (alreadySucceeded + consentUris.size),
+                                    "failedCount" to alreadyFailed
+                                )
+                            )
+                        }
+                    } else {
+                        res.success(
+                            mapOf(
+                                "success" to false,
+                                "deletedCount" to alreadySucceeded,
+                                "failedCount" to (alreadyFailed + consentUris.size)
+                            )
+                        )
+                    }
+                } else if (resultCode == RESULT_OK) {
                     res.success(
                         mapOf(
                             "succeededCount" to (alreadySucceeded + consentUris.size),
@@ -584,34 +763,67 @@ class MainActivity : FlutterFragmentActivity() {
                 val prevMovedMap = pendingWriteMovedMap
                 val consentItems = pendingWriteConsentItems
                 val targetDir = pendingWriteTargetDir
+                val sourceFolderPath = pendingWriteSourceFolderPath
+                val isFolderOp = pendingWriteIsFolderOp
                 pendingWriteResult = null
                 pendingWriteSucceeded = 0
                 pendingWriteFailed = 0
                 pendingWriteMovedMap = emptyMap()
                 pendingWriteConsentItems = emptyList()
                 pendingWriteTargetDir = ""
+                pendingWriteSourceFolderPath = null
+                pendingWriteIsFolderOp = false
                 if (resultCode == RESULT_OK) {
                     ioExecutor.execute {
                         val outcome = fileManager.moveVideos(consentItems, targetDir)
+                        val totalFailed = prevFailed + outcome.failedCount
+                        if (isFolderOp && totalFailed == 0 && !sourceFolderPath.isNullOrBlank()) {
+                            fileManager.tryDeleteEmptyDirectory(sourceFolderPath)
+                        }
                         runOnUiThread {
-                            res.success(
-                                mapOf(
-                                    "succeededCount" to (prevSucceeded + outcome.succeededCount),
-                                    "failedCount" to (prevFailed + outcome.failedCount),
-                                    "movedUriMap" to (prevMovedMap + outcome.movedUriMap),
-                                    "errorMessage" to outcome.errorMessage
+                            if (isFolderOp) {
+                                res.success(
+                                    mapOf(
+                                        "success" to (totalFailed == 0),
+                                        "succeededCount" to (prevSucceeded + outcome.succeededCount),
+                                        "failedCount" to totalFailed,
+                                        "newFolderPath" to targetDir,
+                                        "movedUriMap" to (prevMovedMap + outcome.movedUriMap),
+                                        "errorMessage" to outcome.errorMessage
+                                    )
                                 )
-                            )
+                            } else {
+                                res.success(
+                                    mapOf(
+                                        "succeededCount" to (prevSucceeded + outcome.succeededCount),
+                                        "failedCount" to totalFailed,
+                                        "movedUriMap" to (prevMovedMap + outcome.movedUriMap),
+                                        "errorMessage" to outcome.errorMessage
+                                    )
+                                )
+                            }
                         }
                     }
                 } else {
-                    res.success(
-                        mapOf(
-                            "succeededCount" to prevSucceeded,
-                            "failedCount" to (prevFailed + consentItems.size),
-                            "movedUriMap" to prevMovedMap
+                    if (isFolderOp) {
+                        res.success(
+                            mapOf(
+                                "success" to false,
+                                "succeededCount" to prevSucceeded,
+                                "failedCount" to (prevFailed + consentItems.size),
+                                "newFolderPath" to targetDir,
+                                "movedUriMap" to prevMovedMap
+                            )
                         )
-                    )
+                    } else {
+                        res.success(
+                            mapOf(
+                                "succeededCount" to prevSucceeded,
+                                "failedCount" to (prevFailed + consentItems.size),
+                                "movedUriMap" to prevMovedMap
+                            )
+                        )
+                    }
                 }
             }
         }
@@ -623,8 +835,13 @@ class MainActivity : FlutterFragmentActivity() {
         }
         pendingDeleteResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
         pendingDeleteResult = null
+        pendingDeleteFolderPath = null
+        pendingDeleteFolderRemoveDir = false
+        pendingDeleteIsFolderOp = false
         pendingWriteResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
         pendingWriteResult = null
+        pendingWriteSourceFolderPath = null
+        pendingWriteIsFolderOp = false
         mediaObserver?.let { obs ->
             runCatching { contentResolver.unregisterContentObserver(obs) }
         }

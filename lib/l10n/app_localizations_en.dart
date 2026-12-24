@@ -719,7 +719,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tips3 =>
-      'Swipe left side for brightness, right side for volume, or hold video for 2x speed.';
+      'Swipe right for brightness, left for volume, double-tap right/left for ±10s, or hold video for 2x speed.';
 
   @override
   String get tips4 =>
@@ -1450,10 +1450,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get watchStatsTitle => 'Watch Stats & Insights';
 
   @override
-  String get watchStatsSubtitle => 'Total watch time, time saved & top folders';
+  String get watchStatsTotalTime => 'Actual Watch Time';
 
   @override
-  String get watchStatsTotalTime => 'Total Watch Time';
+  String get watchStatsSubtitle =>
+      'Real playback time spent watching (excludes skips & pauses)';
 
   @override
   String get watchStatsCompleted => 'Completed';
@@ -1485,14 +1486,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gestureZoneBrightnessDesc =>
-      'Swipe up or down on the left edge to adjust screen brightness smoothly.';
+      'Swipe up or down on the right side to adjust screen brightness smoothly.';
 
   @override
   String get gestureZoneVolume => 'Volume & Boost';
 
   @override
   String get gestureZoneVolumeDesc =>
-      'Swipe up or down on the right edge to adjust volume and up to 200% boost.';
+      'Swipe up or down on the left side to adjust volume and up to 200% boost.';
 
   @override
   String get gestureZoneSeek => 'Precision Scrub';
@@ -1506,7 +1507,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get gestureZoneDoubleTapDesc =>
-      'Double-tap the left or right side to jump backward or forward instantly.';
+      'Double-tap the right side to skip forward 10s, or the left side to rewind 10s.';
 
   @override
   String get gestureZoneHoldSpeed => 'Hold 2x & Pinch Zoom';
@@ -1579,11 +1580,70 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 2.1.0';
+  String get whatsNewVersionBadge => 'Version 2.2.0';
 
   @override
   String get whatsNewBtn => 'What\'s New';
 
   @override
   String get whatsNewClose => 'Awesome';
+
+  @override
+  String get folderActionAddToPlaylist => 'Add to Playlist';
+
+  @override
+  String folderActionAddToPlaylistHint(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Add all $count videos to a playlist',
+      one: 'Add 1 video to a playlist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get folderEmptyNoVideosHint => 'This folder has no videos yet';
+
+  @override
+  String get folderActionMove => 'Move Folder';
+
+  @override
+  String get folderActionMoveHint =>
+      'Move folder and its videos to another location';
+
+  @override
+  String get folderMoveToTitle => 'Move Folder To';
+
+  @override
+  String get folderMovedSuccess => 'Folder moved';
+
+  @override
+  String get folderMoveInvalidDest => 'Cannot move a folder into itself';
+
+  @override
+  String get folderActionMoveToVault => 'Move to Private Vault';
+
+  @override
+  String get folderActionQuickPin => 'Pin';
+
+  @override
+  String get folderActionQuickUnpin => 'Unpin';
+
+  @override
+  String get folderActionQuickRename => 'Rename';
+
+  @override
+  String get folderActionQuickSettings => 'Settings';
+
+  @override
+  String get folderHiddenBadge => 'Hidden';
+
+  @override
+  String get folderDeleteEmptyFolderHint => 'Remove this empty folder';
+
+  @override
+  String folderDeleteEmptyConfirmMsg(String name) {
+    return 'Delete empty folder \"$name\"?';
+  }
 }

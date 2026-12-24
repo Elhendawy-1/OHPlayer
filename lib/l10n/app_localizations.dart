@@ -1391,7 +1391,7 @@ abstract class AppLocalizations {
   /// No description provided for @tips3.
   ///
   /// In en, this message translates to:
-  /// **'Swipe left side for brightness, right side for volume, or hold video for 2x speed.'**
+  /// **'Swipe right for brightness, left for volume, double-tap right/left for ±10s, or hold video for 2x speed.'**
   String get tips3;
 
   /// No description provided for @tips4.
@@ -2684,17 +2684,17 @@ abstract class AppLocalizations {
   /// **'Watch Stats & Insights'**
   String get watchStatsTitle;
 
-  /// No description provided for @watchStatsSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Total watch time, time saved & top folders'**
-  String get watchStatsSubtitle;
-
   /// No description provided for @watchStatsTotalTime.
   ///
   /// In en, this message translates to:
-  /// **'Total Watch Time'**
+  /// **'Actual Watch Time'**
   String get watchStatsTotalTime;
+
+  /// No description provided for @watchStatsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Real playback time spent watching (excludes skips & pauses)'**
+  String get watchStatsSubtitle;
 
   /// No description provided for @watchStatsCompleted.
   ///
@@ -2753,7 +2753,7 @@ abstract class AppLocalizations {
   /// No description provided for @gestureZoneBrightnessDesc.
   ///
   /// In en, this message translates to:
-  /// **'Swipe up or down on the left edge to adjust screen brightness smoothly.'**
+  /// **'Swipe up or down on the right side to adjust screen brightness smoothly.'**
   String get gestureZoneBrightnessDesc;
 
   /// No description provided for @gestureZoneVolume.
@@ -2765,7 +2765,7 @@ abstract class AppLocalizations {
   /// No description provided for @gestureZoneVolumeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Swipe up or down on the right edge to adjust volume and up to 200% boost.'**
+  /// **'Swipe up or down on the left side to adjust volume and up to 200% boost.'**
   String get gestureZoneVolumeDesc;
 
   /// No description provided for @gestureZoneSeek.
@@ -2789,7 +2789,7 @@ abstract class AppLocalizations {
   /// No description provided for @gestureZoneDoubleTapDesc.
   ///
   /// In en, this message translates to:
-  /// **'Double-tap the left or right side to jump backward or forward instantly.'**
+  /// **'Double-tap the right side to skip forward 10s, or the left side to rewind 10s.'**
   String get gestureZoneDoubleTapDesc;
 
   /// No description provided for @gestureZoneHoldSpeed.
@@ -2921,7 +2921,7 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 2.1.0'**
+  /// **'Version 2.2.0'**
   String get whatsNewVersionBadge;
 
   /// No description provided for @whatsNewBtn.
@@ -2935,6 +2935,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Awesome'**
   String get whatsNewClose;
+
+  /// No description provided for @folderActionAddToPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Playlist'**
+  String get folderActionAddToPlaylist;
+
+  /// No description provided for @folderActionAddToPlaylistHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Add 1 video to a playlist} other{Add all {count} videos to a playlist}}'**
+  String folderActionAddToPlaylistHint(int count);
+
+  /// No description provided for @folderEmptyNoVideosHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder has no videos yet'**
+  String get folderEmptyNoVideosHint;
+
+  /// No description provided for @folderActionMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Folder'**
+  String get folderActionMove;
+
+  /// No description provided for @folderActionMoveHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Move folder and its videos to another location'**
+  String get folderActionMoveHint;
+
+  /// No description provided for @folderMoveToTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Folder To'**
+  String get folderMoveToTitle;
+
+  /// No description provided for @folderMovedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder moved'**
+  String get folderMovedSuccess;
+
+  /// No description provided for @folderMoveInvalidDest.
+  ///
+  /// In en, this message translates to:
+  /// **'Cannot move a folder into itself'**
+  String get folderMoveInvalidDest;
+
+  /// No description provided for @folderActionMoveToVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Private Vault'**
+  String get folderActionMoveToVault;
+
+  /// No description provided for @folderActionQuickPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin'**
+  String get folderActionQuickPin;
+
+  /// No description provided for @folderActionQuickUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get folderActionQuickUnpin;
+
+  /// No description provided for @folderActionQuickRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get folderActionQuickRename;
+
+  /// No description provided for @folderActionQuickSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get folderActionQuickSettings;
+
+  /// No description provided for @folderHiddenBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get folderHiddenBadge;
+
+  /// No description provided for @folderDeleteEmptyFolderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this empty folder'**
+  String get folderDeleteEmptyFolderHint;
+
+  /// No description provided for @folderDeleteEmptyConfirmMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete empty folder \"{name}\"?'**
+  String folderDeleteEmptyConfirmMsg(String name);
 }
 
 class _AppLocalizationsDelegate

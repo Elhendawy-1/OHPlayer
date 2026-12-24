@@ -192,6 +192,15 @@ class InMemoryOHStore implements OHDataStore {
     return 1;
   }
 
+  @override
+  Future<int> deleteFolderConfig(String folderId) async {
+    final removed = _folders.remove(folderId) != null ? 1 : 0;
+    if (removed > 0) {
+      _foldersCtrl.add(_folders.values.toList());
+    }
+    return removed;
+  }
+
   // --- Bluetooth A/V Delay ---
   @override
   Future<int> getBluetoothDelay(String deviceName) async =>

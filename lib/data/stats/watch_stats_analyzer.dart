@@ -42,11 +42,11 @@ class WatchStatsAnalyzer {
 
   static WatchStatsSummary analyze(
     List<VideoItem> videos, {
+    int actualWatchedSec = 0,
+    Map<String, int> folderActualWatchedSec = const {},
     int extraTimeSavedSec = 0,
   }) {
-    var totalWatchedMs = 0;
     var completedCount = 0;
-    var speedSavedMs = 0.0;
     var moviesCount = 0;
     var seriesCount = 0;
     var otherCount = 0;
@@ -65,26 +65,27 @@ class WatchStatsAnalyzer {
           otherCount++;
       }
 
-      final watched = v.isCompleted
-          ? (v.durationMs > 0 ? v.durationMs : v.lastPositionMs)
-          : v.lastPositionMs;
-      if (watched > 0) {
-        totalWatchedMs += watched;
-        if (v.savedSpeed > 1.01) {
-          speedSavedMs += watched * (1.0 - (1.0 / v.savedSpeed));
-        }
-      }
       if (v.isCompleted) {
         completedCount++;
       }
 
       final cur = folderMap[v.folderId];
+      final trackedMs = (folderActualWatchedSec[v.folderId] ?? 0) * 1000;
       folderMap[v.folderId] = (
         name: cur?.name ?? v.folderName,
         count: (cur?.count ?? 0) + 1,
-        watchedMs: (cur?.watchedMs ?? 0) + (watched > 0 ? watched : 0),
+        watchedMs: trackedMs > 0 ? trackedMs : 0,
       );
     }
+
+    folderActualWatchedSec.forEach((folderId, sec) {
+      if (sec <= 0 || folderMap.containsKey(folderId)) return;
+      folderMap[folderId] = (
+        name: folderId,
+        count: 0,
+        watchedMs: sec * 1000,
+      );
+    });
 
     final topFolders = folderMap.entries
         .map(
@@ -100,9 +101,9 @@ class WatchStatsAnalyzer {
       ..sort((a, b) => b.watchedMs.compareTo(a.watchedMs));
 
     return WatchStatsSummary(
-      totalWatchedMs: totalWatchedMs,
+      totalWatchedMs: actualWatchedSec > 0 ? actualWatchedSec * 1000 : 0,
       completedCount: completedCount,
-      timeSavedSec: (speedSavedMs ~/ 1000) + extraTimeSavedSec,
+      timeSavedSec: extraTimeSavedSec > 0 ? extraTimeSavedSec : 0,
       totalLibraryCount: videos.length,
       moviesCount: moviesCount,
       seriesCount: seriesCount,

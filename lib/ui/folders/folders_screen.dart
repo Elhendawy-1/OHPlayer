@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/oh_platform_bridge.dart';
@@ -26,6 +27,7 @@ import '../library/recycle_bin_screen.dart';
 import '../playlists/playlists_screen.dart';
 import '../study/course_progress_card.dart';
 import 'external_storage_browser_screen.dart';
+import 'folder_actions_sheet.dart';
 import 'folder_settings_sheet.dart';
 import 'folder_tree_view.dart';
 import 'storage_cleaner_screen.dart';
@@ -193,9 +195,6 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                               activeFolder,
                               deleteDirectory: deleteDir,
                             );
-                            if (context.mounted) {
-                              showOhSnackBar(context, l10n.folderDeletedSuccess);
-                            }
                           },
                         );
                       },
@@ -572,33 +571,6 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               ],
             ),
             const SizedBox(height: 18),
-            Builder(
-              builder: (context) {
-                final hint = SmartLibraryHintsEngine.pickTopHint(
-                  videos: state.allUnvaultedVideos,
-                  folders: state.visibleFolders,
-                  extMeta: ref.watch(extendedMetadataProvider),
-                  dismissedIds: _dismissedHintIds,
-                );
-                if (hint == null) return const SizedBox.shrink();
-                return SmartLibraryHintBanner(
-                  hint: hint,
-                  onDismiss: () => setState(() => _dismissedHintIds.add(hint.id)),
-                  onAction: () {
-                    if (hint.type == SmartLibraryHintType.folderPreset &&
-                        hint.folder != null) {
-                      notifier.selectFolder(hint.folder);
-                    } else {
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const StorageCleanerScreen(),
-                        ),
-                      );
-                    }
-                  },
-                );
-              },
-            ),
             // Device Folders Section Header + New Folder pill
             Row(
               children: [
@@ -712,17 +684,55 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   videos: state.allUnvaultedVideos,
                   folders: state.visibleFolders,
                   onPlayVideo: (v) => notifier.openVideoPreview(v),
+                  onFolderLongPress: (node) {
+                    final vids = node.allVideosRecursive;
+                    final summary = node.folderSummary ??
+                        FolderSummary(
+                          folderId: vids.firstOrNull?.folderId ?? node.fullPath,
+                          folderName: node.name,
+                          videoCount: node.totalVideoCount,
+                          totalDurationMs: vids.fold<int>(
+                            0,
+                            (sum, v) => sum + v.durationMs,
+                          ),
+                          totalSizeBytes: node.totalSizeBytes,
+                          coverUri: vids.firstOrNull?.contentUri,
+                          isExcluded: false,
+                          customSkipIntroSec: 0,
+                        );
+                    _openFolderActionsSheet(
+                      context,
+                      notifier,
+                      summary,
+                      overrideVideos: vids,
+                    );
+                  },
                 )
               else
                 ...state.visibleFolders.map(
-                  (folder) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _FolderRowCard(
-                      folder: folder,
-                      onOpen: () => notifier.selectFolder(folder),
-                      onToggleHide: () => notifier.toggleFolderExcluded(folder),
-                    ),
-                  ),
+                  (folder) {
+                    final extra =
+                        ref.watch(extendedMetadataProvider).folderFor(folder.folderId);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _FolderRowCard(
+                        folder: folder,
+                        isPinned: extra.isPinned,
+                        tag: extra.tag,
+                        onOpen: () => notifier.selectFolder(folder),
+                        onLongPress: () => _openFolderActionsSheet(
+                          context,
+                          notifier,
+                          folder,
+                        ),
+                        onOpenMenu: () => _openFolderActionsSheet(
+                          context,
+                          notifier,
+                          folder,
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
             if (state.excludedFolders.isNotEmpty) ...[
@@ -752,14 +762,29 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               ),
               if (_showHidden)
                 ...state.excludedFolders.map(
-                  (folder) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _FolderRowCard(
-                      folder: folder,
-                      onOpen: () => notifier.selectFolder(folder),
-                      onToggleHide: () => notifier.toggleFolderExcluded(folder),
-                    ),
-                  ),
+                  (folder) {
+                    final extra =
+                        ref.watch(extendedMetadataProvider).folderFor(folder.folderId);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _FolderRowCard(
+                        folder: folder,
+                        isPinned: extra.isPinned,
+                        tag: extra.tag,
+                        onOpen: () => notifier.selectFolder(folder),
+                        onLongPress: () => _openFolderActionsSheet(
+                          context,
+                          notifier,
+                          folder,
+                        ),
+                        onOpenMenu: () => _openFolderActionsSheet(
+                          context,
+                          notifier,
+                          folder,
+                        ),
+                      ),
+                    );
+                  },
                 ),
             ],
             const SizedBox(height: 16),
@@ -773,6 +798,33 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   ),
             ),
             const SizedBox(height: 10),
+            Builder(
+              builder: (context) {
+                final hint = SmartLibraryHintsEngine.pickTopHint(
+                  videos: state.allUnvaultedVideos,
+                  folders: state.visibleFolders,
+                  extMeta: ref.watch(extendedMetadataProvider),
+                  dismissedIds: _dismissedHintIds,
+                );
+                if (hint == null) return const SizedBox.shrink();
+                return SmartLibraryHintBanner(
+                  hint: hint,
+                  onDismiss: () => setState(() => _dismissedHintIds.add(hint.id)),
+                  onAction: () {
+                    if (hint.type == SmartLibraryHintType.folderPreset &&
+                        hint.folder != null) {
+                      _openFolderSettingsSheet(context, notifier, hint.folder!);
+                    } else {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const StorageCleanerScreen(),
+                        ),
+                      );
+                    }
+                  },
+                );
+              },
+            ),
             _CollectionListCard(
               icon: Icons.queue_music_rounded,
               iconColor: accent,
@@ -975,6 +1027,206 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
         onCreateFolderAndMove: (parent, name) =>
             notifier.createFolderAndMove([video], parent, name),
       ),
+    );
+  }
+
+  void _openFolderSettingsSheet(
+    BuildContext context,
+    LibraryNotifier notifier,
+    FolderSummary folder,
+  ) {
+    final l10n = AppLocalizations.of(context)!;
+    FolderSettingsSheet.show(
+      context,
+      folder: folder,
+      onToggleExcluded: () => notifier.toggleFolderExcluded(folder),
+      onSkipIntroChanged: (sec) => notifier.updateFolderSkipIntro(
+        folder.folderId,
+        folder.folderName,
+        sec ?? 0,
+      ),
+      onRenameFolder: (newName) async {
+        final res = await notifier.renameFolder(folder, newName);
+        if (context.mounted && res.ok) {
+          showOhSnackBar(
+            context,
+            res.usedAlias ? l10n.folderRenamedAlias : l10n.folderRenamedSuccess,
+          );
+        }
+      },
+      onDeleteFolder: (deleteDir) async {
+        await notifier.deleteFolderWithData(
+          folder,
+          deleteDirectory: deleteDir,
+        );
+      },
+    );
+  }
+
+  void _openFolderActionsSheet(
+    BuildContext context,
+    LibraryNotifier notifier,
+    FolderSummary folder, {
+    List<VideoItem>? overrideVideos,
+  }) {
+    final l10n = AppLocalizations.of(context)!;
+    final extNotifier = ref.read(extendedMetadataProvider.notifier);
+    final extra = ref.read(extendedMetadataProvider).folderFor(folder.folderId);
+    FolderActionsBottomSheet.show(
+      context,
+      folder: folder,
+      isPinned: extra.isPinned,
+      tag: extra.tag,
+      onAddToPlaylist: () {
+        final videos =
+            overrideVideos ?? notifier.folderPlaylistFor(folder.folderId);
+        final uris = videos.map((v) => v.contentUri).toList();
+        if (uris.isEmpty) return;
+        showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: OHPalette.surfaceCard,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          builder: (_) => AddToPlaylistBottomSheet(
+            contentUris: uris,
+            suggestedNewName: folder.folderName,
+            headerSubtitle:
+                '${folder.folderName} · ${l10n.videosCountPlural(uris.length)}',
+          ),
+        );
+      },
+      onMoveFolder: () async {
+        final sourceDirPath = await notifier.resolveFolderDirectoryPath(
+          folder.folderId,
+          folder.folderName,
+        );
+        final targetFolders = await notifier.loadTargetFolders();
+        if (!context.mounted) return;
+        String? parentDir;
+        if (sourceDirPath != null && sourceDirPath.isNotEmpty) {
+          final norm = sourceDirPath
+              .replaceAll('\\', '/')
+              .replaceAll(RegExp(r'/+$'), '');
+          final idx = norm.lastIndexOf('/');
+          if (idx > 0) {
+            parentDir = norm.substring(0, idx);
+          }
+        }
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: OHPalette.surfaceCard,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          builder: (_) => MoveToFolderBottomSheet(
+            title: l10n.folderMoveToTitle,
+            subtitle: folder.folderName,
+            folders: targetFolders,
+            excludeSubtreePath: sourceDirPath,
+            excludeExactParentPath: parentDir,
+            onSelectFolder: (dest) => notifier.moveFolder(
+              folder,
+              dest.path,
+              overrideVideos: overrideVideos,
+            ),
+            onCreateFolderAndMove: (parent, name) => notifier.moveFolder(
+              folder,
+              parent,
+              createSubfolderName: name,
+              overrideVideos: overrideVideos,
+            ),
+          ),
+        );
+      },
+      onMoveToVault: () {
+        final pinHash = ref.read(userPreferencesProvider).value?.vaultPinHash;
+        if (pinHash == null || pinHash.isEmpty) {
+          showOhSnackBar(
+            context,
+            l10n.folderVaultPinRequired,
+            actionLabel: l10n.vaultSetupBtn,
+            onAction: widget.onOpenVault,
+          );
+          return;
+        }
+        if (overrideVideos != null && overrideVideos.isNotEmpty) {
+          final ids = overrideVideos.map((v) => v.folderId).toSet();
+          for (final id in ids) {
+            extNotifier.setFolderVaultLocked(id, true);
+          }
+        } else {
+          extNotifier.setFolderVaultLocked(folder.folderId, true);
+        }
+        if (ref.read(libraryProvider).selectedFolderId == folder.folderId) {
+          notifier.selectFolder(null);
+        }
+        showOhSnackBar(
+          context,
+          l10n.folderVaultLockedNotice,
+          actionLabel: l10n.vaultTitle,
+          onAction: widget.onOpenVault,
+        );
+      },
+      onTogglePin: () =>
+          extNotifier.setFolderPinned(folder.folderId, !extra.isPinned),
+      onToggleHide: () => notifier.toggleFolderExcluded(folder),
+      onRename: () async {
+        final nextName = await OhTextInputDialog.show(
+          context,
+          title: l10n.folderRename,
+          initialValue: folder.folderName,
+          confirmLabel: l10n.applyBtn,
+          cancelLabel: l10n.cancelBtn,
+        );
+        if (nextName == null || nextName.trim().isEmpty) return;
+        final res = await notifier.renameFolder(folder, nextName);
+        if (context.mounted && res.ok) {
+          showOhSnackBar(
+            context,
+            res.usedAlias ? l10n.folderRenamedAlias : l10n.folderRenamedSuccess,
+          );
+        }
+      },
+      onOpenSettings: () => _openFolderSettingsSheet(context, notifier, folder),
+      onDelete: () async {
+        if (folder.videoCount == 0) {
+          final confirmed = await OhConfirmDialog.show(
+            context,
+            title: l10n.folderDeleteTitle,
+            message: l10n.folderDeleteEmptyConfirmMsg(folder.folderName),
+            confirmLabel: l10n.folderDelete,
+            cancelLabel: l10n.cancelBtn,
+            isDanger: true,
+          );
+          if (!confirmed || !context.mounted) return;
+          await notifier.deleteFolderWithData(
+            folder,
+            deleteDirectory: true,
+            overrideVideos: overrideVideos,
+          );
+          return;
+        }
+        final sizeLabel = Formatters.formatFileSize(folder.totalSizeBytes);
+        final choice = await OhDangerDoubleConfirmDialog.show(
+          context,
+          title: l10n.folderDeleteTitle,
+          summary: l10n.folderDeleteSummary(folder.videoCount, sizeLabel),
+          emptyOnlyLabel: l10n.folderDeleteEmptyOnly,
+          deleteAllLabel: l10n.folderDeleteAll,
+          cancelLabel: l10n.cancelBtn,
+          acknowledgeLabel: l10n.folderDeleteAck,
+          requireAcknowledge: folder.videoCount >= 3,
+        );
+        if (choice == FolderDeleteChoice.cancel || !context.mounted) return;
+        await notifier.deleteFolderWithData(
+          folder,
+          deleteDirectory: choice == FolderDeleteChoice.deleteAll,
+          overrideVideos: overrideVideos,
+        );
+      },
     );
   }
 
@@ -1338,16 +1590,23 @@ class _FolderRowCard extends StatelessWidget {
   const _FolderRowCard({
     required this.folder,
     required this.onOpen,
-    required this.onToggleHide,
+    required this.onLongPress,
+    required this.onOpenMenu,
+    this.isPinned = false,
+    this.tag = FolderTag.general,
   });
 
   final FolderSummary folder;
   final VoidCallback onOpen;
-  final VoidCallback onToggleHide;
+  final VoidCallback onLongPress;
+  final VoidCallback onOpenMenu;
+  final bool isPinned;
+  final FolderTag tag;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final accent = Theme.of(context).colorScheme.primary;
     return Material(
       color: OHPalette.surfaceCard,
       shape: RoundedRectangleBorder(
@@ -1357,6 +1616,10 @@ class _FolderRowCard extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onOpen,
+        onLongPress: () {
+          HapticFeedback.mediumImpact();
+          onLongPress();
+        },
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(
@@ -1375,9 +1638,9 @@ class _FolderRowCard extends StatelessWidget {
                               color: OHPalette.borderHairline,
                             ),
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Icon(
-                              Icons.folder_outlined,
+                              folderTagIcon(tag),
                               size: 26,
                               color: OHPalette.textMuted,
                             ),
@@ -1391,14 +1654,28 @@ class _FolderRowCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      folder.folderName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700),
+                    Row(
+                      children: [
+                        if (isPinned) ...[
+                          Icon(
+                            Icons.push_pin_rounded,
+                            size: 13,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 5),
+                        ],
+                        Flexible(
+                          child: Text(
+                            folder.folderName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -1425,12 +1702,10 @@ class _FolderRowCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                onPressed: onToggleHide,
-                tooltip: folder.isExcluded ? l10n.folderRestore : l10n.folderHide,
-                icon: Icon(
-                  folder.isExcluded
-                      ? Icons.visibility_rounded
-                      : Icons.visibility_off_rounded,
+                onPressed: onOpenMenu,
+                tooltip: l10n.actionMore,
+                icon: const Icon(
+                  Icons.more_vert_rounded,
                   color: OHPalette.textSecondary,
                 ),
               ),

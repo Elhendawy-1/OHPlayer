@@ -823,14 +823,10 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
       onRescan: () async {
         await notifier.refreshLibrary();
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              backgroundColor: OHPalette.surfaceElevated,
-              content: Text(
-                l10n.libraryRescanDone,
-                style: const TextStyle(color: OHPalette.textPrimary),
-              ),
-            ),
+          showOhSnackBar(
+            context,
+            l10n.libraryRescanDone,
+            icon: Icons.sync_rounded,
           );
         }
       },

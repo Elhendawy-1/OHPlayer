@@ -278,7 +278,7 @@
   "tipsTitle": "Quick Guide to OH Player",
   "tips1": "Long-press any player button or customizer item to see what it does.",
   "tips2": "Long-press the 10s skip buttons to change jump seconds (1–300s).",
-  "tips3": "Swipe left side for brightness, right side for volume, or hold video for 2x speed.",
+  "tips3": "Swipe right for brightness, left for volume, double-tap right/left for ±10s, or hold video for 2x speed.",
   "tips4": "Tap ⋮ More inside the player for Decoder (HW+/SW), Night Filter, A–B Repeat & Sleep Timer.",
   "tipsGotIt": "Got it",
   "openQuickGuideBtn": "Quick Tips & Help",
@@ -612,8 +612,8 @@
   "widgetSyncNow": "Sync Widget",
   "widgetSyncedNotice": "Home screen widget updated",
   "watchStatsTitle": "Watch Stats & Insights",
-  "watchStatsSubtitle": "Total watch time, time saved & top folders",
-  "watchStatsTotalTime": "Total Watch Time",
+  "watchStatsTotalTime": "Actual Watch Time",
+  "watchStatsSubtitle": "Real playback time spent watching (excludes skips & pauses)",
   "watchStatsCompleted": "Completed",
   "watchStatsTimeSaved": "Time Saved",
   "watchStatsLibraryCount": "In Library",
@@ -623,13 +623,13 @@
   "gestureMapTitle": "Visual Gesture Guide",
   "gestureMapSubtitle": "Tap any screen zone to learn its gesture",
   "gestureZoneBrightness": "Brightness",
-  "gestureZoneBrightnessDesc": "Swipe up or down on the left edge to adjust screen brightness smoothly.",
+  "gestureZoneBrightnessDesc": "Swipe up or down on the right side to adjust screen brightness smoothly.",
   "gestureZoneVolume": "Volume & Boost",
-  "gestureZoneVolumeDesc": "Swipe up or down on the right edge to adjust volume and up to 200% boost.",
+  "gestureZoneVolumeDesc": "Swipe up or down on the left side to adjust volume and up to 200% boost.",
   "gestureZoneSeek": "Precision Scrub",
   "gestureZoneSeekDesc": "Drag horizontally anywhere in the center to scrub with live time preview.",
   "gestureZoneDoubleTap": "Double-Tap Skip",
-  "gestureZoneDoubleTapDesc": "Double-tap the left or right side to jump backward or forward instantly.",
+  "gestureZoneDoubleTapDesc": "Double-tap the right side to skip forward 10s, or the left side to rewind 10s.",
   "gestureZoneHoldSpeed": "Hold 2x & Pinch Zoom",
   "gestureZoneHoldSpeedDesc": "Press and hold for temporary 2x speed, or pinch with two fingers to zoom.",
   "mediaInfoTitle": "Media Info",
@@ -667,7 +667,33 @@
   "smartHintOpenCleaner": "Open Cleaner",
   "smartHintConfigure": "Configure",
   "whatsNewTitle": "What's New in OH Player",
-  "whatsNewVersionBadge": "Version 2.1.0",
+  "whatsNewVersionBadge": "Version 2.2.0",
   "whatsNewBtn": "What's New",
-  "whatsNewClose": "Awesome"
+  "whatsNewClose": "Awesome",
+  "folderActionAddToPlaylist": "Add to Playlist",
+  "folderActionAddToPlaylistHint": "{count, plural, =1{Add 1 video to a playlist} other{Add all {count} videos to a playlist}}",
+  "@folderActionAddToPlaylistHint": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "folderEmptyNoVideosHint": "This folder has no videos yet",
+  "folderActionMove": "Move Folder",
+  "folderActionMoveHint": "Move folder and its videos to another location",
+  "folderMoveToTitle": "Move Folder To",
+  "folderMovedSuccess": "Folder moved",
+  "folderMoveInvalidDest": "Cannot move a folder into itself",
+  "folderActionMoveToVault": "Move to Private Vault",
+  "folderActionQuickPin": "Pin",
+  "folderActionQuickUnpin": "Unpin",
+  "folderActionQuickRename": "Rename",
+  "folderActionQuickSettings": "Settings",
+  "folderHiddenBadge": "Hidden",
+  "folderDeleteEmptyFolderHint": "Remove this empty folder",
+  "folderDeleteEmptyConfirmMsg": "Delete empty folder \"{name}\"?",
+  "@folderDeleteEmptyConfirmMsg": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  }
 }

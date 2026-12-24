@@ -22,7 +22,7 @@
 
 <p>
   <a href="#download"><strong>Download</strong></a> ·
-  <a href="#whats-new-in-v210"><strong>What's New</strong></a> ·
+  <a href="#whats-new-in-v220"><strong>What's New</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#supported-formats"><strong>Formats</strong></a> ·
   <a href="#privacy--security"><strong>Privacy</strong></a> ·
@@ -92,16 +92,15 @@ Direct downloads always point to the **latest release** — every download autom
 
 ---
 
-## What's New in v2.1.0
+## What's New in v2.2.0
 
 > [!TIP]
-> **OH Player v2.1.0** is a massive upgrade across **Audio & Podcasts**, **System Integration**, **Analytics & Discoverability**, and **Vault Security** — all while remaining **100% offline** with **zero `INTERNET` permission**.
+> **OH Player v2.2.0** brings **Folder Long-Press Actions**, a **True Actual Watch Time Timer**, **Top Floating OLED Notifications**, and a major **Player UX & `libmpv` Overhaul** — all while remaining **100% offline** with **zero `INTERNET` permission**.
 
-- **Audio & Podcast Suite:** Play any video as **Audio-Only**, interactive **Up-Next Queue** (reorder, shuffle, repeat off/all/one), **Smart Resume**, **Audio Sleep Timer** (`15m / 30m / 45m / 60m / End of Track`), **Audio Bookmarks**, **Audio Skip Silence**, and offline **`.m4a` Audio Track Extraction** (Android `MediaMuxer`).
-- **System & Hardware Integration:** Direct **USB OTG & SD Card Browser** (zero copy), pure OLED **Continue Watching Home Screen Widget** + live preview card, **App Icon Quick Shortcuts**, and **Multi-File Open-In Queue**.
-- **Discoverability & Insights:** **Local Watch Stats** (watch hours, completed count, time saved via speed & Skip Silence, category breakdown bar, top folders), interactive **Visual Gesture Guide**, **Rich Media Info Sheet** (resolution, aspect ratio, estimated bitrate, copyable path), **Smart Library Suggestions Banner**, and **What's New** changelog modal.
-- **Hardened Private Vault:** Current-PIN verification required before changing the PIN, confirmation dialogs before unhiding files or unlocking folders, full **Locked Folders** management inside the Vault, and fail-closed lockout protection.
-- **Brand Identity & Website Polish:** Unified pure `#000000` OLED crimson **OH** app icon across Android, Web, and client download site.
+- **Folder Long-Press Actions:** Long-press any folder (or tap `⋮`) to **Add to Playlist**, **Move Folder**, **Move to Private Vault**, **Pin/Unpin**, **Hide/Show**, **Rename**, open **Settings**, or **Delete Folder** from a pure OLED sheet backed by native Android `MediaStore` move/delete flows.
+- **Actual Watch Time Timer:** Watch Stats now track **real active viewing time only** — strictly excluding skipped segments, pauses, backgrounded time, Vault playback, and Incognito mode.
+- **Overhauled Cinema Player & Clean Pause:** 50/50 double-tap (**right `+10s`** / **left `-10s`**), vertical drag (**right Brightness** / **left Volume 0–200%**), long-press **`2x` speed**, **2.5s auto-hide on pause** for a clean video frame, tuned `libmpv` playback properties, and complete removal of the intrusive Next-Video popup.
+- **Top Floating OLED Toast:** Smooth top pill notifications replace bottom snackbars so bottom dock icons are never covered or blocked.
 
 ---
 
@@ -231,7 +230,12 @@ flutter build apk --release --split-per-abi
 
 **OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
 
-### أبرز ما يقدّمه OH Player v2.1.0
+### أبرز ما يقدّمه OH Player v2.2.0
+
+- **إجراءات المجلد بالضغط المطول:** اضغط مطولاً على أي مجلد (أو زر `⋮`) لإضافته إلى قائمة تشغيل، أو نقله، أو نقله إلى الخزنة الخاصة، أو تثبيته/إخفائه/إعادة تسميته/حذفه مع دعم Android `MediaStore`.
+- **مؤقت وقت المشاهدة الفعلي:** يحسب الوقت الفعلي للمشاهدة فقط مع استبعاد التخطي والتوقف المؤقت والخلفية والخزنة والتصفح الخفي.
+- **تطوير تجربة المشاهدة والإيماءات:** ضغطتان يمين `+10ث` / يسار `-10ث`، سحب يمين للإضاءة / يسار للصوت، ضغط مطول لسرعة `2x`، إخفاء تلقائي لعناصر الشاشة بعد 2.5ث عند التوقف، تحسين `libmpv`، وإزالة نافذة الفيديو التالي المزعجة.
+- **إشعارات OLED علوية سلسة:** تنبيهات عائمة من الأعلى لا تغطي أيقونات الشريط السفلي ولا تعيق اللمس.
 
 - **تشغيل سينمائي فائق:** محرك `libmpv + FFmpeg` مع تسريع عتادي `HW+ / HW / SW`، دعم `4K HDR10+`، شريط تقديم من أول ضغطة مع معاينة مصغّرة، تكرار `A–B`، مؤقت نوم مع خفض صوت تدريجي، وقص مقاطع `MP4 / GIF` أوفلاين.
 - **قسم الصوتيات والبودكاست المتكامل:** تشغيل أي فيديو كصوت فقط، قائمة تشغيل تالية (`Up Next Queue`) مع سحب وإفلات وعشوائي وتكرار، استئناف ذكي، مؤقت نوم للصوت، علامات صوتية، تخطي الصمت، واستخراج مسار الصوت `.m4a` أوفلاين.

@@ -77,75 +77,78 @@ class _VisualGestureMapSheetState extends State<VisualGestureMapSheet> {
                   border: Border.all(color: OHPalette.borderHairline),
                 ),
                 clipBehavior: Clip.antiAlias,
-                child: Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: _ZoneBox(
-                        icon: Icons.brightness_6_rounded,
-                        label: l10n.gestureZoneBrightness,
-                        selected: _selected == _GestureZone.brightness,
-                        accent: accent,
-                        onTap: () =>
-                            setState(() => _selected = _GestureZone.brightness),
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: _ZoneBox(
+                          icon: Icons.volume_up_rounded,
+                          label: l10n.gestureZoneVolume,
+                          selected: _selected == _GestureZone.volume,
+                          accent: accent,
+                          onTap: () =>
+                              setState(() => _selected = _GestureZone.volume),
+                        ),
                       ),
-                    ),
-                    Container(width: 1, color: OHPalette.borderHairline),
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        children: [
-                          Expanded(
-                            child: _ZoneBox(
-                              icon: Icons.pinch_rounded,
-                              label: l10n.gestureZoneHoldSpeed,
-                              selected: _selected == _GestureZone.holdZoom,
-                              accent: accent,
-                              onTap: () => setState(
-                                () => _selected = _GestureZone.holdZoom,
+                      Container(width: 1, color: OHPalette.borderHairline),
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          children: [
+                            Expanded(
+                              child: _ZoneBox(
+                                icon: Icons.pinch_rounded,
+                                label: l10n.gestureZoneHoldSpeed,
+                                selected: _selected == _GestureZone.holdZoom,
+                                accent: accent,
+                                onTap: () => setState(
+                                  () => _selected = _GestureZone.holdZoom,
+                                ),
                               ),
                             ),
-                          ),
-                          Container(height: 1, color: OHPalette.borderHairline),
-                          Expanded(
-                            flex: 2,
-                            child: _ZoneBox(
-                              icon: Icons.swap_horiz_rounded,
-                              label: l10n.gestureZoneSeek,
-                              selected: _selected == _GestureZone.seek,
-                              accent: accent,
-                              onTap: () =>
-                                  setState(() => _selected = _GestureZone.seek),
-                            ),
-                          ),
-                          Container(height: 1, color: OHPalette.borderHairline),
-                          Expanded(
-                            child: _ZoneBox(
-                              icon: Icons.fast_forward_rounded,
-                              label: l10n.gestureZoneDoubleTap,
-                              selected: _selected == _GestureZone.doubleTap,
-                              accent: accent,
-                              onTap: () => setState(
-                                () => _selected = _GestureZone.doubleTap,
+                            Container(height: 1, color: OHPalette.borderHairline),
+                            Expanded(
+                              flex: 2,
+                              child: _ZoneBox(
+                                icon: Icons.swap_horiz_rounded,
+                                label: l10n.gestureZoneSeek,
+                                selected: _selected == _GestureZone.seek,
+                                accent: accent,
+                                onTap: () =>
+                                    setState(() => _selected = _GestureZone.seek),
                               ),
                             ),
-                          ),
-                        ],
+                            Container(height: 1, color: OHPalette.borderHairline),
+                            Expanded(
+                              child: _ZoneBox(
+                                icon: Icons.fast_forward_rounded,
+                                label: l10n.gestureZoneDoubleTap,
+                                selected: _selected == _GestureZone.doubleTap,
+                                accent: accent,
+                                onTap: () => setState(
+                                  () => _selected = _GestureZone.doubleTap,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    Container(width: 1, color: OHPalette.borderHairline),
-                    Expanded(
-                      flex: 2,
-                      child: _ZoneBox(
-                        icon: Icons.volume_up_rounded,
-                        label: l10n.gestureZoneVolume,
-                        selected: _selected == _GestureZone.volume,
-                        accent: accent,
-                        onTap: () =>
-                            setState(() => _selected = _GestureZone.volume),
+                      Container(width: 1, color: OHPalette.borderHairline),
+                      Expanded(
+                        flex: 2,
+                        child: _ZoneBox(
+                          icon: Icons.brightness_6_rounded,
+                          label: l10n.gestureZoneBrightness,
+                          selected: _selected == _GestureZone.brightness,
+                          accent: accent,
+                          onTap: () =>
+                              setState(() => _selected = _GestureZone.brightness),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

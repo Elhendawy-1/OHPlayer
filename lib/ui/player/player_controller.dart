@@ -45,6 +45,8 @@ class PlayerController extends ChangeNotifier {
     OHPlatformBridge? platformBridge,
     SystemHardwareController? hardwareController,
     Future<bool> Function()? requestNotificationPermission,
+    this.onRecordActualWatchSeconds,
+    this.onRecordTimeSavedSeconds,
     this.hwFallbackTimeout = const Duration(seconds: 3),
   })  : _store = dataStore,
         _prefsNotifier = preferencesNotifier,
@@ -84,6 +86,9 @@ class PlayerController extends ChangeNotifier {
 
   final PlayerLaunchArgs args;
   final Duration hwFallbackTimeout;
+  final void Function(int seconds, String? folderId)?
+      onRecordActualWatchSeconds;
+  final void Function(int seconds)? onRecordTimeSavedSeconds;
   final OHDataStore _store;
   final UserPreferencesNotifier _prefsNotifier;
   final PlayerEngineFactory? _customEngineFactory;
@@ -107,6 +112,14 @@ class PlayerController extends ChangeNotifier {
   String? _currentDisplayName;
   bool _chaptersRetryAttempted = false;
   bool _isScrubbing = false;
+  bool _isAppInBackground = false;
+  int _unflushedWatchSec = 0;
+  int _sessionActualWatchSec = 0;
+  double _unflushedSavedSecFrac = 0.0;
+
+  @visibleForTesting
+  int get sessionActualWatchSec => _sessionActualWatchSec;
+
   bool _isRequestingPermission = false;
   bool _isSleepFading = false;
   int _lastPositionNotifyMs = -1;
@@ -284,6 +297,24 @@ class PlayerController extends ChangeNotifier {
     });
     _oneSecondTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (_disposed) return;
+      final activelyWatching = _state.isPlaying &&
+          !_state.isBuffering &&
+          !_isScrubbing &&
+          !_state.isEnded &&
+          (!_isAppInBackground || _state.isInPipMode);
+      if (activelyWatching && !args.isVaultPlayback) {
+        _unflushedWatchSec++;
+        _sessionActualWatchSec++;
+        final effectiveRate = _state.isHoldFastForward
+            ? _state.holdSpeed
+            : _state.playbackSpeed;
+        if (effectiveRate > 1.01) {
+          _unflushedSavedSecFrac += (effectiveRate - 1.0);
+        }
+        if (_unflushedWatchSec >= 5) {
+          _flushActualWatchTime();
+        }
+      }
       if (_state.isPlaying && _state.sleepTimerMode is SleepTimerCountdown) {
         final res = SleepTimerController.tick(_state.sleepTimerMode, 1000);
         _state = _state.copyWith(sleepTimerMode: res.mode);
@@ -443,6 +474,7 @@ class PlayerController extends ChangeNotifier {
     if (_disposed || nextUri == null || nextTitle == null) return false;
 
     await persistHistory();
+    _flushActualWatchTime();
     final nextDur = _state.nextEpisodeDurationMs;
 
     _hwFallbackWatchdog?.cancel();
@@ -577,9 +609,14 @@ class PlayerController extends ChangeNotifier {
         } else {
           _hwFallbackWatchdog?.cancel();
           _pausedAt = DateTime.now();
-          _cancelControlsAutoHide();
           _exitSilenceSkip(restoreRate: false);
+          _flushActualWatchTime();
           persistHistory();
+          if (!_state.isEnded) {
+            _scheduleControlsAutoHide();
+          } else {
+            _cancelControlsAutoHide();
+          }
         }
         _syncAutoPipAndNowPlaying();
         notifyListeners();
@@ -740,7 +777,9 @@ class PlayerController extends ChangeNotifier {
           _state = _state.copyWith(sleepTimerMode: const SleepTimerOff());
         }
         persistHistory(forceCompleted: true);
-        final shouldAutoAdvance = !sleepEndPause &&
+        _flushActualWatchTime();
+        final shouldAutoAdvance = args.isSequentialQueue &&
+            !sleepEndPause &&
             _state.autoPlayNextEnabled &&
             _state.nextEpisodeUri != null;
         _state = _state.copyWith(
@@ -989,7 +1028,10 @@ class PlayerController extends ChangeNotifier {
   }
 
   void setHoldFastForward(bool active) {
-    if (_state.isLocked) return;
+    if (active && (_state.isLocked || !_state.isPlaying || _state.isEnded)) {
+      return;
+    }
+    if (!active && !_state.isHoldFastForward) return;
     if (active) {
       _exitSilenceSkip(restoreRate: false);
     }
@@ -1199,12 +1241,15 @@ class PlayerController extends ChangeNotifier {
   }
 
   void onAppResumed() {
+    _isAppInBackground = false;
     if (_state.isBackgroundAudioActive) {
       unawaited(stopBackgroundAudio());
     }
   }
 
   void onAppPaused() {
+    _isAppInBackground = true;
+    _flushActualWatchTime();
     if (!_state.isInPipMode &&
         !_state.isBackgroundAudioActive &&
         !_isRequestingPermission) {
@@ -1213,6 +1258,24 @@ class PlayerController extends ChangeNotifier {
       }
     }
     persistHistory();
+  }
+
+  void _flushActualWatchTime() {
+    if (args.isVaultPlayback) {
+      _unflushedWatchSec = 0;
+      _unflushedSavedSecFrac = 0.0;
+      return;
+    }
+    if (_unflushedWatchSec > 0) {
+      final sec = _unflushedWatchSec;
+      _unflushedWatchSec = 0;
+      onRecordActualWatchSeconds?.call(sec, args.folderId);
+    }
+    if (_unflushedSavedSecFrac >= 1.0) {
+      final saved = _unflushedSavedSecFrac.floor();
+      _unflushedSavedSecFrac -= saved;
+      onRecordTimeSavedSeconds?.call(saved);
+    }
   }
 
   Future<void> toggleNightVisualFilter() async {
@@ -2106,9 +2169,10 @@ class PlayerController extends ChangeNotifier {
 
   void _scheduleControlsAutoHide() {
     _cancelControlsAutoHide();
-    if (!_state.isPlaying ||
+    if (_state.isEnded ||
         _state.isLocked ||
         _isScrubbing ||
+        _state.errorMessage != null ||
         _state.audioSubSheetTab != null ||
         _state.powerToolsTab != null ||
         _state.showStatsSheet ||
@@ -2116,7 +2180,10 @@ class PlayerController extends ChangeNotifier {
         _state.showSpeedSheet) {
       return;
     }
-    _controlsHideTimer = Timer(const Duration(seconds: 4), () {
+    final delay = _state.isPlaying
+        ? const Duration(seconds: 3)
+        : const Duration(milliseconds: 2500);
+    _controlsHideTimer = Timer(delay, () {
       if (_disposed) return;
       _state = _state.copyWith(controlsVisible: false);
       notifyListeners();
@@ -2169,6 +2236,7 @@ class PlayerController extends ChangeNotifier {
     if (_brightnessModified) {
       unawaited(_hardware.resetBrightness());
     }
+    _flushActualWatchTime();
     persistHistory();
     _disposeEngineOnly();
     super.dispose();

@@ -368,16 +368,20 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
               : (feedback.failed > 0
                   ? l10n.fileOpPartialFailure(feedback.failed)
                   : l10n.fileOpDeletedSuccess(feedback.succeeded)),
+          FileOpFeedbackType.folderMoved => feedback.succeeded == 0 &&
+                  feedback.failed > 0
+              ? l10n.fileOpFailed
+              : (feedback.failed > 0
+                  ? l10n.fileOpPartialFailure(feedback.failed)
+                  : l10n.folderMovedSuccess),
+          FileOpFeedbackType.folderDeleted => feedback.succeeded == 0 &&
+                  feedback.failed > 0
+              ? l10n.fileOpFailed
+              : (feedback.failed > 0
+                  ? l10n.fileOpPartialFailure(feedback.failed)
+                  : l10n.folderDeletedSuccess),
         };
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: OHPalette.surfaceElevated,
-            content: Text(
-              msg,
-              style: const TextStyle(color: OHPalette.textPrimary),
-            ),
-          ),
-        );
+        showOhSnackBar(context, msg);
       }
     });
 

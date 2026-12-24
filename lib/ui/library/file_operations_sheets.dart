@@ -186,11 +186,19 @@ class MoveToFolderBottomSheet extends StatefulWidget {
     required this.folders,
     required this.onSelectFolder,
     required this.onCreateFolderAndMove,
+    this.title,
+    this.subtitle,
+    this.excludeSubtreePath,
+    this.excludeExactParentPath,
   });
 
   final List<TargetFolderOption> folders;
   final ValueChanged<TargetFolderOption> onSelectFolder;
   final void Function(String parentPath, String folderName) onCreateFolderAndMove;
+  final String? title;
+  final String? subtitle;
+  final String? excludeSubtreePath;
+  final String? excludeExactParentPath;
 
   @override
   State<MoveToFolderBottomSheet> createState() =>
@@ -200,6 +208,9 @@ class MoveToFolderBottomSheet extends StatefulWidget {
 class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
   bool _creatingFolder = false;
   final TextEditingController _nameController = TextEditingController();
+
+  String _normPath(String raw) =>
+      raw.replaceAll('\\', '/').trim().replaceAll(RegExp(r'/+$'), '').toLowerCase();
 
   @override
   void dispose() {
@@ -212,6 +223,23 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    final subtreeLower = widget.excludeSubtreePath?.trim().isNotEmpty == true
+        ? _normPath(widget.excludeSubtreePath!)
+        : null;
+    final parentLower = widget.excludeExactParentPath?.trim().isNotEmpty == true
+        ? _normPath(widget.excludeExactParentPath!)
+        : null;
+    final visibleFolders = widget.folders.where((f) {
+      final p = _normPath(f.path);
+      if (subtreeLower != null &&
+          (p == subtreeLower || p.startsWith('$subtreeLower/'))) {
+        return false;
+      }
+      if (parentLower != null && p == parentLower) {
+        return false;
+      }
+      return true;
+    }).toList();
     String defaultParent = '';
     if (isIos) {
       for (final f in widget.folders) {
@@ -245,12 +273,30 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    l10n.fileOpMoveToFolderTitle,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: OHPalette.textPrimary,
-                          fontWeight: FontWeight.w700,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.title ?? l10n.fileOpMoveToFolderTitle,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              color: OHPalette.textPrimary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                      ),
+                      if (widget.subtitle != null &&
+                          widget.subtitle!.trim().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: OHPalette.textSecondary,
+                            fontSize: 12,
+                          ),
                         ),
+                      ],
+                    ],
                   ),
                 ),
                 TextButton.icon(
@@ -321,7 +367,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
               ),
             ],
             const SizedBox(height: 12),
-            if (widget.folders.isEmpty)
+            if (visibleFolders.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
@@ -335,11 +381,11 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
               Flexible(
                 child: ListView.separated(
                   shrinkWrap: true,
-                  itemCount: widget.folders.length,
+                  itemCount: visibleFolders.length,
                   separatorBuilder: (_, _) =>
                       const Divider(color: OHPalette.borderHairline, height: 1),
                   itemBuilder: (ctx, idx) {
-                    final folder = widget.folders[idx];
+                    final folder = visibleFolders[idx];
                     return ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(Icons.folder_rounded, color: accent),

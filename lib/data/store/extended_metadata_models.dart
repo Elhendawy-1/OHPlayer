@@ -57,6 +57,7 @@ class FolderExtraConfig {
       customSkipOutroSec != null;
 
   FolderExtraConfig copyWith({
+    String? folderId,
     bool? isPinned,
     FolderTag? tag,
     bool? isVaultLocked,
@@ -77,7 +78,7 @@ class FolderExtraConfig {
     bool clearCustomCover = false,
   }) {
     return FolderExtraConfig(
-      folderId: folderId,
+      folderId: folderId ?? this.folderId,
       isPinned: isPinned ?? this.isPinned,
       tag: tag ?? this.tag,
       isVaultLocked: isVaultLocked ?? this.isVaultLocked,
@@ -328,6 +329,8 @@ class ExtendedMetadataState {
     this.subtitleIndex = const {},
     this.incognitoMode = false,
     this.totalTimeSavedSec = 0,
+    this.actualWatchedSec = 0,
+    this.folderActualWatchedSec = const {},
   });
 
   final Map<String, FolderExtraConfig> folders;
@@ -337,6 +340,8 @@ class ExtendedMetadataState {
   final Map<String, SubtitleSearchDoc> subtitleIndex;
   final bool incognitoMode;
   final int totalTimeSavedSec;
+  final int actualWatchedSec;
+  final Map<String, int> folderActualWatchedSec;
 
   FolderExtraConfig folderFor(String folderId) =>
       folders[folderId] ?? FolderExtraConfig(folderId: folderId);
@@ -351,6 +356,8 @@ class ExtendedMetadataState {
     Map<String, SubtitleSearchDoc>? subtitleIndex,
     bool? incognitoMode,
     int? totalTimeSavedSec,
+    int? actualWatchedSec,
+    Map<String, int>? folderActualWatchedSec,
   }) {
     return ExtendedMetadataState(
       folders: folders ?? this.folders,
@@ -360,6 +367,9 @@ class ExtendedMetadataState {
       subtitleIndex: subtitleIndex ?? this.subtitleIndex,
       incognitoMode: incognitoMode ?? this.incognitoMode,
       totalTimeSavedSec: totalTimeSavedSec ?? this.totalTimeSavedSec,
+      actualWatchedSec: actualWatchedSec ?? this.actualWatchedSec,
+      folderActualWatchedSec:
+          folderActualWatchedSec ?? this.folderActualWatchedSec,
     );
   }
 
@@ -371,6 +381,8 @@ class ExtendedMetadataState {
         'studyNotes': studyNotes.map((k, v) => MapEntry('$k', v.toJson())),
         'subtitleIndex': subtitleIndex.map((k, v) => MapEntry(k, v.toJson())),
         'totalTimeSavedSec': totalTimeSavedSec,
+        'actualWatchedSec': actualWatchedSec,
+        'folderActualWatchedSec': folderActualWatchedSec,
       };
 
   factory ExtendedMetadataState.fromBackupJson(Map<String, dynamic> json) {
@@ -432,6 +444,17 @@ class ExtendedMetadataState {
       });
     }
 
+    final folderActualWatchedSec = <String, int>{};
+    final rawFolderWatched = json['folderActualWatchedSec'];
+    if (rawFolderWatched is Map) {
+      rawFolderWatched.forEach((k, v) {
+        final sec = (v as num?)?.toInt() ?? 0;
+        if (sec > 0 && k.toString().isNotEmpty) {
+          folderActualWatchedSec[k.toString()] = sec;
+        }
+      });
+    }
+
     return ExtendedMetadataState(
       folders: folders,
       videos: videos,
@@ -439,6 +462,8 @@ class ExtendedMetadataState {
       studyNotes: studyNotes,
       subtitleIndex: subtitleIndex,
       totalTimeSavedSec: (json['totalTimeSavedSec'] as num?)?.toInt() ?? 0,
+      actualWatchedSec: (json['actualWatchedSec'] as num?)?.toInt() ?? 0,
+      folderActualWatchedSec: folderActualWatchedSec,
     );
   }
 }

@@ -292,8 +292,59 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
     _commit(state.copyWith(folders: nextFolders));
   }
 
+  void migrateFolderExtra(String oldFolderId, String newFolderId) {
+    if (oldFolderId == newFolderId ||
+        oldFolderId.isEmpty ||
+        newFolderId.isEmpty) {
+      return;
+    }
+    var changed = false;
+    final nextFolders = Map<String, FolderExtraConfig>.of(state.folders);
+    if (nextFolders.containsKey(oldFolderId)) {
+      final oldConfig = nextFolders.remove(oldFolderId)!;
+      nextFolders[newFolderId] = oldConfig.copyWith(folderId: newFolderId);
+      changed = true;
+    }
+    final nextWatched = Map<String, int>.of(state.folderActualWatchedSec);
+    if (nextWatched.containsKey(oldFolderId)) {
+      final prevSec = nextWatched.remove(oldFolderId) ?? 0;
+      if (prevSec > 0) {
+        nextWatched[newFolderId] = (nextWatched[newFolderId] ?? 0) + prevSec;
+      }
+      changed = true;
+    }
+    if (changed) {
+      _commit(
+        state.copyWith(
+          folders: nextFolders,
+          folderActualWatchedSec: nextWatched,
+        ),
+      );
+    }
+  }
+
+  void recordActualWatchTime({
+    required int seconds,
+    String? folderId,
+  }) {
+    if (seconds <= 0 || state.incognitoMode) return;
+    final nextWatched = state.actualWatchedSec + seconds;
+    Map<String, int>? nextFolderWatched;
+    if (folderId != null && folderId.isNotEmpty) {
+      nextFolderWatched = Map<String, int>.of(state.folderActualWatchedSec);
+      nextFolderWatched[folderId] =
+          (nextFolderWatched[folderId] ?? 0) + seconds;
+    }
+    _commit(
+      state.copyWith(
+        actualWatchedSec: nextWatched,
+        folderActualWatchedSec: nextFolderWatched,
+      ),
+    );
+  }
+
   void addTimeSavedSeconds(int seconds) {
-    if (seconds <= 0) return;
+    if (seconds <= 0 || state.incognitoMode) return;
     _commit(
       state.copyWith(totalTimeSavedSec: state.totalTimeSavedSec + seconds),
     );

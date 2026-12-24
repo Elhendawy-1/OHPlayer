@@ -419,15 +419,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(SeekbarThumbnailPreviewCard), findsNothing);
 
-    // Single-tap near end of ep1 -> Next Episode pill appears -> tap it -> switches to ep2
+    // Single-tap near end of ep1 -> Next Episode pill must NOT appear
     seekBarWidget.onTapSeek(0.95);
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Show S01E02'), findsOneWidget);
-    await tester.tap(find.text('Show S01E02'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Show S01E02'), findsOneWidget);
-    expect(find.text('Show S01E01'), findsNothing);
+    expect(find.byIcon(Icons.skip_next_rounded), findsNothing);
+    expect(find.text('Show S01E02'), findsNothing);
 
     expect(tester.takeException(), isNull);
   });
@@ -477,6 +473,7 @@ void main() {
             title: 'Auto S01E01',
             initialDurationMs: 400,
             playlistVideos: [ep1, ep2],
+            isSequentialQueue: true,
           ),
           platformBridge: _FakePlatformBridge(),
           hardwareController: NoopSystemHardwareController(),

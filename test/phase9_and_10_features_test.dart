@@ -125,11 +125,17 @@ void main() {
         savedSpeed: 2.0,
         isCompleted: true,
       );
-      final stats = WatchStatsAnalyzer.analyze([v1], extraTimeSavedSec: 60);
-      expect(stats.totalWatchedMs, 3600000);
+      final stats = WatchStatsAnalyzer.analyze(
+        [v1],
+        actualWatchedSec: 120,
+        folderActualWatchedSec: const {'courses': 120},
+        extraTimeSavedSec: 60,
+      );
+      expect(stats.totalWatchedMs, 120000);
       expect(stats.completedCount, 1);
-      expect(stats.timeSavedSec, 1860);
+      expect(stats.timeSavedSec, 60);
       expect(stats.topFolders.first.folderName, 'Flutter Course');
+      expect(stats.topFolders.first.watchedMs, 120000);
     });
 
     test('MediaInfoSheet computes aspect ratio and bitrate cleanly', () {
@@ -198,7 +204,7 @@ void main() {
         // 10.1 WatchStatsScreen
         await tester.pumpWidget(wrap(const WatchStatsScreen()));
         await tester.pump();
-        expect(find.text('Watch Stats & Insights'), findsOneWidget);
+        expect(find.text('Actual Watch Time'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         // 10.2 VisualGestureMapSheet
@@ -207,7 +213,7 @@ void main() {
         expect(find.text('دليل الإيماءات التفاعلي'), findsOneWidget);
         await tester.tap(find.text('السطوع'));
         await tester.pump();
-        expect(find.textContaining('الحافة اليسرى'), findsOneWidget);
+        expect(find.textContaining('الجانب الأيمن'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
         // 10.3 MediaInfoSheet
@@ -253,7 +259,7 @@ void main() {
         // 10.5 WhatsNewSheet
         await tester.pumpWidget(wrap(const WhatsNewSheet(), locale: const Locale('ar')));
         await tester.pump();
-        expect(find.text('الإصدار 2.1.0'), findsOneWidget);
+        expect(find.text('الإصدار 2.2.0'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

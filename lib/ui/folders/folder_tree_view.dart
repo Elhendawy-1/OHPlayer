@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
@@ -14,11 +15,13 @@ class FolderTreeView extends StatefulWidget {
     required this.videos,
     required this.folders,
     required this.onPlayVideo,
+    this.onFolderLongPress,
   });
 
   final List<VideoItem> videos;
   final List<FolderSummary> folders;
   final ValueChanged<VideoItem> onPlayVideo;
+  final ValueChanged<FolderTreeNode>? onFolderLongPress;
 
   @override
   State<FolderTreeView> createState() => _FolderTreeViewState();
@@ -94,6 +97,12 @@ class _FolderTreeViewState extends State<FolderTreeView> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: () => setState(() => _segments = child.segments),
+                onLongPress: widget.onFolderLongPress == null
+                    ? null
+                    : () {
+                        HapticFeedback.mediumImpact();
+                        widget.onFolderLongPress!(child);
+                      },
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -143,10 +152,21 @@ class _FolderTreeViewState extends State<FolderTreeView> {
                           ],
                         ),
                       ),
-                      const Icon(
-                        Icons.chevron_right_rounded,
-                        color: OHPalette.textMuted,
-                      ),
+                      if (widget.onFolderLongPress != null)
+                        IconButton(
+                          tooltip: l10n.actionMore,
+                          onPressed: () => widget.onFolderLongPress!(child),
+                          icon: const Icon(
+                            Icons.more_vert_rounded,
+                            color: OHPalette.textSecondary,
+                            size: 20,
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: OHPalette.textMuted,
+                        ),
                     ],
                   ),
                 ),

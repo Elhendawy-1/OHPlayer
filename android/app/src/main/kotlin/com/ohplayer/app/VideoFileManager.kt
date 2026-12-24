@@ -26,6 +26,16 @@ data class NativeDeleteOutcome(
     val errorMessage: String? = null
 )
 
+data class NativeFolderMoveOutcome(
+    val success: Boolean,
+    val succeededCount: Int,
+    val failedCount: Int,
+    val newFolderPath: String?,
+    val movedUriMap: Map<String, String>,
+    val pendingConsentUris: List<Uri>,
+    val errorMessage: String? = null
+)
+
 class VideoFileManager(private val context: Context) {
 
     fun getTargetFolders(): List<Map<String, Any>> {
@@ -266,6 +276,137 @@ class VideoFileManager(private val context: Context) {
             pendingConsentUris = consentUris,
             errorMessage = lastError
         )
+    }
+
+    private fun isProtectedMediaRoot(path: String, storageRoot: String): Boolean {
+        val canonicalPath = UriSafetyGuard.canonicalOrNull(path) ?: return false
+        val canonicalStorage = UriSafetyGuard.canonicalOrNull(storageRoot) ?: return false
+        return listOf("Movies", "DCIM", "Download").any { root ->
+            canonicalPath.equals("$canonicalStorage/$root", ignoreCase = true)
+        }
+    }
+
+    fun tryDeleteEmptyDirectory(folderPath: String): Boolean {
+        val storageRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
+        if (folderPath.isBlank() ||
+            UriSafetyGuard.hasTraversalSegment(folderPath) ||
+            UriSafetyGuard.isInsideAppPrivateDir(context, folderPath) ||
+            !isAllowedMediaRootPath(folderPath, storageRoot) ||
+            isProtectedMediaRoot(folderPath, storageRoot)
+        ) {
+            return false
+        }
+        return runCatching {
+            val dir = File(folderPath)
+            dir.exists() && dir.isDirectory && (dir.listFiles()?.isEmpty() == true) && dir.delete()
+        }.getOrDefault(false)
+    }
+
+    fun moveFolder(
+        sourceFolderPath: String,
+        rawFolderName: String,
+        targetParentPath: String,
+        items: List<Map<String, String>>
+    ): NativeFolderMoveOutcome {
+        val cleanName = sanitizeFolderName(rawFolderName)
+        if (cleanName.isEmpty() || UriSafetyGuard.hasTraversalSegment(targetParentPath)) {
+            return NativeFolderMoveOutcome(
+                success = false,
+                succeededCount = 0,
+                failedCount = items.size,
+                newFolderPath = null,
+                movedUriMap = emptyMap(),
+                pendingConsentUris = emptyList(),
+                errorMessage = "Invalid folder name or target path"
+            )
+        }
+        val storageRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
+        val baseParent = targetParentPath.trim().ifEmpty { "$storageRoot/Movies" }
+        val destDir = File(baseParent, cleanName)
+        if (!isAllowedMediaRootPath(destDir.absolutePath, storageRoot)) {
+            return NativeFolderMoveOutcome(
+                success = false,
+                succeededCount = 0,
+                failedCount = items.size,
+                newFolderPath = null,
+                movedUriMap = emptyMap(),
+                pendingConsentUris = emptyList(),
+                errorMessage = "Target directory is not allowed"
+            )
+        }
+        if (sourceFolderPath.isNotBlank()) {
+            val canonicalSrc = UriSafetyGuard.canonicalOrNull(sourceFolderPath)
+            val canonicalDest = UriSafetyGuard.canonicalOrNull(destDir.absolutePath)
+            if (canonicalSrc != null && canonicalDest != null) {
+                if (canonicalDest.equals(canonicalSrc, ignoreCase = true) ||
+                    canonicalDest.startsWith("$canonicalSrc/", ignoreCase = true)
+                ) {
+                    return NativeFolderMoveOutcome(
+                        success = false,
+                        succeededCount = 0,
+                        failedCount = items.size,
+                        newFolderPath = null,
+                        movedUriMap = emptyMap(),
+                        pendingConsentUris = emptyList(),
+                        errorMessage = "Cannot move folder into itself"
+                    )
+                }
+            }
+        }
+        runCatching {
+            if (!destDir.exists()) {
+                destDir.mkdirs()
+            }
+        }
+        if (items.isEmpty()) {
+            if (sourceFolderPath.isNotBlank()) {
+                tryDeleteEmptyDirectory(sourceFolderPath)
+            }
+            return NativeFolderMoveOutcome(
+                success = true,
+                succeededCount = 0,
+                failedCount = 0,
+                newFolderPath = destDir.absolutePath,
+                movedUriMap = emptyMap(),
+                pendingConsentUris = emptyList()
+            )
+        }
+        val moveOut = moveVideos(items, destDir.absolutePath)
+        if (moveOut.pendingConsentUris.isEmpty() && moveOut.failedCount == 0 && sourceFolderPath.isNotBlank()) {
+            tryDeleteEmptyDirectory(sourceFolderPath)
+        }
+        return NativeFolderMoveOutcome(
+            success = moveOut.failedCount == 0 && moveOut.pendingConsentUris.isEmpty(),
+            succeededCount = moveOut.succeededCount,
+            failedCount = moveOut.failedCount,
+            newFolderPath = destDir.absolutePath,
+            movedUriMap = moveOut.movedUriMap,
+            pendingConsentUris = moveOut.pendingConsentUris,
+            errorMessage = moveOut.errorMessage
+        )
+    }
+
+    fun deleteFolder(
+        folderPath: String,
+        deleteDirectory: Boolean,
+        items: List<Map<String, String>>
+    ): NativeDeleteOutcome {
+        if (items.isEmpty()) {
+            if (deleteDirectory && folderPath.isNotBlank()) {
+                tryDeleteEmptyDirectory(folderPath)
+            }
+            return NativeDeleteOutcome(
+                succeededCount = 0,
+                failedCount = 0,
+                deletedUris = emptyList(),
+                pendingConsentUris = emptyList()
+            )
+        }
+        val delOut = deleteVideos(items)
+        if (delOut.pendingConsentUris.isEmpty() && deleteDirectory && delOut.failedCount == 0 && folderPath.isNotBlank()) {
+            tryDeleteEmptyDirectory(folderPath)
+        }
+        return delOut
     }
 
     fun deleteVideos(items: List<Map<String, String>>): NativeDeleteOutcome {

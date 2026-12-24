@@ -1,7 +1,7 @@
 name: oh_player
 description: "OH Player — Pure #000000 OLED Local Cinema Player (Android & iOS, 100% Offline, Zero Ads)."
 publish_to: 'none'
-version: 2.1.0+3
+version: 2.2.0+4
 
 environment:
   sdk: ^3.10.0

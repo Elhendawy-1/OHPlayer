@@ -45,18 +45,18 @@ class SmartLibraryHintBanner extends StatelessWidget {
     };
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
       decoration: BoxDecoration(
         color: OHPalette.surfaceCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: 0.38)),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: accent.withValues(alpha: 0.28)),
       ),
       child: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               color: accent.withValues(alpha: 0.14),
               borderRadius: BorderRadius.circular(10),
@@ -88,14 +88,13 @@ class SmartLibraryHintBanner extends StatelessWidget {
             ),
           ),
           IconButton(
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
             onPressed: onDismiss,
             icon: const Icon(
               Icons.close_rounded,
               color: OHPalette.textMuted,
-              size: 16,
+              size: 17,
             ),
           ),
         ],

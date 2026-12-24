@@ -25,46 +25,46 @@ class WhatsNewSheet extends StatelessWidget {
     final items = isAr
         ? const [
             (
-              Icons.headphones_rounded,
-              'صوتيات وبودكاست متكاملة',
-              'قائمة تشغيل التالية، مؤقت نوم الصوت، علامات صوتية، تخطي الصمت، تشغيل أي فيديو كصوت فقط واستخراج MP3/M4A أوفلاين.',
+              Icons.folder_special_rounded,
+              'إجراءات المجلد بالضغط المطول',
+              'حذف المجلد، نقله، نقله إلى الخزنة الخاصة، إضافته إلى قائمة تشغيل، تثبيته، إخفاؤه وإعادة تسميته من نافذة OLED أنيقة.',
             ),
             (
-              Icons.usb_rounded,
-              'دعم فلاشة USB وكارت الذاكرة',
-              'تصفح وشغّل الفيديوهات مباشرة من وحدات التخزين الخارجية مع اختصارات سريعة للأيقونة وويدجت OLED.',
+              Icons.timer_rounded,
+              'مؤقت وقت المشاهدة الفعلي',
+              'يحسب الوقت الفعلي الذي شاهدته فقط — مع استبعاد التخطي والتوقف المؤقت — لإحصائيات مشاهدة دقيقة.',
             ),
             (
-              Icons.bar_chart_rounded,
-              'إحصائيات محلية ومعلومات الملفات',
-              'شاشة إحصائيات المشاهدة والوقت الموفّر، دليل الإيماءات التفاعلي، واقتراحات المكتبة الذكية.',
+              Icons.touch_app_rounded,
+              'تطوير تجربة المشاهدة والإيماءات',
+              'ضغطتان يمين +10ث / يسار -10ث، سحب يمين للإضاءة / يسار للصوت، ضغط مطول لسرعة 2x، إخفاء تلقائي عند التوقف بعد 2.5ث، تحسين libmpv وإزالة نافذة الفيديو التالي.',
             ),
             (
-              Icons.lock_rounded,
-              'تعزيز أمان الخزنة الخاصة',
-              'التحقق من الرمز الحالي قبل تغييره، تأكيد الاستعادة إلى المكتبة، ودعم المجلدات المقفولة بالكامل.',
+              Icons.notifications_active_rounded,
+              'إشعارات OLED علوية سلسة',
+              'تنبيهات عائمة من الأعلى لا تغطي أيقونات الشريط السفلي ولا تعيق اللمس.',
             ),
           ]
         : const [
             (
-              Icons.headphones_rounded,
-              'Full Audio & Podcast Suite',
-              'Up-Next Queue, Sleep Timer, Audio Bookmarks, Skip Silence, Play Video as Audio-Only & offline .m4a extraction.',
+              Icons.folder_special_rounded,
+              'Folder Long-Press Actions',
+              'Delete, move, move to Private Vault, add to playlist, pin, hide & rename folders from a pure OLED sheet.',
             ),
             (
-              Icons.usb_rounded,
-              'USB OTG & System Integration',
-              'Browse & play directly from USB/SD storage, App Icon Quick Shortcuts, Multi-File Open-In Queue & OLED Widget.',
+              Icons.timer_rounded,
+              'Actual Watch Time Timer',
+              'Tracks real active viewing seconds only — excluding skips and pauses — for accurate Watch Stats.',
             ),
             (
-              Icons.bar_chart_rounded,
-              'Watch Stats & Rich Media Info',
-              'Local watch time & time-saved insights, interactive Visual Gesture Guide & Smart Library Hints.',
+              Icons.touch_app_rounded,
+              'Overhauled Player & Clean Pause',
+              'Right +10s / Left -10s double-tap, Right brightness / Left volume drag, hold 2x, 2.5s pause auto-hide, libmpv tuning & no Next-Video popup.',
             ),
             (
-              Icons.lock_rounded,
-              'Hardened Private Vault',
-              'Current PIN verification on change, unhide confirmation dialog & Locked Folders management inside Vault.',
+              Icons.notifications_active_rounded,
+              'Top Floating OLED Notifications',
+              'Smooth top pill toasts that never cover bottom dock icons or block taps.',
             ),
           ];
 

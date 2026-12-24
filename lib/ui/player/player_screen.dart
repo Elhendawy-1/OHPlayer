@@ -16,6 +16,7 @@ import '../../core/security/subtitle_path_guard.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/prefs/user_preferences.dart';
+import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../../player/gestures/gesture_math.dart';
 import '../../player/gestures/system_hardware_controller.dart';
@@ -107,6 +108,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     } else {
       final prefs =
           ref.read(userPreferencesProvider).value ?? const UserPreferences();
+      final extNotifier = ref.read(extendedMetadataProvider.notifier);
       _controller = PlayerController(
         args: widget.args,
         dataStore: ref.read(dataStoreProvider),
@@ -116,6 +118,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         platformBridge:
             widget.platformBridge ?? ref.read(platformBridgeProvider),
         hardwareController: widget.hardwareController,
+        onRecordActualWatchSeconds: (sec, folderId) => extNotifier
+            .recordActualWatchTime(seconds: sec, folderId: folderId),
+        onRecordTimeSavedSeconds: (sec) => extNotifier.addTimeSavedSeconds(sec),
       );
       _controller.addListener(_onControllerUpdated);
       _controller.init();
@@ -376,14 +381,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     _gesturePrevFocal = details.localFocalPoint;
 
     if (_dragMode == 0) {
+      final totalDelta = details.localFocalPoint - _gestureStartFocal;
+      if (totalDelta.distance < 10.0) return;
       if (st.zoomScale > 1.02) {
         _dragMode = 4;
-      } else if (frameDelta.dx.abs() > frameDelta.dy.abs() * 1.2) {
+      } else if (totalDelta.dx.abs() > totalDelta.dy.abs() * 1.25) {
         _dragMode = 3;
-      } else if (_gestureStartFocal.dx < viewport.width / 2.0) {
-        _dragMode = 1;
       } else {
-        _dragMode = 2;
+        final zone = GestureMath.resolveVerticalDragZone(
+          x: _gestureStartFocal.dx,
+          viewportWidth: viewport.width,
+        );
+        _dragMode = zone == VerticalDragZone.brightness ? 1 : 2;
       }
     }
 
@@ -587,22 +596,38 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                     // Unified Gesture + Video Surface
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
-                      onTap: _controller.toggleControlsVisibility,
+                      onTapUp: (details) {
+                        if (!st.isLocked && st.activeSkipBurst != null) {
+                          final dir =
+                              GestureMath.resolveDoubleTapSkipDirection(
+                            x: details.localPosition.dx,
+                            viewportWidth: viewport.width,
+                          );
+                          if (dir == st.activeSkipBurst!.direction) {
+                            HapticFeedback.selectionClick();
+                            _controller.triggerSkip(dir);
+                            return;
+                          }
+                        }
+                        _controller.toggleControlsVisibility();
+                      },
                       onDoubleTapDown: (d) => _lastDoubleTapDetails = d,
                       onDoubleTap: () {
                         if (st.isLocked) return;
                         final x = _lastDoubleTapDetails?.localPosition.dx ??
                             viewport.width / 2.0;
-                        if (x < viewport.width * 0.35) {
-                          _controller.triggerSkip(SkipDirection.backward);
-                        } else if (x > viewport.width * 0.65) {
-                          _controller.triggerSkip(SkipDirection.forward);
-                        } else {
-                          _controller.togglePlayPause();
-                        }
+                        final dir = GestureMath.resolveDoubleTapSkipDirection(
+                          x: x,
+                          viewportWidth: viewport.width,
+                        );
+                        HapticFeedback.selectionClick();
+                        _controller.triggerSkip(dir);
                       },
                       onLongPressStart: (_) {
-                        if (!st.isLocked) _controller.setHoldFastForward(true);
+                        if (!st.isLocked && st.isPlaying && !st.isEnded) {
+                          HapticFeedback.lightImpact();
+                          _controller.setHoldFastForward(true);
+                        }
                       },
                       onLongPressEnd: (_) =>
                           _controller.setHoldFastForward(false),
@@ -928,21 +953,28 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                         opacity:
                             (st.controlsVisible && !st.isLocked) ? 1.0 : 0.0,
                         duration: const Duration(milliseconds: 180),
-                        child: DecoratedBox(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              stops: [0.0, 0.25, 0.72, 1.0],
-                              colors: [
-                                Color(0xB8000000),
-                                Color(0x29000000),
-                                Color(0x29000000),
-                                Color(0xD9000000),
-                              ],
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            // Visual scrim must never intercept video surface gestures
+                            const IgnorePointer(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    stops: [0.0, 0.25, 0.72, 1.0],
+                                    colors: [
+                                      Color(0xB8000000),
+                                      Color(0x29000000),
+                                      Color(0x29000000),
+                                      Color(0xD9000000),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          child: SafeArea(
+                            SafeArea(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 20,
@@ -1184,139 +1216,38 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                           const SizedBox(height: 6),
                                         ],
 
-                                        // Skip Intro & Next Episode Pills
-                                        if ((st.isSequentialQueue &&
-                                                st.nextEpisodeTitle != null) ||
-                                            StreamingUxMath.shouldShowSkipIntro(
-                                              positionMs: st.positionMs,
-                                              durationMs: st.durationMs,
-                                              introEndSec:
-                                                  st.effectiveSkipIntroSec,
-                                            ) ||
-                                            StreamingUxMath
-                                                .shouldShowNextEpisode(
-                                              positionMs: st.positionMs,
-                                              durationMs: st.durationMs,
-                                              hasNextEpisode:
-                                                  st.nextEpisodeTitle != null,
-                                            ))
+                                        // Skip Intro Pill (Next Episode popup removed per user preference)
+                                        if (StreamingUxMath.shouldShowSkipIntro(
+                                          positionMs: st.positionMs,
+                                          durationMs: st.durationMs,
+                                          introEndSec: st.effectiveSkipIntroSec,
+                                        ))
                                           Padding(
                                             padding: const EdgeInsets.only(
                                               bottom: 6,
                                             ),
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              children: [
-                                                if (StreamingUxMath
-                                                    .shouldShowSkipIntro(
-                                                  positionMs: st.positionMs,
-                                                  durationMs: st.durationMs,
-                                                  introEndSec:
-                                                      st.effectiveSkipIntroSec,
-                                                ))
-                                                  GestureDetector(
-                                                    onTap:
-                                                        _controller.skipIntro,
-                                                    child: Container(
-                                                      padding: const EdgeInsets
-                                                          .symmetric(
-                                                        horizontal: 14,
-                                                        vertical: 6,
-                                                      ),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.white,
-                                                        borderRadius:
-                                                            BorderRadius
-                                                                .circular(50),
-                                                      ),
-                                                      child: Text(
-                                                        l10n.skipIntroBtn,
-                                                        style: const TextStyle(
-                                                          color: Colors.black,
-                                                          fontSize: 12,
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  )
-                                                else
-                                                  const SizedBox(width: 1),
-                                                if ((st.isSequentialQueue &&
-                                                        st.nextEpisodeTitle !=
-                                                            null) ||
-                                                    StreamingUxMath
-                                                        .shouldShowNextEpisode(
-                                                      positionMs: st.positionMs,
-                                                      durationMs: st.durationMs,
-                                                      hasNextEpisode:
-                                                          st.nextEpisodeTitle !=
-                                                              null,
-                                                    ))
-                                                  GestureDetector(
-                                                    onTap: () => _controller
-                                                        .playNextEpisode(),
-                                                    child: ConstrainedBox(
-                                                      constraints:
-                                                          const BoxConstraints(
-                                                        maxWidth: 220,
-                                                      ),
-                                                      child: Container(
-                                                        padding:
-                                                            const EdgeInsets
-                                                                .symmetric(
-                                                          horizontal: 12,
-                                                          vertical: 6,
-                                                        ),
-                                                        decoration:
-                                                            BoxDecoration(
-                                                          color: accent,
-                                                          borderRadius:
-                                                              BorderRadius
-                                                                  .circular(
-                                                            50,
-                                                          ),
-                                                        ),
-                                                        child: Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          children: [
-                                                            const Icon(
-                                                              Icons
-                                                                  .skip_next_rounded,
-                                                              color:
-                                                                  Colors.black,
-                                                              size: 16,
-                                                            ),
-                                                            const SizedBox(
-                                                              width: 4,
-                                                            ),
-                                                            Flexible(
-                                                              child: Text(
-                                                                st.nextEpisodeTitle!,
-                                                                maxLines: 1,
-                                                                overflow:
-                                                                    TextOverflow
-                                                                        .ellipsis,
-                                                                style:
-                                                                    const TextStyle(
-                                                                  color: Colors
-                                                                      .black,
-                                                                  fontSize: 12,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
+                                            child: GestureDetector(
+                                              onTap: _controller.skipIntro,
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 14,
+                                                  vertical: 6,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white,
+                                                  borderRadius:
+                                                      BorderRadius.circular(50),
+                                                ),
+                                                child: Text(
+                                                  l10n.skipIntroBtn,
+                                                  style: const TextStyle(
+                                                    color: Colors.black,
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
                                                   ),
-                                              ],
+                                                ),
+                                              ),
                                             ),
                                           ),
 
@@ -1694,6 +1625,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ),
                             ),
                           ),
+                          ],
                         ),
                       ),
                     ),

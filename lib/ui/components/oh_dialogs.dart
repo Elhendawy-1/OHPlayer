@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/oh_theme.dart';
+import 'oh_top_toast.dart';
 
 /// Shared pure-OLED modal chrome, safe dialogs, and snackbar helpers.
 class OhBottomSheetContainer extends StatelessWidget {
@@ -533,34 +534,14 @@ void showOhSnackBar(
   String? actionLabel,
   VoidCallback? onAction,
   Duration duration = const Duration(seconds: 3),
+  IconData? icon,
 }) {
-  final messenger = ScaffoldMessenger.maybeOf(context);
-  if (messenger == null) return;
-  messenger
-    ..clearSnackBars()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(
-          message,
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        backgroundColor: OHPalette.surfaceElevated,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: OHPalette.borderHairline),
-        ),
-        duration: duration,
-        action: (actionLabel != null && onAction != null)
-            ? SnackBarAction(
-                label: actionLabel,
-                textColor: Theme.of(context).colorScheme.primary,
-                onPressed: onAction,
-              )
-            : null,
-      ),
-    );
+  showOhTopToast(
+    context,
+    message,
+    actionLabel: actionLabel,
+    onAction: onAction,
+    duration: duration,
+    icon: icon,
+  );
 }

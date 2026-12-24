@@ -520,7 +520,28 @@ class OHPlatformBridge {
   }
 
   Future<List<Map<String, dynamic>>> getTargetFolders() async {
-    if (kIsWeb) return const [];
+    if (kIsWeb) {
+      return const [
+        {
+          'path': '/storage/emulated/0/Movies',
+          'displayName': 'Movies',
+          'relativePath': 'Movies',
+          'videoCount': 0,
+        },
+        {
+          'path': '/storage/emulated/0/Download',
+          'displayName': 'Download',
+          'relativePath': 'Download',
+          'videoCount': 0,
+        },
+        {
+          'path': '/storage/emulated/0/DCIM',
+          'displayName': 'DCIM',
+          'relativePath': 'DCIM',
+          'videoCount': 0,
+        },
+      ];
+    }
     try {
       final res =
           await _channel.invokeMethod<List<dynamic>>('getTargetFolders');
@@ -538,7 +559,19 @@ class OHPlatformBridge {
     required String parentPath,
     required String folderName,
   }) async {
-    if (kIsWeb) return null;
+    if (kIsWeb) {
+      final base = parentPath.trim().isEmpty
+          ? '/storage/emulated/0/Movies'
+          : parentPath.trim().replaceAll(RegExp(r'/+$'), '');
+      final clean = folderName.trim();
+      if (clean.isEmpty) return null;
+      return {
+        'path': '$base/$clean',
+        'displayName': clean,
+        'relativePath': clean,
+        'videoCount': 0,
+      };
+    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'createVideoFolder',
@@ -548,6 +581,47 @@ class OHPlatformBridge {
     } catch (_) {
       return null;
     }
+  }
+
+  Future<Map<String, dynamic>> moveFolder({
+    required String sourceFolderPath,
+    required String folderName,
+    required String targetParentPath,
+    required List<Map<String, String>> items,
+  }) async {
+    if (kIsWeb) {
+      final base = targetParentPath.trim().replaceAll(RegExp(r'/+$'), '');
+      final newPath = base.isEmpty
+          ? '/storage/emulated/0/Movies/$folderName'
+          : '$base/$folderName';
+      return {
+        'success': true,
+        'succeededCount': items.length,
+        'failedCount': 0,
+        'newFolderPath': newPath,
+        'movedUriMap': <String, String>{},
+      };
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'moveFolder',
+        {
+          'sourceFolderPath': sourceFolderPath,
+          'folderName': folderName,
+          'targetParentPath': targetParentPath,
+          'items': items,
+        },
+      );
+      if (res != null) {
+        return res.map((k, v) => MapEntry(k.toString(), v));
+      }
+    } catch (_) {}
+    return {
+      'success': false,
+      'succeededCount': 0,
+      'failedCount': items.length,
+      'movedUriMap': <String, String>{},
+    };
   }
 
   Future<Map<String, dynamic>> moveVideos({

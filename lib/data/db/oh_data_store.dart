@@ -24,6 +24,7 @@ abstract class OHDataStore {
   Future<FolderConfig?> getFolderConfig(String folderId);
   Future<int> setFolderExcluded(String folderId, bool excluded);
   Future<int> updateFolderSkipIntro(String folderId, int? skipIntroSec);
+  Future<int> deleteFolderConfig(String folderId);
 
   // Bluetooth A/V Delay
   Future<int> getBluetoothDelay(String deviceName);
