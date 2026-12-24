@@ -1,0 +1,460 @@
+{
+  "@@locale": "en",
+  "appName": "OH Player",
+  "deviceProfileTitle": "Device Capability Profile",
+  "displayMetric": "Display",
+  "hdrMetric": "HDR Output",
+  "audioMetric": "Audio FX",
+  "inputMetric": "Input & OS",
+  "customSkipPreviewTitle": "Custom Skip Defaults",
+  "customSkipPreviewHint": "Independent backward & forward jump seconds",
+  "skipBackwardLabel": "Rewind",
+  "skipForwardLabel": "Forward",
+  "accentThemeTitle": "OLED Accent Theme",
+  "accentCinema": "Cinema Red",
+  "accentGalaxy": "Galaxy Blue",
+  "accentGold": "Warm Gold",
+  "accentEmerald": "Emerald Mint",
+  "accentCyan": "Electric Cyan",
+  "accentViolet": "Royal Violet",
+  "accentOrange": "Sunset Orange",
+  "accentRose": "Neon Rose",
+  "accentTitanium": "Ice Titanium",
+  "skipSilenceActiveBadge": "Skipping silence",
+  "languageSwitchLabel": "العربية",
+  "statusSdrFallback": "SDR Fallback",
+  "navHome": "Home",
+  "navFolders": "Folders",
+  "navAudio": "Audio",
+  "navSettings": "Settings",
+  "continueWatching": "Continue Watching",
+  "allVideos": "All Videos",
+  "videosCountPlural": "{count, plural, =0{0 videos} =1{1 video} other{{count} videos}}",
+  "@videosCountPlural": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchHint": "Search videos or folders…",
+  "filterAll": "All",
+  "filterUnwatched": "Unwatched",
+  "filterLong": "20m+",
+  "filterHd4k": "1080p / 4K",
+  "sortDateDesc": "Newest",
+  "sortNameAsc": "Name (A–Z)",
+  "sortDurationDesc": "Longest",
+  "sortSizeDesc": "Largest",
+  "sortRecentlyPlayed": "Recently Played",
+  "emptyLibraryTitle": "No videos found",
+  "emptyLibrarySubtitle": "Add MP4 or MKV videos to your device or clear your active filter.",
+  "permissionTitle": "Access Local Videos",
+  "permissionSubtitle": "OH Player scans only videos stored on your device. Zero ads, zero uploads, 100% private.",
+  "permissionGrantBtn": "Allow Video Access",
+  "permissionPickFile": "Open a Single Video File",
+  "iosImportFiles": "Import from Files",
+  "iosFilesHint": "Drop MKV, MP4, SRT or MP3 files into On My iPhone → OH Player in the Files app.",
+  "sheetStartOver": "Start Over",
+  "sheetMarkWatched": "Mark Watched",
+  "sheetClose": "Close",
+  "foldersTitle": "Folders",
+  "hiddenFoldersTitle": "Hidden Folders ({count})",
+  "@hiddenFoldersTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "folderHide": "Hide",
+  "folderRestore": "Restore",
+  "folderEmptyTitle": "No folders visible",
+  "folderEmptySubtitle": "Check hidden folders below or grant video access.",
+  "settingsTitle": "Settings",
+  "libraryPrefsTitle": "Library Preferences",
+  "hideShortClipsTitle": "Hide short clips (<5s)",
+  "hideShortClipsHint": "Keeps status fragments and tiny clips out of your library",
+  "clearHistoryBtn": "Clear Watch History",
+  "languageSectionTitle": "App Language",
+  "nextPhaseCta": "OH Player v1.0.0 · Cross-Platform",
+  "skipPickerBackwardTitle": "Customize Rewind Seconds",
+  "skipPickerForwardTitle": "Customize Forward Seconds",
+  "skipPickerSubtitle": "Pick a preset or enter any custom value (1–300s). Double-tap uses this exact value.",
+  "skipPickerCustomHint": "Custom seconds (1–300)",
+  "applyBtn": "Apply",
+  "speedSheetTitle": "Playback Speed",
+  "resumedFromLabel": "Resumed from {time}",
+  "@resumedFromLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "holdSpeedBanner": "{speed} Fast Forward",
+  "@holdSpeedBanner": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "hudExtraDim": "Extra Dim",
+  "hudBoost": "Boost",
+  "screenLockActive": "Screen Locked",
+  "kidsLockActive": "Kids Lock Active",
+  "holdToUnlock": "Long-press to unlock",
+  "actionLock": "Lock",
+  "actionSubtitles": "Subtitles",
+  "actionAudioFx": "Audio",
+  "actionResize": "Aspect",
+  "actionMute": "Mute",
+  "actionRotate": "Rotate",
+  "actionPip": "PiP",
+  "actionAudioBg": "BG Audio",
+  "actionDecoder": "Decoder",
+  "actionBarCustomizerTitle": "Customize Action Bar",
+  "actionBarPreviewLabel": "LIVE PLAYER BAR PREVIEW",
+  "resetDefault": "Reset to Default",
+  "customizeBarHint": "Show, hide & reorder buttons inside the player",
+  "holdSpeedTitle": "Hold-to-Fast-Forward Speed",
+  "volumeBoostTitle": "Volume Boost (up to 200%)",
+  "volumeBoostHint": "Amplify quiet audio up to 200%",
+  "subNoneLoaded": "No external subtitle loaded",
+  "subLoadExternal": "Load Subtitle (.srt/.vtt/.ass)",
+  "subTurnOff": "Turn Off",
+  "subSyncTitle": "Subtitle Sync",
+  "subFontSize": "Font Size",
+  "subColor": "Subtitle Color",
+  "subBgOpacity": "Background Opacity",
+  "audioModeTitle": "Sound Enhancement Mode",
+  "audioModeStandard": "Standard",
+  "audioModeDialogue": "Dialogue Boost",
+  "audioModeNight": "Night Mode",
+  "skipSilenceTitle": "Skip Silence",
+  "skipSilenceHint": "Ideal for lectures, courses & podcasts",
+  "btSyncTitle": "Bluetooth A/V Sync",
+  "btSyncOffset": "Audio Delay",
+  "skipIntroBtn": "Skip Intro",
+  "endsAtLabel": "Ends {time}",
+  "@endsAtLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "skipIntroPresetTitle": "Skip Intro",
+  "skipIntroOff": "Off",
+  "actionNightFilter": "Night Filter",
+  "actionStats": "Stats",
+  "statsSheetTitle": "Playback Stats",
+  "statsResolution": "Resolution",
+  "statsDecoder": "Decoder",
+  "statsVideoCodec": "Video Codec",
+  "statsAudioCodec": "Audio Codec",
+  "statsRefreshDropped": "Refresh & Drops",
+  "statsHdrCache": "HDR & Cache",
+  "forceSdrTitle": "Force SDR",
+  "forceSdrHint": "Disable HDR tone-mapping if a movie looks too dark or bright",
+  "nightFilterTitle": "Night Visual Filter",
+  "nightFilterHint": "Warm amber veil for comfortable OLED viewing in the dark",
+  "autoPlayNextTitle": "Auto-play Next Episode",
+  "actionTools": "Tools",
+  "toolsSheetTitle": "Power Tools",
+  "toolsTabTools": "Tools",
+  "toolsTabBookmarks": "Bookmarks",
+  "toolsTabChapters": "Chapters",
+  "abRepeatTitle": "A-B Repeat Loop",
+  "abSetA": "Set A",
+  "abSetB": "Set B",
+  "abClear": "Clear",
+  "sleepTimerTitle": "Sleep Timer",
+  "sleepOff": "Off",
+  "sleepEndOfVideo": "End of Video",
+  "flipTitle": "Mirror / Flip",
+  "flipNone": "Normal",
+  "flipH": "Flip H",
+  "flipV": "Flip V",
+  "flipBoth": "Both",
+  "screenshotCaptureBtn": "Capture Original Frame",
+  "bookmarkAddBtn": "Add Bookmark Here",
+  "bookmarkEmpty": "No bookmarks yet. Tap above to save the current scene.",
+  "chaptersEmpty": "No chapters found in this video.",
+  "vaultTitle": "Private Vault",
+  "vaultSubtitle": "Protected with Biometrics or a salted 4-digit PIN (PBKDF2).",
+  "vaultConfirmPin": "Confirm 4-digit PIN",
+  "vaultPinMismatch": "PINs must match and be 4 digits.",
+  "vaultSetupBtn": "Set Vault PIN",
+  "vaultLockedOut": "Too many attempts. Try again in {seconds}s.",
+  "@vaultLockedOut": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "vaultUnlockBiometric": "Unlock with Biometrics",
+  "vaultUnlockFaceId": "Unlock with Face ID",
+  "vaultUnlockPin": "Enter 4-digit PIN",
+  "vaultWrongPin": "Incorrect PIN. Try again.",
+  "vaultEmpty": "Your Private Vault is empty.",
+  "vaultLockNow": "Lock Vault",
+  "catAll": "All",
+  "catMovies": "Movies",
+  "catSeries": "Series",
+  "catMore": "More",
+  "actionPlayNow": "Play Now",
+  "actionResumeNow": "Resume",
+  "moveToVault": "Move to Private Vault",
+  "episodesCountPlural": "{count, plural, =0{0 eps} =1{1 ep} other{{count} eps}}",
+  "@episodesCountPlural": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "audioSectionTitle": "Audio Library",
+  "audioSectionToggle": "Audio Section (Optional)",
+  "audioSectionHint": "Show a dedicated Audio tab for local MP3, FLAC, M4A & podcasts",
+  "audioPermissionTitle": "Access Local Audio",
+  "audioPermissionSubtitle": "Grant audio access to browse and play music, lectures & podcasts offline.",
+  "audioEmpty": "No local audio files found on this device.",
+  "subSecondaryTitle": "Secondary Subtitle (Dual Sub)",
+  "subLoadSecondary": "Add 2nd Sub (.srt/.vtt/.ass)",
+  "subTapToSync": "Sync Here",
+  "subEmbeddedTracks": "Embedded Subtitle Tracks",
+  "audioEmbeddedTracks": "Audio Tracks",
+  "subOffTrack": "Off",
+  "playbackErrorTitle": "Could not play video",
+  "retryBtn": "Retry",
+  "switchDecoderBtn": "Switch Decoder",
+  "smartRewindTitle": "Smart Rewind on Resume",
+  "smartRewindHint": "Automatically rewind 2s after pausing longer than 30s",
+  "vaultChangePin": "Change Vault PIN",
+  "clearHistoryConfirmTitle": "Clear Watch History?",
+  "clearHistoryConfirmMsg": "This removes saved playback positions for all videos. Your video files stay untouched.",
+  "cancelBtn": "Cancel",
+  "resizeFit": "Fit",
+  "resizeCrop": "Crop",
+  "resizeStretch": "Stretch",
+  "a11yPlay": "Play",
+  "a11yPause": "Pause",
+  "a11yRewindSeconds": "Rewind {seconds} seconds",
+  "@a11yRewindSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "a11yForwardSeconds": "Forward {seconds} seconds",
+  "@a11yForwardSeconds": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "actionMore": "More",
+  "quickOptionsTitle": "Quick Options",
+  "customizerTipBanner": "Pick up to 5 buttons for the bottom bar (the rest stay inside ⋮ More). Long-press any item or tap ⓘ to see what it does.",
+  "customizerMaxHint": "Showing first 5 enabled buttons in the bottom bar",
+  "descBtnLock": "Lock touch controls so you never tap accidentally while watching.",
+  "descBtnSubtitles": "Load SRT/VTT/ASS subtitles, Dual Sub, sync timing, and switch audio tracks.",
+  "descBtnAudioFx": "Boost dialogue clarity, enable Night Mode audio, or skip silence.",
+  "descBtnSpeed": "Change video playback speed from 0.25x up to 3.0x.",
+  "descBtnResize": "Cycle screen fit mode: Fit, Crop (full screen), or Stretch.",
+  "descBtnMute": "Instantly mute or unmute audio playback.",
+  "descBtnRotate": "Manually switch between landscape and portrait orientation.",
+  "descBtnPip": "Shrink video into a floating Picture-in-Picture window.",
+  "descBtnBackgroundAudio": "Keep audio playing in the background when the screen is off.",
+  "descBtnDecoder": "Switch engine between HW+ (auto), HW (fast), and SW (FFmpeg).",
+  "descBtnNightFilter": "Add a warm amber veil for comfortable viewing in the dark.",
+  "descBtnStats": "Show live resolution, codec, HDR mode, FPS, and dropped frames.",
+  "descBtnTools": "Open A–B Repeat, Sleep Timer, Mirror/Flip, Screenshot & Bookmarks.",
+  "tipsTitle": "Quick Guide to OH Player",
+  "tips1": "Long-press any player button or customizer item to see what it does.",
+  "tips2": "Long-press the 10s skip buttons to change jump seconds (1–300s).",
+  "tips3": "Swipe left side for brightness, right side for volume, or hold video for 2x speed.",
+  "tips4": "Tap ⋮ More inside the player for Decoder (HW+/SW), Night Filter, A–B Repeat & Sleep Timer.",
+  "tipsGotIt": "Got it",
+  "openQuickGuideBtn": "Quick Tips & Help",
+  "bookmarkNameHint": "Custom marker name",
+  "bookmarkSaveBtn": "Save Marker",
+  "bookmarkRenameTitle": "Rename Marker",
+  "audioDescStandard": "Original unmodified audio output.",
+  "audioDescDialogue": "Boosts human voice clarity and cuts low rumble.",
+  "audioDescNight": "Compresses loud explosions and lifts quiet whispers.",
+  "fileOpSelectedCount": "{count} selected",
+  "@fileOpSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileOpSelectAll": "All",
+  "fileOpMove": "Move",
+  "fileOpVault": "Vault",
+  "fileOpDelete": "Delete",
+  "fileOpMoveToFolderTitle": "Move to Folder",
+  "fileOpCreateFolder": "Create New Folder",
+  "fileOpFolderNameHint": "Folder name",
+  "fileOpCreateAndMove": "Create & Move",
+  "fileOpDeleteConfirmTitle": "Delete Videos?",
+  "fileOpDeleteConfirmBody": "Permanently remove {count} selected item(s) from this device?",
+  "@fileOpDeleteConfirmBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileOpCancel": "Cancel",
+  "fileOpMovedSuccess": "Moved {count} video(s)",
+  "@fileOpMovedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileOpDeletedSuccess": "Deleted {count} video(s)",
+  "@fileOpDeletedSuccess": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fileOpPartialFailure": "Completed with {failed} failed item(s)",
+  "@fileOpPartialFailure": {
+    "placeholders": {
+      "failed": {
+        "type": "int"
+      }
+    }
+  },
+  "fileOpNoFolders": "No folders available yet",
+  "zoomResetLabel": "Reset",
+  "statsDroppedShort": "{count} drop",
+  "@statsDroppedShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bookmarkDefaultScene": "Scene",
+  "screenshotSaved": "Saved to OH Player album",
+  "screenshotCaptured": "Screenshot captured",
+  "screenshotUnavailable": "Frame capture unavailable",
+  "screenshotPermissionDenied": "Gallery permission denied",
+  "screenshotFailed": "Failed to save frame",
+  "subtitleLoadFailed": "Could not load subtitle file",
+  "defaultSpeakerName": "Speaker",
+  "unknownArtistLabel": "Unknown Artist",
+  "vaultPinChanged": "Vault PIN updated",
+  "fileOpCreateFolderFailed": "Could not create folder",
+  "fileOpFailed": "Operation failed",
+  "bgAudioEnabledNotice": "Background audio enabled",
+  "bgAudioDisabledNotice": "Background audio stopped",
+  "audioSearchHint": "Search audio, artist, album...",
+  "iosAudioEmptyHint": "Import MP3, FLAC, M4A, or WAV files from the Files app.",
+  "sleepEndShort": "END",
+  "clockAm": "AM",
+  "clockPm": "PM",
+  "chapterNumber": "Chapter {index}",
+  "@chapterNumber": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "audioChannelStereo": "Stereo",
+  "audioChannelMono": "Mono",
+  "actionKidsLock": "Kids Lock",
+  "vaultUnlockTouchId": "Unlock with Touch ID",
+  "vaultRestoreToLibrary": "Restore to Library",
+  "iosPhotosDeniedBanner": "Photos library access is off. Enable it in Settings to see Photos videos.",
+  "openSettingsBtn": "Settings",
+  "skipPickerInvalidRange": "Enter 1-300 seconds",
+  "filterFavorites": "Favorites",
+  "playlistsTitle": "Playlists",
+  "playlistFavoritesTitle": "Favorites",
+  "playlistCreateNew": "New Playlist",
+  "playlistNameHint": "Playlist name",
+  "playlistRename": "Rename",
+  "playlistDelete": "Delete",
+  "playlistPlayAll": "Play All",
+  "playlistAddBtn": "Add to Playlist",
+  "playlistAddedNotice": "Added to playlist",
+  "playlistEmptyTitle": "No playlists yet",
+  "playlistEmptySubtitle": "Create a playlist to group videos and play them in order.",
+  "playlistItemsEmpty": "No videos in this playlist yet.",
+  "favoriteAdd": "Favorite",
+  "favoriteRemove": "Unfavorite",
+  "sleepFadeOutTitle": "Fade out audio (last 10s)",
+  "clipExportTitle": "Export Clip / GIF",
+  "clipExportMp4Btn": "Export MP4",
+  "clipExportGifBtn": "Export GIF",
+  "clipExporting": "Exporting...",
+  "clipExportSaved": "Saved to OH Player album",
+  "clipExportDenied": "Gallery permission denied",
+  "clipExportUnsupported": "Clip export unavailable for this format",
+  "clipExportFailed": "Could not export clip",
+  "clipDurationSecLabel": "{seconds}s",
+  "@clipDurationSecLabel": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "libraryFilterSortBtn": "Filter & Sort",
+  "librarySortTitle": "Sort by",
+  "libraryFilterTitle": "Filter",
+  "libraryRescanTitle": "Rescan Device Videos",
+  "libraryRescanHint": "Scan storage for newly added videos",
+  "libraryRescanDone": "Library updated",
+  "videoMoreOptions": "More options",
+  "videoLessOptions": "Less options",
+  "foldersQuickSpaces": "Collections",
+  "foldersDeviceSection": "Device Folders",
+  "playlistsCountMeta": "{playlists} playlists · {favorites} fav",
+  "@playlistsCountMeta": {
+    "placeholders": {
+      "playlists": {
+        "type": "int"
+      },
+      "favorites": {
+        "type": "int"
+      }
+    }
+  },
+  "folderCreateNew": "New Folder",
+  "folderAddVideos": "Add Videos",
+  "folderAddVideosTitle": "Add Videos to Folder",
+  "folderAddSelectedCount": "Add ({count})",
+  "@folderAddSelectedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "folderCreatedSuccess": "Folder created",
+  "folderEmptyAddHint": "Add videos from your device library to organize them here.",
+  "folderNoMovableVideos": "No other movable videos available on this device.",
+  "toolsDescQuickOptions": "Extra playback controls not pinned to the bottom bar.",
+  "toolsDescAbRepeat": "Loop any scene continuously between point A and point B.",
+  "toolsDescSleepTimer": "Pause playback automatically after a set time or at video end.",
+  "toolsDescClipExport": "Save a short MP4 video clip or animated GIF straight to your gallery.",
+  "toolsDescFlip": "Mirror the video horizontally or vertically for dances & tutorials.",
+  "toolsDescScreenshot": "Save the current raw video frame at full original resolution.",
+  "toolsDescStats": "Inspect live resolution, codec, HDR, FPS & dropped frames."
+}

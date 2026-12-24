@@ -1,0 +1,1120 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/oh_theme.dart';
+import '../../core/util/formatters.dart';
+import '../../data/media/episode_grouper.dart';
+import '../../data/media/video_models.dart';
+import '../../l10n/app_localizations.dart';
+import '../components/oh_shared_widgets.dart';
+import '../library/file_operations_sheets.dart';
+import '../library/home_library_screen.dart';
+import '../library/library_notifier.dart';
+import '../playlists/playlists_screen.dart';
+
+class FoldersScreen extends ConsumerStatefulWidget {
+  const FoldersScreen({
+    super.key,
+    required this.onOpenVault,
+    required this.onOpenPlaylists,
+  });
+
+  final VoidCallback onOpenVault;
+  final VoidCallback onOpenPlaylists;
+
+  @override
+  ConsumerState<FoldersScreen> createState() => _FoldersScreenState();
+}
+
+class _FoldersScreenState extends ConsumerState<FoldersScreen> {
+  bool _showHidden = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(libraryProvider);
+    final notifier = ref.read(libraryProvider.notifier);
+    final l10n = AppLocalizations.of(context)!;
+    final accent = Theme.of(context).colorScheme.primary;
+    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+    if (state.selectedFolderId != null) {
+      return ColoredBox(
+        color: OHPalette.trueBlack,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              if (state.isSelectionMode)
+                SelectionTopBar(
+                  selectedCount: state.selectedUris.length,
+                  onClose: notifier.clearSelection,
+                  onSelectAll: notifier.selectAllVisible,
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  child: Row(
+                  children: [
+                    IconButton(
+                      onPressed: () => notifier.selectFolder(null),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: OHPalette.textPrimary,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            state.selectedFolderName ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            l10n.videosCountPlural(state.folderVideos.length),
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: OHPalette.surfaceCard,
+                          side: const BorderSide(
+                            color: OHPalette.borderHairline,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(50),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 7,
+                          ),
+                          minimumSize: const Size(0, 36),
+                        ),
+                        onPressed: () => _openAddVideosSheet(
+                          context,
+                          notifier,
+                          state.selectedFolderId!,
+                          state.selectedFolderName ?? '',
+                        ),
+                        icon: Icon(
+                          Icons.add_rounded,
+                          size: 16,
+                          color: accent,
+                        ),
+                        label: Text(
+                          l10n.folderAddVideos,
+                          style: const TextStyle(
+                            color: OHPalette.textPrimary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              // Persistent Skip Intro quick presets
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      l10n.skipIntroPresetTitle,
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                    for (final sec in const [0, 30, 60, 85])
+                      GestureDetector(
+                        onTap: () => notifier.updateFolderSkipIntro(
+                          state.selectedFolderId!,
+                          state.selectedFolderName ?? '',
+                          sec,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: state.selectedFolderSkipIntroSec == sec
+                                ? OHPalette.pureWhite
+                                : OHPalette.surfaceCard,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: state.selectedFolderSkipIntroSec == sec
+                                  ? OHPalette.pureWhite
+                                  : OHPalette.borderHairline,
+                            ),
+                          ),
+                          child: Text(
+                            sec == 0
+                                ? l10n.skipIntroOff
+                                : Formatters.ltrIsolate('${sec}s'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight:
+                                  state.selectedFolderSkipIntroSec == sec
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
+                              color: state.selectedFolderSkipIntroSec == sec
+                                  ? Colors.black
+                                  : OHPalette.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: state.folderVideos.isEmpty
+                    ? Center(
+                        child: Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 24),
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: OHPalette.surfaceCard,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: OHPalette.borderHairline),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: OHPalette.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: OHPalette.borderHairline,
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.folder_open_rounded,
+                                  size: 26,
+                                  color: OHPalette.textMuted,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                l10n.folderEmptyTitle,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                l10n.folderEmptyAddHint,
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: OHPalette.pureWhite,
+                                  foregroundColor: Colors.black,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                    vertical: 11,
+                                  ),
+                                ),
+                                onPressed: () => _openAddVideosSheet(
+                                  context,
+                                  notifier,
+                                  state.selectedFolderId!,
+                                  state.selectedFolderName ?? '',
+                                ),
+                                icon: const Icon(Icons.add_rounded, size: 18),
+                                label: Text(
+                                  l10n.folderAddVideos,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 108),
+                  itemCount: state.folderVideos.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 12),
+                  itemBuilder: (context, idx) {
+                    final video = state.folderVideos[idx];
+                    final epBadge = EpisodeGrouper.parseVideo(video)?.badge;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (epBadge != null) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: accent.withValues(alpha: 0.6),
+                              ),
+                            ),
+                            child: Text(
+                              Formatters.ltrIsolate(epBadge),
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        VideoListRowCard(
+                          video: video,
+                          isSelectionMode: state.isSelectionMode,
+                          isSelected:
+                              state.selectedUris.contains(video.contentUri),
+                          isFavorite:
+                              state.favoriteUris.contains(video.contentUri),
+                          onTap: () => state.isSelectionMode
+                              ? notifier.toggleSelectVideo(video.contentUri)
+                              : notifier.openVideoPreview(video),
+                          onLongPress: () => notifier.enterSelectionWith(video),
+                          onToggleFavorite: () =>
+                              notifier.toggleFavorite(video.contentUri),
+                          onAddToPlaylist: () => showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: OHPalette.surfaceCard,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(22),
+                              ),
+                            ),
+                            builder: (_) => AddToPlaylistBottomSheet(
+                              contentUris: [video.contentUri],
+                            ),
+                          ),
+                          onStartOver: () => notifier.recordProgress(video, 0),
+                          onMarkWatched: () => notifier.recordProgress(
+                            video,
+                            video.durationMs,
+                            isCompleted: true,
+                          ),
+                          onMoveToVault: () => notifier.addToVault(video),
+                          onMoveToFolder: video.contentUri.startsWith('ph://')
+                              ? null
+                              : () => _openSingleMoveSheet(
+                                    context,
+                                    video,
+                                    notifier,
+                                  ),
+                          onDelete: () =>
+                              _openSingleDeleteDialog(context, video, notifier),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ColoredBox(
+      color: OHPalette.trueBlack,
+      child: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 108),
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.foldersTitle,
+                    style: Theme.of(context).textTheme.headlineLarge,
+                  ),
+                ),
+                if (isIos)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: accent.withValues(alpha: 0.6)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
+                    onPressed: notifier.importIosFiles,
+                    icon: Icon(
+                      Icons.upload_file_rounded,
+                      size: 16,
+                      color: accent,
+                    ),
+                    label: Text(
+                      l10n.iosImportFiles,
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            // Refined Quick Spaces Section (zero emojis)
+            Text(
+              l10n.foldersQuickSpaces,
+              style: const TextStyle(
+                color: OHPalette.textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.3,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _QuickSpaceCard(
+                    icon: Icons.queue_music_rounded,
+                    iconColor: accent,
+                    iconBg: accent.withValues(alpha: 0.14),
+                    iconBorder: accent.withValues(alpha: 0.28),
+                    title: l10n.playlistsTitle,
+                    subtitle: l10n.playlistsCountMeta(
+                      state.playlists.length,
+                      state.favoriteUris.length,
+                    ),
+                    onTap: widget.onOpenPlaylists,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _QuickSpaceCard(
+                    icon: Icons.lock_outline_rounded,
+                    iconColor: OHPalette.textPrimary,
+                    iconBg: OHPalette.surfaceElevated,
+                    iconBorder: OHPalette.borderHairline,
+                    title: l10n.vaultTitle,
+                    subtitle: l10n.videosCountPlural(state.vaultCount),
+                    onTap: widget.onOpenVault,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            // Device Folders Section Header + New Folder pill
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.foldersDeviceSection,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: OHPalette.surfaceCard,
+                    side: const BorderSide(color: OHPalette.borderHairline),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    minimumSize: const Size(0, 36),
+                  ),
+                  onPressed: () => _showCreateFolderDialog(context, notifier),
+                  icon: Icon(
+                    Icons.create_new_folder_outlined,
+                    size: 16,
+                    color: accent,
+                  ),
+                  label: Text(
+                    l10n.folderCreateNew,
+                    style: const TextStyle(
+                      color: OHPalette.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            if (state.visibleFolders.isEmpty)
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: OHPalette.surfaceCard,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: OHPalette.borderHairline),
+                ),
+                child: Column(
+                  children: [
+                    const Icon(
+                      Icons.folder_rounded,
+                      size: 34,
+                      color: OHPalette.textMuted,
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.folderEmptyTitle,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      isIos ? l10n.iosFilesHint : l10n.folderEmptySubtitle,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    if (isIos) ...[
+                      const SizedBox(height: 14),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: OHPalette.pureWhite,
+                          foregroundColor: Colors.black,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        onPressed: notifier.importIosFiles,
+                        icon: const Icon(Icons.upload_file_rounded, size: 18),
+                        label: Text(
+                          l10n.iosImportFiles,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              )
+            else
+              ...state.visibleFolders.map(
+                (folder) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _FolderRowCard(
+                    folder: folder,
+                    onOpen: () => notifier.selectFolder(folder),
+                    onToggleHide: () => notifier.toggleFolderExcluded(folder),
+                  ),
+                ),
+              ),
+            if (state.excludedFolders.isNotEmpty) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => setState(() => _showHidden = !_showHidden),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        l10n.hiddenFoldersTitle(state.excludedFolders.length),
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              color: OHPalette.textSecondary,
+                            ),
+                      ),
+                      Icon(
+                        _showHidden
+                            ? Icons.expand_less_rounded
+                            : Icons.expand_more_rounded,
+                        color: OHPalette.textSecondary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_showHidden)
+                ...state.excludedFolders.map(
+                  (folder) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _FolderRowCard(
+                      folder: folder,
+                      onOpen: () => notifier.selectFolder(folder),
+                      onToggleHide: () => notifier.toggleFolderExcluded(folder),
+                    ),
+                  ),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showCreateFolderDialog(
+    BuildContext context,
+    LibraryNotifier notifier,
+  ) async {
+    final l10n = AppLocalizations.of(context)!;
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: OHPalette.surfaceCard,
+        title: Text(
+          l10n.folderCreateNew,
+          style: const TextStyle(
+            color: OHPalette.textPrimary,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          style: const TextStyle(color: OHPalette.textPrimary),
+          decoration: InputDecoration(
+            hintText: l10n.fileOpFolderNameHint,
+            hintStyle: const TextStyle(color: OHPalette.textMuted),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: const BorderSide(color: OHPalette.borderHairline),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: Theme.of(ctx).colorScheme.primary,
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(
+              l10n.cancelBtn,
+              style: const TextStyle(color: OHPalette.textSecondary),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: OHPalette.pureWhite,
+              foregroundColor: Colors.black,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: Text(
+              l10n.folderCreateNew,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty) return;
+    final created = await notifier.createEmptyFolder(name);
+    if (created != null && context.mounted) {
+      notifier.selectFolder(created);
+    }
+  }
+
+  Future<void> _openAddVideosSheet(
+    BuildContext context,
+    LibraryNotifier notifier,
+    String folderId,
+    String folderName,
+  ) async {
+    final targetDirPath = await notifier.resolveFolderDirectoryPath(
+      folderId,
+      folderName,
+    );
+    if (!context.mounted) return;
+    final candidates = notifier.getMovableVideosForFolder(
+      folderId,
+      targetDirPath,
+    );
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: OHPalette.surfaceCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => _AddVideosToFolderSheet(
+        folderName: folderName,
+        candidates: candidates,
+        onAddSelected: targetDirPath == null
+            ? null
+            : (chosen) => notifier.moveVideosToFolder(chosen, targetDirPath),
+      ),
+    );
+  }
+
+  Future<void> _openSingleMoveSheet(
+    BuildContext context,
+    VideoItem video,
+    LibraryNotifier notifier,
+  ) async {
+    final folders = await notifier.loadTargetFolders();
+    if (!context.mounted) return;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: OHPalette.surfaceCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => MoveToFolderBottomSheet(
+        folders: folders,
+        onSelectFolder: (f) => notifier.moveVideosToFolder([video], f.path),
+        onCreateFolderAndMove: (parent, name) =>
+            notifier.createFolderAndMove([video], parent, name),
+      ),
+    );
+  }
+
+  void _openSingleDeleteDialog(
+    BuildContext context,
+    VideoItem video,
+    LibraryNotifier notifier,
+  ) {
+    showDialog<void>(
+      context: context,
+      builder: (_) => DeleteVideosConfirmDialog(
+        count: 1,
+        onConfirm: () => notifier.deleteVideos([video]),
+      ),
+    );
+  }
+}
+
+class _QuickSpaceCard extends StatelessWidget {
+  const _QuickSpaceCard({
+    required this.icon,
+    required this.iconColor,
+    required this.iconBg,
+    required this.iconBorder,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final Color iconBg;
+  final Color iconBorder;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: OHPalette.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: OHPalette.borderHairline),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: iconBorder),
+                ),
+                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                            fontSize: 11.5,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: OHPalette.textMuted,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddVideosToFolderSheet extends StatefulWidget {
+  const _AddVideosToFolderSheet({
+    required this.folderName,
+    required this.candidates,
+    required this.onAddSelected,
+  });
+
+  final String folderName;
+  final List<VideoItem> candidates;
+  final ValueChanged<List<VideoItem>>? onAddSelected;
+
+  @override
+  State<_AddVideosToFolderSheet> createState() =>
+      _AddVideosToFolderSheetState();
+}
+
+class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
+  final Set<String> _selectedUris = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final accent = Theme.of(context).colorScheme.primary;
+    final maxH = MediaQuery.of(context).size.height * 0.72;
+
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.folderAddVideosTitle,
+                          style: const TextStyle(
+                            color: OHPalette.textPrimary,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          widget.folderName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: OHPalette.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: OHPalette.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, color: OHPalette.borderHairline),
+            if (widget.candidates.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(28),
+                child: Text(
+                  l10n.folderNoMovableVideos,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: OHPalette.textSecondary,
+                    fontSize: 13,
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
+                  itemCount: widget.candidates.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, idx) {
+                    final video = widget.candidates[idx];
+                    final selected = _selectedUris.contains(video.contentUri);
+                    return Material(
+                      color: selected
+                          ? accent.withValues(alpha: 0.12)
+                          : OHPalette.surfaceElevated,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: selected
+                              ? accent.withValues(alpha: 0.65)
+                              : OHPalette.borderHairline,
+                        ),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          setState(() {
+                            if (!selected) {
+                              _selectedUris.add(video.contentUri);
+                            } else {
+                              _selectedUris.remove(video.contentUri);
+                            }
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: SizedBox(
+                                  width: 76,
+                                  height: 46,
+                                  child: VideoThumbnailBox(
+                                    contentUri: video.contentUri,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      video.title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: OHPalette.textPrimary,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${video.folderName} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(video.durationMs))}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: OHPalette.textSecondary,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                selected
+                                    ? Icons.check_circle_rounded
+                                    : Icons.radio_button_unchecked_rounded,
+                                color: selected ? accent : OHPalette.textMuted,
+                                size: 22,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            if (widget.candidates.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: OHPalette.pureWhite,
+                      foregroundColor: Colors.black,
+                      disabledBackgroundColor: OHPalette.surfaceElevated,
+                      disabledForegroundColor: OHPalette.textMuted,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    onPressed:
+                        _selectedUris.isEmpty || widget.onAddSelected == null
+                            ? null
+                            : () {
+                                final chosen = widget.candidates
+                                    .where(
+                                      (v) =>
+                                          _selectedUris.contains(v.contentUri),
+                                    )
+                                    .toList();
+                                Navigator.pop(context);
+                                widget.onAddSelected!(chosen);
+                              },
+                    child: Text(
+                      l10n.folderAddSelectedCount(_selectedUris.length),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FolderRowCard extends StatelessWidget {
+  const _FolderRowCard({
+    required this.folder,
+    required this.onOpen,
+    required this.onToggleHide,
+  });
+
+  final FolderSummary folder;
+  final VoidCallback onOpen;
+  final VoidCallback onToggleHide;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return Material(
+      color: OHPalette.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: OHPalette.borderHairline),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: SizedBox(
+                  width: 96,
+                  height: 60,
+                  child: folder.coverUri == null
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0B0C10),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: OHPalette.borderHairline,
+                            ),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.folder_outlined,
+                              size: 26,
+                              color: OHPalette.textMuted,
+                            ),
+                          ),
+                        )
+                      : VideoThumbnailBox(contentUri: folder.coverUri),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      folder.folderName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      folder.videoCount == 0
+                          ? l10n.videosCountPlural(0)
+                          : '${l10n.videosCountPlural(folder.videoCount)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(folder.totalDurationMs))}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
+                    if (folder.videoCount > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        Formatters.ltrIsolate(
+                          Formatters.formatFileSize(folder.totalSizeBytes),
+                        ),
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: OHPalette.textMuted,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onToggleHide,
+                tooltip: folder.isExcluded ? l10n.folderRestore : l10n.folderHide,
+                icon: Icon(
+                  folder.isExcluded
+                      ? Icons.visibility_rounded
+                      : Icons.visibility_off_rounded,
+                  color: OHPalette.textSecondary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

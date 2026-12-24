@@ -1,0 +1,2060 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_ar.dart';
+import 'app_localizations_en.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('ar'),
+    Locale('en'),
+  ];
+
+  /// No description provided for @appName.
+  ///
+  /// In en, this message translates to:
+  /// **'OH Player'**
+  String get appName;
+
+  /// No description provided for @deviceProfileTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Capability Profile'**
+  String get deviceProfileTitle;
+
+  /// No description provided for @displayMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get displayMetric;
+
+  /// No description provided for @hdrMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'HDR Output'**
+  String get hdrMetric;
+
+  /// No description provided for @audioMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio FX'**
+  String get audioMetric;
+
+  /// No description provided for @inputMetric.
+  ///
+  /// In en, this message translates to:
+  /// **'Input & OS'**
+  String get inputMetric;
+
+  /// No description provided for @customSkipPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Skip Defaults'**
+  String get customSkipPreviewTitle;
+
+  /// No description provided for @customSkipPreviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Independent backward & forward jump seconds'**
+  String get customSkipPreviewHint;
+
+  /// No description provided for @skipBackwardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind'**
+  String get skipBackwardLabel;
+
+  /// No description provided for @skipForwardLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get skipForwardLabel;
+
+  /// No description provided for @accentThemeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OLED Accent Theme'**
+  String get accentThemeTitle;
+
+  /// No description provided for @accentCinema.
+  ///
+  /// In en, this message translates to:
+  /// **'Cinema Red'**
+  String get accentCinema;
+
+  /// No description provided for @accentGalaxy.
+  ///
+  /// In en, this message translates to:
+  /// **'Galaxy Blue'**
+  String get accentGalaxy;
+
+  /// No description provided for @accentGold.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm Gold'**
+  String get accentGold;
+
+  /// No description provided for @accentEmerald.
+  ///
+  /// In en, this message translates to:
+  /// **'Emerald Mint'**
+  String get accentEmerald;
+
+  /// No description provided for @accentCyan.
+  ///
+  /// In en, this message translates to:
+  /// **'Electric Cyan'**
+  String get accentCyan;
+
+  /// No description provided for @accentViolet.
+  ///
+  /// In en, this message translates to:
+  /// **'Royal Violet'**
+  String get accentViolet;
+
+  /// No description provided for @accentOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunset Orange'**
+  String get accentOrange;
+
+  /// No description provided for @accentRose.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Rose'**
+  String get accentRose;
+
+  /// No description provided for @accentTitanium.
+  ///
+  /// In en, this message translates to:
+  /// **'Ice Titanium'**
+  String get accentTitanium;
+
+  /// No description provided for @skipSilenceActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipping silence'**
+  String get skipSilenceActiveBadge;
+
+  /// No description provided for @languageSwitchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'العربية'**
+  String get languageSwitchLabel;
+
+  /// No description provided for @statusSdrFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'SDR Fallback'**
+  String get statusSdrFallback;
+
+  /// No description provided for @navHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHome;
+
+  /// No description provided for @navFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get navFolders;
+
+  /// No description provided for @navAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get navAudio;
+
+  /// No description provided for @navSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get navSettings;
+
+  /// No description provided for @continueWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Watching'**
+  String get continueWatching;
+
+  /// No description provided for @allVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'All Videos'**
+  String get allVideos;
+
+  /// No description provided for @videosCountPlural.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 videos} =1{1 video} other{{count} videos}}'**
+  String videosCountPlural(int count);
+
+  /// No description provided for @searchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search videos or folders…'**
+  String get searchHint;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get filterAll;
+
+  /// No description provided for @filterUnwatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Unwatched'**
+  String get filterUnwatched;
+
+  /// No description provided for @filterLong.
+  ///
+  /// In en, this message translates to:
+  /// **'20m+'**
+  String get filterLong;
+
+  /// No description provided for @filterHd4k.
+  ///
+  /// In en, this message translates to:
+  /// **'1080p / 4K'**
+  String get filterHd4k;
+
+  /// No description provided for @sortDateDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest'**
+  String get sortDateDesc;
+
+  /// No description provided for @sortNameAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Name (A–Z)'**
+  String get sortNameAsc;
+
+  /// No description provided for @sortDurationDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest'**
+  String get sortDurationDesc;
+
+  /// No description provided for @sortSizeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Largest'**
+  String get sortSizeDesc;
+
+  /// No description provided for @sortRecentlyPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Played'**
+  String get sortRecentlyPlayed;
+
+  /// No description provided for @emptyLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos found'**
+  String get emptyLibraryTitle;
+
+  /// No description provided for @emptyLibrarySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add MP4 or MKV videos to your device or clear your active filter.'**
+  String get emptyLibrarySubtitle;
+
+  /// No description provided for @permissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Access Local Videos'**
+  String get permissionTitle;
+
+  /// No description provided for @permissionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OH Player scans only videos stored on your device. Zero ads, zero uploads, 100% private.'**
+  String get permissionSubtitle;
+
+  /// No description provided for @permissionGrantBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Video Access'**
+  String get permissionGrantBtn;
+
+  /// No description provided for @permissionPickFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a Single Video File'**
+  String get permissionPickFile;
+
+  /// No description provided for @iosImportFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from Files'**
+  String get iosImportFiles;
+
+  /// No description provided for @iosFilesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop MKV, MP4, SRT or MP3 files into On My iPhone → OH Player in the Files app.'**
+  String get iosFilesHint;
+
+  /// No description provided for @sheetStartOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Over'**
+  String get sheetStartOver;
+
+  /// No description provided for @sheetMarkWatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark Watched'**
+  String get sheetMarkWatched;
+
+  /// No description provided for @sheetClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get sheetClose;
+
+  /// No description provided for @foldersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get foldersTitle;
+
+  /// No description provided for @hiddenFoldersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden Folders ({count})'**
+  String hiddenFoldersTitle(int count);
+
+  /// No description provided for @folderHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide'**
+  String get folderHide;
+
+  /// No description provided for @folderRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get folderRestore;
+
+  /// No description provided for @folderEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders visible'**
+  String get folderEmptyTitle;
+
+  /// No description provided for @folderEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Check hidden folders below or grant video access.'**
+  String get folderEmptySubtitle;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsTitle;
+
+  /// No description provided for @libraryPrefsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Library Preferences'**
+  String get libraryPrefsTitle;
+
+  /// No description provided for @hideShortClipsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide short clips (<5s)'**
+  String get hideShortClipsTitle;
+
+  /// No description provided for @hideShortClipsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps status fragments and tiny clips out of your library'**
+  String get hideShortClipsHint;
+
+  /// No description provided for @clearHistoryBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Watch History'**
+  String get clearHistoryBtn;
+
+  /// No description provided for @languageSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App Language'**
+  String get languageSectionTitle;
+
+  /// No description provided for @nextPhaseCta.
+  ///
+  /// In en, this message translates to:
+  /// **'OH Player v1.0.0 · Cross-Platform'**
+  String get nextPhaseCta;
+
+  /// No description provided for @skipPickerBackwardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize Rewind Seconds'**
+  String get skipPickerBackwardTitle;
+
+  /// No description provided for @skipPickerForwardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize Forward Seconds'**
+  String get skipPickerForwardTitle;
+
+  /// No description provided for @skipPickerSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a preset or enter any custom value (1–300s). Double-tap uses this exact value.'**
+  String get skipPickerSubtitle;
+
+  /// No description provided for @skipPickerCustomHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom seconds (1–300)'**
+  String get skipPickerCustomHint;
+
+  /// No description provided for @applyBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply'**
+  String get applyBtn;
+
+  /// No description provided for @speedSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback Speed'**
+  String get speedSheetTitle;
+
+  /// No description provided for @resumedFromLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Resumed from {time}'**
+  String resumedFromLabel(String time);
+
+  /// No description provided for @holdSpeedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed} Fast Forward'**
+  String holdSpeedBanner(String speed);
+
+  /// No description provided for @hudExtraDim.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra Dim'**
+  String get hudExtraDim;
+
+  /// No description provided for @hudBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'Boost'**
+  String get hudBoost;
+
+  /// No description provided for @screenLockActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen Locked'**
+  String get screenLockActive;
+
+  /// No description provided for @kidsLockActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Kids Lock Active'**
+  String get kidsLockActive;
+
+  /// No description provided for @holdToUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press to unlock'**
+  String get holdToUnlock;
+
+  /// No description provided for @actionLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock'**
+  String get actionLock;
+
+  /// No description provided for @actionSubtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles'**
+  String get actionSubtitles;
+
+  /// No description provided for @actionAudioFx.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get actionAudioFx;
+
+  /// No description provided for @actionResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Aspect'**
+  String get actionResize;
+
+  /// No description provided for @actionMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get actionMute;
+
+  /// No description provided for @actionRotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate'**
+  String get actionRotate;
+
+  /// No description provided for @actionPip.
+  ///
+  /// In en, this message translates to:
+  /// **'PiP'**
+  String get actionPip;
+
+  /// No description provided for @actionAudioBg.
+  ///
+  /// In en, this message translates to:
+  /// **'BG Audio'**
+  String get actionAudioBg;
+
+  /// No description provided for @actionDecoder.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoder'**
+  String get actionDecoder;
+
+  /// No description provided for @actionBarCustomizerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize Action Bar'**
+  String get actionBarCustomizerTitle;
+
+  /// No description provided for @actionBarPreviewLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'LIVE PLAYER BAR PREVIEW'**
+  String get actionBarPreviewLabel;
+
+  /// No description provided for @resetDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to Default'**
+  String get resetDefault;
+
+  /// No description provided for @customizeBarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show, hide & reorder buttons inside the player'**
+  String get customizeBarHint;
+
+  /// No description provided for @holdSpeedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold-to-Fast-Forward Speed'**
+  String get holdSpeedTitle;
+
+  /// No description provided for @volumeBoostTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume Boost (up to 200%)'**
+  String get volumeBoostTitle;
+
+  /// No description provided for @volumeBoostHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Amplify quiet audio up to 200%'**
+  String get volumeBoostHint;
+
+  /// No description provided for @subNoneLoaded.
+  ///
+  /// In en, this message translates to:
+  /// **'No external subtitle loaded'**
+  String get subNoneLoaded;
+
+  /// No description provided for @subLoadExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Load Subtitle (.srt/.vtt/.ass)'**
+  String get subLoadExternal;
+
+  /// No description provided for @subTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn Off'**
+  String get subTurnOff;
+
+  /// No description provided for @subSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitle Sync'**
+  String get subSyncTitle;
+
+  /// No description provided for @subFontSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Font Size'**
+  String get subFontSize;
+
+  /// No description provided for @subColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitle Color'**
+  String get subColor;
+
+  /// No description provided for @subBgOpacity.
+  ///
+  /// In en, this message translates to:
+  /// **'Background Opacity'**
+  String get subBgOpacity;
+
+  /// No description provided for @audioModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound Enhancement Mode'**
+  String get audioModeTitle;
+
+  /// No description provided for @audioModeStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get audioModeStandard;
+
+  /// No description provided for @audioModeDialogue.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialogue Boost'**
+  String get audioModeDialogue;
+
+  /// No description provided for @audioModeNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Night Mode'**
+  String get audioModeNight;
+
+  /// No description provided for @skipSilenceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip Silence'**
+  String get skipSilenceTitle;
+
+  /// No description provided for @skipSilenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Ideal for lectures, courses & podcasts'**
+  String get skipSilenceHint;
+
+  /// No description provided for @btSyncTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bluetooth A/V Sync'**
+  String get btSyncTitle;
+
+  /// No description provided for @btSyncOffset.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Delay'**
+  String get btSyncOffset;
+
+  /// No description provided for @skipIntroBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip Intro'**
+  String get skipIntroBtn;
+
+  /// No description provided for @endsAtLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ends {time}'**
+  String endsAtLabel(String time);
+
+  /// No description provided for @skipIntroPresetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip Intro'**
+  String get skipIntroPresetTitle;
+
+  /// No description provided for @skipIntroOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get skipIntroOff;
+
+  /// No description provided for @actionNightFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Night Filter'**
+  String get actionNightFilter;
+
+  /// No description provided for @actionStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats'**
+  String get actionStats;
+
+  /// No description provided for @statsSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback Stats'**
+  String get statsSheetTitle;
+
+  /// No description provided for @statsResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get statsResolution;
+
+  /// No description provided for @statsDecoder.
+  ///
+  /// In en, this message translates to:
+  /// **'Decoder'**
+  String get statsDecoder;
+
+  /// No description provided for @statsVideoCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'Video Codec'**
+  String get statsVideoCodec;
+
+  /// No description provided for @statsAudioCodec.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Codec'**
+  String get statsAudioCodec;
+
+  /// No description provided for @statsRefreshDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh & Drops'**
+  String get statsRefreshDropped;
+
+  /// No description provided for @statsHdrCache.
+  ///
+  /// In en, this message translates to:
+  /// **'HDR & Cache'**
+  String get statsHdrCache;
+
+  /// No description provided for @forceSdrTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Force SDR'**
+  String get forceSdrTitle;
+
+  /// No description provided for @forceSdrHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Disable HDR tone-mapping if a movie looks too dark or bright'**
+  String get forceSdrHint;
+
+  /// No description provided for @nightFilterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Night Visual Filter'**
+  String get nightFilterTitle;
+
+  /// No description provided for @nightFilterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Warm amber veil for comfortable OLED viewing in the dark'**
+  String get nightFilterHint;
+
+  /// No description provided for @autoPlayNextTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-play Next Episode'**
+  String get autoPlayNextTitle;
+
+  /// No description provided for @actionTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get actionTools;
+
+  /// No description provided for @toolsSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Power Tools'**
+  String get toolsSheetTitle;
+
+  /// No description provided for @toolsTabTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get toolsTabTools;
+
+  /// No description provided for @toolsTabBookmarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks'**
+  String get toolsTabBookmarks;
+
+  /// No description provided for @toolsTabChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters'**
+  String get toolsTabChapters;
+
+  /// No description provided for @abRepeatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A-B Repeat Loop'**
+  String get abRepeatTitle;
+
+  /// No description provided for @abSetA.
+  ///
+  /// In en, this message translates to:
+  /// **'Set A'**
+  String get abSetA;
+
+  /// No description provided for @abSetB.
+  ///
+  /// In en, this message translates to:
+  /// **'Set B'**
+  String get abSetB;
+
+  /// No description provided for @abClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get abClear;
+
+  /// No description provided for @sleepTimerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep Timer'**
+  String get sleepTimerTitle;
+
+  /// No description provided for @sleepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get sleepOff;
+
+  /// No description provided for @sleepEndOfVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'End of Video'**
+  String get sleepEndOfVideo;
+
+  /// No description provided for @flipTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror / Flip'**
+  String get flipTitle;
+
+  /// No description provided for @flipNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get flipNone;
+
+  /// No description provided for @flipH.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip H'**
+  String get flipH;
+
+  /// No description provided for @flipV.
+  ///
+  /// In en, this message translates to:
+  /// **'Flip V'**
+  String get flipV;
+
+  /// No description provided for @flipBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Both'**
+  String get flipBoth;
+
+  /// No description provided for @screenshotCaptureBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture Original Frame'**
+  String get screenshotCaptureBtn;
+
+  /// No description provided for @bookmarkAddBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Bookmark Here'**
+  String get bookmarkAddBtn;
+
+  /// No description provided for @bookmarkEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No bookmarks yet. Tap above to save the current scene.'**
+  String get bookmarkEmpty;
+
+  /// No description provided for @chaptersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No chapters found in this video.'**
+  String get chaptersEmpty;
+
+  /// No description provided for @vaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Private Vault'**
+  String get vaultTitle;
+
+  /// No description provided for @vaultSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected with Biometrics or a salted 4-digit PIN (PBKDF2).'**
+  String get vaultSubtitle;
+
+  /// No description provided for @vaultConfirmPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm 4-digit PIN'**
+  String get vaultConfirmPin;
+
+  /// No description provided for @vaultPinMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'PINs must match and be 4 digits.'**
+  String get vaultPinMismatch;
+
+  /// No description provided for @vaultSetupBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Vault PIN'**
+  String get vaultSetupBtn;
+
+  /// No description provided for @vaultLockedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many attempts. Try again in {seconds}s.'**
+  String vaultLockedOut(int seconds);
+
+  /// No description provided for @vaultUnlockBiometric.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Biometrics'**
+  String get vaultUnlockBiometric;
+
+  /// No description provided for @vaultUnlockFaceId.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Face ID'**
+  String get vaultUnlockFaceId;
+
+  /// No description provided for @vaultUnlockPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 4-digit PIN'**
+  String get vaultUnlockPin;
+
+  /// No description provided for @vaultWrongPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Incorrect PIN. Try again.'**
+  String get vaultWrongPin;
+
+  /// No description provided for @vaultEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Private Vault is empty.'**
+  String get vaultEmpty;
+
+  /// No description provided for @vaultLockNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock Vault'**
+  String get vaultLockNow;
+
+  /// No description provided for @catAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get catAll;
+
+  /// No description provided for @catMovies.
+  ///
+  /// In en, this message translates to:
+  /// **'Movies'**
+  String get catMovies;
+
+  /// No description provided for @catSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get catSeries;
+
+  /// No description provided for @catMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get catMore;
+
+  /// No description provided for @actionPlayNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Play Now'**
+  String get actionPlayNow;
+
+  /// No description provided for @actionResumeNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get actionResumeNow;
+
+  /// No description provided for @moveToVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Private Vault'**
+  String get moveToVault;
+
+  /// No description provided for @episodesCountPlural.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 eps} =1{1 ep} other{{count} eps}}'**
+  String episodesCountPlural(int count);
+
+  /// No description provided for @audioSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Library'**
+  String get audioSectionTitle;
+
+  /// No description provided for @audioSectionToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Section (Optional)'**
+  String get audioSectionToggle;
+
+  /// No description provided for @audioSectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a dedicated Audio tab for local MP3, FLAC, M4A & podcasts'**
+  String get audioSectionHint;
+
+  /// No description provided for @audioPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Access Local Audio'**
+  String get audioPermissionTitle;
+
+  /// No description provided for @audioPermissionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant audio access to browse and play music, lectures & podcasts offline.'**
+  String get audioPermissionSubtitle;
+
+  /// No description provided for @audioEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No local audio files found on this device.'**
+  String get audioEmpty;
+
+  /// No description provided for @subSecondaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Secondary Subtitle (Dual Sub)'**
+  String get subSecondaryTitle;
+
+  /// No description provided for @subLoadSecondary.
+  ///
+  /// In en, this message translates to:
+  /// **'Add 2nd Sub (.srt/.vtt/.ass)'**
+  String get subLoadSecondary;
+
+  /// No description provided for @subTapToSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync Here'**
+  String get subTapToSync;
+
+  /// No description provided for @subEmbeddedTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Embedded Subtitle Tracks'**
+  String get subEmbeddedTracks;
+
+  /// No description provided for @audioEmbeddedTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Tracks'**
+  String get audioEmbeddedTracks;
+
+  /// No description provided for @subOffTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get subOffTrack;
+
+  /// No description provided for @playbackErrorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not play video'**
+  String get playbackErrorTitle;
+
+  /// No description provided for @retryBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get retryBtn;
+
+  /// No description provided for @switchDecoderBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Decoder'**
+  String get switchDecoderBtn;
+
+  /// No description provided for @smartRewindTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Rewind on Resume'**
+  String get smartRewindTitle;
+
+  /// No description provided for @smartRewindHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically rewind 2s after pausing longer than 30s'**
+  String get smartRewindHint;
+
+  /// No description provided for @vaultChangePin.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Vault PIN'**
+  String get vaultChangePin;
+
+  /// No description provided for @clearHistoryConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Watch History?'**
+  String get clearHistoryConfirmTitle;
+
+  /// No description provided for @clearHistoryConfirmMsg.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes saved playback positions for all videos. Your video files stay untouched.'**
+  String get clearHistoryConfirmMsg;
+
+  /// No description provided for @cancelBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get cancelBtn;
+
+  /// No description provided for @resizeFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Fit'**
+  String get resizeFit;
+
+  /// No description provided for @resizeCrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Crop'**
+  String get resizeCrop;
+
+  /// No description provided for @resizeStretch.
+  ///
+  /// In en, this message translates to:
+  /// **'Stretch'**
+  String get resizeStretch;
+
+  /// No description provided for @a11yPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get a11yPlay;
+
+  /// No description provided for @a11yPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get a11yPause;
+
+  /// No description provided for @a11yRewindSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind {seconds} seconds'**
+  String a11yRewindSeconds(int seconds);
+
+  /// No description provided for @a11yForwardSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward {seconds} seconds'**
+  String a11yForwardSeconds(int seconds);
+
+  /// No description provided for @actionMore.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get actionMore;
+
+  /// No description provided for @quickOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Options'**
+  String get quickOptionsTitle;
+
+  /// No description provided for @customizerTipBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick up to 5 buttons for the bottom bar (the rest stay inside ⋮ More). Long-press any item or tap ⓘ to see what it does.'**
+  String get customizerTipBanner;
+
+  /// No description provided for @customizerMaxHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing first 5 enabled buttons in the bottom bar'**
+  String get customizerMaxHint;
+
+  /// No description provided for @descBtnLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock touch controls so you never tap accidentally while watching.'**
+  String get descBtnLock;
+
+  /// No description provided for @descBtnSubtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Load SRT/VTT/ASS subtitles, Dual Sub, sync timing, and switch audio tracks.'**
+  String get descBtnSubtitles;
+
+  /// No description provided for @descBtnAudioFx.
+  ///
+  /// In en, this message translates to:
+  /// **'Boost dialogue clarity, enable Night Mode audio, or skip silence.'**
+  String get descBtnAudioFx;
+
+  /// No description provided for @descBtnSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Change video playback speed from 0.25x up to 3.0x.'**
+  String get descBtnSpeed;
+
+  /// No description provided for @descBtnResize.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle screen fit mode: Fit, Crop (full screen), or Stretch.'**
+  String get descBtnResize;
+
+  /// No description provided for @descBtnMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Instantly mute or unmute audio playback.'**
+  String get descBtnMute;
+
+  /// No description provided for @descBtnRotate.
+  ///
+  /// In en, this message translates to:
+  /// **'Manually switch between landscape and portrait orientation.'**
+  String get descBtnRotate;
+
+  /// No description provided for @descBtnPip.
+  ///
+  /// In en, this message translates to:
+  /// **'Shrink video into a floating Picture-in-Picture window.'**
+  String get descBtnPip;
+
+  /// No description provided for @descBtnBackgroundAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep audio playing in the background when the screen is off.'**
+  String get descBtnBackgroundAudio;
+
+  /// No description provided for @descBtnDecoder.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch engine between HW+ (auto), HW (fast), and SW (FFmpeg).'**
+  String get descBtnDecoder;
+
+  /// No description provided for @descBtnNightFilter.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a warm amber veil for comfortable viewing in the dark.'**
+  String get descBtnNightFilter;
+
+  /// No description provided for @descBtnStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Show live resolution, codec, HDR mode, FPS, and dropped frames.'**
+  String get descBtnStats;
+
+  /// No description provided for @descBtnTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Open A–B Repeat, Sleep Timer, Mirror/Flip, Screenshot & Bookmarks.'**
+  String get descBtnTools;
+
+  /// No description provided for @tipsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Guide to OH Player'**
+  String get tipsTitle;
+
+  /// No description provided for @tips1.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press any player button or customizer item to see what it does.'**
+  String get tips1;
+
+  /// No description provided for @tips2.
+  ///
+  /// In en, this message translates to:
+  /// **'Long-press the 10s skip buttons to change jump seconds (1–300s).'**
+  String get tips2;
+
+  /// No description provided for @tips3.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe left side for brightness, right side for volume, or hold video for 2x speed.'**
+  String get tips3;
+
+  /// No description provided for @tips4.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap ⋮ More inside the player for Decoder (HW+/SW), Night Filter, A–B Repeat & Sleep Timer.'**
+  String get tips4;
+
+  /// No description provided for @tipsGotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get tipsGotIt;
+
+  /// No description provided for @openQuickGuideBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Tips & Help'**
+  String get openQuickGuideBtn;
+
+  /// No description provided for @bookmarkNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom marker name'**
+  String get bookmarkNameHint;
+
+  /// No description provided for @bookmarkSaveBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Marker'**
+  String get bookmarkSaveBtn;
+
+  /// No description provided for @bookmarkRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Marker'**
+  String get bookmarkRenameTitle;
+
+  /// No description provided for @audioDescStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Original unmodified audio output.'**
+  String get audioDescStandard;
+
+  /// No description provided for @audioDescDialogue.
+  ///
+  /// In en, this message translates to:
+  /// **'Boosts human voice clarity and cuts low rumble.'**
+  String get audioDescDialogue;
+
+  /// No description provided for @audioDescNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Compresses loud explosions and lifts quiet whispers.'**
+  String get audioDescNight;
+
+  /// No description provided for @fileOpSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String fileOpSelectedCount(int count);
+
+  /// No description provided for @fileOpSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get fileOpSelectAll;
+
+  /// No description provided for @fileOpMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Move'**
+  String get fileOpMove;
+
+  /// No description provided for @fileOpVault.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault'**
+  String get fileOpVault;
+
+  /// No description provided for @fileOpDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get fileOpDelete;
+
+  /// No description provided for @fileOpMoveToFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to Folder'**
+  String get fileOpMoveToFolderTitle;
+
+  /// No description provided for @fileOpCreateFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Create New Folder'**
+  String get fileOpCreateFolder;
+
+  /// No description provided for @fileOpFolderNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get fileOpFolderNameHint;
+
+  /// No description provided for @fileOpCreateAndMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Create & Move'**
+  String get fileOpCreateAndMove;
+
+  /// No description provided for @fileOpDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Videos?'**
+  String get fileOpDeleteConfirmTitle;
+
+  /// No description provided for @fileOpDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently remove {count} selected item(s) from this device?'**
+  String fileOpDeleteConfirmBody(int count);
+
+  /// No description provided for @fileOpCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get fileOpCancel;
+
+  /// No description provided for @fileOpMovedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {count} video(s)'**
+  String fileOpMovedSuccess(int count);
+
+  /// No description provided for @fileOpDeletedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} video(s)'**
+  String fileOpDeletedSuccess(int count);
+
+  /// No description provided for @fileOpPartialFailure.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed with {failed} failed item(s)'**
+  String fileOpPartialFailure(int failed);
+
+  /// No description provided for @fileOpNoFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders available yet'**
+  String get fileOpNoFolders;
+
+  /// No description provided for @zoomResetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get zoomResetLabel;
+
+  /// No description provided for @statsDroppedShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} drop'**
+  String statsDroppedShort(int count);
+
+  /// No description provided for @bookmarkDefaultScene.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene'**
+  String get bookmarkDefaultScene;
+
+  /// No description provided for @screenshotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to OH Player album'**
+  String get screenshotSaved;
+
+  /// No description provided for @screenshotCaptured.
+  ///
+  /// In en, this message translates to:
+  /// **'Screenshot captured'**
+  String get screenshotCaptured;
+
+  /// No description provided for @screenshotUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame capture unavailable'**
+  String get screenshotUnavailable;
+
+  /// No description provided for @screenshotPermissionDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery permission denied'**
+  String get screenshotPermissionDenied;
+
+  /// No description provided for @screenshotFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to save frame'**
+  String get screenshotFailed;
+
+  /// No description provided for @subtitleLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load subtitle file'**
+  String get subtitleLoadFailed;
+
+  /// No description provided for @defaultSpeakerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Speaker'**
+  String get defaultSpeakerName;
+
+  /// No description provided for @unknownArtistLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown Artist'**
+  String get unknownArtistLabel;
+
+  /// No description provided for @vaultPinChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Vault PIN updated'**
+  String get vaultPinChanged;
+
+  /// No description provided for @fileOpCreateFolderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create folder'**
+  String get fileOpCreateFolderFailed;
+
+  /// No description provided for @fileOpFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Operation failed'**
+  String get fileOpFailed;
+
+  /// No description provided for @bgAudioEnabledNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Background audio enabled'**
+  String get bgAudioEnabledNotice;
+
+  /// No description provided for @bgAudioDisabledNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Background audio stopped'**
+  String get bgAudioDisabledNotice;
+
+  /// No description provided for @audioSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search audio, artist, album...'**
+  String get audioSearchHint;
+
+  /// No description provided for @iosAudioEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Import MP3, FLAC, M4A, or WAV files from the Files app.'**
+  String get iosAudioEmptyHint;
+
+  /// No description provided for @sleepEndShort.
+  ///
+  /// In en, this message translates to:
+  /// **'END'**
+  String get sleepEndShort;
+
+  /// No description provided for @clockAm.
+  ///
+  /// In en, this message translates to:
+  /// **'AM'**
+  String get clockAm;
+
+  /// No description provided for @clockPm.
+  ///
+  /// In en, this message translates to:
+  /// **'PM'**
+  String get clockPm;
+
+  /// No description provided for @chapterNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {index}'**
+  String chapterNumber(int index);
+
+  /// No description provided for @audioChannelStereo.
+  ///
+  /// In en, this message translates to:
+  /// **'Stereo'**
+  String get audioChannelStereo;
+
+  /// No description provided for @audioChannelMono.
+  ///
+  /// In en, this message translates to:
+  /// **'Mono'**
+  String get audioChannelMono;
+
+  /// No description provided for @actionKidsLock.
+  ///
+  /// In en, this message translates to:
+  /// **'Kids Lock'**
+  String get actionKidsLock;
+
+  /// No description provided for @vaultUnlockTouchId.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock with Touch ID'**
+  String get vaultUnlockTouchId;
+
+  /// No description provided for @vaultRestoreToLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore to Library'**
+  String get vaultRestoreToLibrary;
+
+  /// No description provided for @iosPhotosDeniedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Photos library access is off. Enable it in Settings to see Photos videos.'**
+  String get iosPhotosDeniedBanner;
+
+  /// No description provided for @openSettingsBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get openSettingsBtn;
+
+  /// No description provided for @skipPickerInvalidRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter 1-300 seconds'**
+  String get skipPickerInvalidRange;
+
+  /// No description provided for @filterFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get filterFavorites;
+
+  /// No description provided for @playlistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get playlistsTitle;
+
+  /// No description provided for @playlistFavoritesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get playlistFavoritesTitle;
+
+  /// No description provided for @playlistCreateNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Playlist'**
+  String get playlistCreateNew;
+
+  /// No description provided for @playlistNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist name'**
+  String get playlistNameHint;
+
+  /// No description provided for @playlistRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get playlistRename;
+
+  /// No description provided for @playlistDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get playlistDelete;
+
+  /// No description provided for @playlistPlayAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Play All'**
+  String get playlistPlayAll;
+
+  /// No description provided for @playlistAddBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Playlist'**
+  String get playlistAddBtn;
+
+  /// No description provided for @playlistAddedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to playlist'**
+  String get playlistAddedNotice;
+
+  /// No description provided for @playlistEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No playlists yet'**
+  String get playlistEmptyTitle;
+
+  /// No description provided for @playlistEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a playlist to group videos and play them in order.'**
+  String get playlistEmptySubtitle;
+
+  /// No description provided for @playlistItemsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No videos in this playlist yet.'**
+  String get playlistItemsEmpty;
+
+  /// No description provided for @favoriteAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get favoriteAdd;
+
+  /// No description provided for @favoriteRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfavorite'**
+  String get favoriteRemove;
+
+  /// No description provided for @sleepFadeOutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade out audio (last 10s)'**
+  String get sleepFadeOutTitle;
+
+  /// No description provided for @clipExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Clip / GIF'**
+  String get clipExportTitle;
+
+  /// No description provided for @clipExportMp4Btn.
+  ///
+  /// In en, this message translates to:
+  /// **'Export MP4'**
+  String get clipExportMp4Btn;
+
+  /// No description provided for @clipExportGifBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Export GIF'**
+  String get clipExportGifBtn;
+
+  /// No description provided for @clipExporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting...'**
+  String get clipExporting;
+
+  /// No description provided for @clipExportSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to OH Player album'**
+  String get clipExportSaved;
+
+  /// No description provided for @clipExportDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Gallery permission denied'**
+  String get clipExportDenied;
+
+  /// No description provided for @clipExportUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Clip export unavailable for this format'**
+  String get clipExportUnsupported;
+
+  /// No description provided for @clipExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export clip'**
+  String get clipExportFailed;
+
+  /// No description provided for @clipDurationSecLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String clipDurationSecLabel(int seconds);
+
+  /// No description provided for @libraryFilterSortBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter & Sort'**
+  String get libraryFilterSortBtn;
+
+  /// No description provided for @librarySortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get librarySortTitle;
+
+  /// No description provided for @libraryFilterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Filter'**
+  String get libraryFilterTitle;
+
+  /// No description provided for @libraryRescanTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan Device Videos'**
+  String get libraryRescanTitle;
+
+  /// No description provided for @libraryRescanHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan storage for newly added videos'**
+  String get libraryRescanHint;
+
+  /// No description provided for @libraryRescanDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Library updated'**
+  String get libraryRescanDone;
+
+  /// No description provided for @videoMoreOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get videoMoreOptions;
+
+  /// No description provided for @videoLessOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Less options'**
+  String get videoLessOptions;
+
+  /// No description provided for @foldersQuickSpaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get foldersQuickSpaces;
+
+  /// No description provided for @foldersDeviceSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Device Folders'**
+  String get foldersDeviceSection;
+
+  /// No description provided for @playlistsCountMeta.
+  ///
+  /// In en, this message translates to:
+  /// **'{playlists} playlists · {favorites} fav'**
+  String playlistsCountMeta(int playlists, int favorites);
+
+  /// No description provided for @folderCreateNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New Folder'**
+  String get folderCreateNew;
+
+  /// No description provided for @folderAddVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Videos'**
+  String get folderAddVideos;
+
+  /// No description provided for @folderAddVideosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Videos to Folder'**
+  String get folderAddVideosTitle;
+
+  /// No description provided for @folderAddSelectedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Add ({count})'**
+  String folderAddSelectedCount(int count);
+
+  /// No description provided for @folderCreatedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder created'**
+  String get folderCreatedSuccess;
+
+  /// No description provided for @folderEmptyAddHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add videos from your device library to organize them here.'**
+  String get folderEmptyAddHint;
+
+  /// No description provided for @folderNoMovableVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'No other movable videos available on this device.'**
+  String get folderNoMovableVideos;
+
+  /// No description provided for @toolsDescQuickOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra playback controls not pinned to the bottom bar.'**
+  String get toolsDescQuickOptions;
+
+  /// No description provided for @toolsDescAbRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop any scene continuously between point A and point B.'**
+  String get toolsDescAbRepeat;
+
+  /// No description provided for @toolsDescSleepTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause playback automatically after a set time or at video end.'**
+  String get toolsDescSleepTimer;
+
+  /// No description provided for @toolsDescClipExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a short MP4 video clip or animated GIF straight to your gallery.'**
+  String get toolsDescClipExport;
+
+  /// No description provided for @toolsDescFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror the video horizontally or vertically for dances & tutorials.'**
+  String get toolsDescFlip;
+
+  /// No description provided for @toolsDescScreenshot.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the current raw video frame at full original resolution.'**
+  String get toolsDescScreenshot;
+
+  /// No description provided for @toolsDescStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspect live resolution, codec, HDR, FPS & dropped frames.'**
+  String get toolsDescStats;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['ar', 'en'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'ar':
+      return AppLocalizationsAr();
+    case 'en':
+      return AppLocalizationsEn();
+  }
+
+  throw FlutterError(
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
+}

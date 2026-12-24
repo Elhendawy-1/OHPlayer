@@ -1,0 +1,761 @@
+package com.ohplayer.app
+
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.database.ContentObserver
+import android.hardware.display.DisplayManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.util.Rational
+import android.view.Display
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.WindowManager
+import androidx.core.content.ContextCompat
+import io.flutter.embedding.android.FlutterFragmentActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.roundToInt
+
+class MainActivity : FlutterFragmentActivity() {
+
+    private val methodChannelName = "com.ohplayer.app/platform"
+    private val eventChannelName = "com.ohplayer.app/events"
+    private var eventSink: EventChannel.EventSink? = null
+    private var initialExternalUri: String? = null
+    private var isKidsLockActive: Boolean = false
+    private var autoPipEnabled: Boolean = false
+    private var autoPipW: Int = 16
+    private var autoPipH: Int = 9
+    private val ioExecutor = Executors.newFixedThreadPool(3)
+    private val mediaScanner by lazy { LocalMediaScanner(applicationContext) }
+    private val fileManager by lazy { VideoFileManager(applicationContext) }
+    private val thumbnailEngine by lazy { NativeThumbnailEngine(applicationContext) }
+    private val silenceAnalyzer by lazy { NativeSilenceAnalyzer(applicationContext) }
+    private val clipExporter by lazy { NativeClipExporter(applicationContext) }
+    private var mediaObserver: ContentObserver? = null
+
+    private var pendingDeleteResult: MethodChannel.Result? = null
+    private var pendingDeleteSucceeded: Int = 0
+    private var pendingDeleteFailed: Int = 0
+    private var pendingDeleteAlreadyDeleted: List<String> = emptyList()
+    private var pendingDeleteConsentUris: List<String> = emptyList()
+    private var pendingWriteResult: MethodChannel.Result? = null
+    private var pendingWriteSucceeded: Int = 0
+    private var pendingWriteFailed: Int = 0
+    private var pendingWriteMovedMap: Map<String, String> = emptyMap()
+    private var pendingWriteConsentItems: List<Map<String, String>> = emptyList()
+    private var pendingWriteTargetDir: String = ""
+
+    companion object {
+        private const val REQ_DELETE_VIDEOS = 4101
+        private const val REQ_WRITE_VIDEOS = 4102
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        initialExternalUri = extractSafeUri(intent)
+        BackgroundPlaybackService.commandListener = { cmd ->
+            runOnUiThread {
+                eventSink?.success(mapOf("type" to "remoteCommand", "command" to cmd))
+            }
+        }
+    }
+
+    override fun getInitialRoute(): String = "/"
+
+    override fun onNewIntent(intent: Intent) {
+        val uri = extractSafeUri(intent)
+        if (uri != null) {
+            super.onNewIntent(Intent(intent).setData(null))
+            setIntent(intent)
+            initialExternalUri = uri
+            eventSink?.success(mapOf("type" to "externalUri", "uri" to uri))
+        } else {
+            super.onNewIntent(intent)
+            setIntent(intent)
+        }
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannelName)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    eventSink = events
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    eventSink = null
+                }
+            })
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getDeviceCapabilities" -> result.success(readDeviceCapabilities())
+                    "isAndroidEmulator" -> result.success(isAndroidEmulator())
+                    "setSecureScreen" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            } else {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            }
+                        }
+                        result.success(null)
+                    }
+                    "setKidsLock" -> {
+                        isKidsLockActive = call.argument<Boolean>("enabled") ?: false
+                        result.success(null)
+                    }
+                    "getAudioOutputName" -> {
+                        result.success(readAudioOutputName())
+                    }
+                    "setHdrMode" -> {
+                        val forceSdr = call.argument<Boolean>("forceSdr") ?: false
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            runOnUiThread {
+                                window.colorMode = if (forceSdr) {
+                                    android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+                                } else {
+                                    android.content.pm.ActivityInfo.COLOR_MODE_HDR
+                                }
+                            }
+                        }
+                        result.success(null)
+                    }
+                    "enterPip" -> {
+                        val w = (call.argument<Int>("aspectWidth") ?: 16).coerceAtLeast(1)
+                        val h = (call.argument<Int>("aspectHeight") ?: 9).coerceAtLeast(1)
+                        val ok = enterSystemPip(w, h)
+                        result.success(mapOf("supported" to ok, "fallback" to if (ok) "none" else "in_app_mini_player"))
+                    }
+                    "setAutoPip" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        val w = (call.argument<Int>("aspectWidth") ?: 16).coerceAtLeast(1)
+                        val h = (call.argument<Int>("aspectHeight") ?: 9).coerceAtLeast(1)
+                        autoPipEnabled = enabled
+                        autoPipW = w
+                        autoPipH = h
+                        updateAutoPip(enabled, w, h)
+                        result.success(null)
+                    }
+                    "startBackgroundAudio" -> {
+                        val title = call.argument<String>("title") ?: "OH Player"
+                        val isPlaying = call.argument<Boolean>("isPlaying") ?: true
+                        val moveToBack = call.argument<Boolean>("moveToBack") ?: false
+                        val intent = Intent(this, BackgroundPlaybackService::class.java).apply {
+                            action = BackgroundPlaybackService.ACTION_START
+                            putExtra(BackgroundPlaybackService.EXTRA_TITLE, title)
+                            putExtra(BackgroundPlaybackService.EXTRA_IS_PLAYING, isPlaying)
+                        }
+                        runCatching { ContextCompat.startForegroundService(this, intent) }
+                        if (moveToBack) {
+                            runOnUiThread { moveTaskToBack(true) }
+                        }
+                        result.success(null)
+                    }
+                    "updateNowPlaying" -> {
+                        if (BackgroundPlaybackService.isRunning) {
+                            val title = call.argument<String>("title") ?: "OH Player"
+                            val isPlaying = call.argument<Boolean>("isPlaying") ?: true
+                            val intent = Intent(this, BackgroundPlaybackService::class.java).apply {
+                                action = BackgroundPlaybackService.ACTION_UPDATE
+                                putExtra(BackgroundPlaybackService.EXTRA_TITLE, title)
+                                putExtra(BackgroundPlaybackService.EXTRA_IS_PLAYING, isPlaying)
+                            }
+                            runCatching { startService(intent) }
+                        }
+                        result.success(null)
+                    }
+                    "stopBackgroundAudio" -> {
+                        if (BackgroundPlaybackService.isRunning) {
+                            BackgroundPlaybackService.isRunning = false
+                            runCatching {
+                                stopService(Intent(this, BackgroundPlaybackService::class.java))
+                            }
+                        }
+                        result.success(null)
+                    }
+                    "getInitialExternalUri" -> {
+                        result.success(initialExternalUri)
+                        initialExternalUri = null
+                    }
+                    "resolveUriDisplayName" -> {
+                        val rawUri = call.argument<String>("uri").orEmpty()
+                        ioExecutor.execute {
+                            val name = resolveSafeDisplayName(rawUri)
+                            runOnUiThread { result.success(name) }
+                        }
+                    }
+                    "getIosDocumentsDirectory" -> result.success(null)
+                    "getTargetFolders" -> {
+                        ioExecutor.execute {
+                            val list = fileManager.getTargetFolders()
+                            runOnUiThread { result.success(list) }
+                        }
+                    }
+                    "createVideoFolder" -> {
+                        val parentPath = call.argument<String>("parentPath").orEmpty()
+                        val folderName = call.argument<String>("folderName").orEmpty()
+                        ioExecutor.execute {
+                            val created = fileManager.createVideoFolder(parentPath, folderName)
+                            runOnUiThread { result.success(created) }
+                        }
+                    }
+                    "moveVideos" -> {
+                        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
+                        val targetDirPath = call.argument<String>("targetDirPath").orEmpty()
+                        if (pendingWriteResult != null) {
+                            result.success(
+                                mapOf(
+                                    "succeededCount" to 0,
+                                    "failedCount" to rawItems.size,
+                                    "movedUriMap" to emptyMap<String, String>(),
+                                    "errorMessage" to "Another file operation is awaiting confirmation"
+                                )
+                            )
+                            return@setMethodCallHandler
+                        }
+                        ioExecutor.execute {
+                            val outcome = fileManager.moveVideos(rawItems, targetDirPath)
+                            runOnUiThread {
+                                if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    val consentSet = outcome.pendingConsentUris.map { it.toString() }.toSet()
+                                    val consentItems = rawItems.filter { it["contentUri"] in consentSet }
+                                    pendingWriteResult = result
+                                    pendingWriteSucceeded = outcome.succeededCount
+                                    pendingWriteFailed = outcome.failedCount
+                                    pendingWriteMovedMap = outcome.movedUriMap
+                                    pendingWriteConsentItems = consentItems.ifEmpty { rawItems }
+                                    pendingWriteTargetDir = targetDirPath
+                                    runCatching {
+                                        val pi = MediaStore.createWriteRequest(contentResolver, outcome.pendingConsentUris)
+                                        startIntentSenderForResult(pi.intentSender, REQ_WRITE_VIDEOS, null, 0, 0, 0)
+                                    }.onFailure {
+                                        pendingWriteResult = null
+                                        pendingWriteSucceeded = 0
+                                        pendingWriteFailed = 0
+                                        pendingWriteMovedMap = emptyMap()
+                                        pendingWriteConsentItems = emptyList()
+                                        pendingWriteTargetDir = ""
+                                        result.success(
+                                            mapOf(
+                                                "succeededCount" to outcome.succeededCount,
+                                                "failedCount" to (outcome.failedCount + outcome.pendingConsentUris.size),
+                                                "movedUriMap" to outcome.movedUriMap,
+                                                "errorMessage" to it.message
+                                            )
+                                        )
+                                    }
+                                } else {
+                                    result.success(
+                                        mapOf(
+                                            "succeededCount" to outcome.succeededCount,
+                                            "failedCount" to outcome.failedCount,
+                                            "movedUriMap" to outcome.movedUriMap,
+                                            "errorMessage" to outcome.errorMessage
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    "deleteVideos" -> {
+                        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
+                        if (pendingDeleteResult != null) {
+                            result.success(
+                                mapOf(
+                                    "succeededCount" to 0,
+                                    "failedCount" to rawItems.size,
+                                    "deletedUris" to emptyList<String>(),
+                                    "errorMessage" to "Another file operation is awaiting confirmation"
+                                )
+                            )
+                            return@setMethodCallHandler
+                        }
+                        ioExecutor.execute {
+                            val outcome = fileManager.deleteVideos(rawItems)
+                            runOnUiThread {
+                                if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                    pendingDeleteResult = result
+                                    pendingDeleteSucceeded = outcome.succeededCount
+                                    pendingDeleteFailed = outcome.failedCount
+                                    pendingDeleteAlreadyDeleted = outcome.deletedUris
+                                    pendingDeleteConsentUris = outcome.pendingConsentUris.map { it.toString() }
+                                    runCatching {
+                                        val pi = MediaStore.createDeleteRequest(contentResolver, outcome.pendingConsentUris)
+                                        startIntentSenderForResult(pi.intentSender, REQ_DELETE_VIDEOS, null, 0, 0, 0)
+                                    }.onFailure {
+                                        pendingDeleteResult = null
+                                        pendingDeleteSucceeded = 0
+                                        pendingDeleteFailed = 0
+                                        pendingDeleteAlreadyDeleted = emptyList()
+                                        pendingDeleteConsentUris = emptyList()
+                                        result.success(
+                                            mapOf(
+                                                "succeededCount" to outcome.succeededCount,
+                                                "failedCount" to (outcome.failedCount + outcome.pendingConsentUris.size),
+                                                "deletedUris" to outcome.deletedUris,
+                                                "errorMessage" to it.message
+                                            )
+                                        )
+                                    }
+                                } else {
+                                    result.success(
+                                        mapOf(
+                                            "succeededCount" to outcome.succeededCount,
+                                            "failedCount" to outcome.failedCount,
+                                            "deletedUris" to outcome.deletedUris,
+                                            "errorMessage" to outcome.errorMessage
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    "scanLocalVideos" -> {
+                        ioExecutor.execute {
+                            val list = mediaScanner.scanLocalVideos()
+                            runOnUiThread { result.success(list) }
+                        }
+                    }
+                    "scanLocalAudio" -> {
+                        ioExecutor.execute {
+                            val list = mediaScanner.scanLocalAudio()
+                            runOnUiThread { result.success(list) }
+                        }
+                    }
+                    "findSidecarSubtitle" -> {
+                        val title = call.argument<String>("title").orEmpty()
+                        ioExecutor.execute {
+                            val sub = mediaScanner.findSidecarSubtitle(title)
+                            runOnUiThread { result.success(sub) }
+                        }
+                    }
+                    "getVideoThumbnail" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val timeMs = (call.argument<Number>("timeMs")?.toLong()) ?: 1000L
+                        val width = (call.argument<Number>("width")?.toInt()) ?: 480
+                        val height = (call.argument<Number>("height")?.toInt()) ?: 270
+                        ioExecutor.execute {
+                            val bytes = if (uri.isNotBlank()) {
+                                thumbnailEngine.getThumbnailBytes(uri, timeMs, width, height)
+                            } else null
+                            runOnUiThread { result.success(bytes) }
+                        }
+                    }
+                    "startSilenceAnalysis" -> {
+                        val analysisId = call.argument<String>("analysisId").orEmpty()
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val startFromMs = (call.argument<Number>("startFromMs")?.toLong()) ?: 0L
+                        val audioTrackIndex = (call.argument<Number>("audioTrackIndex")?.toInt()) ?: 1
+                        if (analysisId.isNotBlank() && uri.isNotBlank()) {
+                            silenceAnalyzer.startAnalysis(
+                                analysisId = analysisId,
+                                uriString = uri,
+                                startFromMs = startFromMs,
+                                audioTrackIndex = audioTrackIndex,
+                                onBatch = { id, batch ->
+                                    runOnUiThread {
+                                        eventSink?.success(
+                                            mapOf(
+                                                "type" to "silenceIntervals",
+                                                "analysisId" to id,
+                                                "intervals" to batch
+                                            )
+                                        )
+                                    }
+                                },
+                                onDone = { id, supported ->
+                                    runOnUiThread {
+                                        eventSink?.success(
+                                            mapOf(
+                                                "type" to "silenceAnalysisDone",
+                                                "analysisId" to id,
+                                                "supported" to supported
+                                            )
+                                        )
+                                    }
+                                }
+                            )
+                        }
+                        result.success(null)
+                    }
+                    "cancelSilenceAnalysis" -> {
+                        val analysisId = call.argument<String>("analysisId")
+                        silenceAnalyzer.cancel(analysisId)
+                        result.success(null)
+                    }
+                    "trimVideoClip" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val startMs = (call.argument<Number>("startMs")?.toLong()) ?: 0L
+                        val endMs = (call.argument<Number>("endMs")?.toLong()) ?: 0L
+                        val outputPath = call.argument<String>("outputPath").orEmpty()
+                        ioExecutor.execute {
+                            val outPath = clipExporter.trimVideoClip(uri, startMs, endMs, outputPath)
+                            runOnUiThread { result.success(outPath) }
+                        }
+                    }
+                    "extractClipFrames" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val startMs = (call.argument<Number>("startMs")?.toLong()) ?: 0L
+                        val endMs = (call.argument<Number>("endMs")?.toLong()) ?: 0L
+                        val fps = (call.argument<Number>("fps")?.toInt()) ?: 8
+                        val maxWidth = (call.argument<Number>("maxWidth")?.toInt()) ?: 360
+                        ioExecutor.execute {
+                            val frames = clipExporter.extractClipFrames(uri, startMs, endMs, fps, maxWidth)
+                            runOnUiThread { result.success(frames) }
+                        }
+                    }
+                    "readUriBytes" -> {
+                        val rawUri = call.argument<String>("uri").orEmpty()
+                        ioExecutor.execute {
+                            val bytes = readSafeUriBytes(rawUri)
+                            runOnUiThread { result.success(bytes) }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        registerMediaObserver()
+    }
+
+    private fun registerMediaObserver() {
+        if (mediaObserver != null) return
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                eventSink?.success(mapOf("type" to "mediaChanged"))
+            }
+        }
+        runCatching {
+            contentResolver.registerContentObserver(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                true,
+                observer
+            )
+            mediaObserver = observer
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && autoPipEnabled) {
+            enterSystemPip(autoPipW, autoPipH)
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQ_DELETE_VIDEOS -> {
+                val res = pendingDeleteResult ?: return
+                val alreadySucceeded = pendingDeleteSucceeded
+                val alreadyFailed = pendingDeleteFailed
+                val alreadyDeleted = pendingDeleteAlreadyDeleted
+                val consentUris = pendingDeleteConsentUris
+                pendingDeleteResult = null
+                pendingDeleteSucceeded = 0
+                pendingDeleteFailed = 0
+                pendingDeleteAlreadyDeleted = emptyList()
+                pendingDeleteConsentUris = emptyList()
+                if (resultCode == RESULT_OK) {
+                    res.success(
+                        mapOf(
+                            "succeededCount" to (alreadySucceeded + consentUris.size),
+                            "failedCount" to alreadyFailed,
+                            "deletedUris" to (alreadyDeleted + consentUris)
+                        )
+                    )
+                } else {
+                    res.success(
+                        mapOf(
+                            "succeededCount" to alreadySucceeded,
+                            "failedCount" to (alreadyFailed + consentUris.size),
+                            "deletedUris" to alreadyDeleted
+                        )
+                    )
+                }
+            }
+            REQ_WRITE_VIDEOS -> {
+                val res = pendingWriteResult ?: return
+                val prevSucceeded = pendingWriteSucceeded
+                val prevFailed = pendingWriteFailed
+                val prevMovedMap = pendingWriteMovedMap
+                val consentItems = pendingWriteConsentItems
+                val targetDir = pendingWriteTargetDir
+                pendingWriteResult = null
+                pendingWriteSucceeded = 0
+                pendingWriteFailed = 0
+                pendingWriteMovedMap = emptyMap()
+                pendingWriteConsentItems = emptyList()
+                pendingWriteTargetDir = ""
+                if (resultCode == RESULT_OK) {
+                    ioExecutor.execute {
+                        val outcome = fileManager.moveVideos(consentItems, targetDir)
+                        runOnUiThread {
+                            res.success(
+                                mapOf(
+                                    "succeededCount" to (prevSucceeded + outcome.succeededCount),
+                                    "failedCount" to (prevFailed + outcome.failedCount),
+                                    "movedUriMap" to (prevMovedMap + outcome.movedUriMap),
+                                    "errorMessage" to outcome.errorMessage
+                                )
+                            )
+                        }
+                    }
+                } else {
+                    res.success(
+                        mapOf(
+                            "succeededCount" to prevSucceeded,
+                            "failedCount" to (prevFailed + consentItems.size),
+                            "movedUriMap" to prevMovedMap
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        BackgroundPlaybackService.commandListener = null
+        mediaObserver?.let { obs ->
+            runCatching { contentResolver.unregisterContentObserver(obs) }
+        }
+        mediaObserver = null
+        silenceAnalyzer.cancelAll()
+        ioExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        if (isKidsLockActive &&
+            (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN)
+        ) {
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        eventSink?.success(
+            mapOf("type" to "pipChanged", "isInPip" to isInPictureInPictureMode)
+        )
+    }
+
+    private fun isAndroidEmulator(): Boolean {
+        return (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic")) ||
+            Build.FINGERPRINT.startsWith("generic") ||
+            Build.FINGERPRINT.startsWith("unknown") ||
+            Build.HARDWARE.contains("goldfish", ignoreCase = true) ||
+            Build.HARDWARE.contains("ranchu", ignoreCase = true) ||
+            Build.MODEL.contains("google_sdk", ignoreCase = true) ||
+            Build.MODEL.contains("Emulator", ignoreCase = true) ||
+            Build.MODEL.contains("Android SDK built for x86", ignoreCase = true) ||
+            Build.MANUFACTURER.contains("Genymotion", ignoreCase = true) ||
+            Build.PRODUCT.contains("sdk_gphone", ignoreCase = true) ||
+            Build.PRODUCT.contains("emulator", ignoreCase = true) ||
+            Build.PRODUCT.contains("simulator", ignoreCase = true)
+    }
+
+    private fun readAudioOutputName(): String {
+        val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return "Speaker"
+        val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val btDevice = outputs.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
+        }
+        if (btDevice != null) {
+            return btDevice.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Bluetooth"
+        }
+        val wiredDevice = outputs.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET)
+        }
+        if (wiredDevice != null) {
+            return wiredDevice.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Wired Headset"
+        }
+        return "Speaker"
+    }
+
+    private fun readDeviceCapabilities(): Map<String, Any> {
+        val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        val displayObj = dm?.getDisplay(Display.DEFAULT_DISPLAY)
+            ?: if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) display else @Suppress("DEPRECATION") windowManager.defaultDisplay
+        val metrics = resources.displayMetrics
+        val widthPx = displayObj?.mode?.physicalWidth ?: metrics.widthPixels
+        val heightPx = displayObj?.mode?.physicalHeight ?: metrics.heightPixels
+        val refreshRate = displayObj?.supportedModes
+            ?.maxOfOrNull { it.refreshRate }?.roundToInt()
+            ?: displayObj?.mode?.refreshRate?.roundToInt()
+            ?: 60
+        val supportsHdr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            displayObj?.isHdr == true
+        } else {
+            false
+        }
+        val supportsHdr10Plus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            @Suppress("DEPRECATION")
+            displayObj?.hdrCapabilities?.supportedHdrTypes?.contains(4) == true
+        } else {
+            false
+        }
+        val supportsPip = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        val hasRealStylus = InputDevice.getDeviceIds().any { id ->
+            val dev = InputDevice.getDevice(id)
+            dev != null && (dev.sources and InputDevice.SOURCE_STYLUS) == InputDevice.SOURCE_STYLUS
+        }
+        val manufacturer = Build.MANUFACTURER.orEmpty()
+        val model = Build.MODEL.orEmpty()
+        val isSamsungStylus = manufacturer.contains("samsung", ignoreCase = true) &&
+            (model.contains("S918", ignoreCase = true) ||
+                model.contains("S928", ignoreCase = true) ||
+                model.contains("S908", ignoreCase = true) ||
+                model.contains("Ultra", ignoreCase = true) ||
+                model.contains("Note", ignoreCase = true))
+        val hasStylus = hasRealStylus || isSamsungStylus
+        val isFlagship = refreshRate >= 120 || supportsHdr || maxOf(widthPx, heightPx) >= 2800
+        return mapOf(
+            "refreshRateHz" to refreshRate,
+            "widthPx" to widthPx,
+            "heightPx" to heightPx,
+            "supportsHdr" to supportsHdr,
+            "supportsHdr10Plus" to supportsHdr10Plus,
+            "supportsPip" to supportsPip,
+            "isFlagship" to isFlagship,
+            "hasStylus" to hasStylus,
+            "osLabel" to "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+            "platformName" to "android",
+            "manufacturer" to manufacturer,
+            "deviceModel" to "$manufacturer $model".trim(),
+            "audioEngineLabel" to "libmpv + FFmpeg"
+        )
+    }
+
+    private fun enterSystemPip(aspectW: Int, aspectH: Int): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
+        return runCatching {
+            val safeRatio = clampAspectRatio(aspectW, aspectH)
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(safeRatio)
+                .build()
+            enterPictureInPictureMode(params)
+        }.getOrDefault(false)
+    }
+
+    private fun updateAutoPip(enabled: Boolean, aspectW: Int, aspectH: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return
+        runCatching {
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(clampAspectRatio(aspectW, aspectH))
+                .setAutoEnterEnabled(enabled)
+                .build()
+            setPictureInPictureParams(params)
+        }
+    }
+
+    private fun clampAspectRatio(w: Int, h: Int): Rational {
+        val ratio = w.toFloat() / h.toFloat()
+        return when {
+            ratio < 0.42f -> Rational(42, 100)
+            ratio > 2.38f -> Rational(238, 100)
+            else -> Rational(w, h)
+        }
+    }
+
+    private fun readSafeUriBytes(rawUri: String): ByteArray? {
+        if (rawUri.isBlank()) return null
+        return runCatching {
+            val uri = Uri.parse(rawUri)
+            if (uri.scheme.equals("file", ignoreCase = true)) {
+                val rawPath = uri.path ?: return@runCatching null
+                val targetCanonical = File(rawPath).canonicalPath
+                val privateRoot = File(applicationInfo.dataDir).canonicalPath
+                if (targetCanonical.startsWith(privateRoot)) return@runCatching null
+            }
+            val maxBytes = 5 * 1024 * 1024
+            contentResolver.openInputStream(uri)?.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > maxBytes) return@runCatching null
+                    out.write(buf, 0, n)
+                }
+                out.toByteArray()
+            }
+        }.getOrNull()
+    }
+
+    private fun resolveSafeDisplayName(rawUri: String): String? {
+        if (rawUri.isBlank()) return null
+        return runCatching {
+            val uri = Uri.parse(rawUri)
+            if (uri.scheme.equals("content", ignoreCase = true)) {
+                contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    val col = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (col >= 0 && cursor.moveToFirst()) {
+                        val name = cursor.getString(col)
+                        if (!name.isNullOrBlank()) return@runCatching name
+                    }
+                }
+            }
+            if (uri.scheme.equals("file", ignoreCase = true) && !uri.path.isNullOrBlank()) {
+                return@runCatching File(uri.path!!).name
+            }
+            uri.lastPathSegment?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+    }
+
+    private fun extractSafeUri(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_VIEW) return null
+        val uri: Uri = intent.data ?: return null
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val rawPath = uri.path ?: return null
+            val blocked = runCatching {
+                val targetCanonical = File(rawPath).canonicalPath
+                val privateRoot = File(applicationInfo.dataDir).canonicalPath
+                targetCanonical.startsWith(privateRoot)
+            }.getOrDefault(true)
+            if (blocked) return null
+        }
+        return uri.toString()
+    }
+}

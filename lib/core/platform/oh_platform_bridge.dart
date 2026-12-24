@@ -1,0 +1,474 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../capability/device_capabilities.dart';
+
+export '../capability/device_capabilities.dart';
+
+class OHPlatformBridge {
+  static const MethodChannel _channel =
+      MethodChannel('com.ohplayer.app/platform');
+  static const EventChannel _events = EventChannel('com.ohplayer.app/events');
+
+  StreamController<Map<String, dynamic>>? _eventController;
+  StreamSubscription<dynamic>? _nativeEventSub;
+  final Set<String> _secureScreenTokens = <String>{};
+  bool _disposed = false;
+
+  @visibleForTesting
+  int get activeSecureScreenTokenCount => _secureScreenTokens.length;
+
+  Stream<Map<String, dynamic>> get events {
+    if (kIsWeb || _disposed) {
+      return const Stream<Map<String, dynamic>>.empty();
+    }
+    if (_eventController == null) {
+      _eventController = StreamController<Map<String, dynamic>>.broadcast();
+      _nativeEventSub = _events.receiveBroadcastStream().listen(
+        (event) {
+          if (event is Map) {
+            _eventController?.add(
+              event.map((k, v) => MapEntry(k.toString(), v)),
+            );
+          }
+        },
+        onError: (_) {},
+      );
+    }
+    return _eventController!.stream;
+  }
+
+  void dispose() {
+    _disposed = true;
+    unawaited(_nativeEventSub?.cancel());
+    _nativeEventSub = null;
+    unawaited(_eventController?.close());
+    _eventController = null;
+  }
+
+  Future<bool> isAndroidEmulator() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _channel.invokeMethod<bool>('isAndroidEmulator') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<DeviceCapabilities> getDeviceCapabilities() async {
+    if (kIsWeb) return DeviceCapabilities.fallback();
+    try {
+      final res = await _channel
+          .invokeMethod<Map<dynamic, dynamic>>('getDeviceCapabilities');
+      if (res != null) {
+        return DeviceCapabilities.fromMap(res);
+      }
+    } catch (_) {}
+    return DeviceCapabilities.fallback();
+  }
+
+  Future<void> setSecureScreen(bool enabled) async {
+    if (kIsWeb) return;
+    try {
+      await _channel
+          .invokeMethod<void>('setSecureScreen', {'enabled': enabled});
+    } catch (_) {}
+  }
+
+  Future<void> acquireSecureScreen(String token) async {
+    if (token.isEmpty) return;
+    final wasEmpty = _secureScreenTokens.isEmpty;
+    _secureScreenTokens.add(token);
+    if (wasEmpty) {
+      await setSecureScreen(true);
+    }
+  }
+
+  Future<void> releaseSecureScreen(String token) async {
+    if (token.isEmpty) return;
+    final removed = _secureScreenTokens.remove(token);
+    if (removed && _secureScreenTokens.isEmpty) {
+      await setSecureScreen(false);
+    }
+  }
+
+  Future<String?> resolveUriDisplayName(String uri) async {
+    if (kIsWeb || uri.trim().isEmpty) return null;
+    try {
+      final name = await _channel.invokeMethod<String>(
+        'resolveUriDisplayName',
+        {'uri': uri},
+      );
+      if (name != null && name.trim().isNotEmpty) return name.trim();
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> setKidsLock(bool enabled) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<void>('setKidsLock', {'enabled': enabled});
+    } catch (_) {}
+  }
+
+  Future<void> setHdrMode({required bool forceSdr}) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<void>('setHdrMode', {'forceSdr': forceSdr});
+    } catch (_) {}
+  }
+
+  Future<Map<String, dynamic>> enterPip({
+    int aspectWidth = 16,
+    int aspectHeight = 9,
+  }) async {
+    if (kIsWeb) {
+      return {'supported': false, 'fallback': 'in_app_mini_player'};
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'enterPip',
+        {'aspectWidth': aspectWidth, 'aspectHeight': aspectHeight},
+      );
+      if (res != null) {
+        return res.map((k, v) => MapEntry(k.toString(), v));
+      }
+    } catch (_) {}
+    return {'supported': false, 'fallback': 'in_app_mini_player'};
+  }
+
+  Future<void> setAutoPip({
+    required bool enabled,
+    int aspectWidth = 16,
+    int aspectHeight = 9,
+  }) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<void>('setAutoPip', {
+        'enabled': enabled,
+        'aspectWidth': aspectWidth,
+        'aspectHeight': aspectHeight,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> startBackgroundAudio({
+    required String title,
+    required bool isPlaying,
+    int positionMs = 0,
+    int durationMs = 0,
+    bool moveToBack = false,
+  }) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<void>('startBackgroundAudio', {
+        'title': title,
+        'isPlaying': isPlaying,
+        'positionMs': positionMs,
+        'durationMs': durationMs,
+        'moveToBack': moveToBack,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> updateNowPlaying({
+    required String title,
+    required bool isPlaying,
+    required int positionMs,
+    required int durationMs,
+  }) async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<void>('updateNowPlaying', {
+        'title': title,
+        'isPlaying': isPlaying,
+        'positionMs': positionMs,
+        'durationMs': durationMs,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> stopBackgroundAudio() async {
+    if (kIsWeb) return;
+    try {
+      await _channel.invokeMethod<void>('stopBackgroundAudio');
+    } catch (_) {}
+  }
+
+  Future<void> startSilenceAnalysis({
+    required String analysisId,
+    required String uri,
+    int startFromMs = 0,
+    int audioTrackIndex = 1,
+  }) async {
+    if (kIsWeb || analysisId.isEmpty || uri.isEmpty) return;
+    try {
+      await _channel.invokeMethod<void>('startSilenceAnalysis', {
+        'analysisId': analysisId,
+        'uri': uri,
+        'startFromMs': startFromMs,
+        'audioTrackIndex': audioTrackIndex,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> cancelSilenceAnalysis(String analysisId) async {
+    if (kIsWeb || analysisId.isEmpty) return;
+    try {
+      await _channel.invokeMethod<void>('cancelSilenceAnalysis', {
+        'analysisId': analysisId,
+      });
+    } catch (_) {}
+  }
+
+  Future<String?> trimVideoClip({
+    required String uri,
+    required int startMs,
+    required int endMs,
+    required String outputPath,
+  }) async {
+    if (kIsWeb || uri.isEmpty || outputPath.isEmpty) return null;
+    try {
+      return await _channel.invokeMethod<String>('trimVideoClip', {
+        'uri': uri,
+        'startMs': startMs,
+        'endMs': endMs,
+        'outputPath': outputPath,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Uint8List>> extractClipFrames({
+    required String uri,
+    required int startMs,
+    required int endMs,
+    int fps = 8,
+    int maxWidth = 360,
+  }) async {
+    if (kIsWeb || uri.isEmpty) return const [];
+    try {
+      final res = await _channel.invokeMethod<List<dynamic>>(
+        'extractClipFrames',
+        {
+          'uri': uri,
+          'startMs': startMs,
+          'endMs': endMs,
+          'fps': fps,
+          'maxWidth': maxWidth,
+        },
+      );
+      if (res == null) return const [];
+      return res.whereType<Uint8List>().toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<String> getAudioOutputName() async {
+    if (kIsWeb) return 'Speaker';
+    try {
+      final name = await _channel.invokeMethod<String>('getAudioOutputName');
+      if (name != null && name.trim().isNotEmpty) return name.trim();
+    } catch (_) {}
+    return 'Speaker';
+  }
+
+  Future<String?> getInitialExternalUri() async {
+    if (kIsWeb) return null;
+    try {
+      return await _channel.invokeMethod<String>('getInitialExternalUri');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> getIosDocumentsDirectory() async {
+    if (kIsWeb) return null;
+    try {
+      return await _channel.invokeMethod<String>('getIosDocumentsDirectory');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, int>> getIosPhotosSizes(List<String> assetIds) async {
+    if (kIsWeb || assetIds.isEmpty) return const {};
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getIosPhotosSizes',
+        {'ids': assetIds},
+      );
+      if (res == null) return const {};
+      return {
+        for (final entry in res.entries)
+          if (entry.value is num)
+            entry.key.toString(): (entry.value as num).toInt(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> scanLocalVideos() async {
+    if (kIsWeb) return const [];
+    try {
+      final res =
+          await _channel.invokeMethod<List<dynamic>>('scanLocalVideos');
+      if (res == null) return const [];
+      return res
+          .whereType<Map<dynamic, dynamic>>()
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> scanLocalAudio() async {
+    if (kIsWeb) return const [];
+    try {
+      final res = await _channel.invokeMethod<List<dynamic>>('scanLocalAudio');
+      if (res == null) return const [];
+      return res
+          .whereType<Map<dynamic, dynamic>>()
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<Map<String, dynamic>?> findSidecarSubtitle(String title) async {
+    if (kIsWeb) return null;
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'findSidecarSubtitle',
+        {'title': title},
+      );
+      return res?.map((k, v) => MapEntry(k.toString(), v));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List?> getVideoThumbnail({
+    required String uri,
+    int timeMs = 1000,
+    int width = 480,
+    int height = 270,
+  }) async {
+    if (kIsWeb) return null;
+    try {
+      return await _channel.invokeMethod<Uint8List>(
+        'getVideoThumbnail',
+        {
+          'uri': uri,
+          'timeMs': timeMs,
+          'width': width,
+          'height': height,
+        },
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Uint8List?> readUriBytes(String uri) async {
+    if (kIsWeb) return null;
+    try {
+      return await _channel.invokeMethod<Uint8List>(
+        'readUriBytes',
+        {'uri': uri},
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> getTargetFolders() async {
+    if (kIsWeb) return const [];
+    try {
+      final res =
+          await _channel.invokeMethod<List<dynamic>>('getTargetFolders');
+      if (res == null) return const [];
+      return res
+          .whereType<Map<dynamic, dynamic>>()
+          .map((m) => m.map((k, v) => MapEntry(k.toString(), v)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<Map<String, dynamic>?> createVideoFolder({
+    required String parentPath,
+    required String folderName,
+  }) async {
+    if (kIsWeb) return null;
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'createVideoFolder',
+        {'parentPath': parentPath, 'folderName': folderName},
+      );
+      return res?.map((k, v) => MapEntry(k.toString(), v));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>> moveVideos({
+    required List<Map<String, String>> items,
+    required String targetDirPath,
+  }) async {
+    if (kIsWeb) {
+      return {'succeededCount': items.length, 'failedCount': 0, 'movedUriMap': <String, String>{}};
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'moveVideos',
+        {'items': items, 'targetDirPath': targetDirPath},
+      );
+      if (res != null) {
+        return res.map((k, v) => MapEntry(k.toString(), v));
+      }
+    } catch (_) {}
+    return {'succeededCount': 0, 'failedCount': items.length, 'movedUriMap': <String, String>{}};
+  }
+
+  Future<Map<String, dynamic>> deleteVideos({
+    required List<Map<String, String>> items,
+  }) async {
+    if (kIsWeb) {
+      return {
+        'succeededCount': items.length,
+        'failedCount': 0,
+        'deletedUris': items.map((e) => e['contentUri'] ?? '').toList(),
+      };
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'deleteVideos',
+        {'items': items},
+      );
+      if (res != null) {
+        return res.map((k, v) => MapEntry(k.toString(), v));
+      }
+    } catch (_) {}
+    return {'succeededCount': 0, 'failedCount': items.length, 'deletedUris': const <String>[]};
+  }
+}
+
+final platformBridgeProvider = Provider<OHPlatformBridge>((ref) {
+  final bridge = OHPlatformBridge();
+  ref.onDispose(bridge.dispose);
+  return bridge;
+});
+
+final deviceCapabilitiesProvider = FutureProvider<DeviceCapabilities>((ref) {
+  return ref.read(platformBridgeProvider).getDeviceCapabilities();
+});

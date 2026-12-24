@@ -1,0 +1,1073 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appName => 'OH Player';
+
+  @override
+  String get deviceProfileTitle => 'Device Capability Profile';
+
+  @override
+  String get displayMetric => 'Display';
+
+  @override
+  String get hdrMetric => 'HDR Output';
+
+  @override
+  String get audioMetric => 'Audio FX';
+
+  @override
+  String get inputMetric => 'Input & OS';
+
+  @override
+  String get customSkipPreviewTitle => 'Custom Skip Defaults';
+
+  @override
+  String get customSkipPreviewHint =>
+      'Independent backward & forward jump seconds';
+
+  @override
+  String get skipBackwardLabel => 'Rewind';
+
+  @override
+  String get skipForwardLabel => 'Forward';
+
+  @override
+  String get accentThemeTitle => 'OLED Accent Theme';
+
+  @override
+  String get accentCinema => 'Cinema Red';
+
+  @override
+  String get accentGalaxy => 'Galaxy Blue';
+
+  @override
+  String get accentGold => 'Warm Gold';
+
+  @override
+  String get accentEmerald => 'Emerald Mint';
+
+  @override
+  String get accentCyan => 'Electric Cyan';
+
+  @override
+  String get accentViolet => 'Royal Violet';
+
+  @override
+  String get accentOrange => 'Sunset Orange';
+
+  @override
+  String get accentRose => 'Neon Rose';
+
+  @override
+  String get accentTitanium => 'Ice Titanium';
+
+  @override
+  String get skipSilenceActiveBadge => 'Skipping silence';
+
+  @override
+  String get languageSwitchLabel => 'العربية';
+
+  @override
+  String get statusSdrFallback => 'SDR Fallback';
+
+  @override
+  String get navHome => 'Home';
+
+  @override
+  String get navFolders => 'Folders';
+
+  @override
+  String get navAudio => 'Audio';
+
+  @override
+  String get navSettings => 'Settings';
+
+  @override
+  String get continueWatching => 'Continue Watching';
+
+  @override
+  String get allVideos => 'All Videos';
+
+  @override
+  String videosCountPlural(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+      zero: '0 videos',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get searchHint => 'Search videos or folders…';
+
+  @override
+  String get filterAll => 'All';
+
+  @override
+  String get filterUnwatched => 'Unwatched';
+
+  @override
+  String get filterLong => '20m+';
+
+  @override
+  String get filterHd4k => '1080p / 4K';
+
+  @override
+  String get sortDateDesc => 'Newest';
+
+  @override
+  String get sortNameAsc => 'Name (A–Z)';
+
+  @override
+  String get sortDurationDesc => 'Longest';
+
+  @override
+  String get sortSizeDesc => 'Largest';
+
+  @override
+  String get sortRecentlyPlayed => 'Recently Played';
+
+  @override
+  String get emptyLibraryTitle => 'No videos found';
+
+  @override
+  String get emptyLibrarySubtitle =>
+      'Add MP4 or MKV videos to your device or clear your active filter.';
+
+  @override
+  String get permissionTitle => 'Access Local Videos';
+
+  @override
+  String get permissionSubtitle =>
+      'OH Player scans only videos stored on your device. Zero ads, zero uploads, 100% private.';
+
+  @override
+  String get permissionGrantBtn => 'Allow Video Access';
+
+  @override
+  String get permissionPickFile => 'Open a Single Video File';
+
+  @override
+  String get iosImportFiles => 'Import from Files';
+
+  @override
+  String get iosFilesHint =>
+      'Drop MKV, MP4, SRT or MP3 files into On My iPhone → OH Player in the Files app.';
+
+  @override
+  String get sheetStartOver => 'Start Over';
+
+  @override
+  String get sheetMarkWatched => 'Mark Watched';
+
+  @override
+  String get sheetClose => 'Close';
+
+  @override
+  String get foldersTitle => 'Folders';
+
+  @override
+  String hiddenFoldersTitle(int count) {
+    return 'Hidden Folders ($count)';
+  }
+
+  @override
+  String get folderHide => 'Hide';
+
+  @override
+  String get folderRestore => 'Restore';
+
+  @override
+  String get folderEmptyTitle => 'No folders visible';
+
+  @override
+  String get folderEmptySubtitle =>
+      'Check hidden folders below or grant video access.';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get libraryPrefsTitle => 'Library Preferences';
+
+  @override
+  String get hideShortClipsTitle => 'Hide short clips (<5s)';
+
+  @override
+  String get hideShortClipsHint =>
+      'Keeps status fragments and tiny clips out of your library';
+
+  @override
+  String get clearHistoryBtn => 'Clear Watch History';
+
+  @override
+  String get languageSectionTitle => 'App Language';
+
+  @override
+  String get nextPhaseCta => 'OH Player v1.0.0 · Cross-Platform';
+
+  @override
+  String get skipPickerBackwardTitle => 'Customize Rewind Seconds';
+
+  @override
+  String get skipPickerForwardTitle => 'Customize Forward Seconds';
+
+  @override
+  String get skipPickerSubtitle =>
+      'Pick a preset or enter any custom value (1–300s). Double-tap uses this exact value.';
+
+  @override
+  String get skipPickerCustomHint => 'Custom seconds (1–300)';
+
+  @override
+  String get applyBtn => 'Apply';
+
+  @override
+  String get speedSheetTitle => 'Playback Speed';
+
+  @override
+  String resumedFromLabel(String time) {
+    return 'Resumed from $time';
+  }
+
+  @override
+  String holdSpeedBanner(String speed) {
+    return '$speed Fast Forward';
+  }
+
+  @override
+  String get hudExtraDim => 'Extra Dim';
+
+  @override
+  String get hudBoost => 'Boost';
+
+  @override
+  String get screenLockActive => 'Screen Locked';
+
+  @override
+  String get kidsLockActive => 'Kids Lock Active';
+
+  @override
+  String get holdToUnlock => 'Long-press to unlock';
+
+  @override
+  String get actionLock => 'Lock';
+
+  @override
+  String get actionSubtitles => 'Subtitles';
+
+  @override
+  String get actionAudioFx => 'Audio';
+
+  @override
+  String get actionResize => 'Aspect';
+
+  @override
+  String get actionMute => 'Mute';
+
+  @override
+  String get actionRotate => 'Rotate';
+
+  @override
+  String get actionPip => 'PiP';
+
+  @override
+  String get actionAudioBg => 'BG Audio';
+
+  @override
+  String get actionDecoder => 'Decoder';
+
+  @override
+  String get actionBarCustomizerTitle => 'Customize Action Bar';
+
+  @override
+  String get actionBarPreviewLabel => 'LIVE PLAYER BAR PREVIEW';
+
+  @override
+  String get resetDefault => 'Reset to Default';
+
+  @override
+  String get customizeBarHint =>
+      'Show, hide & reorder buttons inside the player';
+
+  @override
+  String get holdSpeedTitle => 'Hold-to-Fast-Forward Speed';
+
+  @override
+  String get volumeBoostTitle => 'Volume Boost (up to 200%)';
+
+  @override
+  String get volumeBoostHint => 'Amplify quiet audio up to 200%';
+
+  @override
+  String get subNoneLoaded => 'No external subtitle loaded';
+
+  @override
+  String get subLoadExternal => 'Load Subtitle (.srt/.vtt/.ass)';
+
+  @override
+  String get subTurnOff => 'Turn Off';
+
+  @override
+  String get subSyncTitle => 'Subtitle Sync';
+
+  @override
+  String get subFontSize => 'Font Size';
+
+  @override
+  String get subColor => 'Subtitle Color';
+
+  @override
+  String get subBgOpacity => 'Background Opacity';
+
+  @override
+  String get audioModeTitle => 'Sound Enhancement Mode';
+
+  @override
+  String get audioModeStandard => 'Standard';
+
+  @override
+  String get audioModeDialogue => 'Dialogue Boost';
+
+  @override
+  String get audioModeNight => 'Night Mode';
+
+  @override
+  String get skipSilenceTitle => 'Skip Silence';
+
+  @override
+  String get skipSilenceHint => 'Ideal for lectures, courses & podcasts';
+
+  @override
+  String get btSyncTitle => 'Bluetooth A/V Sync';
+
+  @override
+  String get btSyncOffset => 'Audio Delay';
+
+  @override
+  String get skipIntroBtn => 'Skip Intro';
+
+  @override
+  String endsAtLabel(String time) {
+    return 'Ends $time';
+  }
+
+  @override
+  String get skipIntroPresetTitle => 'Skip Intro';
+
+  @override
+  String get skipIntroOff => 'Off';
+
+  @override
+  String get actionNightFilter => 'Night Filter';
+
+  @override
+  String get actionStats => 'Stats';
+
+  @override
+  String get statsSheetTitle => 'Playback Stats';
+
+  @override
+  String get statsResolution => 'Resolution';
+
+  @override
+  String get statsDecoder => 'Decoder';
+
+  @override
+  String get statsVideoCodec => 'Video Codec';
+
+  @override
+  String get statsAudioCodec => 'Audio Codec';
+
+  @override
+  String get statsRefreshDropped => 'Refresh & Drops';
+
+  @override
+  String get statsHdrCache => 'HDR & Cache';
+
+  @override
+  String get forceSdrTitle => 'Force SDR';
+
+  @override
+  String get forceSdrHint =>
+      'Disable HDR tone-mapping if a movie looks too dark or bright';
+
+  @override
+  String get nightFilterTitle => 'Night Visual Filter';
+
+  @override
+  String get nightFilterHint =>
+      'Warm amber veil for comfortable OLED viewing in the dark';
+
+  @override
+  String get autoPlayNextTitle => 'Auto-play Next Episode';
+
+  @override
+  String get actionTools => 'Tools';
+
+  @override
+  String get toolsSheetTitle => 'Power Tools';
+
+  @override
+  String get toolsTabTools => 'Tools';
+
+  @override
+  String get toolsTabBookmarks => 'Bookmarks';
+
+  @override
+  String get toolsTabChapters => 'Chapters';
+
+  @override
+  String get abRepeatTitle => 'A-B Repeat Loop';
+
+  @override
+  String get abSetA => 'Set A';
+
+  @override
+  String get abSetB => 'Set B';
+
+  @override
+  String get abClear => 'Clear';
+
+  @override
+  String get sleepTimerTitle => 'Sleep Timer';
+
+  @override
+  String get sleepOff => 'Off';
+
+  @override
+  String get sleepEndOfVideo => 'End of Video';
+
+  @override
+  String get flipTitle => 'Mirror / Flip';
+
+  @override
+  String get flipNone => 'Normal';
+
+  @override
+  String get flipH => 'Flip H';
+
+  @override
+  String get flipV => 'Flip V';
+
+  @override
+  String get flipBoth => 'Both';
+
+  @override
+  String get screenshotCaptureBtn => 'Capture Original Frame';
+
+  @override
+  String get bookmarkAddBtn => 'Add Bookmark Here';
+
+  @override
+  String get bookmarkEmpty =>
+      'No bookmarks yet. Tap above to save the current scene.';
+
+  @override
+  String get chaptersEmpty => 'No chapters found in this video.';
+
+  @override
+  String get vaultTitle => 'Private Vault';
+
+  @override
+  String get vaultSubtitle =>
+      'Protected with Biometrics or a salted 4-digit PIN (PBKDF2).';
+
+  @override
+  String get vaultConfirmPin => 'Confirm 4-digit PIN';
+
+  @override
+  String get vaultPinMismatch => 'PINs must match and be 4 digits.';
+
+  @override
+  String get vaultSetupBtn => 'Set Vault PIN';
+
+  @override
+  String vaultLockedOut(int seconds) {
+    return 'Too many attempts. Try again in ${seconds}s.';
+  }
+
+  @override
+  String get vaultUnlockBiometric => 'Unlock with Biometrics';
+
+  @override
+  String get vaultUnlockFaceId => 'Unlock with Face ID';
+
+  @override
+  String get vaultUnlockPin => 'Enter 4-digit PIN';
+
+  @override
+  String get vaultWrongPin => 'Incorrect PIN. Try again.';
+
+  @override
+  String get vaultEmpty => 'Your Private Vault is empty.';
+
+  @override
+  String get vaultLockNow => 'Lock Vault';
+
+  @override
+  String get catAll => 'All';
+
+  @override
+  String get catMovies => 'Movies';
+
+  @override
+  String get catSeries => 'Series';
+
+  @override
+  String get catMore => 'More';
+
+  @override
+  String get actionPlayNow => 'Play Now';
+
+  @override
+  String get actionResumeNow => 'Resume';
+
+  @override
+  String get moveToVault => 'Move to Private Vault';
+
+  @override
+  String episodesCountPlural(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eps',
+      one: '1 ep',
+      zero: '0 eps',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioSectionTitle => 'Audio Library';
+
+  @override
+  String get audioSectionToggle => 'Audio Section (Optional)';
+
+  @override
+  String get audioSectionHint =>
+      'Show a dedicated Audio tab for local MP3, FLAC, M4A & podcasts';
+
+  @override
+  String get audioPermissionTitle => 'Access Local Audio';
+
+  @override
+  String get audioPermissionSubtitle =>
+      'Grant audio access to browse and play music, lectures & podcasts offline.';
+
+  @override
+  String get audioEmpty => 'No local audio files found on this device.';
+
+  @override
+  String get subSecondaryTitle => 'Secondary Subtitle (Dual Sub)';
+
+  @override
+  String get subLoadSecondary => 'Add 2nd Sub (.srt/.vtt/.ass)';
+
+  @override
+  String get subTapToSync => 'Sync Here';
+
+  @override
+  String get subEmbeddedTracks => 'Embedded Subtitle Tracks';
+
+  @override
+  String get audioEmbeddedTracks => 'Audio Tracks';
+
+  @override
+  String get subOffTrack => 'Off';
+
+  @override
+  String get playbackErrorTitle => 'Could not play video';
+
+  @override
+  String get retryBtn => 'Retry';
+
+  @override
+  String get switchDecoderBtn => 'Switch Decoder';
+
+  @override
+  String get smartRewindTitle => 'Smart Rewind on Resume';
+
+  @override
+  String get smartRewindHint =>
+      'Automatically rewind 2s after pausing longer than 30s';
+
+  @override
+  String get vaultChangePin => 'Change Vault PIN';
+
+  @override
+  String get clearHistoryConfirmTitle => 'Clear Watch History?';
+
+  @override
+  String get clearHistoryConfirmMsg =>
+      'This removes saved playback positions for all videos. Your video files stay untouched.';
+
+  @override
+  String get cancelBtn => 'Cancel';
+
+  @override
+  String get resizeFit => 'Fit';
+
+  @override
+  String get resizeCrop => 'Crop';
+
+  @override
+  String get resizeStretch => 'Stretch';
+
+  @override
+  String get a11yPlay => 'Play';
+
+  @override
+  String get a11yPause => 'Pause';
+
+  @override
+  String a11yRewindSeconds(int seconds) {
+    return 'Rewind $seconds seconds';
+  }
+
+  @override
+  String a11yForwardSeconds(int seconds) {
+    return 'Forward $seconds seconds';
+  }
+
+  @override
+  String get actionMore => 'More';
+
+  @override
+  String get quickOptionsTitle => 'Quick Options';
+
+  @override
+  String get customizerTipBanner =>
+      'Pick up to 5 buttons for the bottom bar (the rest stay inside ⋮ More). Long-press any item or tap ⓘ to see what it does.';
+
+  @override
+  String get customizerMaxHint =>
+      'Showing first 5 enabled buttons in the bottom bar';
+
+  @override
+  String get descBtnLock =>
+      'Lock touch controls so you never tap accidentally while watching.';
+
+  @override
+  String get descBtnSubtitles =>
+      'Load SRT/VTT/ASS subtitles, Dual Sub, sync timing, and switch audio tracks.';
+
+  @override
+  String get descBtnAudioFx =>
+      'Boost dialogue clarity, enable Night Mode audio, or skip silence.';
+
+  @override
+  String get descBtnSpeed =>
+      'Change video playback speed from 0.25x up to 3.0x.';
+
+  @override
+  String get descBtnResize =>
+      'Cycle screen fit mode: Fit, Crop (full screen), or Stretch.';
+
+  @override
+  String get descBtnMute => 'Instantly mute or unmute audio playback.';
+
+  @override
+  String get descBtnRotate =>
+      'Manually switch between landscape and portrait orientation.';
+
+  @override
+  String get descBtnPip =>
+      'Shrink video into a floating Picture-in-Picture window.';
+
+  @override
+  String get descBtnBackgroundAudio =>
+      'Keep audio playing in the background when the screen is off.';
+
+  @override
+  String get descBtnDecoder =>
+      'Switch engine between HW+ (auto), HW (fast), and SW (FFmpeg).';
+
+  @override
+  String get descBtnNightFilter =>
+      'Add a warm amber veil for comfortable viewing in the dark.';
+
+  @override
+  String get descBtnStats =>
+      'Show live resolution, codec, HDR mode, FPS, and dropped frames.';
+
+  @override
+  String get descBtnTools =>
+      'Open A–B Repeat, Sleep Timer, Mirror/Flip, Screenshot & Bookmarks.';
+
+  @override
+  String get tipsTitle => 'Quick Guide to OH Player';
+
+  @override
+  String get tips1 =>
+      'Long-press any player button or customizer item to see what it does.';
+
+  @override
+  String get tips2 =>
+      'Long-press the 10s skip buttons to change jump seconds (1–300s).';
+
+  @override
+  String get tips3 =>
+      'Swipe left side for brightness, right side for volume, or hold video for 2x speed.';
+
+  @override
+  String get tips4 =>
+      'Tap ⋮ More inside the player for Decoder (HW+/SW), Night Filter, A–B Repeat & Sleep Timer.';
+
+  @override
+  String get tipsGotIt => 'Got it';
+
+  @override
+  String get openQuickGuideBtn => 'Quick Tips & Help';
+
+  @override
+  String get bookmarkNameHint => 'Custom marker name';
+
+  @override
+  String get bookmarkSaveBtn => 'Save Marker';
+
+  @override
+  String get bookmarkRenameTitle => 'Rename Marker';
+
+  @override
+  String get audioDescStandard => 'Original unmodified audio output.';
+
+  @override
+  String get audioDescDialogue =>
+      'Boosts human voice clarity and cuts low rumble.';
+
+  @override
+  String get audioDescNight =>
+      'Compresses loud explosions and lifts quiet whispers.';
+
+  @override
+  String fileOpSelectedCount(int count) {
+    return '$count selected';
+  }
+
+  @override
+  String get fileOpSelectAll => 'All';
+
+  @override
+  String get fileOpMove => 'Move';
+
+  @override
+  String get fileOpVault => 'Vault';
+
+  @override
+  String get fileOpDelete => 'Delete';
+
+  @override
+  String get fileOpMoveToFolderTitle => 'Move to Folder';
+
+  @override
+  String get fileOpCreateFolder => 'Create New Folder';
+
+  @override
+  String get fileOpFolderNameHint => 'Folder name';
+
+  @override
+  String get fileOpCreateAndMove => 'Create & Move';
+
+  @override
+  String get fileOpDeleteConfirmTitle => 'Delete Videos?';
+
+  @override
+  String fileOpDeleteConfirmBody(int count) {
+    return 'Permanently remove $count selected item(s) from this device?';
+  }
+
+  @override
+  String get fileOpCancel => 'Cancel';
+
+  @override
+  String fileOpMovedSuccess(int count) {
+    return 'Moved $count video(s)';
+  }
+
+  @override
+  String fileOpDeletedSuccess(int count) {
+    return 'Deleted $count video(s)';
+  }
+
+  @override
+  String fileOpPartialFailure(int failed) {
+    return 'Completed with $failed failed item(s)';
+  }
+
+  @override
+  String get fileOpNoFolders => 'No folders available yet';
+
+  @override
+  String get zoomResetLabel => 'Reset';
+
+  @override
+  String statsDroppedShort(int count) {
+    return '$count drop';
+  }
+
+  @override
+  String get bookmarkDefaultScene => 'Scene';
+
+  @override
+  String get screenshotSaved => 'Saved to OH Player album';
+
+  @override
+  String get screenshotCaptured => 'Screenshot captured';
+
+  @override
+  String get screenshotUnavailable => 'Frame capture unavailable';
+
+  @override
+  String get screenshotPermissionDenied => 'Gallery permission denied';
+
+  @override
+  String get screenshotFailed => 'Failed to save frame';
+
+  @override
+  String get subtitleLoadFailed => 'Could not load subtitle file';
+
+  @override
+  String get defaultSpeakerName => 'Speaker';
+
+  @override
+  String get unknownArtistLabel => 'Unknown Artist';
+
+  @override
+  String get vaultPinChanged => 'Vault PIN updated';
+
+  @override
+  String get fileOpCreateFolderFailed => 'Could not create folder';
+
+  @override
+  String get fileOpFailed => 'Operation failed';
+
+  @override
+  String get bgAudioEnabledNotice => 'Background audio enabled';
+
+  @override
+  String get bgAudioDisabledNotice => 'Background audio stopped';
+
+  @override
+  String get audioSearchHint => 'Search audio, artist, album...';
+
+  @override
+  String get iosAudioEmptyHint =>
+      'Import MP3, FLAC, M4A, or WAV files from the Files app.';
+
+  @override
+  String get sleepEndShort => 'END';
+
+  @override
+  String get clockAm => 'AM';
+
+  @override
+  String get clockPm => 'PM';
+
+  @override
+  String chapterNumber(int index) {
+    return 'Chapter $index';
+  }
+
+  @override
+  String get audioChannelStereo => 'Stereo';
+
+  @override
+  String get audioChannelMono => 'Mono';
+
+  @override
+  String get actionKidsLock => 'Kids Lock';
+
+  @override
+  String get vaultUnlockTouchId => 'Unlock with Touch ID';
+
+  @override
+  String get vaultRestoreToLibrary => 'Restore to Library';
+
+  @override
+  String get iosPhotosDeniedBanner =>
+      'Photos library access is off. Enable it in Settings to see Photos videos.';
+
+  @override
+  String get openSettingsBtn => 'Settings';
+
+  @override
+  String get skipPickerInvalidRange => 'Enter 1-300 seconds';
+
+  @override
+  String get filterFavorites => 'Favorites';
+
+  @override
+  String get playlistsTitle => 'Playlists';
+
+  @override
+  String get playlistFavoritesTitle => 'Favorites';
+
+  @override
+  String get playlistCreateNew => 'New Playlist';
+
+  @override
+  String get playlistNameHint => 'Playlist name';
+
+  @override
+  String get playlistRename => 'Rename';
+
+  @override
+  String get playlistDelete => 'Delete';
+
+  @override
+  String get playlistPlayAll => 'Play All';
+
+  @override
+  String get playlistAddBtn => 'Add to Playlist';
+
+  @override
+  String get playlistAddedNotice => 'Added to playlist';
+
+  @override
+  String get playlistEmptyTitle => 'No playlists yet';
+
+  @override
+  String get playlistEmptySubtitle =>
+      'Create a playlist to group videos and play them in order.';
+
+  @override
+  String get playlistItemsEmpty => 'No videos in this playlist yet.';
+
+  @override
+  String get favoriteAdd => 'Favorite';
+
+  @override
+  String get favoriteRemove => 'Unfavorite';
+
+  @override
+  String get sleepFadeOutTitle => 'Fade out audio (last 10s)';
+
+  @override
+  String get clipExportTitle => 'Export Clip / GIF';
+
+  @override
+  String get clipExportMp4Btn => 'Export MP4';
+
+  @override
+  String get clipExportGifBtn => 'Export GIF';
+
+  @override
+  String get clipExporting => 'Exporting...';
+
+  @override
+  String get clipExportSaved => 'Saved to OH Player album';
+
+  @override
+  String get clipExportDenied => 'Gallery permission denied';
+
+  @override
+  String get clipExportUnsupported => 'Clip export unavailable for this format';
+
+  @override
+  String get clipExportFailed => 'Could not export clip';
+
+  @override
+  String clipDurationSecLabel(int seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get libraryFilterSortBtn => 'Filter & Sort';
+
+  @override
+  String get librarySortTitle => 'Sort by';
+
+  @override
+  String get libraryFilterTitle => 'Filter';
+
+  @override
+  String get libraryRescanTitle => 'Rescan Device Videos';
+
+  @override
+  String get libraryRescanHint => 'Scan storage for newly added videos';
+
+  @override
+  String get libraryRescanDone => 'Library updated';
+
+  @override
+  String get videoMoreOptions => 'More options';
+
+  @override
+  String get videoLessOptions => 'Less options';
+
+  @override
+  String get foldersQuickSpaces => 'Collections';
+
+  @override
+  String get foldersDeviceSection => 'Device Folders';
+
+  @override
+  String playlistsCountMeta(int playlists, int favorites) {
+    return '$playlists playlists · $favorites fav';
+  }
+
+  @override
+  String get folderCreateNew => 'New Folder';
+
+  @override
+  String get folderAddVideos => 'Add Videos';
+
+  @override
+  String get folderAddVideosTitle => 'Add Videos to Folder';
+
+  @override
+  String folderAddSelectedCount(int count) {
+    return 'Add ($count)';
+  }
+
+  @override
+  String get folderCreatedSuccess => 'Folder created';
+
+  @override
+  String get folderEmptyAddHint =>
+      'Add videos from your device library to organize them here.';
+
+  @override
+  String get folderNoMovableVideos =>
+      'No other movable videos available on this device.';
+
+  @override
+  String get toolsDescQuickOptions =>
+      'Extra playback controls not pinned to the bottom bar.';
+
+  @override
+  String get toolsDescAbRepeat =>
+      'Loop any scene continuously between point A and point B.';
+
+  @override
+  String get toolsDescSleepTimer =>
+      'Pause playback automatically after a set time or at video end.';
+
+  @override
+  String get toolsDescClipExport =>
+      'Save a short MP4 video clip or animated GIF straight to your gallery.';
+
+  @override
+  String get toolsDescFlip =>
+      'Mirror the video horizontally or vertically for dances & tutorials.';
+
+  @override
+  String get toolsDescScreenshot =>
+      'Save the current raw video frame at full original resolution.';
+
+  @override
+  String get toolsDescStats =>
+      'Inspect live resolution, codec, HDR, FPS & dropped frames.';
+}

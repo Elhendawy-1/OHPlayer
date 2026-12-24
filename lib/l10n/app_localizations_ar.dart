@@ -1,0 +1,1070 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Arabic (`ar`).
+class AppLocalizationsAr extends AppLocalizations {
+  AppLocalizationsAr([String locale = 'ar']) : super(locale);
+
+  @override
+  String get appName => 'OH Player';
+
+  @override
+  String get deviceProfileTitle => 'قدرات الجهاز المكتشفة تلقائيًا';
+
+  @override
+  String get displayMetric => 'الشاشة';
+
+  @override
+  String get hdrMetric => 'دعم HDR';
+
+  @override
+  String get audioMetric => 'هندسة الصوت';
+
+  @override
+  String get inputMetric => 'الإدخال والنظام';
+
+  @override
+  String get customSkipPreviewTitle => 'تخصيص ثواني التقديم والترجيع';
+
+  @override
+  String get customSkipPreviewHint =>
+      'تحكم مستقل تمامًا لكل اتجاه (ترجيع وتقديم)';
+
+  @override
+  String get skipBackwardLabel => 'ترجيع';
+
+  @override
+  String get skipForwardLabel => 'تقديم';
+
+  @override
+  String get accentThemeTitle => 'لون الثيم فوق الأسود OLED';
+
+  @override
+  String get accentCinema => 'أحمر سينمائي';
+
+  @override
+  String get accentGalaxy => 'أزرق جالاكسي';
+
+  @override
+  String get accentGold => 'ذهبي هادئ';
+
+  @override
+  String get accentEmerald => 'أخضر زمردي';
+
+  @override
+  String get accentCyan => 'سماوي نيون';
+
+  @override
+  String get accentViolet => 'بنفسجي ملكي';
+
+  @override
+  String get accentOrange => 'برتقالي غروب';
+
+  @override
+  String get accentRose => 'وردي نيون';
+
+  @override
+  String get accentTitanium => 'فضي تيتانيوم';
+
+  @override
+  String get skipSilenceActiveBadge => 'تخطي الصمت';
+
+  @override
+  String get languageSwitchLabel => 'English';
+
+  @override
+  String get statusSdrFallback => 'وضع SDR آمن';
+
+  @override
+  String get navHome => 'الرئيسية';
+
+  @override
+  String get navFolders => 'المجلدات';
+
+  @override
+  String get navAudio => 'الصوتيات';
+
+  @override
+  String get navSettings => 'الإعدادات';
+
+  @override
+  String get continueWatching => 'متابعة المشاهدة';
+
+  @override
+  String get allVideos => 'كل الفيديوهات';
+
+  @override
+  String videosCountPlural(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فيديو',
+      many: '$count فيديو',
+      few: '$count فيديوهات',
+      two: 'فيديوهان',
+      one: 'فيديو واحد',
+      zero: 'لا توجد فيديوهات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get searchHint => 'ابحث في الفيديوهات أو المجلدات…';
+
+  @override
+  String get filterAll => 'الكل';
+
+  @override
+  String get filterUnwatched => 'غير مشاهد';
+
+  @override
+  String get filterLong => 'أكثر من 20 د';
+
+  @override
+  String get filterHd4k => '1080p / 4K';
+
+  @override
+  String get sortDateDesc => 'الأحدث';
+
+  @override
+  String get sortNameAsc => 'الاسم';
+
+  @override
+  String get sortDurationDesc => 'الأطول';
+
+  @override
+  String get sortSizeDesc => 'الأكبر حجمًا';
+
+  @override
+  String get sortRecentlyPlayed => 'شوهد مؤخرًا';
+
+  @override
+  String get emptyLibraryTitle => 'لا توجد فيديوهات';
+
+  @override
+  String get emptyLibrarySubtitle =>
+      'أضف فيديوهات على الجهاز أو امسح الفلتر والبحث الحالي.';
+
+  @override
+  String get permissionTitle => 'الوصول للفيديوهات المحلية';
+
+  @override
+  String get permissionSubtitle =>
+      'يعرض OH Player فيديوهات جهازك فقط محليًا. بدون إعلانات، بدون رفع، وخصوصية 100%.';
+
+  @override
+  String get permissionGrantBtn => 'السماح بالوصول للفيديوهات';
+
+  @override
+  String get permissionPickFile => 'اختيار ملف فيديو واحد';
+
+  @override
+  String get iosImportFiles => 'استيراد من الملفات';
+
+  @override
+  String get iosFilesHint =>
+      'ضع ملفات MKV أو MP4 أو SRT أو MP3 داخل مجلد On My iPhone ← OH Player في تطبيق الملفات.';
+
+  @override
+  String get sheetStartOver => 'ابدأ من البداية';
+
+  @override
+  String get sheetMarkWatched => 'تمت المشاهدة';
+
+  @override
+  String get sheetClose => 'إغلاق';
+
+  @override
+  String get foldersTitle => 'المجلدات';
+
+  @override
+  String hiddenFoldersTitle(int count) {
+    return 'المجلدات المخفية ($count)';
+  }
+
+  @override
+  String get folderHide => 'إخفاء';
+
+  @override
+  String get folderRestore => 'إظهار';
+
+  @override
+  String get folderEmptyTitle => 'لا توجد مجلدات ظاهرة';
+
+  @override
+  String get folderEmptySubtitle =>
+      'افتح المجلدات المخفية بالأسفل أو اسمح بالوصول للفيديوهات.';
+
+  @override
+  String get settingsTitle => 'الإعدادات';
+
+  @override
+  String get libraryPrefsTitle => 'تفضيلات المكتبة';
+
+  @override
+  String get hideShortClipsTitle => 'إخفاء المقاطع القصيرة (أقل من 5 ثوانٍ)';
+
+  @override
+  String get hideShortClipsHint =>
+      'يُبعد مقاطع الحالات والفيديوهات الصغيرة جدًا عن مكتبتك';
+
+  @override
+  String get clearHistoryBtn => 'مسح سجل المشاهدة';
+
+  @override
+  String get languageSectionTitle => 'لغة التطبيق';
+
+  @override
+  String get nextPhaseCta => 'OH Player v1.0.0 · أندرويد وآيفون';
+
+  @override
+  String get skipPickerBackwardTitle => 'تخصيص ثواني الترجيع';
+
+  @override
+  String get skipPickerForwardTitle => 'تخصيص ثواني التقديم';
+
+  @override
+  String get skipPickerSubtitle =>
+      'اختر رقمًا سريعًا أو اكتب أي مدة مخصصة (1–300 ثانية). النقر المزدوج يستخدم نفس الرقم.';
+
+  @override
+  String get skipPickerCustomHint => 'ثوانٍ مخصصة (1–300)';
+
+  @override
+  String get applyBtn => 'تطبيق';
+
+  @override
+  String get speedSheetTitle => 'سرعة التشغيل';
+
+  @override
+  String resumedFromLabel(String time) {
+    return 'تم الاستئناف من $time';
+  }
+
+  @override
+  String holdSpeedBanner(String speed) {
+    return 'تسريع مؤقت $speed';
+  }
+
+  @override
+  String get hudExtraDim => 'إعتام ليلي';
+
+  @override
+  String get hudBoost => 'تضخيم';
+
+  @override
+  String get screenLockActive => 'الشاشة مقفولة';
+
+  @override
+  String get kidsLockActive => 'قفل الأطفال مفعّل';
+
+  @override
+  String get holdToUnlock => 'اضغط مطوّلًا لفتح القفل';
+
+  @override
+  String get actionLock => 'قفل';
+
+  @override
+  String get actionSubtitles => 'الترجمة';
+
+  @override
+  String get actionAudioFx => 'الصوت';
+
+  @override
+  String get actionResize => 'الأبعاد';
+
+  @override
+  String get actionMute => 'كتم';
+
+  @override
+  String get actionRotate => 'تدوير';
+
+  @override
+  String get actionPip => 'PiP';
+
+  @override
+  String get actionAudioBg => 'خلفية';
+
+  @override
+  String get actionDecoder => 'المحرك';
+
+  @override
+  String get actionBarCustomizerTitle => 'تخصيص شريط المشغل';
+
+  @override
+  String get actionBarPreviewLabel => 'معاينة حية لشريط الأزرار';
+
+  @override
+  String get resetDefault => 'استعادة الافتراضي';
+
+  @override
+  String get customizeBarHint =>
+      'أظهر أو أخفِ ورتّب أزرار الشريط السفلي داخل المشغل';
+
+  @override
+  String get holdSpeedTitle => 'سرعة الضغط المطوّل';
+
+  @override
+  String get volumeBoostTitle => 'تضخيم الصوت (حتى 200%)';
+
+  @override
+  String get volumeBoostHint => 'تضخيم الصوت الهادئ حتى 200%';
+
+  @override
+  String get subNoneLoaded => 'لا توجد ترجمة خارجية محمّلة';
+
+  @override
+  String get subLoadExternal => 'تحميل ترجمة (.srt/.vtt/.ass)';
+
+  @override
+  String get subTurnOff => 'إيقاف';
+
+  @override
+  String get subSyncTitle => 'مزامنة الترجمة';
+
+  @override
+  String get subFontSize => 'حجم الخط';
+
+  @override
+  String get subColor => 'لون الترجمة';
+
+  @override
+  String get subBgOpacity => 'شفافية الخلفية';
+
+  @override
+  String get audioModeTitle => 'وضع تحسين الصوت';
+
+  @override
+  String get audioModeStandard => 'قياسي';
+
+  @override
+  String get audioModeDialogue => 'وضوح الحوار';
+
+  @override
+  String get audioModeNight => 'الوضع الليلي';
+
+  @override
+  String get skipSilenceTitle => 'تخطي الصمت';
+
+  @override
+  String get skipSilenceHint => 'ممتاز للمحاضرات والكورسات والبودكاست';
+
+  @override
+  String get btSyncTitle => 'مزامنة صوت البلوتوث';
+
+  @override
+  String get btSyncOffset => 'تأخير الصوت';
+
+  @override
+  String get skipIntroBtn => 'تخطي المقدمة';
+
+  @override
+  String endsAtLabel(String time) {
+    return 'ينتهي $time';
+  }
+
+  @override
+  String get skipIntroPresetTitle => 'تخطي المقدمة';
+
+  @override
+  String get skipIntroOff => 'إيقاف';
+
+  @override
+  String get actionNightFilter => 'فلتر ليلي';
+
+  @override
+  String get actionStats => 'إحصائيات';
+
+  @override
+  String get statsSheetTitle => 'إحصائيات التشغيل';
+
+  @override
+  String get statsResolution => 'الدقة';
+
+  @override
+  String get statsDecoder => 'المفكك';
+
+  @override
+  String get statsVideoCodec => 'ترميز الفيديو';
+
+  @override
+  String get statsAudioCodec => 'ترميز الصوت';
+
+  @override
+  String get statsRefreshDropped => 'التردد والفريمات';
+
+  @override
+  String get statsHdrCache => 'HDR والكاش';
+
+  @override
+  String get forceSdrTitle => 'إجبار SDR';
+
+  @override
+  String get forceSdrHint =>
+      'إيقاف معالجة HDR إذا كان الفيديو معتمًا أو ساطعًا أكثر من اللازم';
+
+  @override
+  String get nightFilterTitle => 'فلتر المشاهدة الليلي';
+
+  @override
+  String get nightFilterHint =>
+      'طبقة دافئة مريحة للعين على شاشة OLED في الظلام';
+
+  @override
+  String get autoPlayNextTitle => 'تشغيل الحلقة التالية تلقائيًا';
+
+  @override
+  String get actionTools => 'الأدوات';
+
+  @override
+  String get toolsSheetTitle => 'أدوات المحترفين';
+
+  @override
+  String get toolsTabTools => 'الأدوات';
+
+  @override
+  String get toolsTabBookmarks => 'العلامات';
+
+  @override
+  String get toolsTabChapters => 'الفصول';
+
+  @override
+  String get abRepeatTitle => 'تكرار مقطع A-B';
+
+  @override
+  String get abSetA => 'تحديد A';
+
+  @override
+  String get abSetB => 'تحديد B';
+
+  @override
+  String get abClear => 'مسح';
+
+  @override
+  String get sleepTimerTitle => 'مؤقت النوم';
+
+  @override
+  String get sleepOff => 'إيقاف';
+
+  @override
+  String get sleepEndOfVideo => 'نهاية الفيديو';
+
+  @override
+  String get flipTitle => 'عكس / قلب الصورة';
+
+  @override
+  String get flipNone => 'عادي';
+
+  @override
+  String get flipH => 'أفقي';
+
+  @override
+  String get flipV => 'رأسي';
+
+  @override
+  String get flipBoth => 'الاثنين';
+
+  @override
+  String get screenshotCaptureBtn => 'التقاط الفريم الأصلي';
+
+  @override
+  String get bookmarkAddBtn => 'إضافة علامة هنا';
+
+  @override
+  String get bookmarkEmpty =>
+      'لا توجد علامات بعد. اضغط بالأعلى لحفظ المشهد الحالي.';
+
+  @override
+  String get chaptersEmpty => 'لا توجد فصول داخل هذا الفيديو.';
+
+  @override
+  String get vaultTitle => 'الخزينة الخاصة';
+
+  @override
+  String get vaultSubtitle =>
+      'فيديوهات محلية محمية بالبصمة أو رمز PIN مشفّر من 4 أرقام (PBKDF2).';
+
+  @override
+  String get vaultConfirmPin => 'تأكيد رمز PIN';
+
+  @override
+  String get vaultPinMismatch => 'يجب تطابق الرمزين وتكوّنهما من 4 أرقام.';
+
+  @override
+  String get vaultSetupBtn => 'تعيين رمز الخزينة';
+
+  @override
+  String vaultLockedOut(int seconds) {
+    return 'محاولات خاطئة كثيرة. أعد المحاولة بعد $seconds ث.';
+  }
+
+  @override
+  String get vaultUnlockBiometric => 'فتح بالبصمة';
+
+  @override
+  String get vaultUnlockFaceId => 'فتح بـ Face ID';
+
+  @override
+  String get vaultUnlockPin => 'أدخل رمز PIN من 4 أرقام';
+
+  @override
+  String get vaultWrongPin => 'الرمز غير صحيح. حاول مرة أخرى.';
+
+  @override
+  String get vaultEmpty => 'الخزينة الخاصة فارغة حاليًا.';
+
+  @override
+  String get vaultLockNow => 'قفل الخزينة';
+
+  @override
+  String get catAll => 'الكل';
+
+  @override
+  String get catMovies => 'أفلام';
+
+  @override
+  String get catSeries => 'مسلسلات';
+
+  @override
+  String get catMore => 'أخرى';
+
+  @override
+  String get actionPlayNow => 'تشغيل الآن';
+
+  @override
+  String get actionResumeNow => 'استئناف';
+
+  @override
+  String get moveToVault => 'نقل للخزينة الخاصة';
+
+  @override
+  String episodesCountPlural(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حلقة',
+      many: '$count حلقة',
+      few: '$count حلقات',
+      two: 'حلقتان',
+      one: 'حلقة واحدة',
+      zero: 'لا توجد حلقات',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioSectionTitle => 'مكتبة الصوتيات';
+
+  @override
+  String get audioSectionToggle => 'قسم الصوتيات (اختياري)';
+
+  @override
+  String get audioSectionHint =>
+      'إظهار تبويب مخصص للملفات الصوتية (MP3, FLAC, M4A) والبودكاست';
+
+  @override
+  String get audioPermissionTitle => 'الوصول للملفات الصوتية';
+
+  @override
+  String get audioPermissionSubtitle =>
+      'اسمح بالوصول لتصفح وتشغيل الصوتيات والبودكاست محليًا بدون إنترنت.';
+
+  @override
+  String get audioEmpty => 'لا توجد ملفات صوتية على الجهاز حاليًا.';
+
+  @override
+  String get subSecondaryTitle => 'ترجمة ثانوية (ترجمتين معًا)';
+
+  @override
+  String get subLoadSecondary => 'إضافة ترجمة ثانية (.srt/.vtt/.ass)';
+
+  @override
+  String get subTapToSync => 'مزامنة الآن';
+
+  @override
+  String get subEmbeddedTracks => 'الترجمات المدمجة';
+
+  @override
+  String get audioEmbeddedTracks => 'مسارات الصوت';
+
+  @override
+  String get subOffTrack => 'إيقاف';
+
+  @override
+  String get playbackErrorTitle => 'تعذّر تشغيل الفيديو';
+
+  @override
+  String get retryBtn => 'إعادة المحاولة';
+
+  @override
+  String get switchDecoderBtn => 'تغيير المفكك';
+
+  @override
+  String get smartRewindTitle => 'ترجيع ذكي عند الاستئناف';
+
+  @override
+  String get smartRewindHint =>
+      'ترجيع تلقائي ثانيتين بعد إيقاف أطول من 30 ثانية';
+
+  @override
+  String get vaultChangePin => 'تغيير رمز الخزينة';
+
+  @override
+  String get clearHistoryConfirmTitle => 'مسح سجل المشاهدة؟';
+
+  @override
+  String get clearHistoryConfirmMsg =>
+      'سيتم حذف مواضع المشاهدة المحفوظة فقط، ولن تُحذف ملفات الفيديو.';
+
+  @override
+  String get cancelBtn => 'إلغاء';
+
+  @override
+  String get resizeFit => 'احتواء';
+
+  @override
+  String get resizeCrop => 'قص';
+
+  @override
+  String get resizeStretch => 'تمديد';
+
+  @override
+  String get a11yPlay => 'تشغيل';
+
+  @override
+  String get a11yPause => 'إيقاف مؤقت';
+
+  @override
+  String a11yRewindSeconds(int seconds) {
+    return 'ترجيع $seconds ثانية';
+  }
+
+  @override
+  String a11yForwardSeconds(int seconds) {
+    return 'تقديم $seconds ثانية';
+  }
+
+  @override
+  String get actionMore => 'المزيد';
+
+  @override
+  String get quickOptionsTitle => 'خيارات سريعة';
+
+  @override
+  String get customizerTipBanner =>
+      'اختر حتى 5 أزرار للشريط السفلي (والباقي يبقى منظماً داخل ⋮ المزيد). اضغط مطوّلاً على أي زر أو على ⓘ لمعرفة وظيفته.';
+
+  @override
+  String get customizerMaxHint => 'يتم عرض أول 5 أزرار مفعّلة في الشريط السفلي';
+
+  @override
+  String get descBtnLock => 'قفل اللمس لمنع أي ضغط غير مقصود أثناء المشاهدة.';
+
+  @override
+  String get descBtnSubtitles =>
+      'تحميل ترجمة خارجية أو مزدوجة، مزامنة التوقيت، وتبديل مسار الصوت.';
+
+  @override
+  String get descBtnAudioFx =>
+      'توضيح الحوار، الوضع الليلي للصوت، أو تخطي الصمت.';
+
+  @override
+  String get descBtnSpeed => 'تغيير سرعة الفيديو من 0.25x حتى 3.0x.';
+
+  @override
+  String get descBtnResize => 'التبديل بين: احتواء، قص (ملء الشاشة)، أو تمديد.';
+
+  @override
+  String get descBtnMute => 'كتم الصوت أو إعادة تشغيله بضغطة واحدة.';
+
+  @override
+  String get descBtnRotate => 'التبديل اليدوي بين العرض الأفقي والرأسي للشاشة.';
+
+  @override
+  String get descBtnPip => 'تصغير الفيديو في نافذة عائمة (صورة داخل صورة).';
+
+  @override
+  String get descBtnBackgroundAudio =>
+      'إكمال تشغيل الصوت في الخلفية عند إغلاق الشاشة.';
+
+  @override
+  String get descBtnDecoder =>
+      'تبديل محرك التشغيل بين HW+ (تلقائي) وHW (سريع) وSW (FFmpeg).';
+
+  @override
+  String get descBtnNightFilter => 'إضافة طبقة دافئة مريحة للعين في الظلام.';
+
+  @override
+  String get descBtnStats =>
+      'عرض الدقة والكوديك وHDR والإطارات المفقودة مباشرة.';
+
+  @override
+  String get descBtnTools =>
+      'فتح التكرار A–B، مؤقت النوم، قلب الصورة، لقطة شاشة، والعلامات.';
+
+  @override
+  String get tipsTitle => 'دليل سريع لاستخدام OH Player';
+
+  @override
+  String get tips1 =>
+      'اضغط مطوّلاً على أي زر داخل المشغّل أو التخصيص لمعرفة وظيفته فوراً.';
+
+  @override
+  String get tips2 =>
+      'اضغط مطوّلاً على زري الترجيع/التقديم لتغيير الثواني (من 1 إلى 300 ثانية).';
+
+  @override
+  String get tips3 =>
+      'اسحب يساراً للسطوع ويميناً للصوت، أو اضغط مطوّلاً على الفيديو لتسريع 2x.';
+
+  @override
+  String get tips4 =>
+      'اضغط على ⋮ المزيد داخل المشغّل للوصول لـ HW+/SW، الفلتر الليلي، التكرار A–B، ومؤقت النوم.';
+
+  @override
+  String get tipsGotIt => 'فهمت';
+
+  @override
+  String get openQuickGuideBtn => 'نصائح سريعة ومساعدة';
+
+  @override
+  String get bookmarkNameHint => 'اسم العلامة المخصص';
+
+  @override
+  String get bookmarkSaveBtn => 'حفظ العلامة';
+
+  @override
+  String get bookmarkRenameTitle => 'إعادة تسمية العلامة';
+
+  @override
+  String get audioDescStandard => 'الصوت الأصلي بدون أي تعديل أو معالجة.';
+
+  @override
+  String get audioDescDialogue =>
+      'يبرز وضوح أصوات الكلام ويقلل الضجيج المنخفض.';
+
+  @override
+  String get audioDescNight =>
+      'يخفّض الأصوات العالية المفاجئة ويرفع الهمس للراحة الليلية.';
+
+  @override
+  String fileOpSelectedCount(int count) {
+    return 'تم تحديد $count';
+  }
+
+  @override
+  String get fileOpSelectAll => 'الكل';
+
+  @override
+  String get fileOpMove => 'نقل';
+
+  @override
+  String get fileOpVault => 'الخزنة';
+
+  @override
+  String get fileOpDelete => 'حذف';
+
+  @override
+  String get fileOpMoveToFolderTitle => 'نقل إلى مجلد';
+
+  @override
+  String get fileOpCreateFolder => 'إنشاء مجلد جديد';
+
+  @override
+  String get fileOpFolderNameHint => 'اسم المجلد';
+
+  @override
+  String get fileOpCreateAndMove => 'إنشاء ونقل';
+
+  @override
+  String get fileOpDeleteConfirmTitle => 'حذف الفيديوهات؟';
+
+  @override
+  String fileOpDeleteConfirmBody(int count) {
+    return 'هل تريد حذف $count عنصر محدد نهائيًا من الجهاز؟';
+  }
+
+  @override
+  String get fileOpCancel => 'إلغاء';
+
+  @override
+  String fileOpMovedSuccess(int count) {
+    return 'تم نقل $count فيديو';
+  }
+
+  @override
+  String fileOpDeletedSuccess(int count) {
+    return 'تم حذف $count فيديو';
+  }
+
+  @override
+  String fileOpPartialFailure(int failed) {
+    return 'اكتملت العملية مع تعذّر $failed عنصر';
+  }
+
+  @override
+  String get fileOpNoFolders => 'لا توجد مجلدات متاحة بعد';
+
+  @override
+  String get zoomResetLabel => 'إعادة ضبط';
+
+  @override
+  String statsDroppedShort(int count) {
+    return '$count ساقط';
+  }
+
+  @override
+  String get bookmarkDefaultScene => 'مشهد';
+
+  @override
+  String get screenshotSaved => 'تم الحفظ في ألبوم OH Player';
+
+  @override
+  String get screenshotCaptured => 'تم التقاط لقطة شاشة';
+
+  @override
+  String get screenshotUnavailable => 'التقاط الإطار غير متاح';
+
+  @override
+  String get screenshotPermissionDenied => 'تم رفض صلاحية المعرض';
+
+  @override
+  String get screenshotFailed => 'تعذّر حفظ الإطار';
+
+  @override
+  String get subtitleLoadFailed => 'تعذّر تحميل ملف الترجمة';
+
+  @override
+  String get defaultSpeakerName => 'سماعة الجهاز';
+
+  @override
+  String get unknownArtistLabel => 'فنان غير معروف';
+
+  @override
+  String get vaultPinChanged => 'تم تحديث رمز الخزينة';
+
+  @override
+  String get fileOpCreateFolderFailed => 'تعذّر إنشاء المجلد';
+
+  @override
+  String get fileOpFailed => 'فشلت العملية';
+
+  @override
+  String get bgAudioEnabledNotice => 'تم تفعيل الصوت في الخلفية';
+
+  @override
+  String get bgAudioDisabledNotice => 'تم إيقاف الصوت في الخلفية';
+
+  @override
+  String get audioSearchHint => 'ابحث عن صوتيات، فنان، ألبوم...';
+
+  @override
+  String get iosAudioEmptyHint =>
+      'استورد ملفات MP3 أو FLAC أو M4A أو WAV من تطبيق الملفات.';
+
+  @override
+  String get sleepEndShort => 'النهاية';
+
+  @override
+  String get clockAm => 'ص';
+
+  @override
+  String get clockPm => 'م';
+
+  @override
+  String chapterNumber(int index) {
+    return 'الفصل $index';
+  }
+
+  @override
+  String get audioChannelStereo => 'ستيريو';
+
+  @override
+  String get audioChannelMono => 'أحادي';
+
+  @override
+  String get actionKidsLock => 'قفل الأطفال';
+
+  @override
+  String get vaultUnlockTouchId => 'فتح عبر بصمة الإصبع';
+
+  @override
+  String get vaultRestoreToLibrary => 'استعادة إلى المكتبة';
+
+  @override
+  String get iosPhotosDeniedBanner =>
+      'الوصول إلى مكتبة الصور متوقف. فعّله من الإعدادات لعرض فيديوهات الصور.';
+
+  @override
+  String get openSettingsBtn => 'الإعدادات';
+
+  @override
+  String get skipPickerInvalidRange => 'أدخل رقمًا بين 1 و300 ثانية';
+
+  @override
+  String get filterFavorites => 'المفضلة';
+
+  @override
+  String get playlistsTitle => 'قوائم التشغيل';
+
+  @override
+  String get playlistFavoritesTitle => 'المفضلة';
+
+  @override
+  String get playlistCreateNew => 'قائمة جديدة';
+
+  @override
+  String get playlistNameHint => 'اسم القائمة';
+
+  @override
+  String get playlistRename => 'إعادة تسمية';
+
+  @override
+  String get playlistDelete => 'حذف';
+
+  @override
+  String get playlistPlayAll => 'تشغيل الكل';
+
+  @override
+  String get playlistAddBtn => 'إضافة إلى قائمة';
+
+  @override
+  String get playlistAddedNotice => 'تمت الإضافة إلى القائمة';
+
+  @override
+  String get playlistEmptyTitle => 'لا توجد قوائم تشغيل بعد';
+
+  @override
+  String get playlistEmptySubtitle =>
+      'أنشئ قائمة لتجميع الفيديوهات وتشغيلها بالتسلسل.';
+
+  @override
+  String get playlistItemsEmpty => 'لا توجد فيديوهات في هذه القائمة بعد.';
+
+  @override
+  String get favoriteAdd => 'تفضيل';
+
+  @override
+  String get favoriteRemove => 'إزالة من المفضلة';
+
+  @override
+  String get sleepFadeOutTitle => 'تلاشي الصوت تدريجيًا (آخر 10 ث)';
+
+  @override
+  String get clipExportTitle => 'تصدير مقطع / GIF';
+
+  @override
+  String get clipExportMp4Btn => 'تصدير MP4';
+
+  @override
+  String get clipExportGifBtn => 'تصدير GIF';
+
+  @override
+  String get clipExporting => 'جارٍ التصدير...';
+
+  @override
+  String get clipExportSaved => 'تم الحفظ في ألبوم OH Player';
+
+  @override
+  String get clipExportDenied => 'تم رفض صلاحية المعرض';
+
+  @override
+  String get clipExportUnsupported => 'تصدير المقطع غير متاح لهذا الترميز';
+
+  @override
+  String get clipExportFailed => 'تعذّر تصدير المقطع';
+
+  @override
+  String clipDurationSecLabel(int seconds) {
+    return '$secondsث';
+  }
+
+  @override
+  String get libraryFilterSortBtn => 'تصفية وترتيب';
+
+  @override
+  String get librarySortTitle => 'ترتيب حسب';
+
+  @override
+  String get libraryFilterTitle => 'تصفية';
+
+  @override
+  String get libraryRescanTitle => 'تحديث مكتبة الفيديوهات';
+
+  @override
+  String get libraryRescanHint => 'إعادة فحص الجهاز لاكتشاف الفيديوهات الجديدة';
+
+  @override
+  String get libraryRescanDone => 'تم تحديث المكتبة';
+
+  @override
+  String get videoMoreOptions => 'خيارات أكثر';
+
+  @override
+  String get videoLessOptions => 'خيارات أقل';
+
+  @override
+  String get foldersQuickSpaces => 'المجموعات';
+
+  @override
+  String get foldersDeviceSection => 'مجلدات الجهاز';
+
+  @override
+  String playlistsCountMeta(int playlists, int favorites) {
+    return '$playlists قوائم · $favorites مفضلة';
+  }
+
+  @override
+  String get folderCreateNew => 'مجلد جديد';
+
+  @override
+  String get folderAddVideos => 'إضافة فيديوهات';
+
+  @override
+  String get folderAddVideosTitle => 'إضافة فيديوهات إلى المجلد';
+
+  @override
+  String folderAddSelectedCount(int count) {
+    return 'إضافة ($count)';
+  }
+
+  @override
+  String get folderCreatedSuccess => 'تم إنشاء المجلد';
+
+  @override
+  String get folderEmptyAddHint =>
+      'أضف فيديوهات من مكتبة جهازك لتنظيمها داخل هذا المجلد.';
+
+  @override
+  String get folderNoMovableVideos =>
+      'لا توجد فيديوهات أخرى قابلة للنقل على هذا الجهاز.';
+
+  @override
+  String get toolsDescQuickOptions =>
+      'اختصارات تشغيل إضافية غير مثبّتة في الشريط السفلي.';
+
+  @override
+  String get toolsDescAbRepeat => 'تكرار أي مشهد تلقائيًا بين نقطتين A و B.';
+
+  @override
+  String get toolsDescSleepTimer =>
+      'إيقاف التشغيل تلقائيًا بعد مدة محددة أو عند نهاية الفيديو.';
+
+  @override
+  String get toolsDescClipExport =>
+      'حفظ مقطع فيديو MP4 قصير أو صورة متحركة GIF في المعرض.';
+
+  @override
+  String get toolsDescFlip =>
+      'عكس اتجاه الفيديو أفقيًا أو رأسيًا للشروحات والتمارين.';
+
+  @override
+  String get toolsDescScreenshot =>
+      'حفظ اللقطة الحالية من الفيديو بجودتها الأصلية الكاملة.';
+
+  @override
+  String get toolsDescStats => 'عرض الدقة والكوديك وHDR ومعدل الإطارات مباشرة.';
+}
