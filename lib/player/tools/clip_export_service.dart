@@ -36,22 +36,27 @@ class ClipExportService {
     required int maxDurationMs,
   }) {
     final safeDur = durationMs > 0 ? durationMs : 0;
+    final safeFallback = fallbackDurationMs > 0 ? fallbackDurationMs : 500;
+    final safeMax = maxDurationMs > 0 ? maxDurationMs : safeFallback;
     final hasAb =
         abPointAMs != null && abPointBMs != null && abPointBMs > abPointAMs;
     var start = hasAb ? abPointAMs : positionMs;
-    var end = hasAb ? abPointBMs : (positionMs + fallbackDurationMs);
+    var end = hasAb ? abPointBMs : (positionMs + safeFallback);
     if (start < 0) start = 0;
-    if (safeDur > 0 && start > safeDur - 500) {
-      start = (safeDur - fallbackDurationMs).clamp(0, safeDur);
+    // Preserve explicit A–B start points near EOF; only shift fallback ranges.
+    if (!hasAb && safeDur > 0 && start > safeDur - 500) {
+      start = (safeDur - safeFallback).clamp(0, safeDur);
+    } else if (safeDur > 0 && start >= safeDur) {
+      start = (safeDur - 500).clamp(0, safeDur);
     }
-    if (end <= start) end = start + fallbackDurationMs;
-    if (end - start > maxDurationMs) {
-      end = start + maxDurationMs;
+    if (end <= start) end = start + safeFallback;
+    if (end - start > safeMax) {
+      end = start + safeMax;
     }
     if (safeDur > 0 && end > safeDur) {
       end = safeDur;
     }
-    if (end <= start) {
+    if (end <= start && safeDur == 0) {
       end = start + 500;
     }
     return ClipExportRange(startMs: start, endMs: end);

@@ -67,6 +67,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   Timer? _clockTimer;
   bool _transferredToMiniPlayer = false;
   bool _isAutoAdvancing = false;
+  bool _isEnteringPip = false;
+  bool? _lastWakelockPlaying;
   String _lastOrientedUri = '';
 
   // Unified gesture state (scale + 1-finger drag)
@@ -140,7 +142,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       });
     }
     if (!kIsWeb) {
-      WakelockPlus.toggle(enable: st.isPlaying).catchError((_) {});
+      if (_lastWakelockPlaying != st.isPlaying) {
+        _lastWakelockPlaying = st.isPlaying;
+        WakelockPlus.toggle(enable: st.isPlaying).catchError((_) {});
+      }
       if (st.hasVideoDimensions &&
           !_hasAutoOriented &&
           !_userManuallyOriented) {
@@ -195,7 +200,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     _mountedPlayerCount = (_mountedPlayerCount - 1).clamp(0, 1 << 20);
     if (!kIsWeb && _mountedPlayerCount == 0) {
-      WakelockPlus.disable().catchError((_) {});
+      if (!_transferredToMiniPlayer) {
+        WakelockPlus.disable().catchError((_) {});
+      }
       SystemChrome.setPreferredOrientations(const []);
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
@@ -220,12 +227,18 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   Future<void> _handleEnterPip() async {
-    final enteredNative = await _controller.enterPip();
-    if (!enteredNative && mounted) {
-      _transferredToMiniPlayer = true;
-      _controller.onDetachToMiniPlayer();
-      ref.read(miniPlayerProvider.notifier).attach(_controller);
-      Navigator.of(context).pop();
+    if (_isEnteringPip) return;
+    _isEnteringPip = true;
+    try {
+      final enteredNative = await _controller.enterPip();
+      if (!enteredNative && mounted && !widget.args.isVaultPlayback) {
+        _transferredToMiniPlayer = true;
+        _controller.onDetachToMiniPlayer();
+        ref.read(miniPlayerProvider.notifier).attach(_controller);
+        Navigator.of(context).pop();
+      }
+    } finally {
+      _isEnteringPip = false;
     }
   }
 
@@ -235,9 +248,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['srt', 'vtt', 'ass', 'ssa'],
-        withData: true,
+        withData: kIsWeb,
       );
-      if (result == null || result.files.isEmpty) return;
+      if (!mounted || result == null || result.files.isEmpty) return;
       final picked = result.files.single;
       Uint8List? bytes = picked.bytes;
       if (bytes == null && !kIsWeb && picked.path != null) {
@@ -245,7 +258,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
           File(picked.path!).openRead(),
         );
       }
-      if (bytes == null || bytes.isEmpty) return;
+      if (!mounted || bytes == null || bytes.isEmpty) return;
+      if (bytes.length > SubtitlePathGuard.maxSubtitleBytes) {
+        _controller.showTransientNotice(
+          AppLocalizations.of(context)!.subtitleLoadFailed,
+        );
+        return;
+      }
       if (secondary) {
         _controller.applySecondarySubtitleBytes(bytes, picked.name);
       } else {

@@ -13,6 +13,12 @@
   <img src="https://img.shields.io/badge/Theme-OLED%20%23000000-000000?style=flat-square" height="22" alt="Pure OLED Black" />
 </p>
 
+<p>
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Ftotal.json" height="22" alt="Total Downloads" /></a>
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json" height="22" alt="Android Downloads (arm64 + Universal)" /></a>
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fios.json" height="22" alt="iOS Downloads" /></a>
+</p>
+
 </div>
 
 ---
@@ -27,6 +33,7 @@ Tap the button for your device to download **OH Player v1.0.0**:
       <th align="left">Platform</th>
       <th align="left">Build Info</th>
       <th align="center">Download</th>
+      <th align="center">Downloads</th>
     </tr>
   </thead>
   <tbody>
@@ -37,6 +44,12 @@ Tap the button for your device to download **OH Player v1.0.0**:
         <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-arm64-v8a.apk">
           <img src="https://img.shields.io/badge/Download%20APK-4C9AFF?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download Android arm64-v8a APK" />
         </a>
+      </td>
+      <td align="center" rowspan="2">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases">
+          <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json&label=Android" height="22" alt="Android Total Downloads" />
+        </a><br />
+        <sub>arm64 + Universal</sub>
       </td>
     </tr>
     <tr>
@@ -54,6 +67,11 @@ Tap the button for your device to download **OH Player v1.0.0**:
       <td align="center">
         <a href="https://elhendawy-1.github.io/OHPlayer/?open=ota">
           <img src="https://img.shields.io/badge/Install%20iOS-111827?style=for-the-badge&logo=apple&logoColor=white" height="30" alt="Install on iPhone via Safari OTA" />
+        </a>
+      </td>
+      <td align="center">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases">
+          <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fios.json&label=iOS" height="22" alt="iOS Total Downloads" />
         </a>
       </td>
     </tr>

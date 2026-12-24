@@ -29,8 +29,6 @@ enum AppLanguage {
   const AppLanguage(this.tag);
   final String tag;
 
-  bool get isRtl => this == AppLanguage.arabic;
-
   static AppLanguage fromTag(String? tag) {
     if (tag != null && tag.toLowerCase().startsWith('ar')) {
       return AppLanguage.arabic;

@@ -269,7 +269,7 @@ final class IosMediaScanner {
       allowedRoots.append(openInDir)
     }
     return allowedRoots.contains { root in
-      canonical.path == root.path || canonical.path.hasPrefix(root.path + "/")
+      canonical.path.hasPrefix(root.path + "/")
     }
   }
 

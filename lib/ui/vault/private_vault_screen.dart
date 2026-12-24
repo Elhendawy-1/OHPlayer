@@ -85,12 +85,16 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
   }
 
   Future<void> _promptBiometrics() async {
-    if (kIsWeb) return;
+    if (kIsWeb || _isVerifyingPin) return;
+    final prefs = ref.read(userPreferencesProvider).value;
+    if (prefs != null && VaultPinCrypto.isLockedOut(prefs.vaultLockedUntilMs)) {
+      return;
+    }
     try {
       final l10n = AppLocalizations.of(context)!;
       final ok = await LocalAuthentication().authenticate(
         localizedReason: l10n.vaultTitle,
-        biometricOnly: false,
+        biometricOnly: true,
       );
       if (ok && mounted) {
         setState(() {
@@ -104,7 +108,11 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused && _isUnlocked && mounted) {
+    if ((state == AppLifecycleState.paused ||
+            state == AppLifecycleState.inactive ||
+            state == AppLifecycleState.hidden) &&
+        _isUnlocked &&
+        mounted) {
       setState(() => _isUnlocked = false);
     }
   }
@@ -409,7 +417,7 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                onPressed: _promptBiometrics,
+                onPressed: (lockedOut || _isVerifyingPin) ? null : _promptBiometrics,
                 icon: Icon(
                   defaultTargetPlatform == TargetPlatform.iOS && _hasFaceId
                       ? Icons.face_rounded

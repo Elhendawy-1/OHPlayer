@@ -86,24 +86,27 @@ class VideoFileManager(private val context: Context) {
     }
 
     private fun isAllowedMediaRootPath(path: String, storageRoot: String): Boolean {
-        val clean = path.trimEnd('/')
+        val canonicalTarget = UriSafetyGuard.canonicalOrNull(path) ?: return false
+        val canonicalStorage = UriSafetyGuard.canonicalOrNull(storageRoot) ?: return false
+        if (UriSafetyGuard.isInsideAppPrivateDir(context, canonicalTarget)) return false
         return listOf("Movies", "DCIM", "Download").any { root ->
-            val allowed = "$storageRoot/$root"
-            clean.equals(allowed, ignoreCase = true) ||
-                clean.startsWith("$allowed/", ignoreCase = true)
+            val allowed = "$canonicalStorage/$root"
+            canonicalTarget.equals(allowed, ignoreCase = true) ||
+                canonicalTarget.startsWith("$allowed/", ignoreCase = true)
         }
     }
 
     fun createVideoFolder(parentPath: String, rawFolderName: String): Map<String, Any>? {
         val cleanName = sanitizeFolderName(rawFolderName)
-        if (cleanName.isEmpty()) return null
+        if (cleanName.isEmpty() || UriSafetyGuard.hasTraversalSegment(parentPath)) return null
         val storageRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
         val baseParent = parentPath.trim().ifEmpty { "$storageRoot/Movies" }
         val targetDir = File(baseParent, cleanName)
+        // Enforce allowed media root BEFORE calling mkdirs().
+        if (!isAllowedMediaRootPath(targetDir.absolutePath, storageRoot)) return null
         val created = runCatching { targetDir.exists() || targetDir.mkdirs() }.getOrDefault(false)
         // On Android 10+ Scoped Storage, MediaStore RELATIVE_PATH creates the directory on move.
-        val allowedScopedTarget = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            isAllowedMediaRootPath(targetDir.absolutePath, storageRoot)
+        val allowedScopedTarget = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
         if (!created && !allowedScopedTarget) return null
 
         val path = targetDir.absolutePath
@@ -124,13 +127,26 @@ class VideoFileManager(private val context: Context) {
         items: List<Map<String, String>>,
         targetDirPath: String
     ): NativeMoveOutcome {
+        val storageRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
+        if (UriSafetyGuard.hasTraversalSegment(targetDirPath) ||
+            !isAllowedMediaRootPath(targetDirPath, storageRoot)
+        ) {
+            return NativeMoveOutcome(
+                succeededCount = 0,
+                failedCount = items.size,
+                movedUriMap = emptyMap(),
+                pendingConsentUris = emptyList(),
+                errorMessage = "Target directory is not allowed"
+            )
+        }
         val targetDir = File(targetDirPath)
+        val canonicalTargetDir = UriSafetyGuard.canonicalOrNull(targetDirPath)
+            ?: return NativeMoveOutcome(0, items.size, emptyMap(), emptyList(), "Invalid target directory")
         runCatching {
             if (!targetDir.exists()) {
                 targetDir.mkdirs()
             }
         }
-        val storageRoot = Environment.getExternalStorageDirectory().absolutePath.trimEnd('/')
         var succeeded = 0
         var failed = 0
         val movedMap = linkedMapOf<String, String>()
@@ -168,7 +184,12 @@ class VideoFileManager(private val context: Context) {
                 val updated = try {
                     context.contentResolver.update(parsedUri, values, null, null) > 0
                 } catch (se: SecurityException) {
-                    resolveMediaDeleteUri(parsedUri, filePath)?.let { consentUris += it }
+                    val consentUri = resolveMediaDeleteUri(parsedUri, filePath)
+                    if (consentUri != null) {
+                        consentUris += consentUri
+                    } else {
+                        failed++
+                    }
                     lastError = se.message
                     continue
                 } catch (e: Exception) {
@@ -183,20 +204,34 @@ class VideoFileManager(private val context: Context) {
             }
 
             // Fallback direct File move
-            if (filePath.isNotEmpty()) {
+            if (filePath.isNotEmpty() && !UriSafetyGuard.isInsideAppPrivateDir(context, filePath)) {
                 val src = File(filePath)
-                if (src.exists()) {
+                if (src.exists() && src.isFile) {
                     val existingNames = targetDir.list()?.map { it.lowercase(Locale.ROOT) }?.toSet() ?: emptySet()
-                    val destName = resolveUniqueFileName(displayName, existingNames)
+                    val safeDisplayName = UriSafetyGuard.sanitizeFileName(displayName).ifBlank { "video.mp4" }
+                    val destName = resolveUniqueFileName(safeDisplayName, existingNames)
                     val dest = File(targetDir, destName)
+                    val canonicalDest = UriSafetyGuard.canonicalOrNull(dest.path)
+                    if (canonicalDest == null || !canonicalDest.startsWith("$canonicalTargetDir/")) {
+                        failed++
+                        continue
+                    }
                     val moved = runCatching {
                         if (src.renameTo(dest)) {
                             true
                         } else {
                             src.copyTo(dest, overwrite = false)
-                            src.delete()
+                            if (src.delete()) {
+                                true
+                            } else {
+                                runCatching { dest.delete() }
+                                false
+                            }
                         }
-                    }.getOrDefault(false)
+                    }.getOrElse {
+                        runCatching { if (dest.exists()) dest.delete() }
+                        false
+                    }
                     if (moved) {
                         MediaScannerConnection.scanFile(
                             context,
@@ -261,12 +296,21 @@ class VideoFileManager(private val context: Context) {
             val deleted = try {
                 if (parsedUri.scheme.equals("content", ignoreCase = true)) {
                     context.contentResolver.delete(parsedUri, null, null) > 0
-                } else if (filePath.isNotEmpty()) {
-                    File(filePath).delete()
-                } else if (parsedUri.scheme.equals("file", ignoreCase = true) && parsedUri.path != null) {
-                    File(parsedUri.path!!).delete()
                 } else {
-                    false
+                    val candidatePath = when {
+                        filePath.isNotEmpty() -> filePath
+                        parsedUri.scheme.equals("file", ignoreCase = true) && parsedUri.path != null -> parsedUri.path!!
+                        else -> ""
+                    }
+                    if (candidatePath.isEmpty() ||
+                        UriSafetyGuard.hasTraversalSegment(candidatePath) ||
+                        UriSafetyGuard.isInsideAppPrivateDir(context, candidatePath)
+                    ) {
+                        false
+                    } else {
+                        val file = File(candidatePath)
+                        file.isFile && file.delete()
+                    }
                 }
             } catch (e: Exception) {
                 lastError = e.message

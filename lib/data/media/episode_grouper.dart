@@ -21,12 +21,22 @@ class EpisodeGrouper {
     r'(?:^|[\s._\-\[\(])S(\d{1,2})\s*E(\d{1,3})(?:$|[\s._\-\]\)])',
     caseSensitive: false,
   );
+  static const Set<String> _aspectRatios = {
+    '4x3',
+    '16x9',
+    '16x10',
+    '21x9',
+    '9x16',
+    '3x2',
+    '1x1',
+  };
+
   static final RegExp _patternCross = RegExp(
     r'(?:^|[\s._\-\[\(])(\d{1,2})x(\d{1,3})(?:$|[\s._\-\]\)])',
     caseSensitive: false,
   );
   static final RegExp _patternEnglishEp = RegExp(
-    r'(?:^|[\s._\-\[\(])(?:Episode|Ep|E)[\s._\-]*(\d{1,3})(?:$|[\s._\-\]\)])',
+    r'(?:^|[\s._\-\[\(])(?:Episode|Ep)[\s._\-]*(\d{1,3})(?:$|[\s._\-\]\)])',
     caseSensitive: false,
   );
   static final RegExp _patternArabicEp = RegExp(
@@ -58,18 +68,22 @@ class EpisodeGrouper {
 
     final crossMatch = _patternCross.firstMatch(baseName);
     if (crossMatch != null) {
-      final season = int.tryParse(crossMatch.group(1) ?? '');
-      final episode = int.tryParse(crossMatch.group(2) ?? '');
-      if (episode == null) return null;
-      final badge =
-          'S${(season ?? 1).toString().padLeft(2, '0')}E${episode.toString().padLeft(2, '0')}';
-      final prefix = _extractSeriesKey(baseName, crossMatch.start);
-      return ParsedEpisode(
-        season: season,
-        episode: episode,
-        badge: badge,
-        seriesKey: prefix,
-      );
+      final rawRatio = '${crossMatch.group(1)}x${crossMatch.group(2)}';
+      if (!_aspectRatios.contains(rawRatio)) {
+        final season = int.tryParse(crossMatch.group(1) ?? '');
+        final episode = int.tryParse(crossMatch.group(2) ?? '');
+        if (episode != null) {
+          final badge =
+              'S${(season ?? 1).toString().padLeft(2, '0')}E${episode.toString().padLeft(2, '0')}';
+          final prefix = _extractSeriesKey(baseName, crossMatch.start);
+          return ParsedEpisode(
+            season: season,
+            episode: episode,
+            badge: badge,
+            seriesKey: prefix,
+          );
+        }
+      }
     }
 
     final arMatch = _patternArabicEp.firstMatch(baseName);

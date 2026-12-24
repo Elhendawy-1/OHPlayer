@@ -16,12 +16,17 @@ class MiniPlayerNotifier extends Notifier<PlayerController?> {
   }
 
   void attach(PlayerController controller) {
+    // Private Vault playback must never escape into the floating mini-player.
+    if (controller.args.isVaultPlayback) {
+      controller.dispose();
+      return;
+    }
     final prev = _current;
+    _current = controller;
+    state = controller;
     if (prev != null && prev != controller) {
       prev.dispose();
     }
-    _current = controller;
-    state = controller;
   }
 
   PlayerController? detachForExpand() {

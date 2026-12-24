@@ -36,16 +36,26 @@ class Formatters {
     return '$safeBytes B';
   }
 
+  static const Set<String> _knownMediaExtensions = {
+    'mp4', 'mkv', 'avi', 'mov', 'wmv', 'flv', 'webm', 'm4v', '3gp', '3g2',
+    'ts', 'mts', 'm2ts', 'mpg', 'mpeg', 'vob', 'ogv', 'divx', 'f4v', 'rmvb',
+    'rm', 'asf', 'mxf', 'nut', 'mp3', 'm4a', 'aac', 'flac', 'wav', 'ogg',
+    'opus', 'wma', 'amr', 'aiff', 'srt', 'vtt', 'ass', 'ssa', 'sub',
+  };
+
   static String cleanDisplayTitle(String displayName) {
     final trimmed = displayName.trim();
     final lastDot = trimmed.lastIndexOf('.');
-    if (lastDot > 0 && trimmed.length - lastDot <= 6) {
-      return trimmed
-          .substring(0, lastDot)
-          .replaceAll('.', ' ')
-          .replaceAll('_', ' ')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
+    if (lastDot > 0) {
+      final ext = trimmed.substring(lastDot + 1).toLowerCase();
+      if (_knownMediaExtensions.contains(ext)) {
+        return trimmed
+            .substring(0, lastDot)
+            .replaceAll('.', ' ')
+            .replaceAll('_', ' ')
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+      }
     }
     return trimmed.replaceAll('_', ' ').trim();
   }

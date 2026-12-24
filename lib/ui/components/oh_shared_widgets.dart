@@ -58,7 +58,7 @@ class _VideoThumbnailBoxState extends ConsumerState<VideoThumbnailBox> {
   void didUpdateWidget(covariant VideoThumbnailBox oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.contentUri != widget.contentUri) {
-      setState(_load);
+      _load();
     }
   }
 
@@ -81,7 +81,7 @@ class _VideoThumbnailBoxState extends ConsumerState<VideoThumbnailBox> {
     provider.load(uri).then((data) {
       if (!mounted || _loadedUri != uri || data == null) return;
       setState(() => _bytes = data);
-    });
+    }).catchError((Object _) {});
   }
 
   @override

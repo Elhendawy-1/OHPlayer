@@ -17,17 +17,18 @@ class LibraryCategorizer {
     'محاضرة',
   ];
 
+  static final RegExp _seriesFolderWord = RegExp(
+    r'\b(?:series|shows?|tv|anime)\b',
+    caseSensitive: false,
+  );
+
   static bool isSeriesVideo(VideoItem video) {
     if (EpisodeGrouper.parse(video.title) != null ||
         EpisodeGrouper.parse(video.displayName) != null) {
       return true;
     }
     final f = video.folderName.toLowerCase();
-    return f.contains('series') ||
-        f.contains('show') ||
-        f.contains('tv') ||
-        f.contains('anime') ||
-        f.contains('مسلسل');
+    return _seriesFolderWord.hasMatch(f) || f.contains('مسلسل');
   }
 
   static bool isOtherVideo(VideoItem video) {
@@ -86,7 +87,11 @@ class LibraryCategorizer {
       final prettyTitle = entry.key
           .split(' ')
           .where((w) => w.isNotEmpty)
-          .map((w) => w[0].toUpperCase() + w.substring(1))
+          .map((w) {
+            final runes = w.runes.toList();
+            final first = String.fromCharCode(runes.first).toUpperCase();
+            return first + String.fromCharCodes(runes.skip(1));
+          })
           .join(' ');
       return SeriesGroup(
         seriesKey: entry.key,

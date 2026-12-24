@@ -343,18 +343,18 @@ final class IosSilenceAnalyzer {
       guard rawPtsSec.isFinite && rawPtsSec >= 0 && rawPtsSec < 86400.0 * 365.0 else { continue }
       let baseTimeMs = Int(rawPtsSec * 1000.0)
       guard let blockBuffer = CMSampleBufferGetDataBuffer(sampleBuffer) else { continue }
-      var length = 0
+      var lengthAtOffset = 0
+      var totalLength = 0
       var dataPointer: UnsafeMutablePointer<Int8>?
       let status = CMBlockBufferGetDataPointer(
         blockBuffer,
         atOffset: 0,
-        lengthAtOffsetOut: nil,
-        totalLengthOut: &length,
+        lengthAtOffsetOut: &lengthAtOffset,
+        totalLengthOut: &totalLength,
         dataPointerOut: &dataPointer
       )
-      guard status == kCMBlockBufferNoErr, let ptr = dataPointer, length >= 2 else { continue }
-      let sampleCount = length / 2
-      ptr.withMemoryRebound(to: Int16.self, capacity: sampleCount) { samples in
+      guard status == kCMBlockBufferNoErr, totalLength >= 2 else { continue }
+      let processSamples: (UnsafePointer<Int16>, Int) -> Void = { samples, sampleCount in
         for i in 0..<sampleCount {
           if windowStartMs < 0 {
             windowStartMs = baseTimeMs + (i * 1000 / sampleRate)
@@ -397,14 +397,38 @@ final class IosSilenceAnalyzer {
           }
         }
       }
+      if let ptr = dataPointer, lengthAtOffset >= totalLength {
+        ptr.withMemoryRebound(to: Int16.self, capacity: totalLength / 2) { samples in
+          processSamples(samples, totalLength / 2)
+        }
+      } else {
+        var copy = [UInt8](repeating: 0, count: totalLength)
+        let copyStatus = copy.withUnsafeMutableBytes { raw in
+          CMBlockBufferCopyDataBytes(
+            blockBuffer,
+            atOffset: 0,
+            dataLength: totalLength,
+            destination: raw.baseAddress!
+          )
+        }
+        if copyStatus == kCMBlockBufferNoErr {
+          copy.withUnsafeBytes { raw in
+            let bound = raw.bindMemory(to: Int16.self)
+            if let base = bound.baseAddress {
+              processSamples(base, bound.count)
+            }
+          }
+        }
+      }
     }
 
     flushRun()
     maybeFlushBatch(force: true)
     if reader.status == .reading {
       reader.cancelReading()
+      return true
     }
-    return true
+    return reader.status != .failed
   }
 }
 

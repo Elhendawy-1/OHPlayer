@@ -165,6 +165,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
       },
     );
 
+    _mediaChangedDebounce?.cancel();
     _historySub?.cancel();
     _foldersSub?.cancel();
     _vaultSub?.cancel();
@@ -213,7 +214,8 @@ class LibraryNotifier extends Notifier<LibraryState> {
 
     ref.onDispose(() {
       _mediaChangedDebounce?.cancel();
-      _historySub?.cancel();
+      _mediaChangedDebounce?.cancel();
+    _historySub?.cancel();
       _foldersSub?.cancel();
       _vaultSub?.cancel();
       _favoritesSub?.cancel();
@@ -228,6 +230,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
 
   Future<void> checkPermissionAndLoad() async {
     final granted = await _mediaService.hasVideoAccess();
+    if (!ref.mounted) return;
     _hasPermission = granted;
     if (granted) {
       await refreshLibrary();

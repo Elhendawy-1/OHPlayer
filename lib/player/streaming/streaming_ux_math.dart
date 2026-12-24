@@ -8,7 +8,8 @@ class StreamingUxMath {
     required double playbackSpeed,
   }) {
     if (durationMs <= 0) return null;
-    final speed = playbackSpeed < 0.25 ? 0.25 : playbackSpeed;
+    final speed =
+        (!playbackSpeed.isFinite || playbackSpeed < 0.25) ? 0.25 : playbackSpeed;
     final remainingMs =
         (durationMs - positionMs) < 0 ? 0 : (durationMs - positionMs);
     final realRemainingMs = (remainingMs / speed).round();

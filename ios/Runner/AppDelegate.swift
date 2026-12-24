@@ -714,9 +714,9 @@ import UIKit
   }
 
   func handleIncomingUrl(_ url: URL) -> Bool {
-    if !url.isFileURL {
-      deliverExternalUri(url.absoluteString)
-      return true
+    // Enforce 100% offline local-only contract: never forward http/https/rtsp URLs.
+    guard url.isFileURL else {
+      return false
     }
 
     let fm = FileManager.default
@@ -724,7 +724,7 @@ import UIKit
     let docsDir = fm.urls(for: .documentDirectory, in: .userDomainMask).first?
       .standardizedFileURL.resolvingSymlinksInPath()
     let isInsideDocs = docsDir.map {
-      canonicalSource.path == $0.path || canonicalSource.path.hasPrefix($0.path + "/")
+      canonicalSource.path.hasPrefix($0.path + "/")
     } ?? false
     if isInsideDocs {
       deliverExternalUri(url.absoluteString)
@@ -736,18 +736,21 @@ import UIKit
       defer {
         if accessed { url.stopAccessingSecurityScopedResource() }
       }
-      var resolvedUri = url.absoluteString
       let openInDir = fm.temporaryDirectory.appendingPathComponent("oh_open_in", isDirectory: true)
       try? fm.createDirectory(at: openInDir, withIntermediateDirectories: true)
-      let safeName = url.lastPathComponent.isEmpty ? "video.mp4" : url.lastPathComponent
-      let dest = openInDir.appendingPathComponent(safeName)
-      if fm.fileExists(atPath: dest.path) {
-        try? fm.removeItem(at: dest)
+      let rawBase = url.lastPathComponent
+        .replacingOccurrences(of: "\\", with: "/")
+        .components(separatedBy: "/")
+        .last?
+        .replacingOccurrences(of: "..", with: "")
+        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+      let safeName = rawBase.isEmpty ? "video.mp4" : rawBase
+      let uniqueName = "\(UUID().uuidString.prefix(8))_\(safeName)"
+      let dest = openInDir.appendingPathComponent(uniqueName)
+      guard (try? fm.copyItem(at: url, to: dest)) != nil else {
+        return
       }
-      if (try? fm.copyItem(at: url, to: dest)) != nil {
-        resolvedUri = dest.absoluteString
-      }
-      self?.deliverExternalUri(resolvedUri)
+      self?.deliverExternalUri(dest.absoluteString)
     }
     return true
   }

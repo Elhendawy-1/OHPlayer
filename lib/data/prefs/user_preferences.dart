@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -6,127 +5,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/app_config.dart';
 import '../../core/config/player_action_config.dart';
 import '../../core/security/vault_pin_crypto.dart';
-import '../db/in_memory_oh_store.dart';
-import '../db/oh_data_store.dart';
-import '../db/oh_database.dart';
+import 'user_preferences_model.dart';
 
-class UserPreferences {
-  const UserPreferences({
-    this.skipBackwardSeconds = AppConstants.defaultSkipBackwardSeconds,
-    this.skipForwardSeconds = AppConstants.defaultSkipForwardSeconds,
-    this.holdSpeed = AppConstants.defaultHoldSpeed,
-    this.smartRewindOnResume = true,
-    this.hideShortClips = true,
-    this.volumeBoostEnabled = true,
-    this.forceSdr = false,
-    this.accentPreset = AccentPreset.galaxyBlue,
-    this.language = AppLanguage.english,
-    this.actionBarButtons = PlayerActionButton.defaultOrder,
-    this.subtitleFontSizeSp = 20.0,
-    this.subtitleColorHex = 0xFFFFFFFF,
-    this.subtitleBgOpacity = 0.55,
-    this.audioSoundMode = AudioSoundMode.standard,
-    this.skipSilenceEnabled = false,
-    this.nightVisualFilter = false,
-    this.autoPlayNext = true,
-    this.vaultPinHash,
-    this.vaultFailedAttempts = 0,
-    this.vaultLockedUntilMs = 0,
-    this.vaultStorageError = false,
-    this.audioSectionEnabled = false,
-    this.hasSeenOnboardingTips = false,
-    this.sleepTimerFadeOut = true,
-  });
-
-  final int skipBackwardSeconds;
-  final int skipForwardSeconds;
-  final double holdSpeed;
-  final bool smartRewindOnResume;
-  final bool hideShortClips;
-  final bool volumeBoostEnabled;
-  final bool forceSdr;
-  final AccentPreset accentPreset;
-  final AppLanguage language;
-  final List<PlayerActionButton> actionBarButtons;
-  final double subtitleFontSizeSp;
-  final int subtitleColorHex;
-  final double subtitleBgOpacity;
-  final AudioSoundMode audioSoundMode;
-  final bool skipSilenceEnabled;
-  final bool nightVisualFilter;
-  final bool autoPlayNext;
-  final String? vaultPinHash;
-  final int vaultFailedAttempts;
-  final int vaultLockedUntilMs;
-  final bool vaultStorageError;
-  final bool audioSectionEnabled;
-  final bool hasSeenOnboardingTips;
-  final bool sleepTimerFadeOut;
-
-  UserPreferences copyWith({
-    int? skipBackwardSeconds,
-    int? skipForwardSeconds,
-    double? holdSpeed,
-    bool? smartRewindOnResume,
-    bool? hideShortClips,
-    bool? volumeBoostEnabled,
-    bool? forceSdr,
-    AccentPreset? accentPreset,
-    AppLanguage? language,
-    List<PlayerActionButton>? actionBarButtons,
-    double? subtitleFontSizeSp,
-    int? subtitleColorHex,
-    double? subtitleBgOpacity,
-    AudioSoundMode? audioSoundMode,
-    bool? skipSilenceEnabled,
-    bool? nightVisualFilter,
-    bool? autoPlayNext,
-    String? vaultPinHash,
-    bool clearVaultPinHash = false,
-    int? vaultFailedAttempts,
-    int? vaultLockedUntilMs,
-    bool? vaultStorageError,
-    bool? audioSectionEnabled,
-    bool? hasSeenOnboardingTips,
-    bool? sleepTimerFadeOut,
-  }) {
-    return UserPreferences(
-      skipBackwardSeconds: skipBackwardSeconds ?? this.skipBackwardSeconds,
-      skipForwardSeconds: skipForwardSeconds ?? this.skipForwardSeconds,
-      holdSpeed: holdSpeed ?? this.holdSpeed,
-      smartRewindOnResume: smartRewindOnResume ?? this.smartRewindOnResume,
-      hideShortClips: hideShortClips ?? this.hideShortClips,
-      volumeBoostEnabled: volumeBoostEnabled ?? this.volumeBoostEnabled,
-      forceSdr: forceSdr ?? this.forceSdr,
-      accentPreset: accentPreset ?? this.accentPreset,
-      language: language ?? this.language,
-      actionBarButtons: actionBarButtons ?? this.actionBarButtons,
-      subtitleFontSizeSp: subtitleFontSizeSp ?? this.subtitleFontSizeSp,
-      subtitleColorHex: subtitleColorHex ?? this.subtitleColorHex,
-      subtitleBgOpacity: subtitleBgOpacity ?? this.subtitleBgOpacity,
-      audioSoundMode: audioSoundMode ?? this.audioSoundMode,
-      skipSilenceEnabled: skipSilenceEnabled ?? this.skipSilenceEnabled,
-      nightVisualFilter: nightVisualFilter ?? this.nightVisualFilter,
-      autoPlayNext: autoPlayNext ?? this.autoPlayNext,
-      vaultPinHash:
-          clearVaultPinHash ? null : (vaultPinHash ?? this.vaultPinHash),
-      vaultFailedAttempts: vaultFailedAttempts ?? this.vaultFailedAttempts,
-      vaultLockedUntilMs: vaultLockedUntilMs ?? this.vaultLockedUntilMs,
-      vaultStorageError: vaultStorageError ?? this.vaultStorageError,
-      audioSectionEnabled: audioSectionEnabled ?? this.audioSectionEnabled,
-      hasSeenOnboardingTips:
-          hasSeenOnboardingTips ?? this.hasSeenOnboardingTips,
-      sleepTimerFadeOut: sleepTimerFadeOut ?? this.sleepTimerFadeOut,
-    );
-  }
-}
+export '../db/oh_data_store.dart' show dataStoreProvider;
+export 'user_preferences_model.dart';
 
 class UserPreferencesRepository {
   UserPreferencesRepository({
     SharedPreferences? prefs,
     FlutterSecureStorage? secureStorage,
   })  : _injectedPrefs = prefs,
-        _secureStorage = secureStorage ?? const FlutterSecureStorage();
+        _secureStorage = secureStorage ??
+            const FlutterSecureStorage(
+              aOptions: AndroidOptions(encryptedSharedPreferences: true),
+              iOptions: IOSOptions(
+                accessibility: KeychainAccessibility.first_unlock_this_device,
+              ),
+            );
 
   final SharedPreferences? _injectedPrefs;
   final FlutterSecureStorage _secureStorage;
@@ -159,67 +54,89 @@ class UserPreferencesRepository {
   Future<SharedPreferences> get _prefs async =>
       _injectedPrefs ?? await SharedPreferences.getInstance();
 
+  static int? _readInt(SharedPreferences p, String key) {
+    try {
+      return p.getInt(key);
+    } on TypeError {
+      return null;
+    }
+  }
+
+  static double? _readDouble(SharedPreferences p, String key) {
+    try {
+      return p.getDouble(key);
+    } on TypeError {
+      return null;
+    }
+  }
+
+  static bool? _readBool(SharedPreferences p, String key) {
+    try {
+      return p.getBool(key);
+    } on TypeError {
+      return null;
+    }
+  }
+
+  static String? _readString(SharedPreferences p, String key) {
+    try {
+      return p.getString(key);
+    } on TypeError {
+      return null;
+    }
+  }
+
   Future<UserPreferences> load() async {
     final p = await _prefs;
-    final configured = p.getBool(_kVaultPinConfigured) ?? false;
-    final prefsEmptyBeforeLoad = p.getKeys().isEmpty;
+    final configured = _readBool(p, _kVaultPinConfigured) ?? false;
     String? pinHash;
     try {
       pinHash = await _secureStorage.read(key: _kVaultPinHash);
     } catch (_) {}
     if (pinHash == null || pinHash.isEmpty) {
-      pinHash = p.getString(_kVaultPinHash);
+      pinHash = _readString(p, _kVaultPinHash);
     }
-    // Clear stale iOS Keychain carryover after clean uninstall/reinstall.
-    if (!configured &&
-        prefsEmptyBeforeLoad &&
-        pinHash != null &&
-        pinHash.isNotEmpty) {
-      try {
-        await _secureStorage.delete(key: _kVaultPinHash);
-      } catch (_) {}
-      pinHash = null;
-    } else if (!configured && pinHash != null && pinHash.isNotEmpty) {
+    if (!configured && pinHash != null && pinHash.isNotEmpty) {
       await p.setBool(_kVaultPinConfigured, true);
     }
     final vaultStorageError =
         configured && (pinHash == null || pinHash.isEmpty);
-    final subColorStr = p.getString(_kSubColorHex);
+    final subColorStr = _readString(p, _kSubColorHex);
     return UserPreferences(
-      skipBackwardSeconds: (p.getInt(_kSkipBackward) ??
+      skipBackwardSeconds: (_readInt(p, _kSkipBackward) ??
               AppConstants.defaultSkipBackwardSeconds)
           .clamp(AppConstants.minSkipSeconds, AppConstants.maxSkipSeconds),
-      skipForwardSeconds:
-          (p.getInt(_kSkipForward) ?? AppConstants.defaultSkipForwardSeconds)
-              .clamp(AppConstants.minSkipSeconds, AppConstants.maxSkipSeconds),
-      holdSpeed: (p.getDouble(_kHoldSpeed) ?? AppConstants.defaultHoldSpeed)
+      skipForwardSeconds: (_readInt(p, _kSkipForward) ??
+              AppConstants.defaultSkipForwardSeconds)
+          .clamp(AppConstants.minSkipSeconds, AppConstants.maxSkipSeconds),
+      holdSpeed: (_readDouble(p, _kHoldSpeed) ?? AppConstants.defaultHoldSpeed)
           .clamp(1.25, 4.0),
-      smartRewindOnResume: p.getBool(_kSmartRewind) ?? true,
-      hideShortClips: p.getBool(_kHideShortClips) ?? true,
-      volumeBoostEnabled: p.getBool(_kVolumeBoost) ?? true,
-      forceSdr: p.getBool(_kForceSdr) ?? false,
-      accentPreset: AccentPreset.fromKey(p.getString(_kAccentPreset)),
-      language: AppLanguage.fromTag(p.getString(_kLanguage)),
+      smartRewindOnResume: _readBool(p, _kSmartRewind) ?? true,
+      hideShortClips: _readBool(p, _kHideShortClips) ?? true,
+      volumeBoostEnabled: _readBool(p, _kVolumeBoost) ?? true,
+      forceSdr: _readBool(p, _kForceSdr) ?? false,
+      accentPreset: AccentPreset.fromKey(_readString(p, _kAccentPreset)),
+      language: AppLanguage.fromTag(_readString(p, _kLanguage)),
       actionBarButtons:
-          PlayerActionButton.deserialize(p.getString(_kActionBarOrder)),
+          PlayerActionButton.deserialize(_readString(p, _kActionBarOrder)),
       subtitleFontSizeSp:
-          (p.getDouble(_kSubFontSize) ?? 20.0).clamp(14.0, 36.0),
+          (_readDouble(p, _kSubFontSize) ?? 20.0).clamp(14.0, 36.0),
       subtitleColorHex:
           (subColorStr != null ? int.tryParse(subColorStr, radix: 16) : null) ??
               0xFFFFFFFF,
       subtitleBgOpacity:
-          (p.getDouble(_kSubBgOpacity) ?? 0.55).clamp(0.0, 0.85),
-      audioSoundMode: AudioSoundMode.fromKey(p.getString(_kAudioSoundMode)),
-      skipSilenceEnabled: p.getBool(_kSkipSilence) ?? false,
-      nightVisualFilter: p.getBool(_kNightVisualFilter) ?? false,
-      autoPlayNext: p.getBool(_kAutoPlayNext) ?? true,
+          (_readDouble(p, _kSubBgOpacity) ?? 0.55).clamp(0.0, 0.85),
+      audioSoundMode: AudioSoundMode.fromKey(_readString(p, _kAudioSoundMode)),
+      skipSilenceEnabled: _readBool(p, _kSkipSilence) ?? false,
+      nightVisualFilter: _readBool(p, _kNightVisualFilter) ?? false,
+      autoPlayNext: _readBool(p, _kAutoPlayNext) ?? true,
       vaultPinHash: pinHash,
-      vaultFailedAttempts: p.getInt(_kVaultFailedAttempts) ?? 0,
-      vaultLockedUntilMs: p.getInt(_kVaultLockedUntilMs) ?? 0,
+      vaultFailedAttempts: _readInt(p, _kVaultFailedAttempts) ?? 0,
+      vaultLockedUntilMs: _readInt(p, _kVaultLockedUntilMs) ?? 0,
       vaultStorageError: vaultStorageError,
-      audioSectionEnabled: p.getBool(_kAudioSectionEnabled) ?? false,
-      hasSeenOnboardingTips: p.getBool(_kHasSeenTips) ?? false,
-      sleepTimerFadeOut: p.getBool(_kSleepTimerFadeOut) ?? true,
+      audioSectionEnabled: _readBool(p, _kAudioSectionEnabled) ?? false,
+      hasSeenOnboardingTips: _readBool(p, _kHasSeenTips) ?? false,
+      sleepTimerFadeOut: _readBool(p, _kSleepTimerFadeOut) ?? true,
     );
   }
 
@@ -355,17 +272,13 @@ class UserPreferencesRepository {
   }
 }
 
-final dataStoreProvider = Provider<OHDataStore>((ref) {
-  final store = kIsWeb ? InMemoryOHStore() : OHDatabase();
-  ref.onDispose(store.close);
-  return store;
-});
-
 final preferencesRepositoryProvider = Provider<UserPreferencesRepository>((ref) {
   return UserPreferencesRepository();
 });
 
 class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
+  Future<void> _writeQueue = Future<void>.value();
+
   @override
   Future<UserPreferences> build() async {
     return ref.read(preferencesRepositoryProvider).load();
@@ -374,83 +287,91 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
   UserPreferencesRepository get _repo =>
       ref.read(preferencesRepositoryProvider);
 
-  Future<UserPreferences> _currentPrefs() async =>
-      state.value ?? await future;
-
-  Future<void> setLanguage(AppLanguage language) async {
-    await _repo.setLanguage(language);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(language: language));
+  /// Serializes persistence + state updates so concurrent calls never clobber
+  /// each other on cold startup or rapid UI taps.
+  Future<void> _update(
+    Future<void> Function(UserPreferencesRepository repo) persist,
+    UserPreferences Function(UserPreferences current) apply,
+  ) {
+    final next = _writeQueue.then((_) async {
+      await persist(_repo);
+      if (!ref.mounted) return;
+      final current = state.value ?? await future;
+      if (!ref.mounted) return;
+      state = AsyncData(apply(current));
+    });
+    _writeQueue = next.catchError((Object _) {});
+    return next;
   }
 
-  Future<void> setAccentPreset(AccentPreset preset) async {
-    await _repo.setAccentPreset(preset);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(accentPreset: preset));
-  }
+  Future<void> setLanguage(AppLanguage language) =>
+      _update((r) => r.setLanguage(language), (c) => c.copyWith(language: language));
 
-  Future<void> setSkipBackwardSeconds(int seconds) async {
+  Future<void> setAccentPreset(AccentPreset preset) =>
+      _update((r) => r.setAccentPreset(preset), (c) => c.copyWith(accentPreset: preset));
+
+  Future<void> setSkipBackwardSeconds(int seconds) {
     final safe =
         seconds.clamp(AppConstants.minSkipSeconds, AppConstants.maxSkipSeconds);
-    await _repo.setSkipBackwardSeconds(safe);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(skipBackwardSeconds: safe));
+    return _update(
+      (r) => r.setSkipBackwardSeconds(safe),
+      (c) => c.copyWith(skipBackwardSeconds: safe),
+    );
   }
 
-  Future<void> setSkipForwardSeconds(int seconds) async {
+  Future<void> setSkipForwardSeconds(int seconds) {
     final safe =
         seconds.clamp(AppConstants.minSkipSeconds, AppConstants.maxSkipSeconds);
-    await _repo.setSkipForwardSeconds(safe);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(skipForwardSeconds: safe));
+    return _update(
+      (r) => r.setSkipForwardSeconds(safe),
+      (c) => c.copyWith(skipForwardSeconds: safe),
+    );
   }
 
-  Future<void> setHoldSpeed(double speed) async {
+  Future<void> setHoldSpeed(double speed) {
     final safe = speed.clamp(1.25, 4.0);
-    await _repo.setHoldSpeed(safe);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(holdSpeed: safe));
+    return _update(
+      (r) => r.setHoldSpeed(safe),
+      (c) => c.copyWith(holdSpeed: safe),
+    );
   }
 
-  Future<void> setForceSdr(bool enabled) async {
-    await _repo.setForceSdr(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(forceSdr: enabled));
-  }
+  Future<void> setForceSdr(bool enabled) =>
+      _update((r) => r.setForceSdr(enabled), (c) => c.copyWith(forceSdr: enabled));
 
-  Future<void> setHideShortClips(bool enabled) async {
-    await _repo.setHideShortClips(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(hideShortClips: enabled));
-  }
+  Future<void> setHideShortClips(bool enabled) => _update(
+        (r) => r.setHideShortClips(enabled),
+        (c) => c.copyWith(hideShortClips: enabled),
+      );
 
-  Future<void> setVolumeBoostEnabled(bool enabled) async {
-    await _repo.setVolumeBoostEnabled(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(volumeBoostEnabled: enabled));
-  }
+  Future<void> setVolumeBoostEnabled(bool enabled) => _update(
+        (r) => r.setVolumeBoostEnabled(enabled),
+        (c) => c.copyWith(volumeBoostEnabled: enabled),
+      );
 
-  Future<void> setActionBarButtons(List<PlayerActionButton> buttons) async {
-    await _repo.setActionBarButtons(buttons);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(actionBarButtons: buttons));
+  Future<void> setActionBarButtons(List<PlayerActionButton> buttons) {
+    final normalized =
+        PlayerActionButton.deserialize(PlayerActionButton.serialize(buttons));
+    return _update(
+      (r) => r.setActionBarButtons(normalized),
+      (c) => c.copyWith(actionBarButtons: normalized),
+    );
   }
 
   Future<void> setSubtitleStyle({
     required double fontSizeSp,
     required int colorHex,
     required double bgOpacity,
-  }) async {
+  }) {
     final safeSize = fontSizeSp.clamp(14.0, 36.0);
     final safeOpacity = bgOpacity.clamp(0.0, 0.85);
-    await _repo.setSubtitleStyle(
-      fontSizeSp: safeSize,
-      colorHex: colorHex,
-      bgOpacity: safeOpacity,
-    );
-    final current = await _currentPrefs();
-    state = AsyncData(
-      current.copyWith(
+    return _update(
+      (r) => r.setSubtitleStyle(
+        fontSizeSp: safeSize,
+        colorHex: colorHex,
+        bgOpacity: safeOpacity,
+      ),
+      (c) => c.copyWith(
         subtitleFontSizeSp: safeSize,
         subtitleColorHex: colorHex,
         subtitleBgOpacity: safeOpacity,
@@ -458,59 +379,53 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
     );
   }
 
-  Future<void> setAudioSoundMode(AudioSoundMode mode) async {
-    await _repo.setAudioSoundMode(mode);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(audioSoundMode: mode));
-  }
+  Future<void> setAudioSoundMode(AudioSoundMode mode) => _update(
+        (r) => r.setAudioSoundMode(mode),
+        (c) => c.copyWith(audioSoundMode: mode),
+      );
 
-  Future<void> setSkipSilenceEnabled(bool enabled) async {
-    await _repo.setSkipSilenceEnabled(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(skipSilenceEnabled: enabled));
-  }
+  Future<void> setSkipSilenceEnabled(bool enabled) => _update(
+        (r) => r.setSkipSilenceEnabled(enabled),
+        (c) => c.copyWith(skipSilenceEnabled: enabled),
+      );
 
-  Future<void> setNightVisualFilter(bool enabled) async {
-    await _repo.setNightVisualFilter(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(nightVisualFilter: enabled));
-  }
+  Future<void> setNightVisualFilter(bool enabled) => _update(
+        (r) => r.setNightVisualFilter(enabled),
+        (c) => c.copyWith(nightVisualFilter: enabled),
+      );
 
-  Future<void> setAutoPlayNext(bool enabled) async {
-    await _repo.setAutoPlayNext(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(autoPlayNext: enabled));
-  }
+  Future<void> setAutoPlayNext(bool enabled) => _update(
+        (r) => r.setAutoPlayNext(enabled),
+        (c) => c.copyWith(autoPlayNext: enabled),
+      );
 
-  Future<void> setSmartRewindOnResume(bool enabled) async {
-    await _repo.setSmartRewindOnResume(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(smartRewindOnResume: enabled));
-  }
+  Future<void> setSmartRewindOnResume(bool enabled) => _update(
+        (r) => r.setSmartRewindOnResume(enabled),
+        (c) => c.copyWith(smartRewindOnResume: enabled),
+      );
 
-  Future<void> setHasSeenOnboardingTips(bool seen) async {
-    await _repo.setHasSeenOnboardingTips(seen);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(hasSeenOnboardingTips: seen));
-  }
+  Future<void> setHasSeenOnboardingTips(bool seen) => _update(
+        (r) => r.setHasSeenOnboardingTips(seen),
+        (c) => c.copyWith(hasSeenOnboardingTips: seen),
+      );
 
-  Future<void> setAudioSectionEnabled(bool enabled) async {
-    await _repo.setAudioSectionEnabled(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(audioSectionEnabled: enabled));
-  }
+  Future<void> setAudioSectionEnabled(bool enabled) => _update(
+        (r) => r.setAudioSectionEnabled(enabled),
+        (c) => c.copyWith(audioSectionEnabled: enabled),
+      );
 
-  Future<void> setSleepTimerFadeOut(bool enabled) async {
-    await _repo.setSleepTimerFadeOut(enabled);
-    final current = await _currentPrefs();
-    state = AsyncData(current.copyWith(sleepTimerFadeOut: enabled));
-  }
+  Future<void> setSleepTimerFadeOut(bool enabled) => _update(
+        (r) => r.setSleepTimerFadeOut(enabled),
+        (c) => c.copyWith(sleepTimerFadeOut: enabled),
+      );
 
-  Future<void> setVaultPin(String pin) async {
-    final hash = await _repo.setVaultPin(pin);
-    final current = await _currentPrefs();
-    state = AsyncData(
-      current.copyWith(
+  Future<void> setVaultPin(String pin) {
+    late String hash;
+    return _update(
+      (r) async {
+        hash = await r.setVaultPin(pin);
+      },
+      (c) => c.copyWith(
         vaultPinHash: hash,
         vaultFailedAttempts: 0,
         vaultLockedUntilMs: 0,
@@ -519,27 +434,21 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
     );
   }
 
-  Future<void> recordVaultFailure(int attempts, int lockedUntilMs) async {
-    await _repo.recordVaultFailure(attempts, lockedUntilMs);
-    final current = await _currentPrefs();
-    state = AsyncData(
-      current.copyWith(
-        vaultFailedAttempts: attempts,
-        vaultLockedUntilMs: lockedUntilMs,
-      ),
-    );
-  }
+  Future<void> recordVaultFailure(int attempts, int lockedUntilMs) => _update(
+        (r) => r.recordVaultFailure(attempts, lockedUntilMs),
+        (c) => c.copyWith(
+          vaultFailedAttempts: attempts,
+          vaultLockedUntilMs: lockedUntilMs,
+        ),
+      );
 
-  Future<void> resetVaultLockout() async {
-    await _repo.resetVaultLockout();
-    final current = await _currentPrefs();
-    state = AsyncData(
-      current.copyWith(
-        vaultFailedAttempts: 0,
-        vaultLockedUntilMs: 0,
-      ),
-    );
-  }
+  Future<void> resetVaultLockout() => _update(
+        (r) => r.resetVaultLockout(),
+        (c) => c.copyWith(
+          vaultFailedAttempts: 0,
+          vaultLockedUntilMs: 0,
+        ),
+      );
 }
 
 final userPreferencesProvider =

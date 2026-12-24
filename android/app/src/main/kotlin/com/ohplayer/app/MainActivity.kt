@@ -40,7 +40,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var autoPipEnabled: Boolean = false
     private var autoPipW: Int = 16
     private var autoPipH: Int = 9
-    private val ioExecutor = Executors.newFixedThreadPool(3)
+    private val callExecutor = PlatformCallExecutor()
+    private val ioExecutor get() = callExecutor.ioExecutor
     private val mediaScanner by lazy { LocalMediaScanner(applicationContext) }
     private val fileManager by lazy { VideoFileManager(applicationContext) }
     private val thumbnailEngine by lazy { NativeThumbnailEngine(applicationContext) }
@@ -65,14 +66,16 @@ class MainActivity : FlutterFragmentActivity() {
         private const val REQ_WRITE_VIDEOS = 4102
     }
 
+    private val remoteCommandListener: (String) -> Unit = { cmd ->
+        runOnUiThread {
+            eventSink?.success(mapOf("type" to "remoteCommand", "command" to cmd))
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         initialExternalUri = extractSafeUri(intent)
-        BackgroundPlaybackService.commandListener = { cmd ->
-            runOnUiThread {
-                eventSink?.success(mapOf("type" to "remoteCommand", "command" to cmd))
-            }
-        }
+        BackgroundPlaybackService.commandListener = remoteCommandListener
     }
 
     override fun getInitialRoute(): String = "/"
@@ -82,8 +85,13 @@ class MainActivity : FlutterFragmentActivity() {
         if (uri != null) {
             super.onNewIntent(Intent(intent).setData(null))
             setIntent(intent)
-            initialExternalUri = uri
-            eventSink?.success(mapOf("type" to "externalUri", "uri" to uri))
+            val sink = eventSink
+            if (sink != null) {
+                initialExternalUri = null
+                sink.success(mapOf("type" to "externalUri", "uri" to uri))
+            } else {
+                initialExternalUri = uri
+            }
         } else {
             super.onNewIntent(intent)
             setIntent(intent)
@@ -536,13 +544,19 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
-        BackgroundPlaybackService.commandListener = null
+        if (BackgroundPlaybackService.commandListener === remoteCommandListener) {
+            BackgroundPlaybackService.commandListener = null
+        }
+        pendingDeleteResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
+        pendingDeleteResult = null
+        pendingWriteResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
+        pendingWriteResult = null
         mediaObserver?.let { obs ->
             runCatching { contentResolver.unregisterContentObserver(obs) }
         }
         mediaObserver = null
         silenceAnalyzer.cancelAll()
-        ioExecutor.shutdownNow()
+        callExecutor.shutdown()
         super.onDestroy()
     }
 
@@ -692,15 +706,9 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun readSafeUriBytes(rawUri: String): ByteArray? {
-        if (rawUri.isBlank()) return null
+        if (!UriSafetyGuard.isPlayableOrReadableUri(this, rawUri)) return null
         return runCatching {
             val uri = Uri.parse(rawUri)
-            if (uri.scheme.equals("file", ignoreCase = true)) {
-                val rawPath = uri.path ?: return@runCatching null
-                val targetCanonical = File(rawPath).canonicalPath
-                val privateRoot = File(applicationInfo.dataDir).canonicalPath
-                if (targetCanonical.startsWith(privateRoot)) return@runCatching null
-            }
             val maxBytes = 5 * 1024 * 1024
             contentResolver.openInputStream(uri)?.use { input ->
                 val out = java.io.ByteArrayOutputStream()
@@ -747,15 +755,7 @@ class MainActivity : FlutterFragmentActivity() {
     private fun extractSafeUri(intent: Intent?): String? {
         if (intent?.action != Intent.ACTION_VIEW) return null
         val uri: Uri = intent.data ?: return null
-        if (uri.scheme.equals("file", ignoreCase = true)) {
-            val rawPath = uri.path ?: return null
-            val blocked = runCatching {
-                val targetCanonical = File(rawPath).canonicalPath
-                val privateRoot = File(applicationInfo.dataDir).canonicalPath
-                targetCanonical.startsWith(privateRoot)
-            }.getOrDefault(true)
-            if (blocked) return null
-        }
-        return uri.toString()
+        val raw = uri.toString()
+        return if (UriSafetyGuard.isPlayableOrReadableUri(this, raw)) raw else null
     }
 }

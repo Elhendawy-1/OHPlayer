@@ -20,7 +20,8 @@ class SubtitlePathGuard {
         final prefix = rootCanonical.endsWith(p.separator)
             ? rootCanonical
             : '$rootCanonical${p.separator}';
-        if (!kIsWeb && Platform.isWindows) {
+        if (!kIsWeb &&
+            (Platform.isWindows || Platform.isMacOS || Platform.isIOS)) {
           return targetCanonical.toLowerCase().startsWith(prefix.toLowerCase());
         }
         return targetCanonical.startsWith(prefix);
@@ -31,7 +32,14 @@ class SubtitlePathGuard {
   }
 
   static String _canonicalize(String path) {
-    final abs = p.normalize(p.absolute(path));
+    final abs = p.absolute(path);
+    // Resolve symlinks BEFORE lexical normalization so paths like
+    // `/allowed/symlink_to_outside/../secret` cannot collapse into `/allowed/`.
+    final resolved = _resolveSymlinksFallback(abs);
+    return p.normalize(resolved);
+  }
+
+  static String _resolveSymlinksFallback(String abs) {
     try {
       return FileSystemEntity.isDirectorySync(abs)
           ? Directory(abs).resolveSymbolicLinksSync()
@@ -42,7 +50,8 @@ class SubtitlePathGuard {
       while (true) {
         final parent = p.dirname(probe);
         if (parent == probe) return abs;
-        tail.add(p.basename(probe));
+        final base = p.basename(probe);
+        tail.add(base);
         probe = parent;
         if (FileSystemEntity.isDirectorySync(probe)) {
           try {

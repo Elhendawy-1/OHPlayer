@@ -26,8 +26,14 @@ class ABRepeatController {
 
   static const int minSpanMs = 500;
 
-  static ABRepeatState setPointA(ABRepeatState current, int posMs) {
-    final safeA = posMs < 0 ? 0 : posMs;
+  static ABRepeatState setPointA(
+    ABRepeatState current,
+    int posMs, {
+    int? durationMs,
+  }) {
+    final maxMs = (durationMs != null && durationMs > 0) ? durationMs : null;
+    final rawA = posMs < 0 ? 0 : posMs;
+    final safeA = maxMs != null ? rawA.clamp(0, maxMs) : rawA;
     final existingB = current.pointBMs;
     final validB =
         (existingB != null && existingB >= safeA + minSpanMs) ? existingB : null;

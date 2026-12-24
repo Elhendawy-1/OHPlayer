@@ -396,11 +396,13 @@ class InMemoryOHStore implements OHDataStore {
       (_, i) => i.playlistId == playlistId && i.contentUri == contentUri,
     );
     final removed = before - _playlistItems.length;
-    if (removed > 0 && _playlists.containsKey(playlistId)) {
-      _playlists[playlistId] = _playlists[playlistId]!
-          .copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch);
+    if (removed > 0) {
+      if (_playlists.containsKey(playlistId)) {
+        _playlists[playlistId] = _playlists[playlistId]!
+            .copyWith(updatedAt: DateTime.now().millisecondsSinceEpoch);
+        _playlistsCtrl.add(_sortedPlaylists());
+      }
       _playlistItemsCtrl.add(_sortedPlaylistItems());
-      _playlistsCtrl.add(_sortedPlaylists());
     }
     return removed;
   }
@@ -467,14 +469,34 @@ class InMemoryOHStore implements OHDataStore {
       _favoritesCtrl.add(Set<String>.of(_favorites));
     }
 
+    final existingKeys = _playlistItems.values
+        .where((i) => i.contentUri == newUri)
+        .map((i) => i.playlistId)
+        .toSet();
+    final affectedPlaylists = <int>{};
     var changedItems = false;
     for (final entry in _playlistItems.entries.toList()) {
       if (entry.value.contentUri == oldUri) {
-        _playlistItems[entry.key] = entry.value.copyWith(contentUri: newUri);
+        affectedPlaylists.add(entry.value.playlistId);
+        if (existingKeys.contains(entry.value.playlistId)) {
+          _playlistItems.remove(entry.key);
+        } else {
+          _playlistItems[entry.key] = entry.value.copyWith(contentUri: newUri);
+          existingKeys.add(entry.value.playlistId);
+        }
         changedItems = true;
       }
     }
-    if (changedItems) _playlistItemsCtrl.add(_sortedPlaylistItems());
+    if (changedItems) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final pid in affectedPlaylists) {
+        if (_playlists.containsKey(pid)) {
+          _playlists[pid] = _playlists[pid]!.copyWith(updatedAt: now);
+        }
+      }
+      _playlistItemsCtrl.add(_sortedPlaylistItems());
+      _playlistsCtrl.add(_sortedPlaylists());
+    }
   }
 
   @override

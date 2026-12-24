@@ -26,7 +26,9 @@ class NativeClipExporter(private val context: Context) {
         endMs: Long,
         outputPath: String
     ): String? {
-        if (endMs <= startMs || outputPath.isBlank()) return null
+        if (startMs < 0 || endMs <= startMs || outputPath.isBlank()) return null
+        if (!UriSafetyGuard.isPlayableOrReadableUri(context, uriString)) return null
+        if (!UriSafetyGuard.isInsideCacheDir(context, outputPath)) return null
         val extractor = MediaExtractor()
         var muxer: MediaMuxer? = null
         return try {

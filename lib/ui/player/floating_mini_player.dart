@@ -40,6 +40,17 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
     _onControllerUpdated();
   }
 
+  @override
+  void didUpdateWidget(covariant FloatingMiniPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerUpdated);
+      widget.controller.addListener(_onControllerUpdated);
+      _isAutoAdvancing = false;
+      _onControllerUpdated();
+    }
+  }
+
   void _onControllerUpdated() {
     final st = widget.controller.state;
     if (!kIsWeb) {

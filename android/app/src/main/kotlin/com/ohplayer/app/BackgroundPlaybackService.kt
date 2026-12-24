@@ -148,6 +148,7 @@ class BackgroundPlaybackService : Service() {
         @Volatile
         var isRunning: Boolean = false
 
+        @Volatile
         var commandListener: ((String) -> Unit)? = null
     }
 }

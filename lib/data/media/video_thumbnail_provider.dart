@@ -12,13 +12,34 @@ class VideoThumbnailProvider {
   final OHPlatformBridge _bridge;
   static const int _maxEntries = 80;
   static const int _maxFailedEntries = 500;
+  static const Duration _failureTtl = Duration(seconds: 30);
+
   final LinkedHashMap<String, Uint8List> _memoryCache =
       LinkedHashMap<String, Uint8List>();
-  final Set<String> _failedUris = <String>{};
+  final Map<String, DateTime> _failedKeys = <String, DateTime>{};
   final Map<String, Future<Uint8List?>> _inFlight = {};
   int _generation = 0;
 
-  Uint8List? getCached(String contentUri) => _memoryCache[contentUri];
+  static String _cacheKey(
+    String contentUri, {
+    int timeMs = 1000,
+    int width = 480,
+    int height = 270,
+  }) =>
+      '$contentUri|$timeMs|$width|$height';
+
+  Uint8List? getCached(
+    String contentUri, {
+    int timeMs = 1000,
+    int width = 480,
+    int height = 270,
+  }) =>
+      _memoryCache[_cacheKey(
+        contentUri,
+        timeMs: timeMs,
+        width: width,
+        height: height,
+      )];
 
   Future<Uint8List?> load(
     String contentUri, {
@@ -26,21 +47,31 @@ class VideoThumbnailProvider {
     int width = 480,
     int height = 270,
   }) {
-    if (kIsWeb ||
-        contentUri.isEmpty ||
-        contentUri.startsWith('qa://') ||
-        _failedUris.contains(contentUri)) {
+    if (kIsWeb || contentUri.isEmpty || contentUri.startsWith('qa://')) {
       return Future.value(null);
     }
-    final cached = _memoryCache[contentUri];
+    final key = _cacheKey(
+      contentUri,
+      timeMs: timeMs,
+      width: width,
+      height: height,
+    );
+    final failedAt = _failedKeys[key];
+    if (failedAt != null) {
+      if (DateTime.now().difference(failedAt) < _failureTtl) {
+        return Future.value(null);
+      }
+      _failedKeys.remove(key);
+    }
+    final cached = _memoryCache[key];
     if (cached != null) {
       // Touch LRU order
-      _memoryCache.remove(contentUri);
-      _memoryCache[contentUri] = cached;
+      _memoryCache.remove(key);
+      _memoryCache[key] = cached;
       return Future.value(cached);
     }
     final gen = _generation;
-    return _inFlight.putIfAbsent(contentUri, () async {
+    return _inFlight.putIfAbsent(key, () async {
       try {
         Uint8List? bytes;
         if (contentUri.startsWith('ph://')) {
@@ -62,19 +93,19 @@ class VideoThumbnailProvider {
           if (_memoryCache.length >= _maxEntries) {
             _memoryCache.remove(_memoryCache.keys.first);
           }
-          _memoryCache[contentUri] = bytes;
+          _memoryCache[key] = bytes;
         } else {
-          if (_failedUris.length >= _maxFailedEntries) {
-            _failedUris.clear();
+          if (_failedKeys.length >= _maxFailedEntries) {
+            _failedKeys.clear();
           }
-          _failedUris.add(contentUri);
+          _failedKeys[key] = DateTime.now();
         }
         return bytes;
       } catch (_) {
         return null;
       } finally {
         if (gen == _generation) {
-          _inFlight.remove(contentUri);
+          _inFlight.remove(key);
         }
       }
     });
@@ -83,7 +114,7 @@ class VideoThumbnailProvider {
   void clear() {
     _generation++;
     _memoryCache.clear();
-    _failedUris.clear();
+    _failedKeys.clear();
     _inFlight.clear();
   }
 }

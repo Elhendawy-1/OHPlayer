@@ -1,4 +1,14 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'in_memory_oh_store.dart';
 import 'oh_database.dart';
+
+final dataStoreProvider = Provider<OHDataStore>((ref) {
+  final store = kIsWeb ? InMemoryOHStore() : OHDatabase();
+  ref.onDispose(store.close);
+  return store;
+});
 
 abstract class OHDataStore {
   // Video History
