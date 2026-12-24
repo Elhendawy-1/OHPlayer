@@ -1,0 +1,43 @@
+{
+  "name": "OH Player",
+  "identifier": "com.ohplayer.source",
+  "subtitle": "Pure #000000 OLED Local Cinema Player — 100% Offline",
+  "description": "Official source for OH Player on iPhone & iPad. Pure OLED black local video & audio player powered by libmpv & FFmpeg — 100% offline, zero ads.",
+  "iconURL": "https://elhendawy-1.github.io/OHPlayer/icon.png",
+  "website": "https://github.com/Elhendawy-1/OHPlayer",
+  "tintColor": "#F01D3A",
+  "featuredApps": [
+    "com.ohplayer.app"
+  ],
+  "apps": [
+    {
+      "name": "OH Player",
+      "bundleIdentifier": "com.ohplayer.app",
+      "developerName": "Elhendawy",
+      "subtitle": "Pure OLED Local Video & Audio Player",
+      "localizedDescription": "OH Player is a fast, ad-free, 100% offline local cinema player crafted for pure #000000 OLED screens. Powered by libmpv & FFmpeg with VideoToolbox hardware decoding, 4K HDR, single-tap direct seekbar, Dual Arabic Subtitles (auto Windows-1256/UTF-8 detection), Dialogue Boost, Night Mode, true offline Skip Silence, A-B Repeat, Sleep Timer, offline MP4/GIF clip export, Playlists, custom Folders, biometric Private Vault, and 9 OLED accent themes.",
+      "iconURL": "https://elhendawy-1.github.io/OHPlayer/icon.png",
+      "tintColor": "#F01D3A",
+      "category": "entertainment",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "date": "2026-12-24",
+          "localizedDescription": "Initial v1.0.0 release for iPhone & iPad.",
+          "downloadURL": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v1.0.0/OHPlayer-iOS-unsigned.ipa",
+          "size": 17627788,
+          "minOSVersion": "15.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryUsageDescription": "Browse and play local videos offline.",
+          "NSPhotoLibraryAddUsageDescription": "Save captured frames and exported clips.",
+          "NSFaceIDUsageDescription": "Unlock Private Vault."
+        }
+      }
+    }
+  ],
+  "news": []
+}

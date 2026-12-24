@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OH Player — Download for Android & iOS</title>
+  <meta name="description" content="Pure #000000 OLED Local Cinema Player — 100% Offline, Zero Ads. Direct downloads for Android APK and iPhone SideStore/AltStore." />
+  <style>
+    :root {
+      --bg: #000000;
+      --card: #0c0d12;
+      --elevated: #14161f;
+      --border: rgba(255, 255, 255, 0.10);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #f01d3a;
+      --blue: #4c9aff;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Arabic", sans-serif;
+      min-height: 100vh;
+      padding: 28px 16px 48px;
+      line-height: 1.5;
+    }
+    .container { max-width: 560px; margin: 0 auto; }
+    .hero { text-align: center; margin-bottom: 28px; }
+    .hero img {
+      width: 88px; height: 88px;
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.4px; }
+    .tagline { color: var(--muted); font-size: 14px; margin-top: 6px; }
+    .pill-row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+    .pill {
+      font-size: 11px; font-weight: 600;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--elevated); border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .pill.accent { border-color: rgba(240, 29, 58, 0.45); color: #ff6b81; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .card-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    .card-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 13px 16px;
+      border-radius: 13px; text-decoration: none;
+      font-size: 14px; font-weight: 700;
+      border: 1px solid transparent; cursor: pointer;
+      transition: opacity 0.15s ease;
+    }
+    .btn:active { opacity: 0.85; }
+    .btn + .btn { margin-top: 9px; }
+    .btn-primary { background: var(--accent); color: #ffffff; }
+    .btn-blue { background: var(--blue); color: #000000; }
+    .btn-ghost { background: var(--elevated); color: var(--text); border-color: var(--border); }
+    .note {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .note strong { color: var(--text); }
+    .source-box {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; direction: ltr; text-align: left;
+      background: #050608; border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 10px; margin-top: 10px;
+      word-break: break-all; color: #cbd5e1;
+    }
+    .footer { text-align: center; margin-top: 24px; font-size: 12px; color: var(--muted); }
+    .footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <img src="icon.png" alt="OH Player Icon" />
+      <h1>OH Player</h1>
+      <p class="tagline">مشغّل سينما محلي لشاشات OLED النقية · بدون إنترنت · بدون إعلانات</p>
+      <div class="pill-row">
+        <span class="pill accent">v1.0.0</span>
+        <span class="pill">Android &amp; iOS</span>
+        <span class="pill">100% Offline</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">iPhone / iPad (iOS 15+)</div>
+      <div class="card-sub">أضف مصدر OH Player إلى SideStore أو AltStore للتثبيت والتحديث بضغطة واحدة، أو حمّل ملف IPA مباشرة.</div>
+      <a class="btn btn-primary" href="sidestore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى SideStore (موصى به)</a>
+      <a class="btn btn-ghost" href="altstore://source?url=https://elhendawy-1.github.io/OHPlayer/altstore-source.json">إضافة إلى AltStore</a>
+      <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-iOS-unsigned.ipa">تحميل ملف IPA مباشرة (16.8 MB)</a>
+      <button class="btn btn-ghost" type="button" onclick="copySource(this)">نسخ رابط المصدر (Source URL)</button>
+      <div class="source-box" id="src-url">https://elhendawy-1.github.io/OHPlayer/altstore-source.json</div>
+      <div class="note">
+        <strong>ملاحظة:</strong> خارج الاتحاد الأوروبي، تثبيت <strong>SideStore</strong> يحتاج كمبيوتر <strong>مرة واحدة فقط</strong> عند أول إعداد، وبعدها يمكنك تثبيت وتجديد <strong>OH Player</strong> تلقائيًا من الآيفون نفسه بدون كمبيوتر.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Android (8.0+)</div>
+      <div class="card-sub">تحميل مباشر وتثبيت فوري بدون أي متجر وسيط.</div>
+      <a class="btn btn-blue" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-arm64-v8a.apk">تحميل APK — arm64-v8a الموصى به (35.9 MB)</a>
+      <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OHPlayer-Android-universal.apk">تحميل APK — Universal لكل الأجهزة (105.3 MB)</a>
+    </div>
+
+    <div class="footer">
+      <a href="https://github.com/Elhendawy-1/OHPlayer">GitHub Repository</a> ·
+      <a href="https://github.com/Elhendawy-1/OHPlayer/releases">All Releases</a>
+    </div>
+  </div>
+
+  <script>
+    const SOURCE_URL = "https://elhendawy-1.github.io/OHPlayer/altstore-source.json";
+    const params = new URLSearchParams(window.location.search);
+    const openTarget = (params.get("open") || "").toLowerCase();
+    if (openTarget === "sidestore") {
+      window.location.replace("sidestore://source?url=" + encodeURIComponent(SOURCE_URL));
+    } else if (openTarget === "altstore") {
+      window.location.replace("altstore://source?url=" + encodeURIComponent(SOURCE_URL));
+    }
+    function copySource(btn) {
+      navigator.clipboard?.writeText(SOURCE_URL).then(() => {
+        const old = btn.textContent;
+        btn.textContent = "تم نسخ الرابط ✓";
+        setTimeout(() => { btn.textContent = old; }, 2000);
+      });
+    }
+  </script>
+</body>
+</html>

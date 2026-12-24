@@ -61,7 +61,15 @@ Tap the button for your device to download **OH Player v1.0.0**:
 </table>
 
 <div align="center">
-  <sub>View all builds &amp; release notes on <a href="https://github.com/Elhendawy-1/OHPlayer/releases">GitHub Releases</a></sub>
+  <sub>View all builds &amp; release notes on <a href="https://github.com/Elhendawy-1/OHPlayer/releases">GitHub Releases</a> · Open the <a href="https://elhendawy-1.github.io/OHPlayer/">Mobile Download Hub</a></sub>
+</div>
+
+<div align="center">
+  <br />
+  <a href="https://elhendawy-1.github.io/OHPlayer/?open=sidestore"><img src="https://img.shields.io/badge/Add%20to-SideStore-F01D3A?style=for-the-badge" height="30" alt="Add to SideStore" /></a>
+  <a href="https://elhendawy-1.github.io/OHPlayer/?open=altstore"><img src="https://img.shields.io/badge/Add%20to-AltStore-1F2937?style=for-the-badge" height="30" alt="Add to AltStore" /></a>
+  <br />
+  <sub>iOS Source URL: <code>https://elhendawy-1.github.io/OHPlayer/altstore-source.json</code></sub>
 </div>
 
 ---
