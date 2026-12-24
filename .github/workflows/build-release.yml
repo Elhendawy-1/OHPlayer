@@ -26,7 +26,11 @@ jobs:
           grep -q 'android:fullBackupContent="false"' android/app/src/main/AndroidManifest.xml
           grep -q 'android:usesCleartextTraffic="false"' android/app/src/main/AndroidManifest.xml
           grep -q 'android:exported="false"' android/app/src/main/AndroidManifest.xml
-          echo "OK: Strict device isolation and HTTPS-only guardrails confirmed."
+          if grep -q 'tools:node="remove"' android/app/src/release/AndroidManifest.xml; then
+            echo "ERROR: release AndroidManifest.xml must not strip INTERNET permission!"
+            exit 1
+          fi
+          echo "OK: Strict device isolation, HTTPS-only, and release INTERNET guardrails confirmed."
 
   build-android:
     needs: analyze-and-test
@@ -69,6 +73,11 @@ jobs:
           mkdir -p release-android
           cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release-android/OH-Player.apk
           cp build/app/outputs/flutter-apk/app-release.apk release-android/OH-Player-Universal.apk
+      - name: Verify Release APK Permissions
+        run: |
+          BT=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+          "$BT/aapt2" dump xmltree release-android/OH-Player.apk --file AndroidManifest.xml | grep -q "android.permission.INTERNET"
+          echo "OK: release-android/OH-Player.apk includes android.permission.INTERNET for GitHub updates."
       - uses: actions/upload-artifact@v4
         with:
           name: oh-player-android-apks

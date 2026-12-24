@@ -218,7 +218,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get languageSectionTitle => 'لغة التطبيق';
 
   @override
-  String get nextPhaseCta => 'OH Player v1.0.0 · أندرويد وآيفون';
+  String nextPhaseCta(String version) {
+    return 'OH Player للأندرويد · الإصدار v$version';
+  }
 
   @override
   String get skipPickerBackwardTitle => 'تخصيص ثواني الترجيع';
@@ -1582,7 +1584,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 2.5.0';
+  String get whatsNewVersionBadge => 'الإصدار 2.5.1';
 
   @override
   String get whatsNewBtn => 'ما الجديد';

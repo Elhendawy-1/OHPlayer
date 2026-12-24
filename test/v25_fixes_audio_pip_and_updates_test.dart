@@ -181,7 +181,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'has_seen_onboarding_tips': true,
-      'last_seen_app_version': '2.5.0',
+      'last_seen_app_version': '2.5.1',
       'audio_section_enabled': true,
     });
   });
@@ -462,6 +462,22 @@ void main() {
       expect(
         AppUpdateSecurity.isAllowedMetadataUrl(AppUpdateSecurity.manifestUrl),
         isTrue,
+      );
+      expect(
+        AppUpdateSecurity.isAllowedMetadataUrl(
+          AppUpdateSecurity.pagesManifestUrl,
+        ),
+        isTrue,
+      );
+      expect(
+        File('android/app/src/release/AndroidManifest.xml')
+            .readAsStringSync()
+            .contains('tools:node="remove"'),
+        isFalse,
+      );
+      expect(
+        File('docs/update.json').readAsStringSync(),
+        File('update.json').readAsStringSync(),
       );
       expect(
         AppUpdateSecurity.isAllowedMetadataUrl('http://raw.githubusercontent.com/Elhendawy-1/OHPlayer/main/update.json'),

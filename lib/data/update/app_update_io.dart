@@ -33,15 +33,38 @@ class _IoUpdateTransport implements AppUpdateTransport {
       return null;
     }
     final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 12)
+      ..connectionTimeout = const Duration(seconds: 15)
       ..userAgent = 'OHPlayer-Updater';
     try {
-      final request = await client.getUrl(Uri.parse(url));
-      request.followRedirects = false;
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final response = await request.close();
-      if (response.statusCode != HttpStatus.ok) {
-        await response.drain<void>();
+      var currentUrl = url;
+      HttpClientResponse? response;
+      for (var hop = 0; hop <= _maxRedirects; hop++) {
+        if (!AppUpdateSecurity.isAllowedMetadataUrl(currentUrl)) {
+          return null;
+        }
+        final request = await client.getUrl(Uri.parse(currentUrl));
+        request.followRedirects = false;
+        request.headers.set(
+          HttpHeaders.acceptHeader,
+          'application/json, text/plain, */*',
+        );
+        final res = await request.close();
+        if (res.statusCode == HttpStatus.movedPermanently ||
+            res.statusCode == HttpStatus.found ||
+            res.statusCode == HttpStatus.seeOther ||
+            res.statusCode == HttpStatus.temporaryRedirect ||
+            res.statusCode == HttpStatus.permanentRedirect) {
+          final location = res.headers.value(HttpHeaders.locationHeader);
+          await res.drain<void>();
+          if (location == null || location.isEmpty) return null;
+          currentUrl = Uri.parse(currentUrl).resolve(location).toString();
+          continue;
+        }
+        response = res;
+        break;
+      }
+      if (response == null || response.statusCode != HttpStatus.ok) {
+        if (response != null) await response.drain<void>();
         return null;
       }
       final builder = BytesBuilder(copy: false);

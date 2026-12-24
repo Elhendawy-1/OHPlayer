@@ -215,7 +215,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageSectionTitle => 'App Language';
 
   @override
-  String get nextPhaseCta => 'OH Player v1.0.0 · Cross-Platform';
+  String nextPhaseCta(String version) {
+    return 'OH Player for Android · v$version';
+  }
 
   @override
   String get skipPickerBackwardTitle => 'Customize Rewind Seconds';
@@ -1580,7 +1582,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 2.5.0';
+  String get whatsNewVersionBadge => 'Version 2.5.1';
 
   @override
   String get whatsNewBtn => 'What\'s New';

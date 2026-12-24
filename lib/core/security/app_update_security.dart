@@ -8,6 +8,8 @@ abstract final class AppUpdateSecurity {
 
   static const String manifestUrl =
       'https://raw.githubusercontent.com/Elhendawy-1/OHPlayer/main/update.json';
+  static const String pagesManifestUrl =
+      'https://elhendawy-1.github.io/OHPlayer/update.json';
   static const String latestReleaseApiUrl =
       'https://api.github.com/repos/Elhendawy-1/OHPlayer/releases/latest';
 
@@ -23,7 +25,9 @@ abstract final class AppUpdateSecurity {
     final uri = Uri.tryParse(trimmed);
     if (uri == null || uri.scheme.toLowerCase() != 'https') return false;
     if (uri.userInfo.isNotEmpty) return false;
-    return trimmed == manifestUrl || trimmed == latestReleaseApiUrl;
+    return trimmed == manifestUrl ||
+        trimmed == pagesManifestUrl ||
+        trimmed == latestReleaseApiUrl;
   }
 
   static bool isAllowedApkDownloadUrl(String rawUrl) {

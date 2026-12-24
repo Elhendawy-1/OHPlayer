@@ -1,10 +1,10 @@
 {
-  "version": "2.5.0",
-  "priority": "routine",
-  "titleEn": "OH Player v2.5.0",
-  "titleAr": "تحديث OH Player v2.5.0",
-  "notesEn": "Step-by-step Folder Tree back navigation, Double-Back to exit on Home, unified 16:9 PiP with equal transport buttons, overhauled Audio player controls, strict per-device data isolation, and direct GitHub in-app updates.",
-  "notesAr": "رجوع خطوة بخطوة داخل شجرة المجلدات، تأكيد الخروج بضغطتين، توحيد نافذة وأزرار PiP بنسبة 16:9، إصلاح وتطوير تحكمات قسم الصوتيات بالكامل، عزل تام للبيانات لكل جهاز، وتحديثات مباشرة داخل التطبيق من GitHub.",
-  "arm64Url": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v2.5.0/OH-Player.apk",
-  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v2.5.0/OH-Player-Universal.apk"
+  "version": "2.5.1",
+  "priority": "urgent",
+  "titleEn": "OH Player v2.5.1",
+  "titleAr": "تحديث ضروري OH Player v2.5.1",
+  "notesEn": "Fixes GitHub update checker on release APKs, permanent Android release signing, centered equal-size PiP buttons with Arabic RTL order, Video-style Audio Bookmarks with frozen timestamp, and Android-only dynamic Settings footer.",
+  "notesAr": "إصلاح التحقق من تحديثات GitHub في نسخة الإصدار، تفعيل توقيع رسمي دائم للتطبيق، توحيد وتمركز أزرار PiP مع ترتيب صحيح بالعربية، تطوير علامات الصوت لتطابق الفيديو، وتحديث تذييل الإعدادات ليكون للأندرويد تلقائياً.",
+  "arm64Url": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v2.5.1/OH-Player.apk",
+  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v2.5.1/OH-Player-Universal.apk"
 }

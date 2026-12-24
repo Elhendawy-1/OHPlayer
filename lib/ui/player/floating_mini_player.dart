@@ -356,60 +356,64 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                             Center(
                               child: Directionality(
                                 textDirection: TextDirection.ltr,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _MiniTransportButton(
-                                      icon: Icons.fast_rewind_rounded,
-                                      size: 36,
-                                      iconSize: 20,
-                                      tooltip: l10n?.pipRewindTooltip(
-                                            st.skipBackwardSeconds,
-                                          ) ??
-                                          'Rewind',
-                                      onTap: () {
-                                        widget.controller.triggerSkip(
-                                          SkipDirection.backward,
-                                        );
-                                        _scheduleAutoHide();
-                                      },
-                                    ),
-                                    const SizedBox(width: 14),
-                                    _MiniTransportButton(
-                                      icon: st.isPlaying
-                                          ? Icons.pause_rounded
-                                          : Icons.play_arrow_rounded,
-                                      size: 36,
-                                      iconSize: st.isPlaying ? 20 : 22,
-                                      primary: true,
-                                      tooltip: st.isPlaying
-                                          ? (l10n?.a11yPause ?? 'Pause')
-                                          : (l10n?.a11yPlay ?? 'Play'),
-                                      onTap: () {
-                                        if (!st.isPlaying) {
-                                          widget.onBeforeResume?.call();
-                                        }
-                                        widget.controller.togglePlayPause();
-                                        _scheduleAutoHide();
-                                      },
-                                    ),
-                                    const SizedBox(width: 14),
-                                    _MiniTransportButton(
-                                      icon: Icons.fast_forward_rounded,
-                                      size: 36,
-                                      iconSize: 20,
-                                      tooltip: l10n?.pipForwardTooltip(
-                                            st.skipForwardSeconds,
-                                          ) ??
-                                          'Forward',
-                                      onTap: () {
-                                        widget.controller.triggerSkip(
-                                          SkipDirection.forward,
-                                        );
-                                        _scheduleAutoHide();
-                                      },
-                                    ),
-                                  ],
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceEvenly,
+                                    children: [
+                                      _MiniTransportButton(
+                                        icon: Icons.fast_rewind_rounded,
+                                        size: 36,
+                                        iconSize: 20,
+                                        tooltip: l10n?.pipRewindTooltip(
+                                              st.skipBackwardSeconds,
+                                            ) ??
+                                            'Rewind',
+                                        onTap: () {
+                                          widget.controller.triggerSkip(
+                                            SkipDirection.backward,
+                                          );
+                                          _scheduleAutoHide();
+                                        },
+                                      ),
+                                      _MiniTransportButton(
+                                        icon: st.isPlaying
+                                            ? Icons.pause_rounded
+                                            : Icons.play_arrow_rounded,
+                                        size: 36,
+                                        iconSize: st.isPlaying ? 20 : 21,
+                                        primary: true,
+                                        tooltip: st.isPlaying
+                                            ? (l10n?.a11yPause ?? 'Pause')
+                                            : (l10n?.a11yPlay ?? 'Play'),
+                                        onTap: () {
+                                          if (!st.isPlaying) {
+                                            widget.onBeforeResume?.call();
+                                          }
+                                          widget.controller.togglePlayPause();
+                                          _scheduleAutoHide();
+                                        },
+                                      ),
+                                      _MiniTransportButton(
+                                        icon: Icons.fast_forward_rounded,
+                                        size: 36,
+                                        iconSize: 20,
+                                        tooltip: l10n?.pipForwardTooltip(
+                                              st.skipForwardSeconds,
+                                            ) ??
+                                            'Forward',
+                                        onTap: () {
+                                          widget.controller.triggerSkip(
+                                            SkipDirection.forward,
+                                          );
+                                          _scheduleAutoHide();
+                                        },
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
@@ -535,6 +539,7 @@ class _MiniTransportButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -544,19 +549,18 @@ class _MiniTransportButton extends StatelessWidget {
           width: size,
           height: size,
           decoration: BoxDecoration(
-            color: primary
-                ? Colors.white.withValues(alpha: 0.94)
-                : Colors.black.withValues(alpha: 0.62),
+            color: const Color(0xBD000000),
             shape: BoxShape.circle,
             border: Border.all(
               color: primary
-                  ? Colors.white
-                  : Colors.white.withValues(alpha: 0.24),
+                  ? accent
+                  : Colors.white.withValues(alpha: 0.30),
+              width: 1.2,
             ),
           ),
           child: Icon(
             icon,
-            color: primary ? OHPalette.trueBlack : Colors.white,
+            color: Colors.white,
             size: iconSize,
           ),
         ),

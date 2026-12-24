@@ -27,6 +27,7 @@ import android.util.Rational
 import android.view.Display
 import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -1143,11 +1144,30 @@ class MainActivity : FlutterFragmentActivity() {
             if (pipIsPlaying) R.string.pip_action_pause else R.string.pip_action_play
         )
 
-        return listOf(
-            makeAction(R.drawable.ic_pip_rewind, rewindLabel, ACTION_PIP_REWIND, REQ_PIP_REWIND),
-            makeAction(playPauseIcon, playPauseLabel, ACTION_PIP_TOGGLE_PLAY, REQ_PIP_TOGGLE_PLAY),
-            makeAction(R.drawable.ic_pip_forward, forwardLabel, ACTION_PIP_FORWARD, REQ_PIP_FORWARD)
+        val rewindAction = makeAction(
+            R.drawable.ic_pip_rewind,
+            rewindLabel,
+            ACTION_PIP_REWIND,
+            REQ_PIP_REWIND
         )
+        val playPauseAction = makeAction(
+            playPauseIcon,
+            playPauseLabel,
+            ACTION_PIP_TOGGLE_PLAY,
+            REQ_PIP_TOGGLE_PLAY
+        )
+        val forwardAction = makeAction(
+            R.drawable.ic_pip_forward,
+            forwardLabel,
+            ACTION_PIP_FORWARD,
+            REQ_PIP_FORWARD
+        )
+        val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        return if (isRtl) {
+            listOf(forwardAction, playPauseAction, rewindAction)
+        } else {
+            listOf(rewindAction, playPauseAction, forwardAction)
+        }
     }
 
     private fun buildPipParams(

@@ -77,7 +77,12 @@
   "hideShortClipsHint": "Keeps status fragments and tiny clips out of your library",
   "clearHistoryBtn": "Clear Watch History",
   "languageSectionTitle": "App Language",
-  "nextPhaseCta": "OH Player v1.0.0 · Cross-Platform",
+  "nextPhaseCta": "OH Player for Android · v{version}",
+  "@nextPhaseCta": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
   "skipPickerBackwardTitle": "Customize Rewind Seconds",
   "skipPickerForwardTitle": "Customize Forward Seconds",
   "skipPickerSubtitle": "Pick a preset or enter any custom value (1–300s). Double-tap uses this exact value.",
@@ -667,7 +672,7 @@
   "smartHintOpenCleaner": "Open Cleaner",
   "smartHintConfigure": "Configure",
   "whatsNewTitle": "What's New in OH Player",
-  "whatsNewVersionBadge": "Version 2.5.0",
+  "whatsNewVersionBadge": "Version 2.5.1",
   "whatsNewBtn": "What's New",
   "whatsNewClose": "Awesome",
   "folderActionAddToPlaylist": "Add to Playlist",

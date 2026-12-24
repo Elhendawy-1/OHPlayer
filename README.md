@@ -22,7 +22,7 @@
 
 <p>
   <a href="#download"><strong>Download</strong></a> ·
-  <a href="#whats-new-in-v250"><strong>What's New</strong></a> ·
+  <a href="#whats-new-in-v251"><strong>What's New</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#supported-formats"><strong>Formats</strong></a> ·
   <a href="#privacy--security"><strong>Privacy</strong></a> ·
@@ -92,10 +92,10 @@ Direct downloads always point to the **latest release** — every download autom
 
 ---
 
-## What's New in v2.5.0
+## What's New in v2.5.1
 
 > [!TIP]
-> **OH Player v2.5.0** brings **Direct GitHub In-App Updates** (Urgent vs Routine indicator + in-app APK downloader & installer), **Unified 16:9 PiP with Equal Transport Buttons**, **Overhauled Audio Player Controls**, **Folder Tree Step-by-Step Back Navigation**, **Double-Back to Exit**, and **Strict Per-Device Data Isolation**.
+> **OH Player v2.5.1** fixes the release APK **GitHub Update Checker**, enables **Permanent Release Keystore Signing**, centers **Equal-Size PiP Controls** with proper Arabic RTL order, upgrades **Audio Bookmarks** to match Video Bookmarks, and updates the Settings footer to **OH Player for Android** automatically.
 
 - **Redesigned OLED Continue Watching Widget:** Cinematic media card matching Android 12–16 system corner radius with a real rounded video frame from your exact playback timestamp, glass Play badge, elapsed time chip, remaining duration, dynamic accent progress bar, crisp **Resume** pill & **Library** shortcut, responsive compact resize layout, live Settings preview, and 1-tap **Add to Home Screen** pinning.
 - **Interactive Picture-in-Picture (PiP) Controls:** Native Android `RemoteAction` transport buttons inside the compact PiP window — **Rewind**, **Play / Pause** (live icon sync), **Fast-Forward**, and **Playback Speed (`1x → 1.5x → 2x`)** — plus an upgraded **Floating Mini-Player** with full transport & speed controls and clean pause-on-dismiss lifecycle handling.
@@ -230,7 +230,7 @@ flutter build apk --release --split-per-abi
 
 **OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
 
-### أبرز ما يقدّمه OH Player v2.5.0
+### أبرز ما يقدّمه OH Player v2.5.1
 
 - **تحديثات مباشرة من GitHub داخل التطبيق:** إشعار تلقائي عند توفر إصدار جديد مع تمييز **التحديث الضروري** و**الميزات الجديدة**، تحميل مباشر مع شريط تقدم، وفتح مثبّت Android تلقائياً.
 - **نافذة PiP موحّدة (16:9) وأزرار متماثلة:** توحيد حجم الأزرار الدائرية الثلاثة (`36×36`) مع تمركز مثالي للفيديو الطولي والعرضي على شاشة OLED سوداء.

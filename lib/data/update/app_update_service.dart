@@ -21,15 +21,31 @@ final appUpdateCurrentVersionProvider = Provider<String>((ref) {
 
 class AppUpdateNotifier extends Notifier<AppUpdateState> {
   bool _cancelRequested = false;
+  Future<void>? _inFlightCheck;
 
   @override
   AppUpdateState build() => const AppUpdateState();
 
   Future<void> checkForUpdate({bool manual = false}) async {
-    if (state.phase == AppUpdatePhase.checking ||
-        state.phase == AppUpdatePhase.downloading) {
-      return;
+    if (state.phase == AppUpdatePhase.downloading) return;
+    final inFlight = _inFlightCheck;
+    if (inFlight != null) {
+      await inFlight;
+      if (!manual || state.availableUpdate != null) return;
     }
+
+    final future = _performCheck(manual: manual);
+    _inFlightCheck = future;
+    try {
+      await future;
+    } finally {
+      if (identical(_inFlightCheck, future)) {
+        _inFlightCheck = null;
+      }
+    }
+  }
+
+  Future<void> _performCheck({required bool manual}) async {
     state = state.copyWith(
       phase: AppUpdatePhase.checking,
       clearErrorMessage: true,
@@ -40,12 +56,17 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
 
     try {
       AppUpdateInfo? parsed;
-      final manifestRaw =
-          await transport.fetchText(AppUpdateSecurity.manifestUrl);
-      if (manifestRaw != null && manifestRaw.trim().isNotEmpty) {
-        final decoded = jsonDecode(manifestRaw);
-        if (decoded is Map<String, dynamic>) {
-          parsed = AppUpdateInfo.tryParseManifestJson(decoded);
+      for (final metaUrl in const [
+        AppUpdateSecurity.manifestUrl,
+        AppUpdateSecurity.pagesManifestUrl,
+      ]) {
+        final raw = await transport.fetchText(metaUrl);
+        if (raw != null && raw.trim().isNotEmpty) {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) {
+            parsed = AppUpdateInfo.tryParseManifestJson(decoded);
+            if (parsed != null) break;
+          }
         }
       }
 
