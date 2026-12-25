@@ -66,9 +66,6 @@ void main() {
       expect(File('android/app/src/main/res/xml/shortcuts.xml').existsSync(), isTrue);
       expect(File('android/app/src/main/res/values/strings.xml').existsSync(), isTrue);
       expect(File('android/app/src/main/res/values-ar/strings.xml').existsSync(), isTrue);
-
-      final plist = File('ios/Runner/Info.plist').readAsStringSync();
-      expect(plist.contains('UIApplicationShortcutItems'), isTrue);
     });
 
     testWidgets(

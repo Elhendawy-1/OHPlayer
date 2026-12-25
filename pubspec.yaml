@@ -1,5 +1,5 @@
 name: oh_player
-description: "OH Player — Pure #000000 OLED Local Cinema Player (Android & iOS, 100% Offline, Zero Ads)."
+description: "OH Player — Pure #000000 OLED Local Cinema Player for Android (Offline Playback, Zero Ads)."
 publish_to: 'none'
 version: 2.5.2+9
 
@@ -64,11 +64,10 @@ flutter:
 
 flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
   image_path: "assets/brand/oh_app_icon.png"
   adaptive_icon_background: "#000000"
   adaptive_icon_foreground: "assets/brand/oh_launcher_foreground.png"
-  remove_alpha_ios: true
   min_sdk_android: 26
 
 flutter_native_splash:
@@ -77,5 +76,5 @@ flutter_native_splash:
   android_12:
     color: "#000000"
     image: "assets/brand/oh_brand_logo.png"
-  ios: true
+  ios: false
   android: true

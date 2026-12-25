@@ -1171,24 +1171,6 @@ void main() {
       expect(pubspec.contains('image_path: "assets/brand/oh_app_icon.png"'), isTrue);
     });
 
-    test('Web app (web/index.html & web/manifest.json) has authentic OH Player OLED identity (zero Flutter defaults)', () {
-      final webHtml = File('web/index.html').readAsStringSync();
-      final webManifest = File('web/manifest.json').readAsStringSync();
-
-      expect(webHtml, contains('<title>OH Player'));
-      expect(webHtml, contains('favicon.png'));
-      expect(webHtml, contains('#000000'));
-      expect(webHtml.contains('A new Flutter project'), isFalse);
-      expect(webHtml.contains('<title>oh_player</title>'), isFalse);
-
-      expect(webManifest, contains('"name": "OH Player"'));
-      expect(webManifest, contains('"short_name": "OH Player"'));
-      expect(webManifest, contains('"background_color": "#000000"'));
-      expect(webManifest, contains('"theme_color": "#000000"'));
-      expect(webManifest.contains('#0175C2'), isFalse);
-      expect(webManifest.contains('A new Flutter project'), isFalse);
-    });
-
     test('Client website (docs/index.html) is Android-only with favicon, OG identity, v2.5.2 & AR/EN toggle', () {
       final indexHtml = File('docs/index.html').readAsStringSync();
 
@@ -1210,17 +1192,11 @@ void main() {
       expect(File('docs/IOS_DIRECT_INSTALL.md').existsSync(), isFalse);
     });
 
-    test('All square brand icons across Web, Docs, Android & iOS are 1:1 OLED #000000 with crimson OH brand mark (never Flutter blue or squished white)', () {
+    test('All square brand icons across Docs & Android are 1:1 OLED #000000 with crimson OH brand mark (never Flutter blue or squished white)', () {
       const iconPaths = [
         'assets/brand/oh_app_icon.png',
         'docs/icon.png',
-        'web/favicon.png',
-        'web/icons/Icon-192.png',
-        'web/icons/Icon-512.png',
-        'web/icons/Icon-maskable-192.png',
-        'web/icons/Icon-maskable-512.png',
         'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png',
-        'ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png',
       ];
 
       for (final path in iconPaths) {
