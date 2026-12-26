@@ -95,7 +95,13 @@ Direct downloads always point to the **latest release** — every download autom
 ## What's New in v3.0.0
 
 > [!TIP]
-> **OH Player v2.5.1** fixes the release APK **GitHub Update Checker**, enables **Permanent Release Keystore Signing**, centers **Equal-Size PiP Controls** with proper Arabic RTL order, upgrades **Audio Bookmarks** to match Video Bookmarks, and updates the Settings footer to **OH Player for Android** automatically.
+> **OH Player v3.0.0** is a major upgrade introducing a real **30-Day Recycle Bin**, **SAF External Storage & Live Disconnect Handling**, unified **File/Folder Operations & Native Android Sharesheet**, a full **Audio Library with MediaSession, AudioFocus & Audio Playlists**, unified **Video Collections & Smart Playlists**, **Clip Export V2 (MP4/GIF transcode, progress & cancel)**, a **Multi-Item Video+Audio Continue Watching Widget**, and **faster cold-start performance**.
+
+- **30-Day Real Recycle Bin & Safe Recovery:** All internal & external file/folder deletes stage safely in app-managed trash with restore conflict handling, missing-parent recreation, true permanent delete, and non-blocking 30-day automatic cleanup.
+- **SAF External Storage & Zero-Copy Streaming:** Full USB/SD/HDD/MTP discovery via Android SAF/`DocumentFile` with persistable permissions, live connect/disconnect recovery, zero-copy streaming playback, and full browser file management.
+- **Unified File Ops, Native Sharing & Stay-Active Multi-Select:** Real on-disk rename/copy/move (preserving DB & widget references), inline **Create New Folder** inside Move/Copy, duplicate-name conflict dialog, 8-field Asc/Desc sorting, stay-active-at-0 multi-selection, and native Android Sharesheet (outgoing single/multi/ZIP + incoming `ACTION_SEND`/`ACTION_SEND_MULTIPLE`).
+- **Full Audio Library & Unified Video Collections:** Extended audio discovery, folder include/exclude rules, persistent Audio Playlists, Skip Silence fix, `MediaSessionCompat`/`AudioFocus`/`BECOMING_NOISY`, plus unified Video Folders + Custom Playlists + Smart Playlists + Favorites.
+- **Clip Export V2 & Multi-Item Continue Watching Widget:** Transcode fallback for MKV/VP9/OPUS/AC3, Binder-safe GIF encoding, quality/resolution/FPS settings, live progress/ETA, background export service, cancellation, and configurable (`1–10`) Video+Audio Continue Watching widget with Prev/Next navigation and Vault privacy protection.
 
 - **Redesigned OLED Continue Watching Widget:** Cinematic media card matching Android 12–16 system corner radius with a real rounded video frame from your exact playback timestamp, glass Play badge, elapsed time chip, remaining duration, dynamic accent progress bar, crisp **Resume** pill & **Library** shortcut, responsive compact resize layout, live Settings preview, and 1-tap **Add to Home Screen** pinning.
 - **Interactive Picture-in-Picture (PiP) Controls:** Native Android `RemoteAction` transport buttons inside the compact PiP window — **Rewind**, **Play / Pause** (live icon sync), **Fast-Forward**, and **Playback Speed (`1x → 1.5x → 2x`)** — plus an upgraded **Floating Mini-Player** with full transport & speed controls and clean pause-on-dismiss lifecycle handling.
@@ -232,6 +238,11 @@ flutter build apk --release --split-per-abi
 
 ### أبرز ما يقدّمه OH Player v3.0.0
 
+- **سلة محذوفات حقيقية لمدة 30 يوماً:** نقل كل ملفات ومجلدات الحذف (الداخلية والخارجية) إلى مساحة استرداد آمنة مع معالجة تعارض الأسماء، الحذف النهائي الفعلي، والتنظيف التلقائي بعد 30 يوماً.
+- **دعم كامل للتخزين الخارجي SAF والبث بدون نسخ:** اكتشاف فلاشات USB وكروت SD والأقراص الخارجية وأجهزة MTP، متابعة التوصيل والفصل لحظياً، تشغيل مباشر بدون نسخ كامل، وإدارة ملفات كاملة من داخل المتصفح.
+- **إدارة ملفات موحّدة ومشاركة أصلية وتحديد متعدد ذكي:** إعادة تسمية ونسخ ونقل حقيقي مع تحديث كل المراجع، إنشاء مجلد جديد مباشرة داخل نافذة النقل/النسخ، حوار تعارض الأسماء، فرز من 8 معايير (تصاعدي/تنازلي)، بقاء التحديد المتعدد مفعّلاً عند 0 عناصر، ومشاركة Android الأصلية (صادر ووارد `ACTION_SEND` / `ACTION_SEND_MULTIPLE`).
+- **مكتبة صوتيات متكاملة وقوائم فيديو موحّدة:** فحص كامل للصوتيات، تضمين/استبعاد مجلدات الصوت، قوائم تشغيل صوتية دائمة، إصلاح تخطي الصمت، تحكمات شاشة القفل و`MediaSession`/`AudioFocus`، ودمج مجلدات الفيديو مع القوائم المخصصة والقوائم الذكية والمفضلة في شاشة واحدة.
+- **تصدير مقاطع وGIF مطوّر (V2) وويدجت متابعة متعدد العناصر:** دعم التحويل التلقائي لـ MKV/VP9/OPUS، ترميز GIF آمن، إعدادات جودة/دقة/إطارات، شريط تقدم ووقت متبقٍ وإلغاء وتصدير في الخلفية، وويدجت يعرض من 1 إلى 10 عناصر فيديو وصوت مع أزرار السابق/التالي وحماية الخزنة.
 - **تحديثات مباشرة من GitHub داخل التطبيق:** إشعار تلقائي عند توفر إصدار جديد مع تمييز **التحديث الضروري** و**الميزات الجديدة**، تحميل مباشر مع شريط تقدم، وفتح مثبّت Android تلقائياً.
 - **نافذة PiP موحّدة (16:9) وأزرار متماثلة:** توحيد حجم الأزرار الدائرية الثلاثة (`36×36`) مع تمركز مثالي للفيديو الطولي والعرضي على شاشة OLED سوداء.
 - **إصلاح وتطوير تحكمات قسم الصوتيات:** رفع المشغّل المصغّر فوق الشريط السفلي، استجابة فورية لجميع الأزرار، وشريط تمرير سلس بدون ارتداد.
@@ -246,7 +257,7 @@ flutter build apk --release --split-per-abi
 - **تشغيل سينمائي فائق:** محرك `libmpv + FFmpeg` مع تسريع عتادي `HW+ / HW / SW`، دعم `4K HDR10+`، شريط تقديم من أول ضغطة مع معاينة مصغّرة، تكرار `A–B`، مؤقت نوم مع خفض صوت تدريجي، وقص مقاطع `MP4 / GIF` أوفلاين.
 - **قسم الصوتيات والبودكاست المتكامل:** تشغيل أي فيديو كصوت فقط، قائمة تشغيل تالية (`Up Next Queue`) مع سحب وإفلات وعشوائي وتكرار، استئناف ذكي، مؤقت نوم للصوت، علامات صوتية، تخطي الصمت، واستخراج مسار الصوت `.m4a` أوفلاين.
 - **ترجمة عربية مزدوجة:** دعم `SRT / VTT / ASS` مع كشف تلقائي للترميز العربي (`Windows-1256 / UTF-8 / UTF-16`) ومزامنة فورية.
-- **إدارة المجلدات والمساحة:** عرض مسطّح وشجري، تثبيت وتصنيف المجلدات، قواعد تشغيل تلقائية لكل مجلد، منظّف المساحة، سلة محذوفات 7 أيام، وبحث شامل.
+- **إدارة المجلدات والمساحة:** عرض مسطّح وشجري، تثبيت وتصنيف المجلدات، قواعد تشغيل تلقائية لكل مجلد، منظّف المساحة، سلة محذوفات حقيقية لمدة 30 يوماً، وبحث شامل.
 - **تكامل النظام والإحصائيات:** متصفح فلاشة `USB OTG` وكارت الذاكرة بدون نسخ، ويدجت متابعة المشاهدة بتصميم OLED، اختصارات أيقونة التطبيق، فتح عدة ملفات كقائمة تشغيل، إحصائيات المشاهدة المحلية والوقت الموفّر، ودليل الإيماءات التفاعلي.
 - **خصوصية مطلقة وخزنة خاصة:** قفل ببصمة الإصبع و`PBKDF2-HMAC-SHA256`، تحقق من الرمز الحالي عند تغييره، قفل مجلدات كاملة داخل الخزنة، حماية الشاشة من التصوير، ووضع التصفح الخفي.
 
