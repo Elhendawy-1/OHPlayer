@@ -750,12 +750,16 @@ class _FullToolChip extends StatelessWidget {
               Icon(icon, size: 18, color: fg),
               if (label != null) ...[
                 const SizedBox(width: 6),
-                Text(
-                  label!,
-                  style: TextStyle(
-                    color: active ? accent : oh.textPrimary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                Flexible(
+                  child: Text(
+                    label!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? accent : oh.textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
