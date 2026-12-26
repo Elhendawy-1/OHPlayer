@@ -77,7 +77,7 @@ void main() {
     expect(find.text('Tiny (q5_1)'), findsOneWidget);
     expect(find.text('Base (q5_1)'), findsOneWidget);
     expect(find.text('Small (q5_1)'), findsOneWidget);
-    expect(find.text('Download'), findsNWidgets(2));
+    expect(find.text('Download'), findsNWidgets(3));
     expect(find.text('Installed'), findsOneWidget);
   });
 

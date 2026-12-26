@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/selection/active_selection_host.dart';
 import '../../core/selection/selection_controller.dart';
@@ -28,10 +29,14 @@ import '../components/media_actions/media_action_system.dart';
 import '../components/oh_dialogs.dart';
 import '../library/file_operations_sheets.dart';
 import '../player/player_controller.dart';
-import 'audio_bookmarks_sheet.dart';
+import 'audio_cover_picker_sheet.dart';
+import 'audio_favorite_categories_sheet.dart';
 import 'audio_playback_notifier.dart';
 import 'audio_queue_sheet.dart';
 import 'full_audio_player_sheet.dart';
+import '../transcription/saved_transcripts_sheet.dart';
+import '../transcription/transcription_sheet.dart';
+import '../../data/transcription/transcription_service.dart';
 
 export 'audio_playback_notifier.dart';
 
@@ -111,8 +116,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
   _AudioSectionTab _activeTab = _AudioSectionTab.tracks;
   String? _selectedFolderId;
   int? _selectedPlaylistId;
-  bool _isScrubbing = false;
-  double _scrubFraction = 0.0;
 
   StreamSubscription<void>? _audioChangeSub;
   StreamSubscription<List<AudioFolderConfig>>? _folderCfgSub;
@@ -1412,20 +1415,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     );
   }
 
-  String _formatSleepLabel(AudioPlaybackState audioState, AppLocalizations l10n) {
-    if (audioState.sleepTimerMode == AudioSleepTimerMode.endOfTrack) {
-      return l10n.audioSleepEndOfTrack;
-    }
-    if (audioState.sleepRemainingSec > 0) {
-      final m = audioState.sleepRemainingSec ~/ 60;
-      final s = audioState.sleepRemainingSec % 60;
-      return Formatters.ltrIsolate(
-        '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}',
-      );
-    }
-    return l10n.audioSleepTimerTitle;
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -1468,6 +1457,8 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
           onAddToPlaylist: () => _showAddAudioToPlaylistSheet(
             selectedTracks.map((t) => t.contentUri).toList(),
           ),
+          onFavorite: () => _showFavoriteCategoriesForSelection(selectedTracks),
+          onTranscribe: () => _transcribeSelectedTracks(selectedTracks),
           onVault: () {},
           onDelete: () => _moveTracksToRecycleBin(selectedTracks),
         ),
@@ -1518,10 +1509,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
       listenable: _selectionCtrl,
       builder: (context, _) {
         final inSelection = _selectionCtrl.isSelectionMode;
-        final selectedTracks = [
-          for (final t in activeSelectionList)
-            if (_selectionCtrl.isSelected(t.contentUri)) t,
-        ];
 
         return PopScope(
           canPop: !inSelection &&
@@ -1692,31 +1679,10 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
                     ],
                   ),
 
-                  // Multi-Selection Floating Bottom Action Bar
-                  if (inSelection)
-                    Positioned(
-                      left: 16,
-                      right: 16,
-                      bottom: 16 + MediaQuery.paddingOf(context).bottom,
-                      child: SelectionBottomActionBar(
-                        controller: _selectionCtrl,
-                        selectedCount: _selectionCtrl.count,
-                        isBusy: _isFileOpBusy,
-                        showVault: false,
-                        onShare: () => _shareTracks(selectedTracks),
-                        onCopy: () =>
-                            _transferTracks(selectedTracks, isCopy: true),
-                        onMove: () =>
-                            _transferTracks(selectedTracks, isCopy: false),
-                        onAddToPlaylist: () => _showAddAudioToPlaylistSheet(
-                          selectedTracks.map((t) => t.contentUri).toList(),
-                        ),
-                        onVault: () {},
-                        onDelete: () => _moveTracksToRecycleBin(selectedTracks),
-                      ),
-                    )
-                  // Floating Mini Audio Player (hidden while selection bar is active)
-                  else if (activeTrack != null)
+                  // Floating Mini Audio Player (hidden while selection bar is active;
+                  // selection bottom action bar is rendered solely by OHMainShell
+                  // via ActiveSelectionOverlay to prevent double-bar overlap).
+                  if (!inSelection && activeTrack != null)
                     _buildMiniAudioPlayer(
                       context: context,
                       l10n: l10n,
@@ -1784,6 +1750,16 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
               icon: Icon(Icons.playlist_add_rounded, color: accent),
             ),
           if (!isDetail) ...[
+            IconButton(
+              tooltip: Directionality.of(context) == TextDirection.rtl
+                  ? 'مكتبة التفريغات النصية'
+                  : 'Saved Transcripts',
+              onPressed: () => SavedTranscriptsSheet.show(context),
+              icon: const Icon(
+                Icons.description_outlined,
+                color: OHPalette.textSecondary,
+              ),
+            ),
             IconButton(
               tooltip: l10n.sortFieldName,
               onPressed: () async {
@@ -2637,6 +2613,63 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     );
   }
 
+  void _showFavoriteCategoriesForSelection(List<AudioItem> selectedTracks) {
+    if (selectedTracks.isEmpty) return;
+    AudioFavoriteCategoriesSheet.show(
+      context,
+      contentUris: selectedTracks.map((t) => t.contentUri).toList(),
+    );
+  }
+
+  Future<void> _transcribeSelectedTracks(List<AudioItem> selectedTracks) async {
+    if (selectedTracks.isEmpty) return;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    if (selectedTracks.length == 1) {
+      final t = selectedTracks.first;
+      await TranscriptionSheet.show(
+        context,
+        contentUri: t.contentUri,
+        title: t.title,
+        durationMs: t.durationMs,
+      );
+      return;
+    }
+    final stt = ref.read(transcriptionServiceProvider);
+    final downloaded = stt.downloadedModelIds;
+    final modelId = downloaded.isNotEmpty
+        ? downloaded.first
+        : WhisperModelSpec.baseQ51.id;
+    final langMode = isRtl
+        ? TranscriptionLanguageMode.modernStandardArabic
+        : TranscriptionLanguageMode.english;
+    unawaited(
+      ref.read(transcriptionServiceProvider.notifier).enqueueBatchTranscription(
+            selectedTracks
+                .map(
+                  (t) => (
+                    contentUri: t.contentUri,
+                    title: t.title,
+                    durationMs: t.durationMs,
+                  ),
+                )
+                .toList(),
+            languageMode: langMode,
+            modelId: modelId,
+          ),
+    );
+    _selectionCtrl.exit();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isRtl
+              ? 'تمت إضافة ${selectedTracks.length} مقاطع لطابور التفريغ في الخلفية'
+              : 'Added ${selectedTracks.length} tracks to background transcription queue',
+        ),
+      ),
+    );
+  }
+
   Widget _buildMiniAudioPlayer({
     required BuildContext context,
     required AppLocalizations l10n,
@@ -2645,330 +2678,164 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     required AudioPlaybackNotifier audioNotifier,
     required AudioItem activeTrack,
   }) {
+    final oh = context.ohColors;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final positionMs = audioState.positionMs;
+    final navStyle = ref.watch(
+          userPreferencesProvider.select((p) => p.value?.navBarStyle),
+        ) ??
+        NavBarStyle.floatingPill;
+    final bottomOffset =
+        (navStyle == NavBarStyle.dockedBar ? 68.0 : 80.0) + bottomInset;
     final durationMs = audioState.durationMs;
-    final speed = audioState.speed;
-    final isPlaying = audioState.isPlaying;
     final effectiveDurationMs =
         durationMs > 0 ? durationMs : activeTrack.durationMs;
-    final displayFrac = _isScrubbing
-        ? _scrubFraction.clamp(0.0, 1.0)
-        : (effectiveDurationMs > 0
-            ? (positionMs / effectiveDurationMs).clamp(0.0, 1.0)
-            : 0.0);
-    final displayPosMs = _isScrubbing && effectiveDurationMs > 0
-        ? (_scrubFraction * effectiveDurationMs).round()
-        : positionMs;
+    final isPlaying = audioState.isPlaying;
+    final audioMeta = ref.watch(
+      extendedMetadataProvider.select((s) => s.audioFor(activeTrack.contentUri)),
+    );
+    final artistLabel = _localizedArtist(activeTrack, l10n);
 
     return Positioned(
       left: 16,
       right: 16,
-      bottom: 96 + bottomInset,
-      child: Material(
-        color: OHPalette.surfaceElevated,
-        elevation: 16,
-        borderRadius: BorderRadius.circular(20),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => FullAudioPlayerSheet.show(
-            context,
-            engineFactory: widget.engineFactory,
-            onOpenSleepTimer: () => _showAudioSleepTimerSheet(
+      bottom: bottomOffset,
+      child: Dismissible(
+        key: ValueKey('mini_audio_${activeTrack.contentUri}'),
+        direction: DismissDirection.horizontal,
+        onDismissed: (_) => audioNotifier.stopAndClear(),
+        child: Material(
+          color: oh.glassFill,
+          elevation: 12,
+          shadowColor: Colors.black.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () => FullAudioPlayerSheet.show(
               context,
-              l10n,
-              accent,
-              audioState,
-              audioNotifier,
+              engineFactory: widget.engineFactory,
+              onOpenSleepTimer: () => _showAudioSleepTimerSheet(
+                context,
+                l10n,
+                accent,
+                audioState,
+                audioNotifier,
+              ),
             ),
-          ),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: BoxDecoration(
-            color: OHPalette.surfaceElevated,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: accent.withValues(alpha: 0.55)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Row 1: Track Info + Speed + Close
-              Row(
+            child: Container(
+              height: 64,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: audioState.skipSilenceEnabled
+                      ? accent.withValues(alpha: 0.45)
+                      : oh.glassStroke,
+                ),
+              ),
+              child: Column(
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      Icons.graphic_eq_rounded,
-                      color: accent,
-                      size: 18,
-                    ),
+                  ValueListenableBuilder<int>(
+                    valueListenable: audioNotifier.positionNotifier,
+                    builder: (context, posMs, _) {
+                      final frac = effectiveDurationMs > 0
+                          ? (posMs / effectiveDurationMs).clamp(0.0, 1.0)
+                          : 0.0;
+                      return LinearProgressIndicator(
+                        value: frac,
+                        minHeight: 2.5,
+                        backgroundColor:
+                            oh.borderHairline.withValues(alpha: 0.4),
+                        valueColor: AlwaysStoppedAnimation<Color>(accent),
+                      );
+                    },
                   ),
-                  const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          activeTrack.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textPrimary,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        children: [
+                          AudioArtworkWidget(
+                            contentUri: activeTrack.contentUri,
+                            audioMeta: audioMeta,
+                            size: 42,
+                            borderRadius: 10,
+                            accentColor: accent,
                           ),
-                        ),
-                        Text(
-                          Formatters.ltrIsolate(
-                            '${Formatters.formatDurationMs(displayPosMs)} / ${Formatters.formatDurationMs(effectiveDurationMs)}',
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  activeTrack.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: oh.textPrimary,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.15,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  artistLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: oh.textSecondary,
+                                    fontSize: 11.5,
+                                    height: 1.1,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          style: TextStyle(
+                          const SizedBox(width: 6),
+                          Material(
                             color: accent,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: audioNotifier.togglePlayPause,
+                              child: SizedBox(
+                                width: 38,
+                                height: 38,
+                                child: Icon(
+                                  isPlaying
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  color: OHTheme.contrastSafeOnColor(accent),
+                                  size: 22,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Material(
-                    color: speed > 1.01
-                        ? accent.withValues(alpha: 0.22)
-                        : Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(50),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(50),
-                      onTap: audioNotifier.cycleSpeed,
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: 34),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        child: Text(
-                          Formatters.ltrIsolate(
-                            speed % 1 == 0 ? '${speed.toInt()}.0x' : '${speed}x',
+                          const SizedBox(width: 2),
+                          IconButton(
+                            tooltip: l10n.audioCloseTooltip,
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 34,
+                            ),
+                            onPressed: audioNotifier.stopAndClear,
+                            icon: Icon(
+                              Icons.close_rounded,
+                              color: oh.textSecondary,
+                              size: 19,
+                            ),
                           ),
-                          style: TextStyle(
-                            color: speed > 1.01 ? accent : Colors.white,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: l10n.audioCloseTooltip,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 36,
-                      minHeight: 36,
-                    ),
-                    onPressed: audioNotifier.stopAndClear,
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: OHPalette.textSecondary,
-                      size: 20,
                     ),
                   ),
                 ],
               ),
-              if (effectiveDurationMs > 0)
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: SliderTheme(
-                    data: SliderTheme.of(context).copyWith(
-                      thumbColor: Colors.white,
-                      activeTrackColor: accent,
-                      inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
-                      trackHeight: 3,
-                      thumbShape: const RoundSliderThumbShape(
-                        enabledThumbRadius: 6,
-                      ),
-                      overlayShape: const RoundSliderOverlayShape(
-                        overlayRadius: 12,
-                      ),
-                    ),
-                    child: Slider(
-                      value: displayFrac,
-                      onChangeStart: (frac) {
-                        setState(() {
-                          _isScrubbing = true;
-                          _scrubFraction = frac;
-                        });
-                      },
-                      onChanged: (frac) {
-                        setState(() => _scrubFraction = frac);
-                      },
-                      onChangeEnd: (frac) {
-                        final target = (frac * effectiveDurationMs).round();
-                        setState(() => _isScrubbing = false);
-                        audioNotifier.seekTo(target);
-                      },
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 2),
-              // Row 3: Centered Transport Bar (Prev · -10s · Play/Pause · +10s · Next)
-              Directionality(
-                textDirection: TextDirection.ltr,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _AudioCircleBtn(
-                      icon: Icons.skip_previous_rounded,
-                      tooltip: l10n.audioPreviousTooltip,
-                      size: 38,
-                      iconSize: 21,
-                      onTap: (audioState.hasPrevious || positionMs > 4000)
-                          ? () => audioNotifier.skipToPrevious(
-                                engineFactory: widget.engineFactory,
-                              )
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Material(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(50),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(50),
-                        onTap: () => audioNotifier.seekRelative(
-                          -widget.skipBackwardSeconds * 1000,
-                        ),
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minHeight: 38,
-                            minWidth: 50,
-                          ),
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            Formatters.ltrIsolate(
-                              '-${widget.skipBackwardSeconds}s',
-                            ),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    _AudioCircleBtn(
-                      icon: isPlaying
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded,
-                      tooltip: isPlaying ? l10n.a11yPause : l10n.a11yPlay,
-                      size: 44,
-                      iconSize: 26,
-                      primary: true,
-                      onTap: audioNotifier.togglePlayPause,
-                    ),
-                    const SizedBox(width: 12),
-                    Material(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(50),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(50),
-                        onTap: () => audioNotifier.seekRelative(
-                          widget.skipForwardSeconds * 1000,
-                        ),
-                        child: Container(
-                          constraints: const BoxConstraints(
-                            minHeight: 38,
-                            minWidth: 50,
-                          ),
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Text(
-                            Formatters.ltrIsolate(
-                              '+${widget.skipForwardSeconds}s',
-                            ),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    _AudioCircleBtn(
-                      icon: Icons.skip_next_rounded,
-                      tooltip: l10n.audioNextTooltip,
-                      size: 38,
-                      iconSize: 21,
-                      onTap: audioState.hasNext
-                          ? () => audioNotifier.skipToNext(
-                                engineFactory: widget.engineFactory,
-                              )
-                          : null,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 8),
-              // Row 4: Podcast & Queue Utility Chips
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _MiniToolChip(
-                      icon: Icons.queue_music_rounded,
-                      label: Formatters.ltrIsolate(
-                        '${audioState.queue.length}',
-                      ),
-                      onTap: () => AudioQueueSheet.show(
-                        context,
-                        engineFactory: widget.engineFactory,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _MiniToolChip(
-                      icon: Icons.bedtime_rounded,
-                      label: audioState.hasSleepTimer
-                          ? _formatSleepLabel(audioState, l10n)
-                          : null,
-                      active: audioState.hasSleepTimer,
-                      onTap: () => _showAudioSleepTimerSheet(
-                        context,
-                        l10n,
-                        accent,
-                        audioState,
-                        audioNotifier,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _MiniToolChip(
-                      icon: Icons.bookmark_add_rounded,
-                      onTap: () => AudioBookmarksSheet.show(
-                        context,
-                        track: activeTrack,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _MiniToolChip(
-                      icon: Icons.graphic_eq_rounded,
-                      label: l10n.audioSkipSilence,
-                      active: audioState.skipSilenceEnabled,
-                      onTap: audioNotifier.toggleSkipSilence,
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
         ),
       ),
     );
@@ -3062,106 +2929,6 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _AudioCircleBtn extends StatelessWidget {
-  const _AudioCircleBtn({
-    required this.icon,
-    required this.size,
-    required this.iconSize,
-    this.tooltip,
-    this.primary = false,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final double size;
-  final double iconSize;
-  final String? tooltip;
-  final bool primary;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    final enabled = onTap != null;
-    final bg = primary
-        ? accent
-        : Colors.white.withValues(alpha: enabled ? 0.12 : 0.05);
-    final fg = primary
-        ? Colors.black
-        : (enabled ? OHPalette.textPrimary : OHPalette.textMuted);
-    final button = Material(
-      color: bg,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Icon(icon, size: iconSize, color: fg),
-        ),
-      ),
-    );
-    if (tooltip != null && tooltip!.isNotEmpty) {
-      return Tooltip(message: tooltip!, child: button);
-    }
-    return button;
-  }
-}
-
-class _MiniToolChip extends StatelessWidget {
-  const _MiniToolChip({
-    required this.icon,
-    this.label,
-    this.active = false,
-    this.onTap,
-  });
-
-  final IconData icon;
-  final String? label;
-  final bool active;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    final enabled = onTap != null;
-    final fg = !enabled
-        ? OHPalette.textMuted
-        : (active ? accent : OHPalette.textPrimary);
-    return Material(
-      color: active
-          ? accent.withValues(alpha: 0.18)
-          : Colors.white.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(50),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(50),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 16, color: fg),
-              if (label != null && label!.isNotEmpty) ...[
-                const SizedBox(width: 5),
-                Text(
-                  label!,
-                  style: TextStyle(
-                    color: fg,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

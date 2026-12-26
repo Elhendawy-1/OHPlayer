@@ -38,6 +38,7 @@ object NativeSpeechTranscriber {
     private const val CODEC_TIMEOUT_US = 10_000L
 
     private val cancelFlags = ConcurrentHashMap<String, AtomicBoolean>()
+    private val downloadCancelFlags = ConcurrentHashMap<String, AtomicBoolean>()
     private val activeContexts = ConcurrentHashMap<String, Long>()
 
     data class SegmentResult(
@@ -76,6 +77,7 @@ object NativeSpeechTranscriber {
             "tiny-q5_1" -> "ggml-tiny-q5_1.bin"
             "base-q5_1" -> "ggml-base-q5_1.bin"
             "small-q5_1" -> "ggml-small-q5_1.bin"
+            "large-v3-turbo-q5_0" -> "ggml-large-v3-turbo-q5_0.bin"
             else -> UriSafetyGuard.sanitizeFileName(modelId)
         }
         return File(getModelsDir(context), safeName)
@@ -86,6 +88,7 @@ object NativeSpeechTranscriber {
             "tiny-q5_1" to "ggml-tiny-q5_1.bin",
             "base-q5_1" to "ggml-base-q5_1.bin",
             "small-q5_1" to "ggml-small-q5_1.bin",
+            "large-v3-turbo-q5_0" to "ggml-large-v3-turbo-q5_0.bin",
         )
         val dir = getModelsDir(context)
         return known.entries
@@ -107,6 +110,10 @@ object NativeSpeechTranscriber {
      * Verifies free storage via [StatFs], follows HTTP redirects, reports byte
      * progress, and cleans up `.part` on cancellation or failure.
      */
+    fun cancelDownload(modelId: String) {
+        downloadCancelFlags[modelId]?.set(true)
+    }
+
     fun downloadModel(
         context: Context,
         modelId: String,
@@ -115,6 +122,7 @@ object NativeSpeechTranscriber {
         cancelFlag: AtomicBoolean = AtomicBoolean(false),
         onProgress: (downloadedBytes: Long, totalBytes: Long, percent: Int) -> Unit = { _, _, _ -> },
     ): Boolean {
+        downloadCancelFlags[modelId] = cancelFlag
         val dir = getModelsDir(context)
         val requiredBytes = max(expectedBytes, 1L) + (32L * 1024L * 1024L)
         val availableBytes = runCatching { StatFs(dir.absolutePath).availableBytes }.getOrDefault(0L)
@@ -135,8 +143,8 @@ object NativeSpeechTranscriber {
             while (redirects < 5) {
                 val c = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
                     instanceFollowRedirects = true
-                    connectTimeout = 20_000
-                    readTimeout = 30_000
+                    connectTimeout = 30_000
+                    readTimeout = 60_000
                     requestMethod = "GET"
                 }
                 c.connect()
@@ -152,7 +160,8 @@ object NativeSpeechTranscriber {
                     if (location.isNullOrBlank()) {
                         throw IllegalStateException("Redirect missing Location header.")
                     }
-                    currentUrl = location
+                    // Resolve relative redirect URLs (e.g., HuggingFace CDN)
+                    currentUrl = URL(URL(currentUrl), location).toString()
                     redirects++
                     continue
                 }
@@ -214,6 +223,7 @@ object NativeSpeechTranscriber {
             runCatching { partFile.delete() }
             throw t
         } finally {
+            downloadCancelFlags.remove(modelId)
             runCatching { conn?.disconnect() }
         }
     }
@@ -243,7 +253,9 @@ object NativeSpeechTranscriber {
         modelId: String,
         language: String,
         initialPrompt: String,
+        translate: Boolean = false,
         onProgress: (percent: Int, statusText: String) -> Unit = { _, _ -> },
+        onPartialSegments: (List<SegmentResult>) -> Unit = {},
     ): TranscriptionResult {
         if (!UriSafetyGuard.isPlayableOrReadableUri(context, contentUri)) {
             throw SecurityException("Blocked unsafe or non-local media URI.")
@@ -293,7 +305,9 @@ object NativeSpeechTranscriber {
                         language = language,
                         initialPrompt = initialPrompt,
                         numThreads = threads,
+                        translate = translate,
                     )
+                    val newSegments = mutableListOf<SegmentResult>()
                     for (entry in raw) {
                         val parts = entry.split('|', limit = 3)
                         if (parts.size < 3) continue
@@ -301,11 +315,16 @@ object NativeSpeechTranscriber {
                         val eMs = chunkStartMs + (parts[1].toLongOrNull() ?: 0L)
                         val text = parts[2].trim()
                         if (text.isNotEmpty()) {
-                            appendWithOverlapDedup(
-                                segments,
-                                SegmentResult(sMs, max(sMs, eMs), text),
-                            )
+                            val seg = SegmentResult(sMs, max(sMs, eMs), text)
+                            val prevSize = segments.size
+                            appendWithOverlapDedup(segments, seg)
+                            if (segments.size > prevSize) {
+                                newSegments.add(seg)
+                            }
                         }
+                    }
+                    if (newSegments.isNotEmpty()) {
+                        onPartialSegments(newSegments)
                     }
                 },
             )
@@ -349,8 +368,16 @@ object NativeSpeechTranscriber {
             val format = extractor.getTrackFormat(audioTrackIndex)
             val mime = format.getString(MediaFormat.KEY_MIME)
                 ?: throw IllegalStateException("Missing audio MIME type.")
-            val srcSampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            val srcChannels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            var srcSampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+            } else {
+                44_100
+            }
+            var srcChannels = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            } else {
+                1
+            }
             val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) {
                 format.getLong(MediaFormat.KEY_DURATION)
             } else {
@@ -402,7 +429,15 @@ object NativeSpeechTranscriber {
                 }
 
                 val outIdx = codec.dequeueOutputBuffer(bufferInfo, CODEC_TIMEOUT_US)
-                if (outIdx >= 0) {
+                if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                    val outFmt = codec.outputFormat
+                    if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                        srcSampleRate = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+                    }
+                    if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                        srcChannels = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+                    }
+                } else if (outIdx >= 0) {
                     val outBuf = codec.getOutputBuffer(outIdx)
                     if (outBuf != null && bufferInfo.size > 0) {
                         outBuf.position(bufferInfo.offset)

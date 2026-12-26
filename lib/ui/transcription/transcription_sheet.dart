@@ -59,6 +59,10 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
   String _searchQuery = '';
   String? _savedTranscriptId;
   List<TranscriptSegment> _savedSegments = const [];
+  bool _translateToEnglishOnTranscribe = false;
+  List<TranscriptSegment>? _translatedSegments;
+  bool _isTranslating = false;
+  bool _showingTranslation = false;
 
   @override
   void initState() {
@@ -74,7 +78,12 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
 
   Future<void> _loadInitialData() async {
     final notifier = ref.read(transcriptionServiceProvider.notifier);
-    await notifier.listDownloadedModels();
+    final downloaded = await notifier.listDownloadedModels();
+    if (mounted &&
+        !downloaded.contains(_selectedModelId) &&
+        downloaded.isNotEmpty) {
+      setState(() => _selectedModelId = downloaded.first);
+    }
     final existing = await notifier.loadTranscriptsForUri(widget.contentUri);
     if (!mounted || existing.isEmpty) return;
     final latest = existing.first;
@@ -109,13 +118,45 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
   }
 
   Future<void> _startTranscription() async {
+    setState(() {
+      _translatedSegments = null;
+      _showingTranslation = false;
+    });
     await ref.read(transcriptionServiceProvider.notifier).startTranscription(
           contentUri: widget.contentUri,
           title: widget.title,
           languageMode: _languageMode,
           modelId: _selectedModelId,
           durationMs: widget.durationMs,
+          translateToEnglish:
+              _languageMode.isRtl && _translateToEnglishOnTranscribe,
         );
+  }
+
+  Future<void> _toggleTranslate(List<TranscriptSegment> sourceSegments) async {
+    if (_showingTranslation) {
+      setState(() => _showingTranslation = false);
+      return;
+    }
+    if (_translatedSegments != null && _translatedSegments!.isNotEmpty) {
+      setState(() => _showingTranslation = true);
+      return;
+    }
+    setState(() => _isTranslating = true);
+    final isSourceRtl = _languageMode.isRtl;
+    final result = await ref
+        .read(transcriptionServiceProvider.notifier)
+        .translateSegments(
+          sourceSegments,
+          sourceLang: isSourceRtl ? 'ar' : 'en',
+          targetLang: isSourceRtl ? 'en' : 'ar',
+        );
+    if (!mounted) return;
+    setState(() {
+      _isTranslating = false;
+      _translatedSegments = result;
+      _showingTranslation = true;
+    });
   }
 
   Future<void> _copyAll(List<TranscriptSegment> segments) async {
@@ -334,7 +375,80 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                           ],
                         ),
                       ),
+                    ] else if (!sttState.isModelDownloaded(_selectedModelId)) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceElevated,
+                          borderRadius: BorderRadius.circular(OHRadii.md),
+                          border: Border.all(
+                            color: colors.accent.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? 'الموديل المختار غير محمّل بعد. حمّله مرة واحدة للعمل أوفلاين بدون أخطاء.'
+                                  : 'Selected model is not downloaded yet. Download it once to transcribe offline.',
+                              style: TextStyle(
+                                color: colors.textPrimary,
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ElevatedButton.icon(
+                              onPressed: () async {
+                                final picked = await SttModelsSheet.show(
+                                  context,
+                                  selectedModelId: _selectedModelId,
+                                );
+                                if (picked != null && mounted) {
+                                  setState(() => _selectedModelId = picked);
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: colors.accent,
+                                foregroundColor:
+                                    OHTheme.contrastSafeOnColor(colors.accent),
+                              ),
+                              icon: const Icon(Icons.download_rounded, size: 18),
+                              label: Text(
+                                Directionality.of(context) == TextDirection.rtl
+                                    ? 'تحميل الموديل الآن'
+                                    : 'Download Model Now',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ] else ...[
+                      if (_languageMode.isRtl) ...[
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          value: _translateToEnglishOnTranscribe,
+                          activeColor: colors.accent,
+                          title: Text(
+                            Directionality.of(context) == TextDirection.rtl
+                                ? 'ترجمة مباشرة للإنجليزية (أوفلاين عبر Whisper)'
+                                : 'Translate directly to English (offline via Whisper)',
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onChanged: (v) => setState(
+                            () => _translateToEnglishOnTranscribe = v ?? false,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                       ElevatedButton.icon(
                         onPressed: _startTranscription,
                         style: ElevatedButton.styleFrom(
@@ -400,6 +514,23 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                         runSpacing: 6,
                         children: [
                           _ActionChipButton(
+                            icon: Icons.translate_rounded,
+                            label: _isTranslating
+                                ? '...'
+                                : (_showingTranslation
+                                    ? (Directionality.of(context) ==
+                                            TextDirection.rtl
+                                        ? 'الأصلي'
+                                        : 'Original')
+                                    : (Directionality.of(context) ==
+                                            TextDirection.rtl
+                                        ? 'ترجمة'
+                                        : 'Translate')),
+                            onPressed: _isTranslating
+                                ? () {}
+                                : () => _toggleTranslate(allSegments),
+                          ),
+                          _ActionChipButton(
                             icon: Icons.copy_rounded,
                             label: l10n.sttCopyBtn,
                             onPressed: () => _copyAll(allSegments),
@@ -430,14 +561,18 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      // Timestamped segments
+                      // Timestamped segments (shows translated segments when toggled)
                       Directionality(
-                        textDirection:
-                            isRtl ? TextDirection.rtl : TextDirection.ltr,
+                        textDirection: (_showingTranslation ? !isRtl : isRtl)
+                            ? TextDirection.rtl
+                            : TextDirection.ltr,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final seg in visibleSegments)
+                            for (final seg in (_showingTranslation &&
+                                    _translatedSegments != null
+                                ? _translatedSegments!
+                                : visibleSegments))
                               InkWell(
                                 borderRadius: BorderRadius.circular(OHRadii.sm),
                                 onTap: () => widget.onSeekToMs?.call(seg.startMs),

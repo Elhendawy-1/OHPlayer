@@ -7,11 +7,14 @@ import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/media/audio_artwork_cache.dart';
 import '../../data/media/video_models.dart';
+import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../player/player_controller.dart';
 import '../settings/skip_silence_settings_sheet.dart';
 import '../transcription/transcription_sheet.dart';
 import 'audio_bookmarks_sheet.dart';
+import 'audio_cover_picker_sheet.dart';
+import 'audio_favorite_categories_sheet.dart';
 import 'audio_playback_notifier.dart';
 import 'audio_queue_sheet.dart';
 
@@ -164,46 +167,188 @@ class _FullAudioPlayerSheetState extends ConsumerState<FullAudioPlayerSheet> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 48),
+                  // Favorite Heart button (tap toggles, long-press picks category)
+                  Builder(builder: (ctx) {
+                    final audioMeta = ref.watch(
+                      extendedMetadataProvider
+                          .select((s) => s.audioFor(track.contentUri)),
+                    );
+                    final isFav = audioMeta.isFavorite;
+                    return GestureDetector(
+                      onLongPress: () => AudioFavoriteCategoriesSheet.show(
+                        context,
+                        contentUris: [track.contentUri],
+                        title: track.title,
+                      ),
+                      child: IconButton(
+                        tooltip: isFav ? 'Remove from favorites' : 'Add to favorites',
+                        icon: Icon(
+                          isFav
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          color: isFav ? accent : oh.textSecondary,
+                        ),
+                        onPressed: () => ref
+                            .read(extendedMetadataProvider.notifier)
+                            .toggleAudioFavorite(track.contentUri),
+                      ),
+                    );
+                  }),
+                  PopupMenuButton<String>(
+                    icon: Icon(Icons.more_vert_rounded, color: oh.textSecondary),
+                    color: oh.surfaceCard,
+                    onSelected: (val) {
+                      if (val == 'cover') {
+                        AudioCoverPickerSheet.show(
+                          context,
+                          contentUri: track.contentUri,
+                          title: track.title,
+                        );
+                      } else if (val == 'fav_cats') {
+                        AudioFavoriteCategoriesSheet.show(
+                          context,
+                          contentUris: [track.contentUri],
+                          title: track.title,
+                        );
+                      } else if (val == 'transcribe') {
+                        TranscriptionSheet.show(
+                          context,
+                          contentUri: track.contentUri,
+                          title: track.title,
+                          durationMs: effectiveDurMs,
+                          onSeekToMs: (ms) => notifier.seekTo(ms),
+                        );
+                      }
+                    },
+                    itemBuilder: (ctx) {
+                      final isRtl =
+                          Directionality.of(ctx) == TextDirection.rtl;
+                      return [
+                        PopupMenuItem(
+                          value: 'cover',
+                          child: Row(
+                            children: [
+                              Icon(Icons.image_outlined,
+                                  size: 18, color: accent),
+                              const SizedBox(width: 10),
+                              Text(
+                                isRtl
+                                    ? 'تعيين خلفية/غلاف للأوديو'
+                                    : 'Set Custom Cover',
+                                style: TextStyle(color: oh.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'fav_cats',
+                          child: Row(
+                            children: [
+                              Icon(Icons.category_outlined,
+                                  size: 18, color: accent),
+                              const SizedBox(width: 10),
+                              Text(
+                                isRtl
+                                    ? 'تصنيفات المفضلة'
+                                    : 'Favorite Categories',
+                                style: TextStyle(color: oh.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: 'transcribe',
+                          child: Row(
+                            children: [
+                              Icon(Icons.subtitles_outlined,
+                                  size: 18, color: accent),
+                              const SizedBox(width: 10),
+                              Text(
+                                isRtl
+                                    ? 'تحويل الصوت لنص'
+                                    : 'Transcribe Audio',
+                                style: TextStyle(color: oh.textPrimary),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ];
+                    },
+                  ),
                 ],
               ),
 
               const Spacer(flex: 2),
 
-              // Album artwork with clean icon fallback
+              // Album artwork with custom cover / gradient / edit button
               Flexible(
                 flex: 6,
                 child: AspectRatio(
                   aspectRatio: 1,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 320),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: oh.surfaceCard,
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: oh.borderHairline),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.28),
-                            blurRadius: 28,
-                            offset: const Offset(0, 12),
-                          ),
-                        ],
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: _artworkLoaded &&
-                              _artworkBytes != null &&
-                              _artworkBytes!.isNotEmpty
-                          ? Image.memory(
-                              _artworkBytes!,
-                              fit: BoxFit.cover,
-                              gaplessPlayback: false,
-                              errorBuilder: (_, _, _) => _ArtworkFallback(
-                                accent: accent,
-                                oh: oh,
+                    child: Consumer(
+                      builder: (ctx, ref, _) {
+                        final audioMeta = ref.watch(
+                          extendedMetadataProvider
+                              .select((s) => s.audioFor(track.contentUri)),
+                        );
+                        return Stack(
+                          children: [
+                            Positioned.fill(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: oh.surfaceCard,
+                                  borderRadius: BorderRadius.circular(24),
+                                  border: Border.all(color: oh.borderHairline),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.35),
+                                      blurRadius: 28,
+                                      offset: const Offset(0, 12),
+                                    ),
+                                  ],
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: AudioArtworkWidget(
+                                  contentUri: track.contentUri,
+                                  embeddedBytes:
+                                      _artworkLoaded ? _artworkBytes : null,
+                                  audioMeta: audioMeta,
+                                  size: 320,
+                                  borderRadius: 24,
+                                  accentColor: accent,
+                                ),
                               ),
-                            )
-                          : _ArtworkFallback(accent: accent, oh: oh),
+                            ),
+                            PositionedDirectional(
+                              bottom: 12,
+                              end: 12,
+                              child: Material(
+                                color: Colors.black.withValues(alpha: 0.62),
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: () => AudioCoverPickerSheet.show(
+                                    context,
+                                    contentUri: track.contentUri,
+                                    title: track.title,
+                                  ),
+                                  child: const Padding(
+                                    padding: EdgeInsets.all(10),
+                                    child: Icon(
+                                      Icons.edit_rounded,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -437,119 +582,84 @@ class _FullAudioPlayerSheetState extends ConsumerState<FullAudioPlayerSheet> {
 
               const SizedBox(height: 24),
 
-              // Secondary tool cluster: Speed, Skip Silence, Sleep Timer, Bookmarks, Queue
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _FullToolChip(
-                      icon: Icons.speed_rounded,
-                      label: _formatSpeed(audioState.speed),
-                      active: (audioState.speed - 1.0).abs() > 0.01,
-                      accent: accent,
-                      oh: oh,
-                      onTap: notifier.cycleSpeed,
+              // Secondary tool cluster: responsive Wrap so zero buttons ever clip!
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _FullToolChip(
+                    icon: Icons.speed_rounded,
+                    label: _formatSpeed(audioState.speed),
+                    active: (audioState.speed - 1.0).abs() > 0.01,
+                    accent: accent,
+                    oh: oh,
+                    onTap: notifier.cycleSpeed,
+                  ),
+                  _FullToolChip(
+                    icon: Icons.graphic_eq_rounded,
+                    label: audioState.savedSilenceMs >= 1000
+                        ? '${l10n.audioSkipSilence} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(audioState.savedSilenceMs))}'
+                        : l10n.audioSkipSilence,
+                    active: audioState.skipSilenceEnabled,
+                    accent: accent,
+                    oh: oh,
+                    onTap: notifier.toggleSkipSilence,
+                    onLongPress: () => SkipSilenceSettingsSheet.show(context),
+                  ),
+                  _FullToolChip(
+                    icon: Icons.tune_rounded,
+                    accent: accent,
+                    oh: oh,
+                    onTap: () => SkipSilenceSettingsSheet.show(context),
+                  ),
+                  _FullToolChip(
+                    icon: Icons.subtitles_rounded,
+                    label: l10n.sttTranscribeAudioTitle,
+                    accent: accent,
+                    oh: oh,
+                    onTap: () => TranscriptionSheet.show(
+                      context,
+                      contentUri: track.contentUri,
+                      title: track.title,
+                      durationMs: effectiveDurMs,
+                      onSeekToMs: (ms) => notifier.seekTo(ms),
                     ),
-                    const SizedBox(width: 8),
-                    _FullToolChip(
-                      icon: Icons.graphic_eq_rounded,
-                      label: l10n.audioSkipSilence,
-                      active: audioState.skipSilenceEnabled,
-                      accent: accent,
-                      oh: oh,
-                      onTap: notifier.toggleSkipSilence,
-                      onLongPress: () => SkipSilenceSettingsSheet.show(context),
+                  ),
+                  _FullToolChip(
+                    icon: Icons.bedtime_rounded,
+                    active: audioState.hasSleepTimer,
+                    accent: accent,
+                    oh: oh,
+                    onTap: widget.onOpenSleepTimer ?? () {},
+                  ),
+                  _FullToolChip(
+                    icon: Icons.bookmark_add_rounded,
+                    accent: accent,
+                    oh: oh,
+                    onTap: () => AudioBookmarksSheet.show(
+                      context,
+                      track: track,
                     ),
-                    const SizedBox(width: 8),
-                    _FullToolChip(
-                      icon: Icons.tune_rounded,
-                      accent: accent,
-                      oh: oh,
-                      onTap: () => SkipSilenceSettingsSheet.show(context),
+                  ),
+                  _FullToolChip(
+                    icon: Icons.queue_music_rounded,
+                    label: Formatters.ltrIsolate(
+                      '${audioState.queue.length}',
                     ),
-                    const SizedBox(width: 8),
-                    _FullToolChip(
-                      icon: Icons.subtitles_rounded,
-                      label: l10n.sttTranscribeAudioTitle,
-                      accent: accent,
-                      oh: oh,
-                      onTap: () => TranscriptionSheet.show(
-                        context,
-                        contentUri: track.contentUri,
-                        title: track.title,
-                        durationMs: effectiveDurMs,
-                        onSeekToMs: (ms) => notifier.seekTo(ms),
-                      ),
+                    accent: accent,
+                    oh: oh,
+                    onTap: () => AudioQueueSheet.show(
+                      context,
+                      engineFactory: widget.engineFactory,
                     ),
-                    const SizedBox(width: 8),
-                    _FullToolChip(
-                      icon: Icons.bedtime_rounded,
-                      active: audioState.hasSleepTimer,
-                      accent: accent,
-                      oh: oh,
-                      onTap: widget.onOpenSleepTimer ?? () {},
-                    ),
-                    const SizedBox(width: 8),
-                    _FullToolChip(
-                      icon: Icons.bookmark_add_rounded,
-                      accent: accent,
-                      oh: oh,
-                      onTap: () => AudioBookmarksSheet.show(
-                        context,
-                        track: track,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _FullToolChip(
-                      icon: Icons.queue_music_rounded,
-                      label: Formatters.ltrIsolate(
-                        '${audioState.queue.length}',
-                      ),
-                      accent: accent,
-                      oh: oh,
-                      onTap: () => AudioQueueSheet.show(
-                        context,
-                        engineFactory: widget.engineFactory,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
 
               const Spacer(),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ArtworkFallback extends StatelessWidget {
-  const _ArtworkFallback({required this.accent, required this.oh});
-
-  final Color accent;
-  final OHThemeColors oh;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            accent.withValues(alpha: 0.20),
-            oh.surfaceElevated,
-          ],
-        ),
-      ),
-      child: Center(
-        child: Icon(
-          Icons.music_note_rounded,
-          size: 84,
-          color: accent.withValues(alpha: 0.85),
         ),
       ),
     );

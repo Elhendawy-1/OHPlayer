@@ -35,6 +35,7 @@ Java_com_ohplayer_app_WhisperLib_initContext(
     const char* path = env->GetStringUTFChars(modelPath, nullptr);
     if (!path) return 0;
     struct whisper_context_params cparams = whisper_context_default_params();
+    cparams.flash_attn = true;
     struct whisper_context* ctx = whisper_init_from_file_with_params(path, cparams);
     env->ReleaseStringUTFChars(modelPath, path);
     if (!ctx) {
@@ -74,7 +75,8 @@ Java_com_ohplayer_app_WhisperLib_transcribeSamples(
     jfloatArray audioSamples,
     jstring language,
     jstring initialPrompt,
-    jint numThreads
+    jint numThreads,
+    jboolean translate
 ) {
     jclass stringClass = env->FindClass("java/lang/String");
 #if defined(OH_HAS_WHISPER) && OH_HAS_WHISPER
@@ -91,13 +93,29 @@ Java_com_ohplayer_app_WhisperLib_transcribeSamples(
     const char* prompt = initialPrompt ? env->GetStringUTFChars(initialPrompt, nullptr) : "";
 
     struct whisper_full_params params = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-    params.n_threads = numThreads > 0 ? numThreads : 2;
+    params.n_threads = numThreads > 0 ? numThreads : 4;
     params.language = lang;
     params.initial_prompt = prompt;
-    params.translate = false;
+    params.translate = (translate == JNI_TRUE);
+    params.greedy.best_of = 1;
+    params.temperature = 0.0f;
+    params.temperature_inc = 0.4f;
+    params.suppress_blank = true;
+    params.suppress_nst = true;
+    params.no_context = false;
     params.print_progress = false;
     params.print_timestamps = false;
     params.abort_callback = abort_callback;
+
+    // Shrink audio_ctx dynamically for shorter chunks (< 28s) to skip wasted
+    // encoder compute on zero-padded tail frames.
+    const int modelCtx = whisper_n_audio_ctx(ctx);
+    if (nSamples < 16000 * 28 && modelCtx > 128) {
+        const int dynamicCtx = static_cast<int>((nSamples / 16000.0) * 50.0) + 64;
+        if (dynamicCtx > 64 && dynamicCtx < modelCtx) {
+            params.audio_ctx = dynamicCtx;
+        }
+    }
 
     const int rc = whisper_full(ctx, params, samples, nSamples);
 
@@ -107,6 +125,11 @@ Java_com_ohplayer_app_WhisperLib_transcribeSamples(
 
     if (rc != 0) {
         LOGE("whisper_full returned error %d", rc);
+        jclass exClass = env->FindClass("java/lang/IllegalStateException");
+        if (exClass) {
+            const std::string msg = "Whisper inference failed (code " + std::to_string(rc) + ")";
+            env->ThrowNew(exClass, msg.c_str());
+        }
         return env->NewObjectArray(0, stringClass, nullptr);
     }
 

@@ -63,6 +63,21 @@ enum NavBarStyle {
   }
 }
 
+enum SkipSilenceMode {
+  smartJump('smart_jump'),
+  smoothRamp('smooth_ramp');
+
+  const SkipSilenceMode(this.key);
+  final String key;
+
+  static SkipSilenceMode fromKey(String? key) {
+    return SkipSilenceMode.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => SkipSilenceMode.smartJump,
+    );
+  }
+}
+
 enum SkipSilenceSensitivity {
   low('low', -42.0),
   balanced('balanced', -34.0),
@@ -84,6 +99,7 @@ enum SkipSilenceSensitivity {
 class SkipSilenceConfig {
   const SkipSilenceConfig({
     this.enabled = false,
+    this.mode = SkipSilenceMode.smartJump,
     this.sensitivity = SkipSilenceSensitivity.balanced,
     this.minSilenceMs = 650,
     this.retainedPauseMs = 200,
@@ -92,6 +108,7 @@ class SkipSilenceConfig {
   });
 
   final bool enabled;
+  final SkipSilenceMode mode;
   final SkipSilenceSensitivity sensitivity;
   final int minSilenceMs;
   final int retainedPauseMs;
@@ -100,6 +117,7 @@ class SkipSilenceConfig {
 
   SkipSilenceConfig copyWith({
     bool? enabled,
+    SkipSilenceMode? mode,
     SkipSilenceSensitivity? sensitivity,
     int? minSilenceMs,
     int? retainedPauseMs,
@@ -108,6 +126,7 @@ class SkipSilenceConfig {
   }) {
     return SkipSilenceConfig(
       enabled: enabled ?? this.enabled,
+      mode: mode ?? this.mode,
       sensitivity: sensitivity ?? this.sensitivity,
       minSilenceMs: minSilenceMs ?? this.minSilenceMs,
       retainedPauseMs: retainedPauseMs ?? this.retainedPauseMs,
@@ -122,6 +141,7 @@ class SkipSilenceConfig {
       other is SkipSilenceConfig &&
           runtimeType == other.runtimeType &&
           enabled == other.enabled &&
+          mode == other.mode &&
           sensitivity == other.sensitivity &&
           minSilenceMs == other.minSilenceMs &&
           retainedPauseMs == other.retainedPauseMs &&
@@ -131,6 +151,7 @@ class SkipSilenceConfig {
   @override
   int get hashCode => Object.hash(
         enabled,
+        mode,
         sensitivity,
         minSilenceMs,
         retainedPauseMs,
@@ -308,7 +329,7 @@ enum FlipMode {
 class AppConstants {
   const AppConstants._();
 
-  static const String currentAppVersion = '4.0.0';
+  static const String currentAppVersion = '4.1.0';
   static const int defaultSkipBackwardSeconds = 10;
   static const int defaultSkipForwardSeconds = 10;
   static const int minSkipSeconds = 1;

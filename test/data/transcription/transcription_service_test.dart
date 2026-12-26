@@ -58,6 +58,7 @@ void main() {
         'tiny-q5_1',
         'base-q5_1',
         'small-q5_1',
+        'large-v3-turbo-q5_0',
       ]);
       expect(WhisperModelSpec.byId('tiny-q5_1')?.approxSizeLabel, '~32 MB');
       expect(WhisperModelSpec.byId('base-q5_1')?.approxSizeLabel, '~60 MB');

@@ -2,7 +2,24 @@ import 'dart:math' as math;
 
 import '../../core/config/app_config.dart';
 export '../../core/config/app_config.dart'
-    show SkipSilenceConfig, SkipSilenceSensitivity;
+    show SkipSilenceConfig, SkipSilenceMode, SkipSilenceSensitivity;
+
+/// Decision emitted by [SilenceSkipController.evaluateAudioAction] for audio
+/// playback: either an instant smart-jump past a long silence interval or a
+/// smooth speed ramp across a short pause.
+class SilenceAudioAction {
+  const SilenceAudioAction({
+    this.jumpToMs,
+    this.targetRate,
+    this.savedDeltaMs = 0,
+  });
+
+  final int? jumpToMs;
+  final double? targetRate;
+  final int savedDeltaMs;
+
+  bool get shouldJump => jumpToMs != null;
+}
 
 extension SkipSilenceConfigX on SkipSilenceConfig {
   SkipSilenceConfig normalized() => copyWith(
@@ -199,6 +216,56 @@ class SilenceSkipController {
       return clampedBase + (fullSkipRate - clampedBase) * frac;
     }
     return fullSkipRate;
+  }
+
+  /// Evaluates the optimal skip-silence action for audio playback.
+  ///
+  /// - In [SkipSilenceMode.smartJump], silences with `remainingMs >= 1200ms`
+  ///   trigger an instant jump to `interval.endMs - retainedPauseMs` (leaving
+  ///   a natural breath), guarded by a 350ms anti-bounce cooldown.
+  /// - Shorter silences (or [SkipSilenceMode.smoothRamp]) use the smooth speed
+  ///   ramp so speech rhythm stays fluid.
+  SilenceAudioAction evaluateAudioAction({
+    required int positionMs,
+    required double baseSpeed,
+    required SkipSilenceConfig config,
+    int? nowMs,
+  }) {
+    final t = nowMs ?? DateTime.now().millisecondsSinceEpoch;
+    final clampedBase = baseSpeed.clamp(0.25, 3.0).toDouble();
+    final cfg = config.normalized();
+
+    if (t < _cooldownUntilMs) {
+      return SilenceAudioAction(targetRate: clampedBase);
+    }
+
+    final interval = findContaining(positionMs);
+    if (interval == null) {
+      if (_wasInSilence) {
+        notifyExitSilence(nowMs: t);
+      }
+      return SilenceAudioAction(targetRate: clampedBase);
+    }
+
+    final remainingMs = interval.endMs - positionMs;
+    if (cfg.mode == SkipSilenceMode.smartJump && remainingMs >= 1200) {
+      final targetMs = interval.endMs - cfg.retainedPauseMs;
+      if (targetMs > positionMs + 300) {
+        _cooldownUntilMs = math.max(_cooldownUntilMs, t + 350);
+        _wasInSilence = false;
+        return SilenceAudioAction(
+          jumpToMs: targetMs,
+          savedDeltaMs: targetMs - positionMs,
+        );
+      }
+    }
+
+    final rate = computeTargetRate(
+      positionMs: positionMs,
+      baseSpeed: clampedBase,
+      nowMs: t,
+    );
+    return SilenceAudioAction(targetRate: rate);
   }
 
   /// Detects silence intervals from RMS windows in dBFS using an adaptive

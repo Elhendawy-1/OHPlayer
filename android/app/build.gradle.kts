@@ -71,6 +71,7 @@ android {
 dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.media:media:1.7.0")
+    implementation("com.google.mlkit:translate:17.0.3")
 }
 
 kotlin {

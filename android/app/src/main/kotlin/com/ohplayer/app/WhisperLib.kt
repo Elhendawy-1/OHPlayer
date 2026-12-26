@@ -51,6 +51,7 @@ object WhisperLib {
         language: String,
         initialPrompt: String,
         numThreads: Int,
+        translate: Boolean = false,
     ): Array<String>
 
     /** Requests abort of the currently running native transcription call. */

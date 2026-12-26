@@ -95,6 +95,27 @@ class TranscriptionService extends Notifier<TranscriptionState> {
         isDownloading: true,
       );
       state = state.copyWith(modelDownloads: nextDownloads);
+    } else if (type == 'transcriptionPartialSegments') {
+      final jobId = event['jobId'] as String?;
+      final active = state.activeJob;
+      if (active != null &&
+          (jobId == null || jobId.isEmpty || active.id == jobId)) {
+        final rawList = (event['segments'] as List?) ?? const [];
+        final incoming = rawList
+            .whereType<Map>()
+            .map((m) => TranscriptSegment.fromJson(Map<String, dynamic>.from(m)))
+            .toList(growable: false);
+        if (incoming.isNotEmpty) {
+          final cleaned = postProcessSegments(incoming, active.languageMode);
+          if (cleaned.isNotEmpty) {
+            state = state.copyWith(
+              activeJob: active.copyWith(
+                segments: [...active.segments, ...cleaned],
+              ),
+            );
+          }
+        }
+      }
     }
   }
 
@@ -231,6 +252,72 @@ class TranscriptionService extends Notifier<TranscriptionState> {
     }
   }
 
+  /// Cancels an active model download cleanly.
+  Future<bool> cancelModelDownload(String modelId) async {
+    try {
+      final ok =
+          await _channel.invokeMethod<bool>('cancelWhisperModelDownload', {
+                'modelId': modelId,
+              }) ??
+              false;
+      final next = Map<String, ModelDownloadProgress>.of(state.modelDownloads)
+        ..remove(modelId);
+      state = state.copyWith(modelDownloads: next);
+      return ok;
+    } on MissingPluginException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Translates transcript segments offline using Android ML Kit (EN <-> AR).
+  Future<List<TranscriptSegment>> translateSegments(
+    List<TranscriptSegment> segments, {
+    required String sourceLang,
+    required String targetLang,
+  }) async {
+    if (segments.isEmpty) return const [];
+    try {
+      final texts = segments.map((s) => s.text).toList(growable: false);
+      final translated =
+          await _channel.invokeListMethod<String>('translateTranscriptText', {
+                'texts': texts,
+                'sourceLang': sourceLang,
+                'targetLang': targetLang,
+              }) ??
+              const <String>[];
+      if (translated.length != segments.length) return segments;
+      return [
+        for (var i = 0; i < segments.length; i++)
+          TranscriptSegment(
+            startMs: segments[i].startMs,
+            endMs: segments[i].endMs,
+            text: translated[i],
+          ),
+      ];
+    } catch (_) {
+      return segments;
+    }
+  }
+
+  /// Enqueues multiple audio files for sequential background transcription.
+  Future<void> enqueueBatchTranscription(
+    List<({String contentUri, String title, int durationMs})> items, {
+    required TranscriptionLanguageMode languageMode,
+    required String modelId,
+  }) async {
+    for (final item in items) {
+      await startTranscription(
+        contentUri: item.contentUri,
+        title: item.title,
+        languageMode: languageMode,
+        modelId: modelId,
+        durationMs: item.durationMs,
+      );
+    }
+  }
+
   /// Deletes a locally cached Whisper GGML model file.
   Future<bool> deleteModel(String modelId) async {
     try {
@@ -257,6 +344,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
     required TranscriptionLanguageMode languageMode,
     required String modelId,
     int durationMs = 0,
+    bool translateToEnglish = false,
   }) async {
     final jobId = 'stt_${DateTime.now().microsecondsSinceEpoch}_${_jobSeq++}';
     var job = TranscriptionJobState(
@@ -302,6 +390,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
         'language': languageMode.whisperLangCode,
         'languageMode': languageMode.code,
         'initialPrompt': languageMode.initialPrompt,
+        'translate': translateToEnglish,
       });
 
       final rawSegments = (result?['segments'] as List?) ?? const [];

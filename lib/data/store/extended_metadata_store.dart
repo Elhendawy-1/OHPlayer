@@ -388,6 +388,142 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
     );
   }
 
+  // --- Audio Custom Covers & Favorites / Categories ---
+
+  void setAudioCustomCover(
+    String contentUri, {
+    String? filePath,
+    String? gradientId,
+    bool clear = false,
+  }) {
+    if (contentUri.isEmpty) return;
+    final current = state.audioFor(contentUri);
+    final AudioExtraMeta updated;
+    if (clear) {
+      updated = current.copyWith(
+        clearCustomCoverPath: true,
+        clearCustomGradientId: true,
+      );
+    } else if (filePath != null && filePath.isNotEmpty) {
+      updated = current.copyWith(
+        customCoverPath: filePath,
+        clearCustomGradientId: true,
+      );
+    } else if (gradientId != null && gradientId.isNotEmpty) {
+      updated = current.copyWith(
+        customGradientId: gradientId,
+        clearCustomCoverPath: true,
+      );
+    } else {
+      return;
+    }
+    final nextMap = Map<String, AudioExtraMeta>.of(state.audioMeta)
+      ..[contentUri] = updated;
+    _commit(state.copyWith(audioMeta: nextMap));
+  }
+
+  void toggleAudioFavorite(String contentUri, {String? categoryId}) {
+    if (contentUri.isEmpty) return;
+    final current = state.audioFor(contentUri);
+    final nextFav = !current.isFavorite;
+    final nextCats = List<String>.of(current.favoriteCategoryIds);
+    if (nextFav && categoryId != null && !nextCats.contains(categoryId)) {
+      nextCats.add(categoryId);
+    }
+    final nextMap = Map<String, AudioExtraMeta>.of(state.audioMeta)
+      ..[contentUri] = current.copyWith(
+        isFavorite: nextFav,
+        favoriteCategoryIds: nextCats,
+      );
+    _commit(state.copyWith(audioMeta: nextMap));
+  }
+
+  void setAudioFavoriteCategories(
+    String contentUri,
+    List<String> categoryIds, {
+    bool markFavorite = true,
+  }) {
+    if (contentUri.isEmpty) return;
+    final current = state.audioFor(contentUri);
+    final dedup = categoryIds.where((e) => e.isNotEmpty).toSet().toList();
+    final nextMap = Map<String, AudioExtraMeta>.of(state.audioMeta)
+      ..[contentUri] = current.copyWith(
+        isFavorite: markFavorite || dedup.isNotEmpty ? true : current.isFavorite,
+        favoriteCategoryIds: dedup,
+      );
+    _commit(state.copyWith(audioMeta: nextMap));
+  }
+
+  void batchAddAudioToFavoriteCategory(
+    List<String> contentUris, {
+    String? categoryId,
+  }) {
+    if (contentUris.isEmpty) return;
+    final nextMap = Map<String, AudioExtraMeta>.of(state.audioMeta);
+    for (final uri in contentUris) {
+      if (uri.isEmpty) continue;
+      final current = nextMap[uri] ?? AudioExtraMeta(contentUri: uri);
+      final cats = List<String>.of(current.favoriteCategoryIds);
+      if (categoryId != null &&
+          categoryId.isNotEmpty &&
+          !cats.contains(categoryId)) {
+        cats.add(categoryId);
+      }
+      nextMap[uri] = current.copyWith(
+        isFavorite: true,
+        favoriteCategoryIds: cats,
+      );
+    }
+    _commit(state.copyWith(audioMeta: nextMap));
+  }
+
+  AudioFavoriteCategory? createAudioFavoriteCategory(
+    String name, {
+    String colorHex = '#3B82F6',
+  }) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return null;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final cat = AudioFavoriteCategory(
+      id: 'favcat_${now}_${state.audioFavoriteCategories.length}',
+      name: trimmed,
+      colorHex: colorHex,
+      createdAtMs: now,
+    );
+    final nextCats = [...state.audioFavoriteCategories, cat];
+    _commit(state.copyWith(audioFavoriteCategories: nextCats));
+    return cat;
+  }
+
+  void renameAudioFavoriteCategory(String id, String newName) {
+    final trimmed = newName.trim();
+    if (id.isEmpty || trimmed.isEmpty) return;
+    final nextCats = state.audioFavoriteCategories
+        .map((c) => c.id == id ? c.copyWith(name: trimmed) : c)
+        .toList();
+    _commit(state.copyWith(audioFavoriteCategories: nextCats));
+  }
+
+  void deleteAudioFavoriteCategory(String id) {
+    if (id.isEmpty) return;
+    final nextCats =
+        state.audioFavoriteCategories.where((c) => c.id != id).toList();
+    final nextMap = Map<String, AudioExtraMeta>.of(state.audioMeta);
+    nextMap.updateAll((uri, meta) {
+      if (!meta.favoriteCategoryIds.contains(id)) return meta;
+      return meta.copyWith(
+        favoriteCategoryIds:
+            meta.favoriteCategoryIds.where((c) => c != id).toList(),
+      );
+    });
+    _commit(
+      state.copyWith(
+        audioFavoriteCategories: nextCats,
+        audioMeta: nextMap,
+      ),
+    );
+  }
+
   Map<String, dynamic> exportBackupMap() => state.toBackupJson();
 
   void restoreFromBackupMap(Map<String, dynamic> data) {

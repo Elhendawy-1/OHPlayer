@@ -167,7 +167,7 @@ class _SttModelsSheetState extends ConsumerState<SttModelsSheet> {
                   setState(() => _cancelledIds.add(spec.id));
                   ref
                       .read(transcriptionServiceProvider.notifier)
-                      .deleteModel(spec.id);
+                      .cancelModelDownload(spec.id);
                 },
                 onSelect: () => _selectModel(spec),
                 onDelete: () => _deleteModel(spec),

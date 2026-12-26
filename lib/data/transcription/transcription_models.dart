@@ -18,7 +18,7 @@ enum TranscriptionLanguageMode {
     isRtl: true,
     displayNameKey: 'transcription_lang_msa',
     initialPrompt:
-        'هذا نص باللغة العربية الفصحى الحديثة، مع علامات ترقيم واضحة وصياغة دقيقة وواضحة للمصطلحات العلمية والتقنية.',
+        'هذه محاضرة علمية باللغة العربية الفصحى الحديثة مع مصطلحات طبية وتقنية باللغة الإنجليزية مثل physiology و pathology و algorithm و API، وعلامات ترقيم واضحة ودقيقة.',
   ),
   egyptianArabic(
     code: 'ar-EG',
@@ -26,7 +26,7 @@ enum TranscriptionLanguageMode {
     isRtl: true,
     displayNameKey: 'transcription_lang_egyptian',
     initialPrompt:
-        'إزيك عامل إيه؟ ده كلام بالعامية المصرية الطبيعية زي عشان وكده ودلوقتي وعايز وحاجة ومش عارف وفاهم، ومعاه كلمات إنجليزي عادية زي video و app و file.',
+        'إزيك عامل إيه؟ ده شرح محاضرة بالعامية المصرية الطبيعية زي عشان وكده ودلوقتي وعايز وحاجة ومش عارف وفاهم وبيحصل، ومعاه مصطلحات إنجليزي عادية زي lecture و video و tumor و app و file.',
   );
 
   const TranscriptionLanguageMode({
@@ -74,7 +74,10 @@ enum TranscriptionLanguageMode {
     if (out.isEmpty) return '';
 
     // Remove stray spacing before common punctuation.
-    out = out.replaceAll(RegExp(r'\s+([.,!?;:،؟؛])'), r'$1');
+    out = out.replaceAllMapped(
+      RegExp(r'\s+([.,!?;:،؟؛])'),
+      (m) => m.group(1)!,
+    );
 
     if (this == TranscriptionLanguageMode.modernStandardArabic ||
         this == TranscriptionLanguageMode.egyptianArabic) {
@@ -142,13 +145,26 @@ class WhisperModelSpec {
     downloadUrl:
         'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin',
     description:
-        'Highest accuracy, especially recommended for Egyptian Arabic and noisy audio.',
+        'High accuracy and good speed for Egyptian Arabic and lectures.',
+  );
+
+  static const WhisperModelSpec largeV3TurboQ50 = WhisperModelSpec(
+    id: 'large-v3-turbo-q5_0',
+    fileName: 'ggml-large-v3-turbo-q5_0.bin',
+    displayName: 'Large-v3 Turbo (q5_0)',
+    approxSizeBytes: 574 * 1024 * 1024,
+    approxSizeLabel: '~574 MB',
+    downloadUrl:
+        'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin',
+    description:
+        'Best accuracy for Arabic, Egyptian dialect & English lecture terms with turbo speed (4 decoder layers). Recommended for 6GB+ RAM.',
   );
 
   static const List<WhisperModelSpec> catalog = [
     tinyQ51,
     baseQ51,
     smallQ51,
+    largeV3TurboQ50,
   ];
 
   static WhisperModelSpec? byId(String id) {

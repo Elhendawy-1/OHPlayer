@@ -1169,6 +1169,11 @@ class MainActivity : FlutterFragmentActivity() {
                             }
                         }
                     }
+                    "cancelWhisperModelDownload" -> {
+                        val modelId = call.argument<String>("modelId").orEmpty()
+                        NativeSpeechTranscriber.cancelDownload(modelId)
+                        result.success(true)
+                    }
                     "startTranscription" -> {
                         val jobId = call.argument<String>("jobId").orEmpty()
                         val contentUri = call.argument<String>("contentUri").orEmpty()
@@ -1176,6 +1181,7 @@ class MainActivity : FlutterFragmentActivity() {
                         val modelId = call.argument<String>("modelId").orEmpty()
                         val language = call.argument<String>("language") ?: "en"
                         val initialPrompt = call.argument<String>("initialPrompt").orEmpty()
+                        val translate = call.argument<Boolean>("translate") ?: false
                         TranscriptionForegroundService.start(this, jobId, title)
                         callExecutor.ioExecutor.execute {
                             try {
@@ -1186,6 +1192,7 @@ class MainActivity : FlutterFragmentActivity() {
                                     modelId = modelId,
                                     language = language,
                                     initialPrompt = initialPrompt,
+                                    translate = translate,
                                     onProgress = { pct, status ->
                                         TranscriptionForegroundService.updateProgress(this, jobId, pct, status)
                                         runOnUiThread {
@@ -1198,6 +1205,17 @@ class MainActivity : FlutterFragmentActivity() {
                                                 )
                                             )
                                         }
+                                    },
+                                    onPartialSegments = { partial ->
+                                        runOnUiThread {
+                                            eventSink?.success(
+                                                mapOf(
+                                                    "type" to "transcriptionPartialSegments",
+                                                    "jobId" to jobId,
+                                                    "segments" to partial.map { it.toMap() }
+                                                )
+                                            )
+                                        }
                                     }
                                 )
                                 runOnUiThread { result.success(res.toMap()) }
@@ -1206,6 +1224,60 @@ class MainActivity : FlutterFragmentActivity() {
                             } finally {
                                 TranscriptionForegroundService.finish(this, jobId)
                             }
+                        }
+                    }
+                    "translateTranscriptText" -> {
+                        val texts = call.argument<List<String>>("texts").orEmpty()
+                        val sourceLang = call.argument<String>("sourceLang") ?: "en"
+                        val targetLang = call.argument<String>("targetLang") ?: "ar"
+                        if (texts.isEmpty()) {
+                            result.success(emptyList<String>())
+                        } else {
+                            val src = if (sourceLang.startsWith("ar")) {
+                                com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
+                            } else {
+                                com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
+                            }
+                            val dst = if (targetLang.startsWith("ar")) {
+                                com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
+                            } else {
+                                com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
+                            }
+                            val options = com.google.mlkit.nl.translate.TranslatorOptions.Builder()
+                                .setSourceLanguage(src)
+                                .setTargetLanguage(dst)
+                                .build()
+                            val translator = com.google.mlkit.nl.translate.Translation.getClient(options)
+                            val conditions = com.google.mlkit.common.model.DownloadConditions.Builder().build()
+                            translator.downloadModelIfNeeded(conditions)
+                                .addOnSuccessListener {
+                                    callExecutor.ioExecutor.execute {
+                                        try {
+                                            val out = texts.map { line ->
+                                                if (line.isBlank()) {
+                                                    ""
+                                                } else {
+                                                    com.google.android.gms.tasks.Tasks.await(
+                                                        translator.translate(line)
+                                                    )
+                                                }
+                                            }
+                                            translator.close()
+                                            runOnUiThread { result.success(out) }
+                                        } catch (e: Throwable) {
+                                            translator.close()
+                                            runOnUiThread {
+                                                result.error("TRANSLATE_ERROR", e.message, null)
+                                            }
+                                        }
+                                    }
+                                }
+                                .addOnFailureListener { e ->
+                                    translator.close()
+                                    runOnUiThread {
+                                        result.error("TRANSLATE_MODEL_ERROR", e.message, null)
+                                    }
+                                }
                         }
                     }
                     "cancelTranscription" -> {

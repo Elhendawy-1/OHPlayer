@@ -80,6 +80,7 @@ class AudioPlaybackState {
     this.skipSilenceEnabled = false,
     this.isSkippingSilenceActive = false,
     this.skipSilenceUnsupported = false,
+    this.savedSilenceMs = 0,
     this.audioSoundMode = AudioSoundMode.standard,
     this.bluetoothDelayMs = 0,
     this.volumeBoostPercent = 100,
@@ -105,6 +106,7 @@ class AudioPlaybackState {
   final bool skipSilenceEnabled;
   final bool isSkippingSilenceActive;
   final bool skipSilenceUnsupported;
+  final int savedSilenceMs;
   final AudioSoundMode audioSoundMode;
   final int bluetoothDelayMs;
   final int volumeBoostPercent;
@@ -147,6 +149,7 @@ class AudioPlaybackState {
     bool? skipSilenceEnabled,
     bool? isSkippingSilenceActive,
     bool? skipSilenceUnsupported,
+    int? savedSilenceMs,
     AudioSoundMode? audioSoundMode,
     int? bluetoothDelayMs,
     int? volumeBoostPercent,
@@ -176,6 +179,7 @@ class AudioPlaybackState {
           isSkippingSilenceActive ?? this.isSkippingSilenceActive,
       skipSilenceUnsupported:
           skipSilenceUnsupported ?? this.skipSilenceUnsupported,
+      savedSilenceMs: savedSilenceMs ?? this.savedSilenceMs,
       audioSoundMode: audioSoundMode ?? this.audioSoundMode,
       bluetoothDelayMs: bluetoothDelayMs ?? this.bluetoothDelayMs,
       volumeBoostPercent: volumeBoostPercent ?? this.volumeBoostPercent,
@@ -873,13 +877,34 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       }
       return;
     }
+    final prefs = ref.read(userPreferencesProvider).value;
+    final skipCfg = prefs?.skipSilenceConfig ?? const SkipSilenceConfig();
+    final action = _silenceController.evaluateAudioAction(
+      positionMs: positionMs,
+      baseSpeed: state.speed,
+      config: skipCfg,
+    );
+    if (action.shouldJump && action.jumpToMs != null) {
+      final targetMs = action.jumpToMs!;
+      if (state.isSkippingSilenceActive) {
+        _exitSilenceSkip(restoreRate: true);
+      }
+      state = state.copyWith(
+        savedSilenceMs: state.savedSilenceMs + action.savedDeltaMs,
+      );
+      unawaited(
+        _engine?.seek(Duration(milliseconds: targetMs)).catchError((_) {}),
+      );
+      return;
+    }
     final interval = _silenceController.findContaining(positionMs);
     if (interval != null && (interval.endMs - positionMs) >= 120) {
       final remainingMs = interval.endMs - positionMs;
-      final rate = SilenceSkipController.computeSkipRate(
-        state.speed,
-        remainingMs,
-      );
+      final rate = action.targetRate ??
+          SilenceSkipController.computeSkipRate(
+            state.speed,
+            remainingMs,
+          );
       if (!state.isSkippingSilenceActive) {
         state = state.copyWith(isSkippingSilenceActive: true);
         unawaited(_engine?.setRate(rate).catchError((_) {}));

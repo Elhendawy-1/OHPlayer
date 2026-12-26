@@ -135,6 +135,8 @@ class SelectionBottomActionBar extends StatelessWidget {
     this.onAddToPlaylist,
     this.onShare,
     this.onCopy,
+    this.onTranscribe,
+    this.onFavorite,
     this.selectedCount,
     this.controller,
     this.isBusy = false,
@@ -147,6 +149,8 @@ class SelectionBottomActionBar extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onShare;
   final VoidCallback? onCopy;
+  final VoidCallback? onTranscribe;
+  final VoidCallback? onFavorite;
   final int? selectedCount;
   final SelectionController? controller;
   final bool isBusy;
@@ -175,7 +179,10 @@ class SelectionBottomActionBar extends StatelessWidget {
       ),
       child: LayoutBuilder(
         builder: (ctx, constraints) {
-          final hasSecondary = onAddToPlaylist != null || showVault;
+          final hasSecondary = onAddToPlaylist != null ||
+              showVault ||
+              onTranscribe != null ||
+              onFavorite != null;
           final compact =
               hasSecondary && (constraints.maxWidth < 380 || textScaleLarge);
 
@@ -235,17 +242,20 @@ class SelectionBottomActionBar extends StatelessWidget {
                   onTap: disabled ? null : onDelete,
                 ),
               ),
-              if (compact)
+              if (compact || onTranscribe != null || onFavorite != null)
                 Expanded(
                   child: _SelectionOverflowMenuButton(
                     label: l10n.actionMore,
                     color: disabled ? colors.textMuted : colors.textPrimary,
                     enabled: !disabled,
-                    playlistLabel:
-                        onAddToPlaylist != null ? l10n.playlistsTitle : null,
-                    onAddToPlaylist: onAddToPlaylist,
-                    vaultLabel: showVault ? l10n.fileOpVault : null,
-                    onVault: showVault ? onVault : null,
+                    playlistLabel: compact && onAddToPlaylist != null
+                        ? l10n.playlistsTitle
+                        : null,
+                    onAddToPlaylist: compact ? onAddToPlaylist : null,
+                    vaultLabel: compact && showVault ? l10n.fileOpVault : null,
+                    onVault: compact && showVault ? onVault : null,
+                    onTranscribe: onTranscribe,
+                    onFavorite: onFavorite,
                   ),
                 ),
             ],
@@ -330,6 +340,8 @@ class _SelectionOverflowMenuButton extends StatelessWidget {
     this.onAddToPlaylist,
     this.vaultLabel,
     this.onVault,
+    this.onTranscribe,
+    this.onFavorite,
   });
 
   final String label;
@@ -339,10 +351,13 @@ class _SelectionOverflowMenuButton extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final String? vaultLabel;
   final VoidCallback? onVault;
+  final VoidCallback? onTranscribe;
+  final VoidCallback? onFavorite;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.ohColors;
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
     return Opacity(
       opacity: enabled ? 1.0 : 0.45,
       child: PopupMenuButton<String>(
@@ -358,9 +373,43 @@ class _SelectionOverflowMenuButton extends StatelessWidget {
             onAddToPlaylist?.call();
           } else if (value == 'vault') {
             onVault?.call();
+          } else if (value == 'favorite') {
+            onFavorite?.call();
+          } else if (value == 'transcribe') {
+            onTranscribe?.call();
           }
         },
         itemBuilder: (ctx) => [
+          if (onFavorite != null)
+            PopupMenuItem<String>(
+              value: 'favorite',
+              child: Row(
+                children: [
+                  Icon(Icons.favorite_outline_rounded,
+                      size: 18, color: colors.accent),
+                  const SizedBox(width: 10),
+                  Text(
+                    isRtl ? 'المفضلة والتصنيفات' : 'Favorites & Categories',
+                    style: TextStyle(color: colors.textPrimary),
+                  ),
+                ],
+              ),
+            ),
+          if (onTranscribe != null)
+            PopupMenuItem<String>(
+              value: 'transcribe',
+              child: Row(
+                children: [
+                  Icon(Icons.subtitles_outlined,
+                      size: 18, color: colors.accent),
+                  const SizedBox(width: 10),
+                  Text(
+                    isRtl ? 'تحويل الصوت لنص' : 'Transcribe Audio',
+                    style: TextStyle(color: colors.textPrimary),
+                  ),
+                ],
+              ),
+            ),
           if (playlistLabel != null && onAddToPlaylist != null)
             PopupMenuItem<String>(
               value: 'playlist',
@@ -772,18 +821,38 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
         (isCopy ? l10n.fileOpCopyToFolderTitle : l10n.fileOpMoveToFolderTitle);
     final confirmLabel = isCopy ? l10n.fileOpCopy : l10n.fileOpMove;
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          16,
-          20,
-          16 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+    final oh = context.ohColors;
+    return Material(
+      color: oh.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(color: oh.borderHairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            10,
+            20,
+            16 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: oh.borderHairline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
             Row(
               children: [
                 if (_breadcrumbStack.isNotEmpty)
@@ -1110,6 +1179,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -1120,18 +1190,38 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
     final visibleFolders = _filterVisibleFolders(widget.folders);
     final defaultParent = _defaultLegacyParent();
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          18,
-          20,
-          20 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+    final oh = context.ohColors;
+    return Material(
+      color: oh.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        side: BorderSide(color: oh.borderHairline),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            10,
+            20,
+            20 + MediaQuery.of(context).viewInsets.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: oh.borderHairline,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
             Row(
               children: [
                 Expanded(
@@ -1289,6 +1379,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                 ),
               ),
           ],
+        ),
         ),
       ),
     );
