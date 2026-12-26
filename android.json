@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "label": "Android Downloads",
+  "message": "127",
+  "color": "#22C55E",
+  "namedLogo": "android",
+  "logoColor": "white",
+  "style": "flat-square",
+  "cacheSeconds": 300
+}
