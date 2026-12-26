@@ -1,0 +1,44 @@
+name: Sync Docs & Download Links
+
+on:
+  release:
+    types: [published, edited, released]
+  push:
+    branches: [ main ]
+    paths:
+      - 'pubspec.yaml'
+      - 'scripts/sync_release_docs.py'
+      - '.github/workflows/sync-docs.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-release-docs
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch latest release metadata & sync docs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/releases/latest" > /tmp/latest_release.json || true
+          python3 scripts/sync_release_docs.py --release-json /tmp/latest_release.json
+          if git diff --quiet; then
+            echo "README, Download Hub, and update.json are already synced."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/index.html update.json docs/update.json
+          git commit -m "chore(auto): sync README, download links & update feed [skip ci]"
+          git push origin main

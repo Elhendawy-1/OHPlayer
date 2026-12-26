@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OH Player — مشغّل سينما OLED محلي لأندرويد</title>
-  <meta name="description" content="OH Player — Pure #000000 OLED Local Cinema Player powered by libmpv &amp; FFmpeg. 100% Offline, Zero Ads. Direct APK downloads for Android 8.0+." />
+  <title>OH Player — مشغّل سينما وصوتيات وتحويل كلام إلى نص لأندرويد</title>
+  <meta name="description" content="OH Player — Local Cinema, Audio &amp; Offline Speech-to-Text Player powered by libmpv, FFmpeg &amp; whisper.cpp. Offline Playback, Zero Ads. Direct APK downloads for Android 8.0+." />
   <meta name="theme-color" content="#000000" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="apple-touch-icon" href="icon.png" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="OH Player — Pure OLED Local Cinema Player" />
-  <meta property="og:description" content="Pure #000000 OLED Local Cinema Player — 100% Offline, Zero Ads. Direct APK downloads for Android." />
+  <meta property="og:title" content="OH Player — Local Cinema, Audio &amp; Offline Speech-to-Text" />
+  <meta property="og:description" content="Light / Dark / Pure AMOLED Local Cinema &amp; Audio Player with offline Speech-to-Text — Zero Ads. Direct APK downloads for Android." />
   <meta property="og:image" content="https://elhendawy-1.github.io/OHPlayer/icon.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="OH Player — Pure OLED Local Cinema Player" />
-  <meta name="twitter:description" content="100% Offline, Zero Ads local video &amp; audio cinema player for Android." />
+  <meta name="twitter:title" content="OH Player — Local Cinema, Audio &amp; Offline Speech-to-Text" />
+  <meta name="twitter:description" content="Offline local video, audio &amp; Speech-to-Text player for Android. Zero Ads." />
   <meta name="twitter:image" content="https://elhendawy-1.github.io/OHPlayer/icon.png" />
   <style>
     :root {
@@ -150,6 +150,12 @@
       border-color: rgba(34, 197, 94, 0.42);
       color: #4ade80;
     }
+    .apk-meta {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .apk-meta strong { color: var(--text); }
 
     /* Feature Identity Grid */
     .features-grid {
@@ -248,8 +254,6 @@
     .btn + .btn { margin-top: 9px; }
     .btn svg { flex-shrink: 0; }
     .btn-primary { background: var(--accent); color: #ffffff; }
-    .btn-green { background: var(--green); color: #000000; }
-    .btn-blue { background: var(--blue); color: #000000; }
     .btn-ghost {
       background: var(--elevated);
       color: var(--text);
@@ -257,7 +261,6 @@
     }
     .btn-ghost:hover { border-color: var(--border-strong); }
 
-    .hidden { display: none !important; }
     .note {
       background: var(--elevated);
       border: 1px solid var(--border);
@@ -268,20 +271,6 @@
       color: var(--muted);
     }
     .note strong { color: var(--text); }
-    .note a { color: #ff6b81; font-weight: 600; }
-    .source-box {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 11.5px;
-      direction: ltr;
-      text-align: left;
-      background: #050608;
-      border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 10px 12px;
-      margin-top: 10px;
-      word-break: break-all;
-      color: #cbd5e1;
-    }
     .footer {
       text-align: center;
       margin-top: 28px;
@@ -322,16 +311,17 @@
       </div>
       <h1><bdi dir="ltr">OH Player</bdi></h1>
       <p class="tagline"
-         data-ar="مشغّل سينما وصوتيات محلي لشاشات OLED النقية (#000000) · يعمل أوفلاين 100% بدون أي إعلانات أو تتبّع"
-         data-en="Pure #000000 OLED Local Cinema &amp; Audio Player — 100% Offline, Zero Ads, Zero Tracking">
-        مشغّل سينما وصوتيات محلي لشاشات <bdi dir="ltr">OLED</bdi> النقية (<bdi dir="ltr">#000000</bdi>) · يعمل أوفلاين 100% بدون أي إعلانات أو تتبّع
+         data-ar="مشغّل سينما وصوتيات وتحويل كلام إلى نص محلي لأندرويد · ثيمات فاتح / داكن / AMOLED · بدون إعلانات أو تتبّع"
+         data-en="Local Cinema, Audio &amp; Offline Speech-to-Text Player for Android · Light / Dark / AMOLED · Zero Ads, Zero Tracking">
+        مشغّل سينما وصوتيات وتحويل كلام إلى نص محلي لأندرويد · ثيمات فاتح / داكن / <bdi dir="ltr">AMOLED</bdi> · بدون إعلانات أو تتبّع
       </p>
       <div class="pill-row">
-        <span class="pill accent"><bdi dir="ltr">v4.0.0</bdi></span>
+        <!-- AUTO-VERSION:START --><span class="pill accent" id="version-pill"><bdi dir="ltr">v4.0.0</bdi></span><!-- AUTO-VERSION:END -->
         <span class="pill"><bdi dir="ltr">Android 8.0+</bdi></span>
-        <span class="pill green" data-ar="100% أوفلاين" data-en="100% Offline">100% أوفلاين</span>
-        <span class="pill"><bdi dir="ltr">libmpv + FFmpeg</bdi></span>
+        <span class="pill green" data-ar="تشغيل أوفلاين 100%" data-en="100% Offline Playback">تشغيل أوفلاين 100%</span>
+        <span class="pill"><bdi dir="ltr">libmpv + whisper.cpp</bdi></span>
       </div>
+      <p class="apk-meta" dir="ltr"><!-- AUTO-APK-META:START --><strong>v4.0.0</strong> · 2026-12-26 · arm64: 40.6 MB · Universal: 118.8 MB<!-- AUTO-APK-META:END --></p>
     </section>
 
     <section class="features-grid" aria-label="Key Features">
@@ -340,8 +330,8 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 3 20 12 6 21 6 3"/></svg>
         </div>
         <div>
-          <div class="feat-title" data-ar="سينما OLED 4K HDR" data-en="Pure OLED 4K HDR">سينما <bdi dir="ltr">OLED 4K HDR</bdi></div>
-          <div class="feat-desc" data-ar="تشغيل كل الصيغ مع ترجمة عربية مزدوجة، تخطي الصمت، وقص مقاطع MP4/GIF أوفلاين." data-en="Universal playback with dual Arabic subtitles, Skip Silence, and offline MP4/GIF clip export.">تشغيل كل الصيغ مع ترجمة عربية مزدوجة، تخطي الصمت، وقص مقاطع <bdi dir="ltr">MP4/GIF</bdi> أوفلاين.</div>
+          <div class="feat-title" data-ar="سينما 4K HDR وتخطي الصمت V2" data-en="4K HDR &amp; Skip Silence V2">سينما <bdi dir="ltr">4K HDR</bdi> وتخطي الصمت <bdi dir="ltr">V2</bdi></div>
+          <div class="feat-desc" data-ar="تحليل VAD ذكي يحمي الكلام والموسيقى مع تصدير GIF وMP4 في الخلفية إلى المعرض." data-en="Voice-band VAD protecting speech &amp; music plus background GIF/MP4 export to MediaStore.">تحليل <bdi dir="ltr">VAD</bdi> ذكي يحمي الكلام والموسيقى مع تصدير <bdi dir="ltr">GIF</bdi> و<bdi dir="ltr">MP4</bdi> في الخلفية إلى المعرض.</div>
         </div>
       </div>
 
@@ -350,8 +340,8 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
         </div>
         <div>
-          <div class="feat-title" data-ar="صوتيات وبودكاست متكاملة" data-en="Audio &amp; Podcast Suite">صوتيات وبودكاست متكاملة</div>
-          <div class="feat-desc" data-ar="قائمة التشغيل التالية، مؤقت النوم، علامات صوتية، تشغيل الفيديو كصوت فقط واستخراج M4A." data-en="Up-Next queue, Sleep Timer, Audio Bookmarks, Play Video as Audio-Only &amp; .m4a extraction.">قائمة التشغيل التالية، مؤقت النوم، علامات صوتية، تشغيل الفيديو كصوت فقط واستخراج <bdi dir="ltr">M4A</bdi>.</div>
+          <div class="feat-title" data-ar="الصوتيات وتحويل الكلام إلى نص" data-en="Audio Suite &amp; Offline STT">الصوتيات وتحويل الكلام إلى نص</div>
+          <div class="feat-desc" data-ar="مكتبة صوتيات ومشغّل كامل مع whisper.cpp أوفلاين (إنجليزي، فصحى، عامية مصرية)." data-en="Default Audio Library &amp; Full Player with offline whisper.cpp (EN, MSA &amp; Egyptian Arabic).">مكتبة صوتيات ومشغّل كامل مع <bdi dir="ltr">whisper.cpp</bdi> أوفلاين (إنجليزي، فصحى، عامية مصرية).</div>
         </div>
       </div>
 
@@ -360,8 +350,8 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
         </div>
         <div>
-          <div class="feat-title" data-ar="فلاشة USB ومنظّف المساحة" data-en="USB OTG &amp; Storage Cleaner">فلاشة <bdi dir="ltr">USB</bdi> ومنظّف المساحة</div>
-          <div class="feat-desc" data-ar="تصفح مباشر من USB و SD بدون نسخ، عرض شجري للمجلدات، وإحصائيات المشاهدة المحلية." data-en="Direct USB/SD playback without copying, folder tree view, cleaner &amp; local Watch Stats.">تصفح مباشر من <bdi dir="ltr">USB</bdi> و <bdi dir="ltr">SD</bdi> بدون نسخ، عرض شجري للمجلدات، وإحصائيات المشاهدة المحلية.</div>
+          <div class="feat-title" data-ar="ثيمات حديثة وسلة محذوفات 30 يوماً" data-en="Themes, USB OTG &amp; Trash">ثيمات حديثة وسلة محذوفات 30 يوماً</div>
+          <div class="feat-desc" data-ar="فاتح / داكن / AMOLED مع ألوان مخصصة WCAG 2.1، وتكامل سلة Android 11+ الأصلية." data-en="Light / Dark / AMOLED with WCAG 2.1 custom accents, USB OTG &amp; Android 11+ native Trash.">فاتح / داكن / <bdi dir="ltr">AMOLED</bdi> مع ألوان مخصصة <bdi dir="ltr">WCAG 2.1</bdi>، وتكامل سلة <bdi dir="ltr">Android 11+</bdi> الأصلية.</div>
         </div>
       </div>
 
@@ -370,8 +360,8 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         </div>
         <div>
-          <div class="feat-title" data-ar="خزنة خاصة وخصوصية مطلقة" data-en="Hardened Private Vault">خزنة خاصة وخصوصية مطلقة</div>
-          <div class="feat-desc" data-ar="قفل مجلدات وفيديوهات بالبصمة والرمز السري مع عزل تام للبيانات لكل جهاز." data-en="Lock folders &amp; videos behind Face ID / Biometrics + PIN with isolated per-device storage.">قفل مجلدات وفيديوهات بالبصمة والرمز السري مع عزل تام للبيانات لكل جهاز.</div>
+          <div class="feat-title" data-ar="خزنة خاصة ومهام الخلفية" data-en="Private Vault &amp; Background Tasks">خزنة خاصة ومهام الخلفية</div>
+          <div class="feat-desc" data-ar="قفل بالبصمة وPIN مع مركز مهام الخلفية وتحديثات قابلة للاستئناف مع SHA-256." data-en="Biometrics + PIN Vault, centralized Tasks Center &amp; resumable SHA-256 GitHub updates.">قفل بالبصمة و<bdi dir="ltr">PIN</bdi> مع مركز مهام الخلفية وتحديثات قابلة للاستئناف مع <bdi dir="ltr">SHA-256</bdi>.</div>
         </div>
       </div>
     </section>
@@ -384,21 +374,21 @@
         <h2 class="card-title" id="android-heading"><bdi dir="ltr">Android (8.0+)</bdi></h2>
       </div>
       <p class="card-sub"
-         data-ar="تحميل مباشر وتثبيت فوري بدون أي متجر وسيط · صفر صلاحيات إنترنت."
-         data-en="Direct APK download &amp; instant install with no store required — zero internet permissions.">
-        تحميل مباشر وتثبيت فوري بدون أي متجر وسيط · صفر صلاحيات إنترنت.
+         data-ar="تحميل مباشر وتثبيت فوري لأحدث إصدار تلقائياً بدون أي متجر وسيط."
+         data-en="Direct APK download &amp; instant install — always pointing to the latest GitHub release.">
+        تحميل مباشر وتثبيت فوري لأحدث إصدار تلقائياً بدون أي متجر وسيط.
       </p>
-      <a class="btn btn-primary" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player.apk">
+      <a class="btn btn-primary" id="arm64-btn" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player.apk">
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
         <span data-ar="تحميل OH Player — arm64-v8a الموصى به" data-en="Download OH Player — arm64-v8a Recommended">تحميل <bdi dir="ltr">OH Player</bdi> — <bdi dir="ltr">arm64-v8a</bdi> الموصى به</span>
       </a>
-      <a class="btn btn-ghost" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk">
+      <a class="btn btn-ghost" id="universal-btn" href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk">
         <span data-ar="تحميل OH Player — Universal لكل الأجهزة" data-en="Download OH Player — Universal All Devices">تحميل <bdi dir="ltr">OH Player</bdi> — <bdi dir="ltr">Universal</bdi> لكل الأجهزة</span>
       </a>
       <div class="note">
-        <span data-ar="ملاحظة: عند التثبيت لأول مرة، فعّل خيار السماح بتثبيت التطبيقات غير المعروفة من المتصفح أو مدير الملفات. التطبيق يعمل أوفلاين 100% بدون أي صلاحية إنترنت."
-              data-en="Note: When installing for the first time, allow Install unknown apps if prompted by your browser or file manager. 100% offline with zero internet permission.">
-          <strong>ملاحظة:</strong> عند التثبيت لأول مرة، فعّل خيار السماح بتثبيت التطبيقات غير المعروفة من المتصفح أو مدير الملفات. التطبيق يعمل أوفلاين 100% بدون أي صلاحية إنترنت.
+        <span data-ar="ملاحظة: عند التثبيت لأول مرة، فعّل السماح بتثبيت التطبيقات غير المعروفة من المتصفح أو مدير الملفات. التشغيل المحلي أوفلاين 100% والاتصال بالإنترنت مقتصر على تحديثات GitHub المباشرة وتحميل نماذج Whisper الاختيارية."
+              data-en="Note: When installing for the first time, allow Install unknown apps if prompted. Local playback is 100% offline; HTTPS is used strictly for direct GitHub updates and optional Whisper model downloads.">
+          <strong>ملاحظة:</strong> عند التثبيت لأول مرة، فعّل السماح بتثبيت التطبيقات غير المعروفة من المتصفح أو مدير الملفات. التشغيل المحلي أوفلاين 100% والاتصال بالإنترنت مقتصر على تحديثات <bdi dir="ltr">GitHub</bdi> المباشرة وتحميل نماذج <bdi dir="ltr">Whisper</bdi> الاختيارية.
         </span>
       </div>
     </section>
@@ -416,13 +406,24 @@
       document.documentElement.lang = currentLang;
       document.documentElement.dir = currentLang === "ar" ? "rtl" : "ltr";
       document.title = currentLang === "ar"
-        ? "OH Player — مشغّل سينما OLED محلي لأندرويد"
-        : "OH Player — Pure OLED Local Cinema Player for Android";
+        ? "OH Player — مشغّل سينما وصوتيات وتحويل كلام إلى نص لأندرويد"
+        : "OH Player — Local Cinema, Audio & Offline Speech-to-Text for Android";
       document.getElementById("lang-btn").textContent = currentLang === "ar" ? "EN" : "عربي";
       document.querySelectorAll("[data-ar][data-en]").forEach((el) => {
         el.textContent = el.getAttribute("data-" + currentLang);
       });
     }
+
+    // Progressive enhancement: keep version badge synced from same-origin update.json
+    fetch("./update.json", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !data.version) return;
+        const tag = String(data.version).startsWith("v") ? data.version : "v" + data.version;
+        const pill = document.getElementById("version-pill");
+        if (pill) pill.innerHTML = '<bdi dir="ltr">' + tag + "</bdi>";
+      })
+      .catch(() => {});
   </script>
 </body>
 </html>

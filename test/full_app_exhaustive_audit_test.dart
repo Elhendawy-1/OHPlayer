@@ -1182,7 +1182,7 @@ void main() {
       expect(indexHtml, contains('og:image'));
       expect(indexHtml, contains('focus-visible'));
       expect(indexHtml, contains('toggleLang()'));
-      expect(indexHtml, contains('v4.0.0'));
+      expect(indexHtml, contains('v${AppConstants.currentAppVersion}'));
       expect(indexHtml, contains('OH-Player.apk'));
       expect(indexHtml, contains('OH-Player-Universal.apk'));
       expect(indexHtml.contains('OH-Player.ipa'), isFalse);

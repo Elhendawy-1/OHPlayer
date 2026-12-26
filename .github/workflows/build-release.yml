@@ -8,6 +8,7 @@ on:
 
 jobs:
   analyze-and-test:
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,8 +36,30 @@ jobs:
   build-android:
     needs: analyze-and-test
     runs-on: ubuntu-latest
+    outputs:
+      app_version: ${{ steps.ver.outputs.app_version }}
+      release_tag: ${{ steps.ver.outputs.release_tag }}
+      needs_release: ${{ steps.ver.outputs.needs_release }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detect Version & Auto-Release Need
+        id: ver
+        run: |
+          APP_VERSION=$(grep -E '^version:' pubspec.yaml | sed -E 's/^version:\s*([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          RELEASE_TAG="v${APP_VERSION}"
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "release_tag=${RELEASE_TAG}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "needs_release=true" >> "$GITHUB_OUTPUT"
+          elif ! git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
+            echo "Tag ${RELEASE_TAG} does not exist yet — will auto-publish release!"
+            echo "needs_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Tag ${RELEASE_TAG} already exists."
+            echo "needs_release=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -85,18 +108,33 @@ jobs:
 
   publish-release:
     needs: [build-android]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || needs.build-android.outputs.needs_release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v4
         with:
           path: artifacts
+      - name: Create Tag if Triggered from main
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        run: |
+          TAG="${{ needs.build-android.outputs.release_tag }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            git tag -a "${TAG}" -m "OH Player ${TAG}"
+            git push origin "${TAG}"
+          fi
       - uses: softprops/action-gh-release@v2
         with:
-          name: "OH Player ${{ github.ref_name }} — Offline Cinema, Audio & Speech-to-Text Player"
+          tag_name: ${{ needs.build-android.outputs.release_tag }}
+          name: "OH Player ${{ needs.build-android.outputs.release_tag }} — Offline Cinema, Audio & Speech-to-Text Player"
           generate_release_notes: true
+          make_latest: true
           body: |
             ## Direct Downloads
 
@@ -108,3 +146,30 @@ jobs:
           files: |
             artifacts/oh-player-android-apks/OH-Player.apk
             artifacts/oh-player-android-apks/OH-Player-Universal.apk
+
+  sync-docs:
+    needs: [build-android, publish-release]
+    if: always() && needs.build-android.result == 'success' && (needs.publish-release.result == 'success' || needs.publish-release.result == 'skipped') && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Sync README, Download Hub & update.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh api "repos/${GITHUB_REPOSITORY}/releases/latest" > /tmp/latest_release.json || true
+          python3 scripts/sync_release_docs.py --release-json /tmp/latest_release.json
+          if git diff --quiet; then
+            echo "Docs & download links already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md docs/index.html update.json docs/update.json
+          git commit -m "chore(auto): sync README, download links & update feed [skip ci]"
+          git push origin main
