@@ -3,7 +3,6 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oh_player/core/platform/oh_platform_bridge.dart';
-import 'package:oh_player/core/util/formatters.dart';
 import 'package:oh_player/data/db/in_memory_oh_store.dart';
 import 'package:oh_player/data/media/media_source_service.dart';
 import 'package:oh_player/data/media/video_models.dart';
@@ -101,7 +100,7 @@ void main() {
     await tester.tap(find.text('Beethoven Symphony No. 9'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(find.byTooltip('Close audio player'), findsOneWidget);
 
     // Tapping the compact mini-player opens FullAudioPlayerSheet
     await tester.tap(find.byType(Dismissible).first);

@@ -830,8 +830,10 @@ void main() {
         await tester.tap(find.text('Skip Silence'));
         await tester.pump();
 
-        // Close mini player
-        await tester.tap(find.byIcon(Icons.close_rounded).last);
+        // Dismiss FullAudioPlayerSheet and close compact mini player
+        await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Close audio player'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },
