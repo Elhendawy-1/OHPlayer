@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/transcription/transcription_service.dart';
+import '../../data/search/speech_index.dart';
 import '../../l10n/app_localizations.dart';
 import '../components/oh_dialogs.dart';
 import 'stt_models_sheet.dart';
@@ -96,6 +97,14 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
   }
 
   String _languageLabel(TranscriptionLanguageMode mode) {
+    if (Directionality.of(context) == TextDirection.rtl) {
+      final l = AppLocalizations.of(context)!;
+      return switch (mode) {
+        TranscriptionLanguageMode.english => l.sttLangEnglish,
+        TranscriptionLanguageMode.modernStandardArabic => l.sttLangMsa,
+        TranscriptionLanguageMode.egyptianArabic => l.sttLangEgyptian,
+      };
+    }
     switch (mode) {
       case TranscriptionLanguageMode.english:
         return 'English';
@@ -107,6 +116,16 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
   }
 
   String _languageHelper(TranscriptionLanguageMode mode) {
+    if (Directionality.of(context) == TextDirection.rtl) {
+      return switch (mode) {
+        TranscriptionLanguageMode.english =>
+          'للمحاضرات الإنجليزية والمصطلحات العلمية',
+        TranscriptionLanguageMode.modernStandardArabic =>
+          'للدروس والخطب باللغة الفصحى',
+        TranscriptionLanguageMode.egyptianArabic =>
+          'للشرح بالعامية المصرية والمصطلحات الإنجليزية',
+      };
+    }
     switch (mode) {
       case TranscriptionLanguageMode.english:
         return 'Clear punctuated English preserving technical terms and names.';
@@ -122,7 +141,9 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
       _translatedSegments = null;
       _showingTranslation = false;
     });
-    await ref.read(transcriptionServiceProvider.notifier).startTranscription(
+    await ref
+        .read(transcriptionServiceProvider.notifier)
+        .startTranscription(
           contentUri: widget.contentUri,
           title: widget.title,
           languageMode: _languageMode,
@@ -195,13 +216,14 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
     final file = File('${dir.path}/$safeName.$ext');
     await file.writeAsString(content);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Exported to ${file.path}')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Exported to ${file.path}')));
   }
 
   Future<void> _deleteSaved() async {
-    final id = _savedTranscriptId ??
+    final id =
+        _savedTranscriptId ??
         ref.read(transcriptionServiceProvider).activeJob?.id;
     if (id == null) return;
     await ref.read(transcriptionServiceProvider.notifier).deleteTranscript(id);
@@ -220,17 +242,17 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
     final activeJob = sttState.activeJob?.contentUri == widget.contentUri
         ? sttState.activeJob
         : null;
-    final isRunning = activeJob?.status.isActive ?? false;
+    final isRunning = sttState.activeJob?.status.isActive ?? false;
 
     final allSegments = (activeJob != null && activeJob.segments.isNotEmpty)
         ? activeJob.segments
         : _savedSegments;
-    final query = _searchQuery.trim().toLowerCase();
+    final query = normalizeSpeech(_searchQuery);
     final visibleSegments = query.isEmpty
         ? allSegments
         : allSegments
-            .where((s) => s.text.toLowerCase().contains(query))
-            .toList(growable: false);
+              .where((s) => normalizeSpeech(s.text).contains(query))
+              .toList(growable: false);
     final isRtl = (activeJob?.languageMode ?? _languageMode).isRtl;
 
     return OhBottomSheetContainer(
@@ -257,7 +279,9 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                   children: [
                     // Language selector
                     Text(
-                      'Language Mode',
+                      Directionality.of(context) == TextDirection.rtl
+                          ? 'لغة التسجيل'
+                          : 'Language Mode',
                       style: TextStyle(
                         color: colors.textSecondary,
                         fontSize: 12,
@@ -276,12 +300,37 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                       const SizedBox(height: 6),
                     ],
                     const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final (model, label) in [
+                          (WhisperModelSpec.tinyQ51, l10n.speechQualityFast),
+                          (
+                            WhisperModelSpec.baseQ51,
+                            l10n.speechQualityBalanced,
+                          ),
+                          (
+                            WhisperModelSpec.smallQ51,
+                            l10n.speechQualityAccurate,
+                          ),
+                        ])
+                          ChoiceChip(
+                            label: Text(label),
+                            selected: _selectedModelId == model.id,
+                            onSelected: isRunning
+                                ? null
+                                : (_) => setState(
+                                    () => _selectedModelId = model.id,
+                                  ),
+                          ),
+                      ],
+                    ),
                     // Model selector row
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            'Model: ${WhisperModelSpec.byId(_selectedModelId)?.displayName ?? _selectedModelId}',
+                            '${Directionality.of(context) == TextDirection.rtl ? 'النموذج' : 'Model'}: ${WhisperModelSpec.byId(_selectedModelId)?.displayName ?? _selectedModelId}',
                             style: TextStyle(
                               color: colors.textSecondary,
                               fontSize: 12.5,
@@ -301,7 +350,11 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                                     setState(() => _selectedModelId = picked);
                                   }
                                 },
-                          icon: Icon(Icons.tune_rounded, size: 16, color: colors.accent),
+                          icon: Icon(
+                            Icons.tune_rounded,
+                            size: 16,
+                            color: colors.accent,
+                          ),
                           label: Text(
                             l10n.sttOfflineModelsTitle,
                             style: TextStyle(color: colors.accent),
@@ -310,6 +363,11 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                       ],
                     ),
                     const SizedBox(height: 8),
+                    if (isRunning && activeJob == null)
+                      Text(
+                        sttState.activeJob!.title,
+                        style: TextStyle(color: colors.textSecondary),
+                      ),
                     // Controls
                     if (isRunning && activeJob != null) ...[
                       Container(
@@ -341,8 +399,9 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                                     : null,
                                 minHeight: 6,
                                 backgroundColor: colors.surfaceCard,
-                                valueColor:
-                                    AlwaysStoppedAnimation<Color>(colors.accent),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  colors.accent,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 12),
@@ -350,20 +409,27 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                               children: [
                                 Expanded(
                                   child: OutlinedButton(
-                                    onPressed: () => Navigator.of(context).pop(),
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(),
                                     style: OutlinedButton.styleFrom(
-                                      side: BorderSide(color: colors.borderHairline),
+                                      side: BorderSide(
+                                        color: colors.borderHairline,
+                                      ),
                                     ),
                                     child: Text(
                                       'Run in Background',
-                                      style: TextStyle(color: colors.textPrimary),
+                                      style: TextStyle(
+                                        color: colors.textPrimary,
+                                      ),
                                     ),
                                   ),
                                 ),
                                 const SizedBox(width: 8),
                                 TextButton(
                                   onPressed: () => ref
-                                      .read(transcriptionServiceProvider.notifier)
+                                      .read(
+                                        transcriptionServiceProvider.notifier,
+                                      )
                                       .cancelTranscription(activeJob.id),
                                   child: Text(
                                     l10n.sttCancelBtn,
@@ -375,7 +441,11 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                           ],
                         ),
                       ),
-                    ] else if (!sttState.isModelDownloaded(_selectedModelId)) ...[
+                    ] else if (isRunning) ...[
+                      const LinearProgressIndicator(),
+                    ] else if (!sttState.isModelDownloaded(
+                      _selectedModelId,
+                    )) ...[
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
@@ -411,10 +481,14 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: colors.accent,
-                                foregroundColor:
-                                    OHTheme.contrastSafeOnColor(colors.accent),
+                                foregroundColor: OHTheme.contrastSafeOnColor(
+                                  colors.accent,
+                                ),
                               ),
-                              icon: const Icon(Icons.download_rounded, size: 18),
+                              icon: const Icon(
+                                Icons.download_rounded,
+                                size: 18,
+                              ),
                               label: Text(
                                 Directionality.of(context) == TextDirection.rtl
                                     ? 'تحميل الموديل الآن'
@@ -429,22 +503,26 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                       ),
                     ] else ...[
                       if (_languageMode.isRtl) ...[
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: _translateToEnglishOnTranscribe,
-                          activeColor: colors.accent,
-                          title: Text(
-                            Directionality.of(context) == TextDirection.rtl
-                                ? 'ترجمة مباشرة للإنجليزية (أوفلاين عبر Whisper)'
-                                : 'Translate directly to English (offline via Whisper)',
-                            style: TextStyle(
-                              color: colors.textPrimary,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                        Material(
+                          type: MaterialType.transparency,
+                          child: CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: _translateToEnglishOnTranscribe,
+                            activeColor: colors.accent,
+                            title: Text(
+                              Directionality.of(context) == TextDirection.rtl
+                                  ? 'ترجمة مباشرة للإنجليزية (أوفلاين عبر Whisper)'
+                                  : 'Translate directly to English (offline via Whisper)',
+                              style: TextStyle(
+                                color: colors.textPrimary,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          onChanged: (v) => setState(
-                            () => _translateToEnglishOnTranscribe = v ?? false,
+                            onChanged: (v) => setState(
+                              () =>
+                                  _translateToEnglishOnTranscribe = v ?? false,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -453,17 +531,18 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                         onPressed: _startTranscription,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: colors.accent,
-                          foregroundColor:
-                              OHTheme.contrastSafeOnColor(colors.accent),
+                          foregroundColor: OHTheme.contrastSafeOnColor(
+                            colors.accent,
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(OHRadii.md),
                           ),
                         ),
                         icon: const Icon(Icons.mic_rounded, size: 19),
-                        label: const Text(
-                          'Start Transcription',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        label: Text(
+                          l10n.sttStartBtn,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -482,9 +561,12 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                       TextField(
                         controller: _searchController,
                         onChanged: (v) => setState(() => _searchQuery = v),
-                        style: TextStyle(color: colors.textPrimary, fontSize: 13.5),
+                        style: TextStyle(
+                          color: colors.textPrimary,
+                          fontSize: 13.5,
+                        ),
                         decoration: InputDecoration(
-                          hintText: 'Search transcript...',
+                          hintText: l10n.speechSearch,
                           hintStyle: TextStyle(color: colors.textMuted),
                           prefixIcon: Icon(
                             Icons.search_rounded,
@@ -499,11 +581,15 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                           ),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(OHRadii.md),
-                            borderSide: BorderSide(color: colors.borderHairline),
+                            borderSide: BorderSide(
+                              color: colors.borderHairline,
+                            ),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(OHRadii.md),
-                            borderSide: BorderSide(color: colors.borderHairline),
+                            borderSide: BorderSide(
+                              color: colors.borderHairline,
+                            ),
                           ),
                         ),
                       ),
@@ -518,14 +604,14 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                             label: _isTranslating
                                 ? '...'
                                 : (_showingTranslation
-                                    ? (Directionality.of(context) ==
-                                            TextDirection.rtl
-                                        ? 'الأصلي'
-                                        : 'Original')
-                                    : (Directionality.of(context) ==
-                                            TextDirection.rtl
-                                        ? 'ترجمة'
-                                        : 'Translate')),
+                                      ? (Directionality.of(context) ==
+                                                TextDirection.rtl
+                                            ? 'الأصلي'
+                                            : 'Original')
+                                      : (Directionality.of(context) ==
+                                                TextDirection.rtl
+                                            ? 'ترجمة'
+                                            : 'Translate')),
                             onPressed: _isTranslating
                                 ? () {}
                                 : () => _toggleTranslate(allSegments),
@@ -543,15 +629,18 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                           _ActionChipButton(
                             icon: Icons.description_outlined,
                             label: '${l10n.sttExportBtn} .txt',
-                            onPressed: () => _exportFile(allSegments, ext: 'txt'),
+                            onPressed: () =>
+                                _exportFile(allSegments, ext: 'txt'),
                           ),
                           _ActionChipButton(
                             icon: Icons.subtitles_outlined,
                             label: '${l10n.sttExportBtn} .srt',
-                            onPressed: () => _exportFile(allSegments, ext: 'srt'),
+                            onPressed: () =>
+                                _exportFile(allSegments, ext: 'srt'),
                           ),
                           if (_savedTranscriptId != null ||
-                              activeJob?.status == TranscriptionStatus.completed)
+                              activeJob?.status ==
+                                  TranscriptionStatus.completed)
                             _ActionChipButton(
                               icon: Icons.delete_outline_rounded,
                               label: l10n.sttDeleteBtn,
@@ -569,20 +658,23 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final seg in (_showingTranslation &&
-                                    _translatedSegments != null
-                                ? _translatedSegments!
-                                : visibleSegments))
+                            for (final seg
+                                in (_showingTranslation &&
+                                        _translatedSegments != null
+                                    ? _translatedSegments!
+                                    : visibleSegments))
                               InkWell(
                                 borderRadius: BorderRadius.circular(OHRadii.sm),
-                                onTap: () => widget.onSeekToMs?.call(seg.startMs),
+                                onTap: () =>
+                                    widget.onSeekToMs?.call(seg.startMs),
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 7,
                                     horizontal: 6,
                                   ),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -590,10 +682,12 @@ class _TranscriptionSheetState extends ConsumerState<TranscriptionSheet> {
                                           vertical: 2,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: colors.accent
-                                              .withValues(alpha: 0.14),
-                                          borderRadius:
-                                              BorderRadius.circular(OHRadii.xs),
+                                          color: colors.accent.withValues(
+                                            alpha: 0.14,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            OHRadii.xs,
+                                          ),
                                         ),
                                         child: Text(
                                           Formatters.ltrIsolate(

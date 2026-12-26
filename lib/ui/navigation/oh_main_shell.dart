@@ -355,7 +355,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
     }
   }
 
-  void _openVideoInPlayer(VideoItem video) {
+  void _openVideoInPlayer(VideoItem video, {int? searchPositionMs}) {
     if (_activePlayerRoutes > 0) return;
     ref.read(audioStopSignalProvider.notifier).trigger();
     ref.read(miniPlayerProvider.notifier).close();
@@ -368,6 +368,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
           title: video.title,
           displayName: video.displayName,
           initialDurationMs: video.durationMs,
+          searchPositionMs: searchPositionMs,
           folderId: video.folderId,
           playlistVideos: siblings,
         ),
@@ -608,6 +609,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
             Positioned.fill(
               child: switch (_activeTab) {
                 MainTab.home => HomeLibraryScreen(
+                    onPlayAt: (video, time) => _openVideoInPlayer(video, searchPositionMs: time),
                     language: shellPrefs.language,
                     onToggleLanguage: (lang) =>
                         ref.read(userPreferencesProvider.notifier).setLanguage(lang),

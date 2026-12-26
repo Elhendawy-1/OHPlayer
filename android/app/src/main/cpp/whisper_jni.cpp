@@ -105,6 +105,11 @@ Java_com_ohplayer_app_WhisperLib_transcribeSamples(
     params.no_context = false;
     params.print_progress = false;
     params.print_timestamps = false;
+    // Ask Whisper for word boundaries. Kotlin regroups the words into
+    // readable cues while retaining offsets for spoken search.
+    params.token_timestamps = true;
+    params.split_on_word = true;
+    params.max_len = 1;
     params.abort_callback = abort_callback;
 
     // Shrink audio_ctx dynamically for shorter chunks (< 28s) to skip wasted

@@ -14,10 +14,8 @@ import java.net.URL
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * Offline speech-to-text engine that streams any local audio/video file
@@ -34,7 +32,7 @@ object NativeSpeechTranscriber {
     private const val CHUNK_SAMPLES = TARGET_SAMPLE_RATE * CHUNK_SECONDS
     private const val OVERLAP_SAMPLES = TARGET_SAMPLE_RATE * OVERLAP_SECONDS
     private const val STEP_SAMPLES = CHUNK_SAMPLES - OVERLAP_SAMPLES
-    private const val SILENCE_RMS_THRESHOLD = 0.004f
+    private const val SILENCE_RMS_THRESHOLD = 0.0003f
     private const val CODEC_TIMEOUT_US = 10_000L
 
     private val cancelFlags = ConcurrentHashMap<String, AtomicBoolean>()
@@ -45,11 +43,13 @@ object NativeSpeechTranscriber {
         val startMs: Long,
         val endMs: Long,
         val text: String,
+        val wordStartsMs: List<Long>,
     ) {
         fun toMap(): Map<String, Any> = mapOf(
             "startMs" to startMs,
             "endMs" to endMs,
             "text" to text,
+            "wordStartsMs" to wordStartsMs,
         )
     }
 
@@ -294,34 +294,46 @@ object NativeSpeechTranscriber {
                 onDuration = { totalDurationMs = it },
                 onChunk = { chunkSamples, chunkStartMs, progressPct ->
                     if (cancelled.get()) return@streamAndTranscribeChunks
-                    if (computeRms(chunkSamples) < SILENCE_RMS_THRESHOLD) {
-                        onProgress(progressPct, "Skipping silence...")
-                        return@streamAndTranscribeChunks
-                    }
-                    onProgress(progressPct, "Transcribing offline...")
-                    val raw = WhisperLib.transcribeSamples(
-                        contextPtr = ctxPtr,
-                        audioSamples = chunkSamples,
-                        language = language,
-                        initialPrompt = initialPrompt,
-                        numThreads = threads,
-                        translate = translate,
-                    )
                     val newSegments = mutableListOf<SegmentResult>()
-                    for (entry in raw) {
-                        val parts = entry.split('|', limit = 3)
-                        if (parts.size < 3) continue
-                        val sMs = chunkStartMs + (parts[0].toLongOrNull() ?: 0L)
-                        val eMs = chunkStartMs + (parts[1].toLongOrNull() ?: 0L)
-                        val text = parts[2].trim()
-                        if (text.isNotEmpty()) {
-                            val seg = SegmentResult(sMs, max(sMs, eMs), text)
-                            val prevSize = segments.size
-                            appendWithOverlapDedup(segments, seg)
-                            if (segments.size > prevSize) {
-                                newSegments.add(seg)
-                            }
+                    val ranges = speechRanges(chunkSamples)
+                    if (ranges.isEmpty()) onProgress(progressPct, "Skipping silence...")
+                    for (range in ranges) {
+                        if (cancelled.get()) break
+                        onProgress(progressPct, "Transcribing offline...")
+                        val offset = chunkStartMs + range.first * 1000L / TARGET_SAMPLE_RATE
+                        val end = chunkStartMs + (range.last + 1) * 1000L / TARGET_SAMPLE_RATE
+                        val raw = WhisperLib.transcribeSamples(
+                            contextPtr = ctxPtr,
+                            audioSamples = if (range == chunkSamples.indices) chunkSamples
+                                else chunkSamples.copyOfRange(range.first, range.last + 1),
+                            language = language,
+                            initialPrompt = initialPrompt,
+                            numThreads = threads,
+                            translate = translate,
+                        )
+                        val words = mutableListOf<String>()
+                        val starts = mutableListOf<Long>()
+                        var lastEnd = offset
+                        fun emitCue() {
+                            if (words.isEmpty()) return
+                            val cue = SegmentResult(starts.first(), lastEnd, words.joinToString(" "), starts.toList())
+                            val before = segments.size
+                            appendWithOverlapDedup(segments, cue)
+                            if (segments.size > before) newSegments.add(cue)
+                            words.clear()
+                            starts.clear()
                         }
+                        for (entry in raw) {
+                            val parts = entry.split('|', limit = 3)
+                            if (parts.size < 3 || parts[2].isBlank()) continue
+                            val start = (offset + (parts[0].toLongOrNull() ?: 0L)).coerceIn(offset, end)
+                            if (start - lastEnd > 650L || words.size >= 10) emitCue()
+                            words.add(parts[2].trim())
+                            starts.add(start)
+                            lastEnd = (offset + (parts[1].toLongOrNull() ?: 0L)).coerceIn(start, end)
+                            if (words.last().last() in ".!?؟") emitCue()
+                        }
+                        emitCue()
                     }
                     if (newSegments.isNotEmpty()) {
                         onPartialSegments(newSegments)
@@ -397,6 +409,7 @@ object NativeSpeechTranscriber {
             val chunkBuffer = FloatArray(CHUNK_SAMPLES)
             var chunkFill = 0
             var processedSamples = 0L
+            var decodedFrames = 0L
 
             while (!outputDone && !cancelled.get()) {
                 if (!inputDone) {
@@ -456,7 +469,12 @@ object NativeSpeechTranscriber {
                                 }
                                 mono[i] = sum / srcChannels
                             }
-                            val resampled = resampleLinear(mono, srcSampleRate, TARGET_SAMPLE_RATE)
+                            // Round the cumulative frame count, not each codec buffer.
+                            // Independent rounding drifts on long 44.1 kHz lectures.
+                            val start = (decodedFrames * TARGET_SAMPLE_RATE + srcSampleRate / 2) / srcSampleRate
+                            decodedFrames += frameCount
+                            val end = (decodedFrames * TARGET_SAMPLE_RATE + srcSampleRate / 2) / srcSampleRate
+                            val resampled = resampleLinear(mono, srcSampleRate, TARGET_SAMPLE_RATE, (end - start).toInt())
                             var offset = 0
                             while (offset < resampled.size && !cancelled.get()) {
                                 val toCopy = min(CHUNK_SAMPLES - chunkFill, resampled.size - offset)
@@ -471,7 +489,7 @@ object NativeSpeechTranscriber {
                                     } else {
                                         50
                                     }
-                                    onChunk(chunkBuffer.copyOf(), chunkStartMs, pct)
+                                    onChunk(chunkBuffer, chunkStartMs, pct)
                                     // Slide window forward preserving 2s overlap.
                                     System.arraycopy(
                                         chunkBuffer,
@@ -494,7 +512,7 @@ object NativeSpeechTranscriber {
                 }
             }
 
-            if (!cancelled.get() && chunkFill > 0) {
+            if (!cancelled.get() && chunkFill > (if (processedSamples == 0L) 0 else OVERLAP_SAMPLES)) {
                 val chunkStartMs = (processedSamples * 1000L) / TARGET_SAMPLE_RATE
                 onChunk(chunkBuffer.copyOf(chunkFill), chunkStartMs, 95)
             }
@@ -513,10 +531,9 @@ object NativeSpeechTranscriber {
         return null
     }
 
-    private fun resampleLinear(input: FloatArray, srcRate: Int, dstRate: Int): FloatArray {
+    private fun resampleLinear(input: FloatArray, srcRate: Int, dstRate: Int, outLen: Int): FloatArray {
         if (input.isEmpty() || srcRate == dstRate || srcRate <= 0) return input
         val ratio = srcRate.toDouble() / dstRate.toDouble()
-        val outLen = max(1, (input.size / ratio).roundToInt())
         val out = FloatArray(outLen)
         for (i in 0 until outLen) {
             val srcPos = i * ratio
@@ -529,13 +546,31 @@ object NativeSpeechTranscriber {
         return out
     }
 
-    private fun computeRms(samples: FloatArray): Float {
-        if (samples.isEmpty()) return 0f
-        var sumSq = 0.0
-        for (s in samples) {
-            sumSq += (s * s).toDouble()
+    // A short word in a long pause must not disappear into a 30 s average.
+    private fun speechRanges(samples: FloatArray): List<IntRange> {
+        val window = TARGET_SAMPLE_RATE / 50
+        val threshold = SILENCE_RMS_THRESHOLD * SILENCE_RMS_THRESHOLD
+        val pad = TARGET_SAMPLE_RATE / 4
+        val ranges = mutableListOf<IntRange>()
+        var first = -1
+        var last = 0
+        fun flush() {
+            if (first >= 0) ranges.add(max(0, first - pad) until min(samples.size, last + pad))
+            first = -1
         }
-        return kotlin.math.sqrt(sumSq / samples.size).toFloat()
+        for (start in samples.indices step window) {
+            val end = min(start + window, samples.size)
+            var energy = 0f
+            for (i in start until end) energy += samples[i] * samples[i]
+            if (energy < threshold * (end - start)) continue
+            // Split only on long, near-digital silence. Keep natural pauses
+            // intact and preserve the original time base on both sides.
+            if (start - last >= 2 * TARGET_SAMPLE_RATE) flush()
+            if (first < 0) first = start
+            last = end
+        }
+        flush()
+        return ranges
     }
 
     private fun appendWithOverlapDedup(
@@ -547,7 +582,7 @@ object NativeSpeechTranscriber {
             return
         }
         val prev = target.last()
-        val isNear = abs(next.startMs - prev.endMs) <= 2500L || next.startMs < prev.endMs
+        val isNear = next.startMs < prev.endMs && next.endMs > prev.startMs
         if (isNear && prev.text.equals(next.text, ignoreCase = true)) {
             if (next.endMs > prev.endMs) {
                 target[target.lastIndex] = prev.copy(endMs = next.endMs)

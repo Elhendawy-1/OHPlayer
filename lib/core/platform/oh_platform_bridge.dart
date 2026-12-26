@@ -1616,6 +1616,7 @@ class OHPlatformBridge {
     required String uri,
     int startFromMs = 0,
     int audioTrackIndex = 1,
+    Map<String, Object>? config,
   }) async {
     if (kIsWeb || analysisId.isEmpty || uri.isEmpty) return;
     try {
@@ -1624,6 +1625,7 @@ class OHPlatformBridge {
         'uri': uri,
         'startFromMs': startFromMs,
         'audioTrackIndex': audioTrackIndex,
+        'config': ?config,
       });
     } catch (_) {}
   }

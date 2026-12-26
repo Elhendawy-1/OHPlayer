@@ -2806,4 +2806,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get skipSilenceRestoreDefaultsBtn => 'Restore Defaults';
+
+  @override
+  String get settingsHelp => 'Help & shortcuts';
+
+  @override
+  String get settingsGuideHint => 'Learn the playback controls';
+
+  @override
+  String get settingsGestureHint => 'Seek, volume and brightness';
+
+  @override
+  String get settingsTasks => 'Background Tasks';
+
+  @override
+  String get settingsTasksHint => 'Exports, model downloads and updates';
+
+  @override
+  String get settingsAppearanceTitle => 'Theme, Accent & Layout';
+
+  @override
+  String get speechSearch => 'Search spoken words';
+
+  @override
+  String get speechSearchHelp =>
+      'Search saved transcripts or choose files to transcribe offline.';
+
+  @override
+  String get speechChoose => 'Choose files';
+
+  @override
+  String get speechQualityFast => 'Fast';
+
+  @override
+  String get speechQualityBalanced => 'Balanced';
+
+  @override
+  String get speechQualityAccurate => 'Accurate';
 }

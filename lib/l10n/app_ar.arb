@@ -834,5 +834,17 @@
   "skipSilenceSensitivityAggressive": "قوي",
   "skipSilenceRetainedNaturalPause": "الوقفة الطبيعية المحفوظة",
   "skipSilenceSpeechPreservationPadding": "هامش حماية الكلام",
-  "skipSilenceRestoreDefaultsBtn": "استعادة الافتراضيات"
+  "skipSilenceRestoreDefaultsBtn": "استعادة الافتراضيات",
+  "settingsHelp": "المساعدة والاختصارات",
+  "settingsGuideHint": "تعرّف على أدوات التشغيل",
+  "settingsGestureHint": "التقديم والصوت والسطوع",
+  "settingsTasks": "المهام في الخلفية",
+  "settingsTasksHint": "التصدير وتنزيل النماذج والتحديثات",
+  "settingsAppearanceTitle": "المظهر واللون والتخطيط",
+  "speechSearch": "البحث في الكلام",
+  "speechSearchHelp": "ابحث في النصوص المحفوظة أو اختَر ملفات لتفريغها على الجهاز.",
+  "speechChoose": "اختيار الملفات",
+  "speechQualityFast": "سريع",
+  "speechQualityBalanced": "متوازن",
+  "speechQualityAccurate": "دقيق"
 }

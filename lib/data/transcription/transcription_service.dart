@@ -15,26 +15,32 @@ export 'transcription_models.dart';
 /// App-scoped offline Speech-to-Text service powered by Whisper (native JNI on
 /// Android, persisted in Drift `MediaTranscripts` table).
 class TranscriptionService extends Notifier<TranscriptionState> {
-  static const MethodChannel _channel =
-      MethodChannel('com.ohplayer.app/platform');
+  static const MethodChannel _channel = MethodChannel(
+    'com.ohplayer.app/platform',
+  );
 
   StreamSubscription<Map<String, dynamic>>? _eventSub;
 
   static final List<RegExp> _hallucinationPatterns = [
-    RegExp(r'^\[(?:music|applause|laughter|silence|blank_audio|noise|موسيقى|تصفيق|ضحك|صمت)\]$',
-        caseSensitive: false),
-    RegExp(r'^\((?:music|applause|laughter|silence|noise|موسيقى|تصفيق|ضحك|صمت)\)$',
-        caseSensitive: false),
+    RegExp(
+      r'^\[(?:music|applause|laughter|silence|blank_audio|noise|موسيقى|تصفيق|ضحك|صمت)\]$',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'^\((?:music|applause|laughter|silence|noise|موسيقى|تصفيق|ضحك|صمت)\)$',
+      caseSensitive: false,
+    ),
     RegExp(r'^♪+$'),
-    RegExp(r'thank you for watching\.?$', caseSensitive: false),
-    RegExp(r'thanks for watching\.?$', caseSensitive: false),
-    RegExp(r'please subscribe\.?$', caseSensitive: false),
-    RegExp(r'شكراً للمشاهدة\.?$'),
-    RegExp(r'اشترك في القناة\.?$'),
+    RegExp(r'^thank you for watching\.?$', caseSensitive: false),
+    RegExp(r'^thanks for watching\.?$', caseSensitive: false),
+    RegExp(r'^please subscribe\.?$', caseSensitive: false),
+    RegExp(r'^شكراً للمشاهدة\.?$'),
+    RegExp(r'^اشترك في القناة\.?$'),
     RegExp(r'^[.\s…\-_]+$'),
   ];
 
   int _jobSeq = 0;
+  final _cancelledJobs = <String>{};
 
   OHDataStore get _store => ref.read(dataStoreProvider);
 
@@ -51,6 +57,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
   }
 
   void _handleNativeEvent(Map<String, dynamic> event) {
+    if (_cancelledJobs.contains(event['jobId'])) return;
     final type = event['type'] as String?;
     if (type == 'transcriptionProgress') {
       final jobId = event['jobId'] as String?;
@@ -58,7 +65,8 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       final statusText = event['statusText'] as String? ?? 'Transcribing...';
       final progress = (pct / 100.0).clamp(0.0, 1.0);
       final active = state.activeJob;
-      if (active != null && (jobId == null || jobId.isEmpty || active.id == jobId)) {
+      if (active != null &&
+          (jobId == null || jobId.isEmpty || active.id == jobId)) {
         state = state.copyWith(
           activeJob: active.copyWith(
             status: TranscriptionStatus.transcribing,
@@ -69,7 +77,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       }
       if (jobId != null && jobId.isNotEmpty) {
         unawaited(
-          ref.read(backgroundTaskManagerProvider.notifier).updateTask(
+          ref
+              .read(backgroundTaskManagerProvider.notifier)
+              .updateTask(
                 jobId,
                 status: BackgroundTaskStatus.running,
                 progress: progress,
@@ -85,8 +95,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       final progress = total > 0
           ? (downloaded / total).clamp(0.0, 1.0)
           : (pct / 100.0).clamp(0.0, 1.0);
-      final nextDownloads =
-          Map<String, ModelDownloadProgress>.of(state.modelDownloads);
+      final nextDownloads = Map<String, ModelDownloadProgress>.of(
+        state.modelDownloads,
+      );
       nextDownloads[modelId] = ModelDownloadProgress(
         modelId: modelId,
         progress: progress,
@@ -103,7 +114,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
         final rawList = (event['segments'] as List?) ?? const [];
         final incoming = rawList
             .whereType<Map>()
-            .map((m) => TranscriptSegment.fromJson(Map<String, dynamic>.from(m)))
+            .map(
+              (m) => TranscriptSegment.fromJson(Map<String, dynamic>.from(m)),
+            )
             .toList(growable: false);
         if (incoming.isNotEmpty) {
           final cleaned = postProcessSegments(incoming, active.languageMode);
@@ -122,8 +135,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
   /// Queries native Android layer for whether `libwhisper_jni.so` is loaded.
   Future<bool> checkEngineAvailability() async {
     try {
-      final available =
-          await _channel.invokeMethod<bool>('isTranscriptionEngineAvailable');
+      final available = await _channel.invokeMethod<bool>(
+        'isTranscriptionEngineAvailable',
+      );
       final ok = available ?? false;
       state = state.copyWith(isEngineAvailable: ok);
       return ok;
@@ -141,7 +155,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
     try {
       final ids =
           await _channel.invokeListMethod<String>('listWhisperModels') ??
-              const <String>[];
+          const <String>[];
       final set = ids.toSet();
       state = state.copyWith(downloadedModelIds: set);
       return set;
@@ -173,8 +187,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       initialStatus: BackgroundTaskStatus.running,
     );
 
-    final nextDownloads =
-        Map<String, ModelDownloadProgress>.of(state.modelDownloads);
+    final nextDownloads = Map<String, ModelDownloadProgress>.of(
+      state.modelDownloads,
+    );
     nextDownloads[modelId] = ModelDownloadProgress(
       modelId: modelId,
       totalBytes: spec.approxSizeBytes,
@@ -183,7 +198,8 @@ class TranscriptionService extends Notifier<TranscriptionState> {
     state = state.copyWith(modelDownloads: nextDownloads);
 
     try {
-      final ok = await _channel.invokeMethod<bool>('downloadWhisperModel', {
+      final ok =
+          await _channel.invokeMethod<bool>('downloadWhisperModel', {
             'modelId': spec.id,
             'fileName': spec.fileName,
             'url': spec.downloadUrl,
@@ -191,8 +207,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
           }) ??
           false;
 
-      final doneDownloads =
-          Map<String, ModelDownloadProgress>.of(state.modelDownloads);
+      final doneDownloads = Map<String, ModelDownloadProgress>.of(
+        state.modelDownloads,
+      );
       if (ok) {
         doneDownloads.remove(modelId);
         state = state.copyWith(
@@ -220,8 +237,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       }
       return ok;
     } on MissingPluginException {
-      final errDownloads =
-          Map<String, ModelDownloadProgress>.of(state.modelDownloads);
+      final errDownloads = Map<String, ModelDownloadProgress>.of(
+        state.modelDownloads,
+      );
       errDownloads[modelId] = ModelDownloadProgress(
         modelId: modelId,
         isDownloading: false,
@@ -235,8 +253,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       );
       return false;
     } catch (e) {
-      final errDownloads =
-          Map<String, ModelDownloadProgress>.of(state.modelDownloads);
+      final errDownloads = Map<String, ModelDownloadProgress>.of(
+        state.modelDownloads,
+      );
       errDownloads[modelId] = ModelDownloadProgress(
         modelId: modelId,
         isDownloading: false,
@@ -257,9 +276,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
     try {
       final ok =
           await _channel.invokeMethod<bool>('cancelWhisperModelDownload', {
-                'modelId': modelId,
-              }) ??
-              false;
+            'modelId': modelId,
+          }) ??
+          false;
       final next = Map<String, ModelDownloadProgress>.of(state.modelDownloads)
         ..remove(modelId);
       state = state.copyWith(modelDownloads: next);
@@ -282,11 +301,11 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       final texts = segments.map((s) => s.text).toList(growable: false);
       final translated =
           await _channel.invokeListMethod<String>('translateTranscriptText', {
-                'texts': texts,
-                'sourceLang': sourceLang,
-                'targetLang': targetLang,
-              }) ??
-              const <String>[];
+            'texts': texts,
+            'sourceLang': sourceLang,
+            'targetLang': targetLang,
+          }) ??
+          const <String>[];
       if (translated.length != segments.length) return segments;
       return [
         for (var i = 0; i < segments.length; i++)
@@ -308,20 +327,22 @@ class TranscriptionService extends Notifier<TranscriptionState> {
     required String modelId,
   }) async {
     for (final item in items) {
-      await startTranscription(
+      final result = await startTranscription(
         contentUri: item.contentUri,
         title: item.title,
         languageMode: languageMode,
         modelId: modelId,
         durationMs: item.durationMs,
       );
+      if (result.status == TranscriptionStatus.cancelled) break;
     }
   }
 
   /// Deletes a locally cached Whisper GGML model file.
   Future<bool> deleteModel(String modelId) async {
     try {
-      final ok = await _channel.invokeMethod<bool>('deleteWhisperModel', {
+      final ok =
+          await _channel.invokeMethod<bool>('deleteWhisperModel', {
             'modelId': modelId,
           }) ??
           false;
@@ -358,6 +379,12 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       statusText: 'Preparing audio...',
       durationMs: durationMs,
     );
+    if (state.activeJob?.status.isActive ?? false) {
+      return job.copyWith(
+        status: TranscriptionStatus.failed,
+        errorMessage: 'A transcription is already running.',
+      );
+    }
     state = state.copyWith(activeJob: job);
 
     final taskManager = ref.read(backgroundTaskManagerProvider.notifier);
@@ -370,7 +397,23 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       onCancel: () => cancelTranscription(jobId),
     );
 
+    Future<TranscriptionJobState> finishCancellation() async {
+      final cancelled = job.copyWith(
+        status: TranscriptionStatus.cancelled,
+        statusText: 'Cancelled',
+      );
+      if (state.activeJob?.id == jobId) {
+        state = state.copyWith(activeJob: cancelled);
+      }
+      await taskManager.updateTask(
+        task.id,
+        status: BackgroundTaskStatus.cancelled,
+      );
+      return cancelled;
+    }
+
     try {
+      if (_cancelledJobs.contains(jobId)) return await finishCancellation();
       job = job.copyWith(
         status: TranscriptionStatus.transcribing,
         statusText: 'Transcribing offline...',
@@ -381,25 +424,30 @@ class TranscriptionService extends Notifier<TranscriptionState> {
         status: BackgroundTaskStatus.running,
       );
 
-      final result =
-          await _channel.invokeMapMethod<String, dynamic>('startTranscription', {
-        'jobId': jobId,
-        'contentUri': contentUri,
-        'title': title,
-        'modelId': modelId,
-        'language': languageMode.whisperLangCode,
-        'languageMode': languageMode.code,
-        'initialPrompt': languageMode.initialPrompt,
-        'translate': translateToEnglish,
-      });
+      if (_cancelledJobs.contains(jobId)) return await finishCancellation();
+      final result = await _channel
+          .invokeMapMethod<String, dynamic>('startTranscription', {
+            'jobId': jobId,
+            'contentUri': contentUri,
+            'title': title,
+            'modelId': modelId,
+            'language': languageMode.whisperLangCode,
+            'languageMode': languageMode.code,
+            'initialPrompt': languageMode.initialPrompt,
+            'translate': translateToEnglish,
+          });
 
+      if (result?['cancelled'] == true || _cancelledJobs.contains(jobId)) {
+        return await finishCancellation();
+      }
       final rawSegments = (result?['segments'] as List?) ?? const [];
       final parsed = rawSegments
           .whereType<Map>()
           .map((m) => TranscriptSegment.fromJson(Map<String, dynamic>.from(m)))
           .toList(growable: false);
       final cleaned = postProcessSegments(parsed, languageMode);
-      final outDuration = (result?['durationMs'] as num?)?.toInt() ?? durationMs;
+      final outDuration =
+          (result?['durationMs'] as num?)?.toInt() ?? durationMs;
 
       job = job.copyWith(
         status: TranscriptionStatus.completed,
@@ -439,6 +487,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       );
       return job;
     } catch (e) {
+      if (_cancelledJobs.contains(jobId)) return await finishCancellation();
       job = job.copyWith(
         status: TranscriptionStatus.failed,
         errorMessage: e.toString(),
@@ -450,11 +499,18 @@ class TranscriptionService extends Notifier<TranscriptionState> {
         errorMessage: job.errorMessage,
       );
       return job;
+    } finally {
+      _cancelledJobs.remove(jobId);
     }
   }
 
   /// Cancels an active transcription job cleanly.
   Future<void> cancelTranscription(String jobId) async {
+    if (state.activeJob?.id != jobId ||
+        state.activeJob?.status.isActive != true) {
+      return;
+    }
+    _cancelledJobs.add(jobId);
     try {
       await _channel.invokeMethod<bool>('cancelTranscription', {
         'jobId': jobId,
@@ -540,9 +596,9 @@ class TranscriptionService extends Notifier<TranscriptionState> {
     }
 
     // Collapse excessive identical consecutive words (3+ repeats -> 1).
-    text = text.replaceAll(
+    text = text.replaceAllMapped(
       RegExp(r'\b(\S+)(?:\s+\1){2,}\b', caseSensitive: false, unicode: true),
-      r'$1',
+      (match) => match.group(1)!,
     );
 
     return mode.postProcessText(text);
@@ -563,6 +619,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
           startMs: seg.startMs < 0 ? 0 : seg.startMs,
           endMs: seg.endMs < seg.startMs ? seg.startMs : seg.endMs,
           text: text,
+          wordStartsMs: seg.wordStartsMs,
         ),
       );
     }
@@ -586,8 +643,10 @@ class TranscriptionService extends Notifier<TranscriptionState> {
 
       if (currNorm.isEmpty) continue;
 
-      final isNear = (curr.startMs - prev.endMs).abs() <= overlapWindowMs ||
-          curr.startMs < prev.endMs;
+      final isNear =
+          curr.startMs < prev.endMs &&
+          curr.endMs > prev.startMs &&
+          curr.startMs >= prev.startMs - overlapWindowMs;
 
       // Drop exact duplicate near boundary.
       if (isNear && currNorm == prevNorm) {
@@ -596,6 +655,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
             startMs: prev.startMs,
             endMs: curr.endMs,
             text: prev.text,
+            wordStartsMs: prev.wordStartsMs,
           );
         }
         continue;
@@ -605,16 +665,19 @@ class TranscriptionService extends Notifier<TranscriptionState> {
       if (isNear) {
         final prevWords = prev.text.trim().split(RegExp(r'\s+'));
         final currWords = curr.text.trim().split(RegExp(r'\s+'));
-        final maxOverlap =
-            prevWords.length < currWords.length ? prevWords.length : currWords.length;
+        final maxOverlap = prevWords.length < currWords.length
+            ? prevWords.length
+            : currWords.length;
         var matched = 0;
         for (var k = maxOverlap; k >= 1; k--) {
           final tail = prevWords
               .sublist(prevWords.length - k)
               .map(_normalizeForCompare)
               .join(' ');
-          final head =
-              currWords.sublist(0, k).map(_normalizeForCompare).join(' ');
+          final head = currWords
+              .sublist(0, k)
+              .map(_normalizeForCompare)
+              .join(' ');
           if (tail == head && tail.isNotEmpty) {
             matched = k;
             break;
@@ -628,6 +691,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
                 startMs: prev.startMs,
                 endMs: curr.endMs,
                 text: prev.text,
+                wordStartsMs: prev.wordStartsMs,
               );
             }
             continue;
@@ -637,6 +701,7 @@ class TranscriptionService extends Notifier<TranscriptionState> {
               startMs: curr.startMs,
               endMs: curr.endMs,
               text: remaining,
+              wordStartsMs: curr.wordStartsMs.skip(matched).toList(),
             ),
           );
           continue;
@@ -684,5 +749,5 @@ class TranscriptionService extends Notifier<TranscriptionState> {
 
 final transcriptionServiceProvider =
     NotifierProvider<TranscriptionService, TranscriptionState>(
-  TranscriptionService.new,
-);
+      TranscriptionService.new,
+    );

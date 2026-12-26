@@ -61,7 +61,6 @@ def replace_inline_block(text: str, name: str, new_body: str) -> str:
 
 def build_readme_table(
     tag: str,
-    arm64_size: str,
     universal_size: str,
     published_date: str,
 ) -> str:
@@ -77,27 +76,7 @@ def build_readme_table(
   </thead>
   <tbody>
     <tr>
-      <td><strong>Android</strong><br /><sub>arm64-v8a · Recommended · <code>OH-Player.apk</code></sub></td>
-      <td align="center">
-        <a href="https://github.com/{REPO}/releases/latest">
-          <img src="https://img.shields.io/github/v/release/{REPO}?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version ({tag})" />
-        </a>
-      </td>
-      <td align="center">
-        <a href="{LATEST_BASE}/OH-Player.apk">
-          <img src="https://img.shields.io/badge/OH%20Player-Download%20APK-4C9AFF?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download OH Player APK (arm64-v8a)" />
-        </a>
-      </td>
-      <td align="center"><code>{arm64_size}</code></td>
-      <td align="center" rowspan="2">
-        <a href="https://github.com/{REPO}/releases">
-          <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json&label=Android" height="22" alt="Android Total Downloads" />
-        </a><br />
-        <sub>arm64 + Universal</sub>
-      </td>
-    </tr>
-    <tr>
-      <td><strong>Android</strong><br /><sub>Universal · All Devices · <code>OH-Player-Universal.apk</code></sub></td>
+      <td><strong>Android</strong><br /><sub>Android 8.0+ · <code>OH-Player-Universal.apk</code></sub></td>
       <td align="center">
         <a href="https://github.com/{REPO}/releases/latest">
           <img src="https://img.shields.io/github/v/release/{REPO}?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version ({tag})" />
@@ -109,6 +88,11 @@ def build_readme_table(
         </a>
       </td>
       <td align="center"><code>{universal_size}</code></td>
+      <td align="center">
+        <a href="https://github.com/{REPO}/releases">
+          <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json&label=Android" height="22" alt="Android Total Downloads" />
+        </a><br />
+      </td>
     </tr>
   </tbody>
 </table>
@@ -138,7 +122,8 @@ def update_json_feed(path: Path, version: str, tag: str) -> bool:
     data["version"] = version
     data["titleEn"] = f"OH Player {tag}"
     data["titleAr"] = f"تحديث OH Player {tag}"
-    data["arm64Url"] = f"{TAG_BASE}/{tag}/OH-Player.apk"
+    data.pop("arm64Url", None)
+    data.pop("arm64Sha256", None)
     data["universalUrl"] = f"{TAG_BASE}/{tag}/OH-Player-Universal.apk"
 
     updated = json.dumps(data, ensure_ascii=False, indent=2)
@@ -157,7 +142,6 @@ def main() -> int:
     version = read_pubspec_version(root / "pubspec.yaml")
     tag = f"v{version}"
     published_date = ""
-    arm64_bytes: int | None = None
     universal_bytes: int | None = None
 
     if args.release_json and args.release_json.exists():
@@ -174,12 +158,9 @@ def main() -> int:
             for asset in rel.get("assets", []):
                 name = str(asset.get("name") or "")
                 size = asset.get("size")
-                if name == "OH-Player.apk" and isinstance(size, int):
-                    arm64_bytes = size
-                elif name == "OH-Player-Universal.apk" and isinstance(size, int):
+                if name == "OH-Player-Universal.apk" and isinstance(size, int):
                     universal_bytes = size
 
-    arm64_size = fmt_mb(arm64_bytes)
     universal_size = fmt_mb(universal_bytes)
 
     changed: list[str] = []
@@ -191,7 +172,7 @@ def main() -> int:
         dst = replace_block(
             src,
             "AUTO-DOWNLOAD-TABLE",
-            build_readme_table(tag, arm64_size, universal_size, published_date),
+            build_readme_table(tag, universal_size, published_date),
         )
         dst = replace_inline_block(
             dst,
@@ -214,8 +195,6 @@ def main() -> int:
         meta_parts = [f"<strong>{tag}</strong>"]
         if published_date:
             meta_parts.append(published_date)
-        if arm64_bytes:
-            meta_parts.append(f"arm64: {arm64_size}")
         if universal_bytes:
             meta_parts.append(f"Universal: {universal_size}")
         dst = replace_inline_block(
@@ -233,7 +212,7 @@ def main() -> int:
             changed.append(str(feed.relative_to(root)))
 
     print(
-        f"Synced release docs for {tag} (arm64={arm64_size}, universal={universal_size}, "
+        f"Synced release docs for {tag} (universal={universal_size}, "
         f"date={published_date or 'n/a'}). Changed: {changed or 'none'}"
     )
     return 0

@@ -29,6 +29,8 @@ import '../components/media_actions/media_action_system.dart';
 import '../components/oh_dialogs.dart';
 import '../library/file_operations_sheets.dart';
 import '../player/player_controller.dart';
+import '../search/universal_search_screen.dart';
+import '../search/speech_files_sheet.dart';
 import 'audio_cover_picker_sheet.dart';
 import 'audio_favorite_categories_sheet.dart';
 import 'audio_playback_notifier.dart';
@@ -36,7 +38,6 @@ import 'audio_queue_sheet.dart';
 import 'full_audio_player_sheet.dart';
 import '../transcription/saved_transcripts_sheet.dart';
 import '../transcription/transcription_sheet.dart';
-import '../../data/transcription/transcription_service.dart';
 
 export 'audio_playback_notifier.dart';
 
@@ -1592,7 +1593,18 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
                                           setState(() => _query = '');
                                         },
                                       )
-                                    : null,
+                                    : IconButton(
+                                        tooltip: l10n.speechSearch,
+                                        icon: const Icon(Icons.manage_search_rounded),
+                                        onPressed: () => Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            builder: (_) => UniversalSearchScreen(
+                                              audioOnly: true,
+                                              audioTracks: _tracks,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                 filled: true,
                                 fillColor: OHPalette.surfaceCard,
                                 contentPadding:
@@ -2629,7 +2641,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
 
   Future<void> _transcribeSelectedTracks(List<AudioItem> selectedTracks) async {
     if (selectedTracks.isEmpty) return;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
     if (selectedTracks.length == 1) {
       final t = selectedTracks.first;
       await TranscriptionSheet.show(
@@ -2640,40 +2651,19 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
       );
       return;
     }
-    final stt = ref.read(transcriptionServiceProvider);
-    final downloaded = stt.downloadedModelIds;
-    final modelId = downloaded.isNotEmpty
-        ? downloaded.first
-        : WhisperModelSpec.baseQ51.id;
-    final langMode = isRtl
-        ? TranscriptionLanguageMode.modernStandardArabic
-        : TranscriptionLanguageMode.english;
-    unawaited(
-      ref.read(transcriptionServiceProvider.notifier).enqueueBatchTranscription(
-            selectedTracks
-                .map(
-                  (t) => (
-                    contentUri: t.contentUri,
-                    title: t.title,
-                    durationMs: t.durationMs,
-                  ),
-                )
-                .toList(),
-            languageMode: langMode,
-            modelId: modelId,
-          ),
-    );
-    _selectionCtrl.exit();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isRtl
-              ? 'تمت إضافة ${selectedTracks.length} مقاطع لطابور التفريغ في الخلفية'
-              : 'Added ${selectedTracks.length} tracks to background transcription queue',
-        ),
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => SpeechFilesSheet(
+        selectAllInitially: true,
+        files: [
+          for (final t in selectedTracks)
+            (title: t.title, contentUri: t.contentUri, folderId: t.folderId,
+             folderName: t.folderName, durationMs: t.durationMs),
+        ],
       ),
     );
+    if (mounted) _selectionCtrl.exit();
   }
 
   Widget _buildMiniAudioPlayer({

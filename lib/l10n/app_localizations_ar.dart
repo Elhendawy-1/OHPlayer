@@ -2815,4 +2815,41 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get skipSilenceRestoreDefaultsBtn => 'استعادة الافتراضيات';
+
+  @override
+  String get settingsHelp => 'المساعدة والاختصارات';
+
+  @override
+  String get settingsGuideHint => 'تعرّف على أدوات التشغيل';
+
+  @override
+  String get settingsGestureHint => 'التقديم والصوت والسطوع';
+
+  @override
+  String get settingsTasks => 'المهام في الخلفية';
+
+  @override
+  String get settingsTasksHint => 'التصدير وتنزيل النماذج والتحديثات';
+
+  @override
+  String get settingsAppearanceTitle => 'المظهر واللون والتخطيط';
+
+  @override
+  String get speechSearch => 'البحث في الكلام';
+
+  @override
+  String get speechSearchHelp =>
+      'ابحث في النصوص المحفوظة أو اختَر ملفات لتفريغها على الجهاز.';
+
+  @override
+  String get speechChoose => 'اختيار الملفات';
+
+  @override
+  String get speechQualityFast => 'سريع';
+
+  @override
+  String get speechQualityBalanced => 'متوازن';
+
+  @override
+  String get speechQualityAccurate => 'دقيق';
 }

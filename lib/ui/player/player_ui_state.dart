@@ -105,6 +105,7 @@ class PlayerLaunchArgs {
     required this.title,
     this.displayName,
     this.initialDurationMs = 0,
+    this.searchPositionMs,
     this.folderId,
     this.folderName,
     this.isVaultPlayback = false,
@@ -117,6 +118,7 @@ class PlayerLaunchArgs {
   final String title;
   final String? displayName;
   final int initialDurationMs;
+  final int? searchPositionMs;
   final String? folderId;
   final String? folderName;
   final bool isVaultPlayback;

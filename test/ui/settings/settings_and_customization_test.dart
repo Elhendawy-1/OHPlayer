@@ -260,7 +260,7 @@ void main() {
     );
 
     testWidgets(
-      'SettingsScreen renders all 7 categories in EN LTR without overflow',
+      'SettingsScreen renders all 8 categories in EN LTR without overflow',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -294,9 +294,10 @@ void main() {
           ValueKey('settings_cat_playback'),
           ValueKey('settings_cat_audio'),
           ValueKey('settings_cat_library'),
-          ValueKey('settings_cat_updates'),
           ValueKey('settings_cat_stats'),
+          ValueKey('settings_cat_help'),
           ValueKey('settings_cat_about'),
+          ValueKey('settings_cat_updates'),
         ]) {
           await tester.scrollUntilVisible(
             find.byKey(key),
@@ -311,7 +312,7 @@ void main() {
     );
 
     testWidgets(
-      'SettingsScreen renders all 7 categories in AR RTL without overflow',
+      'SettingsScreen renders all 8 categories in AR RTL without overflow',
       (tester) async {
         tester.view.physicalSize = const Size(360, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -345,9 +346,10 @@ void main() {
           ValueKey('settings_cat_playback'),
           ValueKey('settings_cat_audio'),
           ValueKey('settings_cat_library'),
-          ValueKey('settings_cat_updates'),
           ValueKey('settings_cat_stats'),
+          ValueKey('settings_cat_help'),
           ValueKey('settings_cat_about'),
+          ValueKey('settings_cat_updates'),
         ]) {
           await tester.scrollUntilVisible(
             find.byKey(key),

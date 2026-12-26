@@ -164,6 +164,7 @@ class _EventBridge extends OHPlatformBridge {
     required String uri,
     int startFromMs = 0,
     int audioTrackIndex = 1,
+    Map<String, Object>? config,
   }) async {
     silenceStartCalls++;
   }

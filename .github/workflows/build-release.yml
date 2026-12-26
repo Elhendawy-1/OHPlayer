@@ -83,7 +83,7 @@ jobs:
             gradle-${{ runner.os }}-
       - run: flutter pub get
       - run: flutter gen-l10n
-      - name: Optional Release Keystore
+      - name: Configure Android signing
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -98,23 +98,23 @@ jobs:
           keyAlias=$ANDROID_KEY_ALIAS
           storeFile=upload-keystore.jks
           EOF
-          else
-            echo "No release keystore secrets configured; using default signing config."
+          elif [ "${{ steps.ver.outputs.needs_release }}" = "true" ]; then
+            echo "::error::Release signing is not configured. Refusing to publish a debug-signed APK."
+            exit 1
           fi
-      - run: flutter build apk --release --no-pub --target-platform android-arm64
-      - name: Stage arm64 Release APK
+      - run: flutter build apk --release --no-pub --target-platform android-arm,android-arm64,android-x64
+      - name: Stage universal Android APK
         run: |
           mkdir -p release-android
-          cp build/app/outputs/flutter-apk/app-release.apk release-android/OH-Player.apk
-      - run: flutter build apk --release --no-pub --target-platform android-arm,android-arm64
-      - name: Stage Universal Release APK
-        run: |
           cp build/app/outputs/flutter-apk/app-release.apk release-android/OH-Player-Universal.apk
+          for abi in armeabi-v7a arm64-v8a x86_64; do
+            unzip -Z1 release-android/OH-Player-Universal.apk | grep -Fx "lib/$abi/libwhisper_jni.so"
+          done
       - name: Verify Release APK Permissions
         run: |
           BT=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
-          "$BT/aapt2" dump xmltree release-android/OH-Player.apk --file AndroidManifest.xml | grep -q "android.permission.INTERNET"
-          echo "OK: release-android/OH-Player.apk includes android.permission.INTERNET for GitHub updates."
+          "$BT/aapt2" dump xmltree release-android/OH-Player-Universal.apk --file AndroidManifest.xml | grep -q "android.permission.INTERNET"
+          echo "OK: release-android/OH-Player-Universal.apk includes android.permission.INTERNET for GitHub updates."
       - uses: actions/upload-artifact@v4
         with:
           name: oh-player-android-apks
@@ -150,15 +150,13 @@ jobs:
           generate_release_notes: true
           make_latest: true
           body: |
-            ## Direct Downloads
+            ## Android download
 
-            - **Android (arm64-v8a · Recommended):** `OH-Player.apk`
-            - **Android (Universal · All Devices):** `OH-Player-Universal.apk`
+            - **Android:** `OH-Player-Universal.apk`
 
             **Android 8.0+ · Direct GitHub Updates & Optional Offline Model Downloads · 100% Offline Local Playback · Zero Ads**
           fail_on_unmatched_files: true
           files: |
-            artifacts/oh-player-android-apks/OH-Player.apk
             artifacts/oh-player-android-apks/OH-Player-Universal.apk
 
   sync-docs:

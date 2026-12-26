@@ -1179,7 +1179,7 @@ void main() {
       expect(indexHtml, contains('focus-visible'));
       expect(indexHtml, contains('toggleLang()'));
       expect(indexHtml, matches(RegExp(r'v\d+\.\d+\.\d+')));
-      expect(indexHtml, contains('OH-Player.apk'));
+      expect(RegExp(r'/download/[^"]+\.apk').allMatches(indexHtml), hasLength(1));
       expect(indexHtml, contains('OH-Player-Universal.apk'));
       expect(indexHtml.contains('OH-Player.ipa'), isFalse);
       expect(indexHtml.contains('ios-free-guide.html'), isFalse);

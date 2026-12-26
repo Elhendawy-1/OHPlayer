@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oh_player/data/db/in_memory_oh_store.dart';
@@ -195,6 +196,37 @@ void main() {
   });
 
   group('TranscriptionService persistence & consent', () {
+    test('Native cancellation stops a batch and never indexes partial words', () async {
+      final store = InMemoryOHStore();
+      addTearDown(store.close);
+      final container = ProviderContainer(
+        overrides: [dataStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+      const platform = MethodChannel('com.ohplayer.app/platform');
+      final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      var calls = 0;
+      messenger.setMockMethodCallHandler(platform, (call) async {
+        if (call.method == 'startTranscription') {
+          calls++;
+          return {
+            'cancelled': true,
+            'segments': [{'text': 'partial', 'startMs':0, 'endMs':120}],
+          };
+        }
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(platform,null));
+      final service=container.read(transcriptionServiceProvider.notifier);
+      await service.enqueueBatchTranscription([
+        for (final name in ['one','two'])
+          (contentUri:'content://media/$name',title:name,durationMs:5000)
+      ],languageMode:TranscriptionLanguageMode.english,modelId:'base-q5_1');
+      expect(calls,1);
+      expect(container.read(transcriptionServiceProvider).activeJob?.status, TranscriptionStatus.cancelled);
+      expect(await store.watchAllTranscripts().first,isEmpty);
+    });
+
     test('rejects model download without explicit user consent', () async {
       final store = InMemoryOHStore();
       addTearDown(store.close);

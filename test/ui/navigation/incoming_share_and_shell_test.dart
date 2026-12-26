@@ -52,6 +52,7 @@ class _SpyAudioPlaybackNotifier extends AudioPlaybackNotifier {
     List<AudioItem>? queue,
     int? startIndex,
     bool recordShuffleHistory = true,
+    int? searchPositionMs,
     PlayerEngineFactory? engineFactory,
   }) async {
     playedTracks.add(track);

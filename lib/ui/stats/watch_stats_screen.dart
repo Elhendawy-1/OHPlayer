@@ -43,12 +43,12 @@ class WatchStatsScreen extends ConsumerWidget {
     final totalWatchedSec = stats.totalWatchedMs ~/ 1000;
 
     return Scaffold(
-      backgroundColor: OHPalette.trueBlack,
+      backgroundColor: context.ohColors.background,
       appBar: AppBar(
-        backgroundColor: OHPalette.trueBlack,
+        backgroundColor: context.ohColors.background,
         title: Text(
           l10n.watchStatsTitle,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
@@ -58,7 +58,7 @@ class WatchStatsScreen extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: OHPalette.surfaceCard,
+              color: context.ohColors.surfaceCard,
               borderRadius: BorderRadius.circular(22),
               border: Border.all(color: accent.withValues(alpha: 0.4)),
             ),
@@ -67,8 +67,8 @@ class WatchStatsScreen extends ConsumerWidget {
               children: [
                 Text(
                   l10n.watchStatsTotalTime,
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: context.ohColors.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -87,8 +87,8 @@ class WatchStatsScreen extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   l10n.watchStatsSubtitle,
-                  style: const TextStyle(
-                    color: OHPalette.textMuted,
+                  style: TextStyle(
+                    color: context.ohColors.textMuted,
                     fontSize: 12,
                   ),
                 ),
@@ -134,17 +134,17 @@ class WatchStatsScreen extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: OHPalette.surfaceCard,
+              color: context.ohColors.surfaceCard,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: OHPalette.borderHairline),
+              border: Border.all(color: context.ohColors.borderHairline),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   l10n.watchStatsBreakdown,
-                  style: const TextStyle(
-                    color: OHPalette.textPrimary,
+                  style: TextStyle(
+                    color: context.ohColors.textPrimary,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                   ),
@@ -154,7 +154,7 @@ class WatchStatsScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
                     height: 10,
-                    color: OHPalette.surfaceElevated,
+                    color: context.ohColors.surfaceElevated,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -183,9 +183,9 @@ class WatchStatsScreen extends ConsumerWidget {
                             ),
                           ),
                         if (stats.totalLibraryCount == 0)
-                          const Expanded(
+                          Expanded(
                             child: ColoredBox(
-                              color: OHPalette.surfaceElevated,
+                              color: context.ohColors.surfaceElevated,
                               child: SizedBox.expand(),
                             ),
                           ),
@@ -221,8 +221,8 @@ class WatchStatsScreen extends ConsumerWidget {
           const SizedBox(height: 18),
           Text(
             l10n.watchStatsTopFolders,
-            style: const TextStyle(
-              color: OHPalette.textPrimary,
+            style: TextStyle(
+              color: context.ohColors.textPrimary,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
@@ -232,14 +232,14 @@ class WatchStatsScreen extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: OHPalette.surfaceCard,
+                color: context.ohColors.surfaceCard,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: OHPalette.borderHairline),
+                border: Border.all(color: context.ohColors.borderHairline),
               ),
               child: Text(
                 l10n.watchStatsEmpty,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: OHPalette.textSecondary),
+                style: TextStyle(color: context.ohColors.textSecondary),
               ),
             )
           else
@@ -247,10 +247,10 @@ class WatchStatsScreen extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Material(
-                  color: OHPalette.surfaceCard,
+                  color: context.ohColors.surfaceCard,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: const BorderSide(color: OHPalette.borderHairline),
+                    side: BorderSide(color: context.ohColors.borderHairline),
                   ),
                   child: ListTile(
                     dense: true,
@@ -259,15 +259,15 @@ class WatchStatsScreen extends ConsumerWidget {
                       folder.folderName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: OHPalette.textPrimary,
+                      style: TextStyle(
+                        color: context.ohColors.textPrimary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     subtitle: Text(
                       l10n.videosCountPlural(folder.videoCount),
-                      style: const TextStyle(
-                        color: OHPalette.textMuted,
+                      style: TextStyle(
+                        color: context.ohColors.textMuted,
                         fontSize: 11,
                       ),
                     ),
@@ -308,9 +308,9 @@ class _KpiTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
       decoration: BoxDecoration(
-        color: OHPalette.surfaceCard,
+        color: context.ohColors.surfaceCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: OHPalette.borderHairline),
+        border: Border.all(color: context.ohColors.borderHairline),
       ),
       child: Column(
         children: [
@@ -318,8 +318,8 @@ class _KpiTile extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             value,
-            style: const TextStyle(
-              color: OHPalette.textPrimary,
+            style: TextStyle(
+              color: context.ohColors.textPrimary,
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),
@@ -330,10 +330,7 @@ class _KpiTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: OHPalette.textMuted,
-              fontSize: 10.5,
-            ),
+            style: TextStyle(color: context.ohColors.textMuted, fontSize: 10.5),
           ),
         ],
       ),
@@ -360,8 +357,8 @@ class _LegendDot extends StatelessWidget {
         const SizedBox(width: 6),
         Text(
           label,
-          style: const TextStyle(
-            color: OHPalette.textSecondary,
+          style: TextStyle(
+            color: context.ohColors.textSecondary,
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
           ),

@@ -11,6 +11,7 @@ import 'package:oh_player/data/db/oh_database.dart';
 import 'package:oh_player/data/media/media_source_service.dart';
 import 'package:oh_player/data/media/video_models.dart';
 import 'package:oh_player/data/prefs/user_preferences.dart';
+import 'package:oh_player/data/transcription/transcription_models.dart';
 import 'package:oh_player/l10n/app_localizations.dart';
 import 'package:oh_player/ui/search/universal_search_screen.dart';
 import 'package:oh_player/ui/settings/action_bar_customizer_screen.dart';
@@ -277,6 +278,40 @@ void main() {
       );
       expect(iconButton.constraints?.minWidth, greaterThanOrEqualTo(44));
       expect(iconButton.constraints?.minHeight, greaterThanOrEqualTo(44));
+    });
+
+    testWidgets('Arabic speech search jumps to a word and opens the folder picker on a narrow phone', (tester) async {
+      tester.view.physicalSize=const Size(320,660);
+      tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store=InMemoryOHStore();
+      final bridge=_TrackingWidgetBridge();
+      addTearDown(() async {bridge.dispose();await store.close();});
+      await store.upsertMediaTranscript(MediaTranscriptsCompanion.insert(
+        id:'clip',contentUri:'content://video/1',mediaTitle:'Space Odyssey',languageMode:'ar-EG',
+        modelId:'base-q5_1',fullText:'سلام إزيك',createdAt:1,updatedAt:1,
+        segmentsJson:Value(TranscriptSegment.encodeList(const [
+          TranscriptSegment(startMs:5000,endMs:9000,text:'سلام إزيك',wordStartsMs:[5000,7100]),
+        ])),
+      ));
+      int? played;
+      await tester.pumpWidget(_wrap(UniversalSearchScreen(onPlayVideo:(_){},onPlayAt:(_,ms)=>played=ms),store:store,bridge:bridge,locale:const Locale('ar')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.playlist_add_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Movies'),findsOneWidget);
+      await tester.tap(find.byType(Checkbox).first);
+      await tester.pumpAndSettle();
+      expect(find.text('1 / 1'),findsOneWidget);
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField),'ازيك');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('سلام إزيك'));
+      await tester.pumpAndSettle();
+      expect(played,7100);
+      expect(tester.takeException(),isNull);
     });
 
     testWidgets('UniversalSearchScreen searches real SQLite bookmarks (jumping to timestampMs) and local audio tracks', (tester) async {

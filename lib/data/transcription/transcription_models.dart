@@ -182,16 +182,19 @@ class TranscriptSegment {
     required this.startMs,
     required this.endMs,
     required this.text,
+    this.wordStartsMs = const [],
   });
 
   final int startMs;
   final int endMs;
   final String text;
+  final List<int> wordStartsMs;
 
   Map<String, dynamic> toJson() => {
         'startMs': startMs,
         'endMs': endMs,
         'text': text,
+        if (wordStartsMs.isNotEmpty) 'wordStartsMs': wordStartsMs,
       };
 
   factory TranscriptSegment.fromJson(Map<String, dynamic> json) {
@@ -199,6 +202,7 @@ class TranscriptSegment {
       startMs: (json['startMs'] as num?)?.toInt() ?? 0,
       endMs: (json['endMs'] as num?)?.toInt() ?? 0,
       text: (json['text'] as String?) ?? '',
+      wordStartsMs: (json['wordStartsMs'] as List?)?.whereType<int>().toList() ?? const [],
     );
   }
 

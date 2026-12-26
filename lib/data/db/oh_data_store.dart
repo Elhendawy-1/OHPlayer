@@ -62,6 +62,7 @@ abstract class OHDataStore {
   });
   Future<int> renameBookmark(int id, String newLabel);
   Future<int> deleteBookmark(int id);
+  Stream<List<VideoBookmark>> watchAllBookmarks();
   Future<List<VideoBookmark>> getBookmarksByUri(String contentUri);
   Stream<List<VideoBookmark>> watchBookmarksForVideo(String contentUri);
 

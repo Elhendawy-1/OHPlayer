@@ -415,6 +415,9 @@ class InMemoryOHStore implements OHDataStore {
   }
 
   @override
+  Stream<List<VideoBookmark>> watchAllBookmarks() => _withInitial(() => _bookmarks.values.toList(), _bookmarksCtrl.stream);
+
+  @override
   Future<List<VideoBookmark>> getBookmarksByUri(String contentUri) async =>
       _sortedBookmarks(contentUri);
 

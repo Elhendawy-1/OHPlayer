@@ -1228,5 +1228,17 @@
   "skipSilenceSensitivityAggressive": "Aggressive",
   "skipSilenceRetainedNaturalPause": "Retained Natural Pause",
   "skipSilenceSpeechPreservationPadding": "Speech Preservation Padding",
-  "skipSilenceRestoreDefaultsBtn": "Restore Defaults"
+  "skipSilenceRestoreDefaultsBtn": "Restore Defaults",
+  "settingsHelp": "Help & shortcuts",
+  "settingsGuideHint": "Learn the playback controls",
+  "settingsGestureHint": "Seek, volume and brightness",
+  "settingsTasks": "Background Tasks",
+  "settingsTasksHint": "Exports, model downloads and updates",
+  "settingsAppearanceTitle": "Theme, Accent & Layout",
+  "speechSearch": "Search spoken words",
+  "speechSearchHelp": "Search saved transcripts or choose files to transcribe offline.",
+  "speechChoose": "Choose files",
+  "speechQualityFast": "Fast",
+  "speechQualityBalanced": "Balanced",
+  "speechQualityAccurate": "Accurate"
 }

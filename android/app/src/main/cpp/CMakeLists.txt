@@ -23,10 +23,8 @@ if(EXISTS "${WHISPER_DIR}/include/whisper.h")
     # transcription does not run 4x-10x slower under -O0.
     set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -DNDEBUG")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -O3 -DNDEBUG")
-    if(ANDROID_ABI STREQUAL "arm64-v8a")
-        set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -march=armv8.2-a+fp16+dotprod")
-        set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -march=armv8.2-a+fp16+dotprod")
-    endif()
+    # Keep the baseline ARMv8 ISA for older arm64 phones.
+    set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
     add_subdirectory("${WHISPER_DIR}" whisper_build)
     target_compile_definitions(whisper_jni PRIVATE OH_HAS_WHISPER=1)
     target_compile_options(whisper_jni PRIVATE -O3 -DNDEBUG)

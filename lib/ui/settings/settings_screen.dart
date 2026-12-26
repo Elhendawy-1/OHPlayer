@@ -39,12 +39,14 @@ class SettingsScreen extends ConsumerWidget {
     final prefs =
         ref.watch(userPreferencesProvider).value ?? const UserPreferences();
     final prefsNotifier = ref.read(userPreferencesProvider.notifier);
-    final caps = ref.watch(deviceCapabilitiesProvider).value ??
+    final caps =
+        ref.watch(deviceCapabilitiesProvider).value ??
         DeviceCapabilities.fallback();
     const skipChoices = [5, 10, 15, 20, 30, 60];
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final chevronIcon =
-        isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
+    final chevronIcon = isRtl
+        ? Icons.chevron_left_rounded
+        : Icons.chevron_right_rounded;
 
     return ColoredBox(
       color: c.background,
@@ -55,10 +57,9 @@ class SettingsScreen extends ConsumerWidget {
           children: [
             Text(
               l10n.settingsTitle,
-              style: Theme.of(context)
-                  .textTheme
-                  .headlineLarge
-                  ?.copyWith(color: c.textPrimary),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineLarge?.copyWith(color: c.textPrimary),
             ),
             const SizedBox(height: 18),
 
@@ -70,9 +71,9 @@ class SettingsScreen extends ConsumerWidget {
             ),
             _SettingsNavTile(
               icon: Icons.color_lens_outlined,
-              title: 'Theme, Accent & Layout',
+              title: l10n.settingsAppearanceTitle,
               subtitle:
-                  '${_themeModeLabel(prefs.themeMode)} · ${prefs.defaultLibraryViewGrid ? 'Grid' : 'List'}',
+                  '${_themeModeLabel(prefs.themeMode, isRtl)} · ${prefs.defaultLibraryViewGrid ? (isRtl ? 'شبكة' : 'Grid') : (isRtl ? 'قائمة' : 'List')}',
               accent: accent,
               chevronIcon: chevronIcon,
               onTap: () => Navigator.of(context).push(
@@ -162,18 +163,16 @@ class SettingsScreen extends ConsumerWidget {
                 children: [
                   Text(
                     l10n.customSkipPreviewTitle,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(color: c.textPrimary),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.titleMedium?.copyWith(color: c.textPrimary),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     l10n.customSkipPreviewHint,
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelMedium
-                        ?.copyWith(color: c.textSecondary),
+                    style: Theme.of(
+                      context,
+                    ).textTheme.labelMedium?.copyWith(color: c.textSecondary),
                   ),
                   const SizedBox(height: 14),
                   _SkipDirectionRow(
@@ -210,9 +209,7 @@ class SettingsScreen extends ConsumerWidget {
                           l10n.holdSpeedTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
+                          style: Theme.of(context).textTheme.titleMedium
                               ?.copyWith(color: c.textPrimary),
                         ),
                       ),
@@ -229,8 +226,9 @@ class SettingsScreen extends ConsumerWidget {
                               onTap: () => prefsNotifier.setHoldSpeed(speed),
                               child: Container(
                                 alignment: Alignment.center,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 9),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 9,
+                                ),
                                 decoration: BoxDecoration(
                                   color: (prefs.holdSpeed - speed).abs() < 0.01
                                       ? accent
@@ -239,8 +237,8 @@ class SettingsScreen extends ConsumerWidget {
                                   border: Border.all(
                                     color:
                                         (prefs.holdSpeed - speed).abs() < 0.01
-                                            ? accent
-                                            : c.borderHairline,
+                                        ? accent
+                                        : c.borderHairline,
                                   ),
                                 ),
                                 child: Text(
@@ -250,10 +248,8 @@ class SettingsScreen extends ConsumerWidget {
                                     fontWeight: FontWeight.w700,
                                     color:
                                         (prefs.holdSpeed - speed).abs() < 0.01
-                                            ? OHTheme.contrastSafeOnColor(
-                                                accent,
-                                              )
-                                            : c.textPrimary,
+                                        ? OHTheme.contrastSafeOnColor(accent)
+                                        : c.textPrimary,
                                   ),
                                 ),
                               ),
@@ -412,78 +408,11 @@ class SettingsScreen extends ConsumerWidget {
 
             const SizedBox(height: 22),
 
-            // 5. Updates
-            _CategoryHeader(
-              key: const ValueKey('settings_cat_updates'),
-              icon: Icons.system_update_rounded,
-              title: l10n.settingsSectionSystemUpdates,
-            ),
-            _SettingsCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SwitchRow(
-                    title: l10n.autoCheckUpdatesTitle,
-                    subtitle: l10n.autoCheckUpdatesHint,
-                    value: prefs.autoCheckUpdatesOnStartup,
-                    onChanged: prefsNotifier.setAutoCheckUpdatesOnStartup,
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                      ),
-                      onPressed: () async {
-                        final notifier = ref.read(appUpdateProvider.notifier);
-                        await notifier.checkForUpdate(manual: true);
-                        if (!context.mounted) return;
-                        final updateState = ref.read(appUpdateProvider);
-                        if (updateState.availableUpdate != null) {
-                          await AppUpdateSheet.show(context);
-                        } else if (updateState.phase ==
-                            AppUpdatePhase.upToDate) {
-                          showOhSnackBar(
-                            context,
-                            l10n.updateUpToDateNotice(
-                              ref.read(appUpdateCurrentVersionProvider),
-                            ),
-                          );
-                        } else {
-                          showOhSnackBar(
-                            context,
-                            l10n.updateCheckFailedNotice,
-                          );
-                        }
-                      },
-                      icon: Icon(
-                        Icons.system_update_rounded,
-                        color: accent,
-                        size: 18,
-                      ),
-                      label: Text(
-                        l10n.updateCheckBtn,
-                        style: TextStyle(
-                          color: accent,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
             _SettingsNavTile(
               key: const ValueKey('open_background_tasks_tile'),
               icon: Icons.downloading_rounded,
-              title: 'Background Tasks',
-              subtitle: 'Manage exports, model downloads & updates',
+              title: l10n.settingsTasks,
+              subtitle: l10n.settingsTasksHint,
               accent: accent,
               chevronIcon: chevronIcon,
               onTap: () => BackgroundTasksSheet.show(context),
@@ -491,7 +420,7 @@ class SettingsScreen extends ConsumerWidget {
 
             const SizedBox(height: 22),
 
-            // 6. Stats & Diagnostics
+            // Stats & Diagnostics
             _CategoryHeader(
               key: const ValueKey('settings_cat_stats'),
               icon: Icons.bar_chart_rounded,
@@ -512,10 +441,9 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(
               l10n.deviceProfileTitle,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(color: c.textPrimary),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(color: c.textPrimary),
             ),
             const SizedBox(height: 10),
             Row(
@@ -536,8 +464,8 @@ class SettingsScreen extends ConsumerWidget {
                     value: caps.supportsHdr10Plus
                         ? Formatters.ltrIsolate('HDR10+')
                         : (caps.supportsHdr
-                            ? Formatters.ltrIsolate('HDR10 / HLG')
-                            : l10n.statusSdrFallback),
+                              ? Formatters.ltrIsolate('HDR10 / HLG')
+                              : l10n.statusSdrFallback),
                     subValue: Formatters.ltrIsolate(
                       DecoderMode.hardware.mpvHwdec,
                     ),
@@ -568,76 +496,116 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-              onPressed: () => VisualGestureMapSheet.show(context),
-              icon: Icon(Icons.touch_app_rounded, color: accent, size: 18),
-              label: Text(
-                l10n.gestureMapTitle,
-                style: TextStyle(color: accent, fontWeight: FontWeight.w700),
-              ),
+            _CategoryHeader(
+              key: const ValueKey('settings_cat_help'),
+              icon: Icons.help_outline_rounded,
+              title: l10n.settingsHelp,
             ),
-
+            _SettingsNavTile(
+              icon: Icons.lightbulb_outline_rounded,
+              title: l10n.openQuickGuideBtn,
+              subtitle: l10n.settingsGuideHint,
+              accent: accent,
+              chevronIcon: chevronIcon,
+              onTap: onShowQuickTips,
+            ),
+            const SizedBox(height: 10),
+            _SettingsNavTile(
+              icon: Icons.touch_app_rounded,
+              title: l10n.gestureMapTitle,
+              subtitle: l10n.settingsGestureHint,
+              accent: accent,
+              chevronIcon: chevronIcon,
+              onTap: () => VisualGestureMapSheet.show(context),
+            ),
             const SizedBox(height: 22),
-
-            // 7. About
             _CategoryHeader(
               key: const ValueKey('settings_cat_about'),
               icon: Icons.info_outline_rounded,
               title: l10n.settingsSectionAbout,
             ),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-              onPressed: () => WhatsNewSheet.show(context),
-              icon: Icon(Icons.new_releases_outlined, color: accent, size: 18),
-              label: Text(
-                l10n.whatsNewBtn,
-                style: TextStyle(color: accent, fontWeight: FontWeight.w700),
-              ),
+            _SettingsNavTile(
+              icon: Icons.new_releases_outlined,
+              title: l10n.whatsNewBtn,
+              subtitle: l10n.nextPhaseCta(AppConstants.currentAppVersion),
+              accent: accent,
+              chevronIcon: chevronIcon,
+              onTap: () => WhatsNewSheet.show(context),
             ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-              onPressed: onShowQuickTips,
-              child: Text(
-                l10n.openQuickGuideBtn,
-                style: TextStyle(color: accent, fontWeight: FontWeight.w700),
-              ),
+            const SizedBox(height: 22),
+            // Updates
+            _CategoryHeader(
+              key: const ValueKey('settings_cat_updates'),
+              icon: Icons.system_update_rounded,
+              title: l10n.settingsSectionSystemUpdates,
             ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: c.surfaceElevated,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: c.borderHairline),
-              ),
-              child: Text(
-                Formatters.ltrIsolate(
-                  l10n.nextPhaseCta(AppConstants.currentAppVersion),
-                ),
-                style: Theme.of(context)
-                    .textTheme
-                    .labelMedium
-                    ?.copyWith(color: c.textSecondary),
+            _SettingsCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _SwitchRow(
+                    title: l10n.autoCheckUpdatesTitle,
+                    subtitle: l10n.autoCheckUpdatesHint,
+                    value: prefs.autoCheckUpdatesOnStartup,
+                    onChanged: prefsNotifier.setAutoCheckUpdatesOnStartup,
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      onPressed:
+                          ref.watch(
+                            appUpdateProvider.select(
+                              (s) => s.phase == AppUpdatePhase.checking,
+                            ),
+                          )
+                          ? null
+                          : () async {
+                              final notifier = ref.read(
+                                appUpdateProvider.notifier,
+                              );
+                              await notifier.checkForUpdate(manual: true);
+                              if (!context.mounted) return;
+                              final updateState = ref.read(appUpdateProvider);
+                              if (updateState.availableUpdate != null) {
+                                await AppUpdateSheet.show(context);
+                              } else if (updateState.phase ==
+                                  AppUpdatePhase.upToDate) {
+                                showOhSnackBar(
+                                  context,
+                                  l10n.updateUpToDateNotice(
+                                    ref.read(appUpdateCurrentVersionProvider),
+                                  ),
+                                );
+                              } else {
+                                showOhSnackBar(
+                                  context,
+                                  l10n.updateCheckFailedNotice,
+                                );
+                              }
+                            },
+                      icon: Icon(
+                        Icons.system_update_rounded,
+                        color: accent,
+                        size: 18,
+                      ),
+                      label: Text(
+                        l10n.updateCheckBtn,
+                        style: TextStyle(
+                          color: accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -646,12 +614,12 @@ class SettingsScreen extends ConsumerWidget {
     );
   }
 
-  static String _themeModeLabel(AppThemeMode mode) => switch (mode) {
-        AppThemeMode.light => 'Light',
-        AppThemeMode.dark => 'Dark',
-        AppThemeMode.amoled => 'AMOLED Black',
-        AppThemeMode.system => 'System',
-      };
+  static String _themeModeLabel(AppThemeMode mode, bool ar) => switch (mode) {
+    AppThemeMode.light => ar ? 'فاتح' : 'Light',
+    AppThemeMode.dark => ar ? 'داكن' : 'Dark',
+    AppThemeMode.amoled => ar ? 'أسود AMOLED' : 'AMOLED Black',
+    AppThemeMode.system => ar ? 'النظام' : 'System',
+  };
 
   void _confirmClearHistory(BuildContext context, WidgetRef ref) {
     final c = context.ohColors;
@@ -694,11 +662,7 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 class _CategoryHeader extends StatelessWidget {
-  const _CategoryHeader({
-    super.key,
-    required this.icon,
-    required this.title,
-  });
+  const _CategoryHeader({super.key, required this.icon, required this.title});
 
   final IconData icon;
   final String title;
@@ -776,24 +740,20 @@ class _SettingsNavTile extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      maxLines: 1,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(
-                            color: c.textPrimary,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     Text(
                       subtitle,
-                      maxLines: 1,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelMedium
-                          ?.copyWith(color: c.textSecondary),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.labelMedium?.copyWith(color: c.textSecondary),
                     ),
                   ],
                 ),
@@ -934,33 +894,24 @@ class _SwitchRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(fontSize: 14, color: c.textPrimary),
-                ),
-                if (subtitle != null)
-                  Text(
-                    subtitle!,
-                    style: TextStyle(fontSize: 12, color: c.textSecondary),
-                  ),
-              ],
-            ),
-          ),
-          Switch(
-            value: value,
-            activeTrackColor: accent,
-            activeThumbColor: OHTheme.contrastSafeOnColor(accent),
-            onChanged: onChanged,
-          ),
-        ],
+    return Material(
+      type: MaterialType.transparency,
+      child: SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: Text(
+          title,
+          style: TextStyle(fontSize: 14, color: c.textPrimary),
+        ),
+        subtitle: subtitle == null
+            ? null
+            : Text(
+                subtitle!,
+                style: TextStyle(fontSize: 12, color: c.textSecondary),
+              ),
+        value: value,
+        activeTrackColor: accent,
+        activeThumbColor: OHTheme.contrastSafeOnColor(accent),
+        onChanged: onChanged,
       ),
     );
   }
@@ -1000,7 +951,7 @@ class _SkipDirectionRow extends StatelessWidget {
                   Expanded(
                     child: Text(
                       label,
-                      maxLines: 1,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 14, color: c.textPrimary),
                     ),
@@ -1038,8 +989,9 @@ class _SkipDirectionRow extends StatelessWidget {
                               onTap: () => onSelect(rows[r][i]),
                               child: Container(
                                 alignment: Alignment.center,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 8),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 8,
+                                ),
                                 decoration: BoxDecoration(
                                   color: rows[r][i] == selected
                                       ? accent
@@ -1069,8 +1021,7 @@ class _SkipDirectionRow extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (i != rows[r].length - 1)
-                            const SizedBox(width: 6),
+                          if (i != rows[r].length - 1) const SizedBox(width: 6),
                         ],
                       ],
                     ),
@@ -1122,10 +1073,9 @@ class _CapabilityCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context)
-                      .textTheme
-                      .labelMedium
-                      ?.copyWith(color: c.textSecondary),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium?.copyWith(color: c.textSecondary),
                 ),
               ),
             ],
@@ -1146,10 +1096,7 @@ class _CapabilityCard extends StatelessWidget {
             subValue,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 11,
-              color: c.textMuted,
-            ),
+            style: TextStyle(fontSize: 11, color: c.textMuted),
           ),
         ],
       ),

@@ -5095,6 +5095,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restore Defaults'**
   String get skipSilenceRestoreDefaultsBtn;
+
+  /// No description provided for @settingsHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help & shortcuts'**
+  String get settingsHelp;
+
+  /// No description provided for @settingsGuideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Learn the playback controls'**
+  String get settingsGuideHint;
+
+  /// No description provided for @settingsGestureHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Seek, volume and brightness'**
+  String get settingsGestureHint;
+
+  /// No description provided for @settingsTasks.
+  ///
+  /// In en, this message translates to:
+  /// **'Background Tasks'**
+  String get settingsTasks;
+
+  /// No description provided for @settingsTasksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Exports, model downloads and updates'**
+  String get settingsTasksHint;
+
+  /// No description provided for @settingsAppearanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme, Accent & Layout'**
+  String get settingsAppearanceTitle;
+
+  /// No description provided for @speechSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search spoken words'**
+  String get speechSearch;
+
+  /// No description provided for @speechSearchHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Search saved transcripts or choose files to transcribe offline.'**
+  String get speechSearchHelp;
+
+  /// No description provided for @speechChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose files'**
+  String get speechChoose;
+
+  /// No description provided for @speechQualityFast.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast'**
+  String get speechQualityFast;
+
+  /// No description provided for @speechQualityBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get speechQualityBalanced;
+
+  /// No description provided for @speechQualityAccurate.
+  ///
+  /// In en, this message translates to:
+  /// **'Accurate'**
+  String get speechQualityAccurate;
 }
 
 class _AppLocalizationsDelegate

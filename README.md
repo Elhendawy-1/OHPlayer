@@ -17,7 +17,7 @@
 
 <p>
   <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Ftotal.json" height="22" alt="Total Downloads" /></a>
-  <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json" height="22" alt="Android Downloads (arm64 + Universal)" /></a>
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json" height="22" alt="Android Downloads" /></a>
 </p>
 
 <p>
@@ -54,27 +54,7 @@ Direct downloads always point to the **latest release** — APK sizes, version t
   </thead>
   <tbody>
     <tr>
-      <td><strong>Android</strong><br /><sub>arm64-v8a · Recommended · <code>OH-Player.apk</code></sub></td>
-      <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
-          <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version (v4.1.0)" />
-        </a>
-      </td>
-      <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player.apk">
-          <img src="https://img.shields.io/badge/OH%20Player-Download%20APK-4C9AFF?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download OH Player APK (arm64-v8a)" />
-        </a>
-      </td>
-      <td align="center"><code>118.2 MB</code></td>
-      <td align="center" rowspan="2">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases">
-          <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json&label=Android" height="22" alt="Android Total Downloads" />
-        </a><br />
-        <sub>arm64 + Universal</sub>
-      </td>
-    </tr>
-    <tr>
-      <td><strong>Android</strong><br /><sub>Universal · All Devices · <code>OH-Player-Universal.apk</code></sub></td>
+      <td><strong>Android</strong><br /><sub>Android 8.0+ · <code>OH-Player-Universal.apk</code></sub></td>
       <td align="center">
         <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
           <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version (v4.1.0)" />
@@ -86,6 +66,11 @@ Direct downloads always point to the **latest release** — APK sizes, version t
         </a>
       </td>
       <td align="center"><code>138.9 MB</code></td>
+      <td align="center">
+        <a href="https://github.com/Elhendawy-1/OHPlayer/releases">
+          <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json&label=Android" height="22" alt="Android Total Downloads" />
+        </a><br />
+      </td>
     </tr>
   </tbody>
 </table>
@@ -212,7 +197,7 @@ Direct downloads always point to the **latest release** — APK sizes, version t
 
 ## Installation
 
-1. Click **Download APK** in the table above (`OH-Player.apk` for modern 64-bit phones, or `OH-Player-Universal.apk` for all devices).
+1. Click **Download APK** in the table above (`OH-Player-Universal.apk` for supported Android devices).
 2. Open the downloaded file from your browser or **Files / Downloads**.
 3. If prompted, allow **Install unknown apps**, then tap **Install**.
 4. Open **OH Player** and grant local media access.
@@ -242,7 +227,7 @@ flutter pub get
 flutter gen-l10n
 flutter analyze --no-fatal-infos
 flutter test
-flutter build apk --release --split-per-abi
+flutter build apk --release --target-platform android-arm,android-arm64,android-x64
 ```
 
 ---

@@ -54,6 +54,7 @@ class PlayerController extends ChangeNotifier {
     this.onIndexSubtitleDoc,
     this.hwFallbackTimeout = const Duration(seconds: 3),
   })  : _store = dataStore,
+        _silenceOptions = initialPreferences.skipSilenceConfig,
         _prefsNotifier = preferencesNotifier,
         _currentContentUri = args.contentUri,
         _currentTitle = args.title,
@@ -333,6 +334,8 @@ class PlayerController extends ChangeNotifier {
     }
 
     if (_disposed) return;
+    // An explicit search result takes precedence over resume history, including 0.
+    startPosMs = args.searchPositionMs ?? startPosMs;
     _historyLoaded = true;
     positionNotifier.value = startPosMs;
 
@@ -357,7 +360,7 @@ class PlayerController extends ChangeNotifier {
 
     if (_disposed) return;
 
-    if (startPosMs > 5000) {
+    if (args.searchPositionMs == null && startPosMs > 5000) {
       _showResumePrompt(startPosMs);
     }
 
@@ -606,12 +609,19 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  SkipSilenceConfig _silenceOptions;
+
   void syncPreferences(UserPreferences prefs) {
     if (_disposed) return;
     final forceSdrChanged = prefs.forceSdr != _state.forceSdr;
     final soundModeChanged = prefs.audioSoundMode != _state.audioSoundMode;
     final skipSilenceChanged =
-        prefs.skipSilenceEnabled != _state.skipSilenceEnabled;
+        prefs.skipSilenceEnabled != _state.skipSilenceEnabled || _silenceOptions != prefs.skipSilenceConfig;
+    if (_silenceOptions != prefs.skipSilenceConfig) {
+      _silenceOptions = prefs.skipSilenceConfig;
+      _analyzedSilenceKey = null;
+      _exitSilenceSkip(restoreRate: true);
+    }
     _state = _state.copyWith(
       skipBackwardSeconds: prefs.skipBackwardSeconds,
       skipForwardSeconds: prefs.skipForwardSeconds,
@@ -2583,6 +2593,7 @@ class PlayerController extends ChangeNotifier {
       _bridge.startSilenceAnalysis(
         analysisId: id,
         uri: targetUri,
+        config: _silenceOptions.toMap(),
         startFromMs: _state.positionMs,
         audioTrackIndex: _activeAudioTrackIndex,
       ),

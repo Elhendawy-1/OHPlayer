@@ -25,6 +25,16 @@ android {
 
     defaultConfig {
         applicationId = "com.ohplayer.app"
+        // Local trials can coexist with the signed public installation.
+        val trial = providers.environmentVariable("OH_PLAYER_TRIAL").orNull
+        manifestPlaceholders["ohLabel"] = when (trial) {
+            "preview" -> "OH Player Preview"
+            "medialab" -> "OH Media Lab"
+            else -> "OH Player"
+        }
+        if (trial == "preview" || trial == "medialab") {
+            applicationIdSuffix = ".$trial"
+        }
         minSdk = 26
         targetSdk = 35
         versionCode = flutter.versionCode
