@@ -276,17 +276,16 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(container.read(audioPlaybackProvider).positionMs, 12000);
 
-        // Ingest silence interval and verify smooth speed ramp instead of hard seek
+        // Ingest silence interval >= 1200ms and verify smartJump skips forward and tracks savedSilenceMs
         notifier.ingestSilenceIntervalsForTest(const [
           SilenceInterval(startMs: 15000, endMs: 18000),
         ]);
         engine.positionCtrl.add(const Duration(milliseconds: 15200));
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(
-          container.read(audioPlaybackProvider).isSkippingSilenceActive,
-          isTrue,
+          container.read(audioPlaybackProvider).savedSilenceMs,
+          greaterThan(0),
         );
-        expect(engine.rate, greaterThan(2.0));
 
         // Handle silenceAnalysisDone(supported:false) cleanly
         bridge.eventCtrl.add({

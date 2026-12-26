@@ -591,24 +591,31 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap first audio track to launch mini player
+      // Tap first audio track to launch compact mini player
       await tester.tap(find.text('Podcast Episode 1'));
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Speed, +10s, -10s, Play/Pause, Next, Previous, Close all respond cleanly
-      await tester.tap(find.textContaining('1.0x'));
-      await tester.pump();
-      expect(find.textContaining('1.25x'), findsOneWidget);
+      // Open FullAudioPlayerSheet from the compact mini player
+      await tester.tap(find.byType(Dismissible).first);
+      await tester.pumpAndSettle();
 
-      await tester.tap(find.textContaining('+10s'));
+      // Speed, +10s, -10s, Next all respond cleanly in FullAudioPlayerSheet
+      await tester.tap(find.text('1x'));
       await tester.pump();
-      await tester.tap(find.textContaining('-10s'));
+      expect(find.text('1.25x'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('full_audio_fwd')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('full_audio_rew')));
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Next track'));
+      await tester.tap(find.byKey(const ValueKey('full_audio_next')));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Podcast Episode 2'), findsWidgets);
 
+      // Dismiss FullAudioPlayerSheet and close compact mini player
+      await tester.tap(find.byIcon(Icons.keyboard_arrow_down_rounded));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Close audio player'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

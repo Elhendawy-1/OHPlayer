@@ -97,14 +97,20 @@ void main() {
     expect(find.text('Midnight Jazz Podcast'), findsNothing);
     expect(find.text('Beethoven Symphony No. 9'), findsOneWidget);
 
-    // Tap track to launch Floating Mini Audio Player & cycle speed
+    // Tap track to launch compact Floating Mini Audio Player & open Full Player
     await tester.tap(find.text('Beethoven Symphony No. 9'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text(Formatters.ltrIsolate('1.0x')), findsOneWidget);
-    await tester.tap(find.text(Formatters.ltrIsolate('1.0x')));
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+
+    // Tapping the compact mini-player opens FullAudioPlayerSheet
+    await tester.tap(find.byType(Dismissible).first);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('full_audio_play_pause')), findsOneWidget);
+    expect(find.text('1x'), findsOneWidget);
+    await tester.tap(find.text('1x'));
     await tester.pump();
-    expect(find.text(Formatters.ltrIsolate('1.25x')), findsOneWidget);
+    expect(find.text('1.25x'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
   });

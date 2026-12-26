@@ -89,14 +89,18 @@ void main() {
       // FH1: Header refresh button ONLY (not repeated in each track row)
       expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
 
-      // Start playback to verify mini player transport LTR isolation (FM1)
+      // Start playback to verify compact mini player & full player LTR isolation (FM1)
       await tester.tap(find.text('Track A'));
       await tester.pump(const Duration(milliseconds: 200));
 
-      final backSkip = find.textContaining('-10s');
-      expect(backSkip, findsOneWidget);
+      // Tap compact mini-player to open FullAudioPlayerSheet
+      await tester.tap(find.byKey(const ValueKey('mini_audio_file:///storage/emulated/0/Music/a.mp3')));
+      await tester.pumpAndSettle();
+
+      final rewBtn = find.byKey(const ValueKey('full_audio_rew'));
+      expect(rewBtn, findsOneWidget);
       final dir = tester.widget<Directionality>(
-        find.ancestor(of: backSkip, matching: find.byType(Directionality)).first,
+        find.ancestor(of: rewBtn, matching: find.byType(Directionality)).first,
       );
       expect(dir.textDirection, TextDirection.ltr);
     },
