@@ -166,6 +166,8 @@ class _FakeUpdateTransport implements AppUpdateTransport {
     required String fileName,
     required void Function(int received, int total) onProgress,
     required bool Function() isCancelled,
+    bool Function()? isPaused,
+    int resumeFromBytes = 0,
   }) async {
     lastDownloadUrl = url;
     onProgress(500, 1000);
@@ -181,7 +183,7 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({
       'has_seen_onboarding_tips': true,
-      'last_seen_app_version': '3.0.0',
+      'last_seen_app_version': '4.0.0',
       'audio_section_enabled': true,
     });
   });
@@ -643,6 +645,7 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
+          dataStoreProvider.overrideWithValue(InMemoryOHStore()),
           platformBridgeProvider.overrideWithValue(bridge),
           appUpdateTransportProvider.overrideWithValue(transport),
           appUpdateCurrentVersionProvider.overrideWithValue('2.4.0'),
@@ -688,6 +691,7 @@ void main() {
       );
       final container = ProviderContainer(
         overrides: [
+          dataStoreProvider.overrideWithValue(InMemoryOHStore()),
           platformBridgeProvider.overrideWithValue(bridge),
           appUpdateTransportProvider.overrideWithValue(transport),
           appUpdateCurrentVersionProvider.overrideWithValue('2.4.0'),

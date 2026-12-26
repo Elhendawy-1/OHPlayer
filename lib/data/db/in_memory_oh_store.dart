@@ -17,6 +17,8 @@ class InMemoryOHStore implements OHDataStore {
   final Map<int, PlaylistItem> _playlistItems = {};
   final Map<String, RecycleBinItem> _recycleBin = {};
   final Map<String, ExternalStorageGrant> _storageGrants = {};
+  final Map<String, BackgroundTask> _backgroundTasks = {};
+  final Map<String, MediaTranscript> _mediaTranscripts = {};
   int _nextBookmarkId = 1;
   int _nextPlaylistId = 1;
   int _nextPlaylistItemId = 1;
@@ -34,6 +36,10 @@ class InMemoryOHStore implements OHDataStore {
   final _recycleBinCtrl = StreamController<List<RecycleBinItem>>.broadcast();
   final _storageGrantsCtrl =
       StreamController<List<ExternalStorageGrant>>.broadcast();
+  final _backgroundTasksCtrl =
+      StreamController<List<BackgroundTask>>.broadcast();
+  final _mediaTranscriptsCtrl =
+      StreamController<List<MediaTranscript>>.broadcast();
 
   Stream<T> _withInitial<T>(T Function() snapshot, Stream<T> updates) async* {
     yield snapshot();
@@ -104,6 +110,21 @@ class InMemoryOHStore implements OHDataStore {
   List<ExternalStorageGrant> _sortedStorageGrants() {
     final list = _storageGrants.values.toList()
       ..sort((a, b) => b.lastConnectedAt.compareTo(a.lastConnectedAt));
+    return list;
+  }
+
+  List<BackgroundTask> _sortedBackgroundTasks() {
+    final list = _backgroundTasks.values.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    return list;
+  }
+
+  List<MediaTranscript> _sortedMediaTranscripts({String? contentUri}) {
+    final list = _mediaTranscripts.values.where((t) {
+      if (contentUri == null) return true;
+      return t.contentUri == contentUri;
+    }).toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
   }
 
@@ -656,6 +677,9 @@ class InMemoryOHStore implements OHDataStore {
       expiresAt: entry.expiresAt.present
           ? entry.expiresAt.value
           : (existing?.expiresAt ?? 0),
+      trashMode: entry.trashMode.present
+          ? entry.trashMode.value
+          : (existing?.trashMode ?? 'app_staged'),
     );
   }
 
@@ -790,6 +814,160 @@ class InMemoryOHStore implements OHDataStore {
   Future<int> deleteExternalStorageGrant(String treeUri) async {
     final removed = _storageGrants.remove(treeUri) != null ? 1 : 0;
     if (removed > 0) _storageGrantsCtrl.add(_sortedStorageGrants());
+    return removed;
+  }
+
+  // --- Background Tasks ---
+  @override
+  Future<void> upsertBackgroundTask(BackgroundTasksCompanion entry) async {
+    final id = entry.id.value;
+    final existing = _backgroundTasks[id];
+    _backgroundTasks[id] = BackgroundTask(
+      id: id,
+      type: entry.type.present ? entry.type.value : (existing?.type ?? ''),
+      title: entry.title.present ? entry.title.value : (existing?.title ?? ''),
+      inputUri: entry.inputUri.present
+          ? entry.inputUri.value
+          : (existing?.inputUri ?? ''),
+      status: entry.status.present
+          ? entry.status.value
+          : (existing?.status ?? 'queued'),
+      progress: entry.progress.present
+          ? entry.progress.value
+          : (existing?.progress ?? 0.0),
+      bytesProcessed: entry.bytesProcessed.present
+          ? entry.bytesProcessed.value
+          : (existing?.bytesProcessed ?? 0),
+      totalBytes: entry.totalBytes.present
+          ? entry.totalBytes.value
+          : (existing?.totalBytes ?? 0),
+      speedBytesPerSec: entry.speedBytesPerSec.present
+          ? entry.speedBytesPerSec.value
+          : (existing?.speedBytesPerSec ?? 0),
+      etaMs: entry.etaMs.present ? entry.etaMs.value : (existing?.etaMs ?? 0),
+      outputPath: entry.outputPath.present
+          ? entry.outputPath.value
+          : (existing?.outputPath ?? ''),
+      outputUri: entry.outputUri.present
+          ? entry.outputUri.value
+          : (existing?.outputUri ?? ''),
+      errorMessage: entry.errorMessage.present
+          ? entry.errorMessage.value
+          : existing?.errorMessage,
+      canRetry: entry.canRetry.present
+          ? entry.canRetry.value
+          : (existing?.canRetry ?? false),
+      canPause: entry.canPause.present
+          ? entry.canPause.value
+          : (existing?.canPause ?? false),
+      metadataJson: entry.metadataJson.present
+          ? entry.metadataJson.value
+          : (existing?.metadataJson ?? '{}'),
+      startedAt: entry.startedAt.present
+          ? entry.startedAt.value
+          : (existing?.startedAt ?? 0),
+      updatedAt: entry.updatedAt.present
+          ? entry.updatedAt.value
+          : (existing?.updatedAt ?? 0),
+    );
+    _backgroundTasksCtrl.add(_sortedBackgroundTasks());
+  }
+
+  @override
+  Future<BackgroundTask?> getBackgroundTask(String id) async =>
+      _backgroundTasks[id];
+
+  @override
+  Future<List<BackgroundTask>> getAllBackgroundTasks() async =>
+      _sortedBackgroundTasks();
+
+  @override
+  Stream<List<BackgroundTask>> watchBackgroundTasks() =>
+      _withInitial(_sortedBackgroundTasks, _backgroundTasksCtrl.stream);
+
+  @override
+  Future<int> deleteBackgroundTask(String id) async {
+    final removed = _backgroundTasks.remove(id) != null ? 1 : 0;
+    if (removed > 0) _backgroundTasksCtrl.add(_sortedBackgroundTasks());
+    return removed;
+  }
+
+  @override
+  Future<int> deleteTerminalBackgroundTasks() async {
+    final before = _backgroundTasks.length;
+    _backgroundTasks.removeWhere(
+      (_, task) =>
+          task.status == 'completed' ||
+          task.status == 'failed' ||
+          task.status == 'cancelled',
+    );
+    final removed = before - _backgroundTasks.length;
+    if (removed > 0) _backgroundTasksCtrl.add(_sortedBackgroundTasks());
+    return removed;
+  }
+
+  // --- Media Transcripts ---
+  @override
+  Future<void> upsertMediaTranscript(MediaTranscriptsCompanion entry) async {
+    final id = entry.id.value;
+    final existing = _mediaTranscripts[id];
+    _mediaTranscripts[id] = MediaTranscript(
+      id: id,
+      contentUri: entry.contentUri.present
+          ? entry.contentUri.value
+          : (existing?.contentUri ?? ''),
+      mediaTitle: entry.mediaTitle.present
+          ? entry.mediaTitle.value
+          : (existing?.mediaTitle ?? ''),
+      languageMode: entry.languageMode.present
+          ? entry.languageMode.value
+          : (existing?.languageMode ?? 'en'),
+      modelId: entry.modelId.present
+          ? entry.modelId.value
+          : (existing?.modelId ?? 'base-q5_1'),
+      fullText: entry.fullText.present
+          ? entry.fullText.value
+          : (existing?.fullText ?? ''),
+      segmentsJson: entry.segmentsJson.present
+          ? entry.segmentsJson.value
+          : (existing?.segmentsJson ?? '[]'),
+      durationMs: entry.durationMs.present
+          ? entry.durationMs.value
+          : (existing?.durationMs ?? 0),
+      createdAt: entry.createdAt.present
+          ? entry.createdAt.value
+          : (existing?.createdAt ?? 0),
+      updatedAt: entry.updatedAt.present
+          ? entry.updatedAt.value
+          : (existing?.updatedAt ?? 0),
+    );
+    _mediaTranscriptsCtrl.add(_sortedMediaTranscripts());
+  }
+
+  @override
+  Future<MediaTranscript?> getMediaTranscript(String id) async =>
+      _mediaTranscripts[id];
+
+  @override
+  Future<List<MediaTranscript>> getTranscriptsByUri(String contentUri) async =>
+      _sortedMediaTranscripts(contentUri: contentUri);
+
+  @override
+  Stream<List<MediaTranscript>> watchAllTranscripts() =>
+      _withInitial(_sortedMediaTranscripts, _mediaTranscriptsCtrl.stream);
+
+  @override
+  Stream<List<MediaTranscript>> watchTranscriptsForUri(String contentUri) =>
+      _withInitial(
+        () => _sortedMediaTranscripts(contentUri: contentUri),
+        _mediaTranscriptsCtrl.stream
+            .map((_) => _sortedMediaTranscripts(contentUri: contentUri)),
+      );
+
+  @override
+  Future<int> deleteMediaTranscript(String id) async {
+    final removed = _mediaTranscripts.remove(id) != null ? 1 : 0;
+    if (removed > 0) _mediaTranscriptsCtrl.add(_sortedMediaTranscripts());
     return removed;
   }
 
@@ -1071,5 +1249,7 @@ class InMemoryOHStore implements OHDataStore {
     await _playlistItemsCtrl.close();
     await _recycleBinCtrl.close();
     await _storageGrantsCtrl.close();
+    await _backgroundTasksCtrl.close();
+    await _mediaTranscriptsCtrl.close();
   }
 }

@@ -75,7 +75,14 @@ class ClipExportForegroundService : Service() {
             }
             ACTION_FINISH_EXPORT -> {
                 val exportId = intent.getStringExtra(EXTRA_EXPORT_ID).orEmpty()
+                val hasResult = intent.hasExtra(EXTRA_SUCCESS)
+                val success = intent.getBooleanExtra(EXTRA_SUCCESS, true)
+                val errorMessage = intent.getStringExtra(EXTRA_ERROR_MESSAGE)
+                val format = intent.getStringExtra(EXTRA_FORMAT)?.lowercase() ?: activeFormat
                 if (exportId.isEmpty() || exportId == activeExportId) {
+                    if (hasResult) {
+                        postCompletionNotification(format, success, errorMessage)
+                    }
                     stopCleanly()
                 }
             }
@@ -171,6 +178,44 @@ class ClipExportForegroundService : Service() {
             .build()
     }
 
+    private fun postCompletionNotification(
+        format: String,
+        success: Boolean,
+        errorMessage: String?
+    ) {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val openPending = PendingIntent.getActivity(
+            this,
+            22,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val label = when (format) {
+            "gif" -> "GIF"
+            "audio", "m4a" -> "Audio"
+            else -> "MP4"
+        }
+        val title = if (success) "$label export complete" else "$label export failed"
+        val body = if (success) {
+            "Saved to your device gallery"
+        } else {
+            errorMessage?.takeIf { it.isNotBlank() } ?: "Export could not be completed"
+        }
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_clip_export)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setContentIntent(openPending)
+            .setAutoCancel(true)
+            .setOngoing(false)
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .build()
+        val manager = getSystemService(NotificationManager::class.java)
+        manager?.notify(COMPLETION_NOTIFICATION_ID, notification)
+    }
+
     private fun promoteForeground(exportId: String, format: String, percent: Int) {
         runCatching {
             val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -190,6 +235,7 @@ class ClipExportForegroundService : Service() {
     companion object {
         const val CHANNEL_ID = "oh_player_clip_export"
         const val NOTIFICATION_ID = 1002
+        const val COMPLETION_NOTIFICATION_ID = 1005
         const val ACTION_START_EXPORT = "com.ohplayer.app.ACTION_START_CLIP_EXPORT"
         const val ACTION_UPDATE_PROGRESS = "com.ohplayer.app.ACTION_UPDATE_CLIP_EXPORT"
         const val ACTION_CANCEL_EXPORT = "com.ohplayer.app.ACTION_CANCEL_CLIP_EXPORT"
@@ -197,6 +243,8 @@ class ClipExportForegroundService : Service() {
         const val EXTRA_EXPORT_ID = "exportId"
         const val EXTRA_FORMAT = "format"
         const val EXTRA_PERCENT = "percent"
+        const val EXTRA_SUCCESS = "success"
+        const val EXTRA_ERROR_MESSAGE = "errorMessage"
 
         @Volatile
         var isRunning: Boolean = false
@@ -228,12 +276,21 @@ class ClipExportForegroundService : Service() {
             }
         }
 
-        fun finishExport(context: Context, exportId: String) {
+        fun finishExport(
+            context: Context,
+            exportId: String,
+            format: String? = null,
+            success: Boolean? = null,
+            errorMessage: String? = null
+        ) {
             if (!isRunning) return
             runCatching {
                 val intent = Intent(context, ClipExportForegroundService::class.java).apply {
                     action = ACTION_FINISH_EXPORT
                     putExtra(EXTRA_EXPORT_ID, exportId)
+                    if (!format.isNullOrBlank()) putExtra(EXTRA_FORMAT, format)
+                    if (success != null) putExtra(EXTRA_SUCCESS, success)
+                    if (!errorMessage.isNullOrBlank()) putExtra(EXTRA_ERROR_MESSAGE, errorMessage)
                 }
                 context.startService(intent)
             }

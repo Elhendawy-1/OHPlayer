@@ -378,6 +378,8 @@ void main() {
       expect(find.text('dune.mkv'), findsOneWidget);
       expect(find.text('ep1.mp3'), findsOneWidget);
       expect(find.text('USB-128'), findsOneWidget);
+      expect(find.text('OH Player Trash'), findsNWidgets(2));
+      expect(find.text('Device Gallery Trash'), findsNothing);
       expect(find.textContaining('27 days left'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
 
@@ -591,5 +593,56 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets('distinguishes Device Gallery Trash (native_mediastore) from OH Player Trash (app_staged)', (tester) async {
+      const nowMs = 1700000000000;
+      final store = InMemoryOHStore();
+      addTearDown(store.close);
+
+      await store.upsertRecycleBinItems([
+        RecycleBinItemsCompanion.insert(
+          id: 'rb_native_1',
+          originalUri: 'content://media/external/video/media/42',
+          originalPath: '/storage/emulated/0/DCIM/camera.mp4',
+          originalParentPath: '/storage/emulated/0/DCIM',
+          originalFolderName: 'DCIM',
+          displayName: 'camera.mp4',
+          itemType: 'video',
+          sizeBytes: const Value(12 * 1024 * 1024),
+          stagedPath: '',
+          trashMode: const Value('native_mediastore'),
+          deletedAt: nowMs,
+          expiresAt: VideoFileOperationMath.computeExpiresAtMs(nowMs),
+        ),
+        RecycleBinItemsCompanion.insert(
+          id: 'rb_staged_1',
+          originalUri: 'content://com.android.externalstorage.documents/tree/USB/doc/1',
+          originalPath: '/storage/USB1/Movies/movie.mkv',
+          originalParentPath: '/storage/USB1/Movies',
+          originalFolderName: 'Movies',
+          displayName: 'movie.mkv',
+          itemType: 'video',
+          sizeBytes: const Value(20 * 1024 * 1024),
+          stagedPath: '/app/.recycle_bin/rb_staged_1/movie.mkv',
+          trashMode: const Value('app_staged'),
+          deletedAt: nowMs - 1000,
+          expiresAt: VideoFileOperationMath.computeExpiresAtMs(nowMs - 1000),
+        ),
+      ]);
+
+      await tester.pumpWidget(
+        _wrap(
+          const RecycleBinScreen(nowMs: nowMs),
+          store: store,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('camera.mp4'), findsOneWidget);
+      expect(find.text('movie.mkv'), findsOneWidget);
+      expect(find.text('Device Gallery Trash'), findsOneWidget);
+      expect(find.text('OH Player Trash'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

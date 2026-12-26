@@ -3096,6 +3096,18 @@ class $RecycleBinItemsTable extends RecycleBinItems
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _trashModeMeta = const VerificationMeta(
+    'trashMode',
+  );
+  @override
+  late final GeneratedColumn<String> trashMode = GeneratedColumn<String>(
+    'trash_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('app_staged'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3115,6 +3127,7 @@ class $RecycleBinItemsTable extends RecycleBinItems
     metadataSnapshotJson,
     deletedAt,
     expiresAt,
+    trashMode,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3274,6 +3287,12 @@ class $RecycleBinItemsTable extends RecycleBinItems
     } else if (isInserting) {
       context.missing(_expiresAtMeta);
     }
+    if (data.containsKey('trash_mode')) {
+      context.handle(
+        _trashModeMeta,
+        trashMode.isAcceptableOrUnknown(data['trash_mode']!, _trashModeMeta),
+      );
+    }
     return context;
   }
 
@@ -3351,6 +3370,10 @@ class $RecycleBinItemsTable extends RecycleBinItems
         DriftSqlType.int,
         data['${effectivePrefix}expires_at'],
       )!,
+      trashMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}trash_mode'],
+      )!,
     );
   }
 
@@ -3378,6 +3401,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
   final String metadataSnapshotJson;
   final int deletedAt;
   final int expiresAt;
+  final String trashMode;
   const RecycleBinItem({
     required this.id,
     required this.originalUri,
@@ -3396,6 +3420,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
     required this.metadataSnapshotJson,
     required this.deletedAt,
     required this.expiresAt,
+    required this.trashMode,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3419,6 +3444,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
     map['metadata_snapshot_json'] = Variable<String>(metadataSnapshotJson);
     map['deleted_at'] = Variable<int>(deletedAt);
     map['expires_at'] = Variable<int>(expiresAt);
+    map['trash_mode'] = Variable<String>(trashMode);
     return map;
   }
 
@@ -3443,6 +3469,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
       metadataSnapshotJson: Value(metadataSnapshotJson),
       deletedAt: Value(deletedAt),
       expiresAt: Value(expiresAt),
+      trashMode: Value(trashMode),
     );
   }
 
@@ -3475,6 +3502,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
       ),
       deletedAt: serializer.fromJson<int>(json['deletedAt']),
       expiresAt: serializer.fromJson<int>(json['expiresAt']),
+      trashMode: serializer.fromJson<String>(json['trashMode']),
     );
   }
   @override
@@ -3498,6 +3526,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
       'metadataSnapshotJson': serializer.toJson<String>(metadataSnapshotJson),
       'deletedAt': serializer.toJson<int>(deletedAt),
       'expiresAt': serializer.toJson<int>(expiresAt),
+      'trashMode': serializer.toJson<String>(trashMode),
     };
   }
 
@@ -3519,6 +3548,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
     String? metadataSnapshotJson,
     int? deletedAt,
     int? expiresAt,
+    String? trashMode,
   }) => RecycleBinItem(
     id: id ?? this.id,
     originalUri: originalUri ?? this.originalUri,
@@ -3539,6 +3569,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
     metadataSnapshotJson: metadataSnapshotJson ?? this.metadataSnapshotJson,
     deletedAt: deletedAt ?? this.deletedAt,
     expiresAt: expiresAt ?? this.expiresAt,
+    trashMode: trashMode ?? this.trashMode,
   );
   RecycleBinItem copyWithCompanion(RecycleBinItemsCompanion data) {
     return RecycleBinItem(
@@ -3581,6 +3612,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
           : this.metadataSnapshotJson,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
       expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      trashMode: data.trashMode.present ? data.trashMode.value : this.trashMode,
     );
   }
 
@@ -3603,7 +3635,8 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
           ..write('childManifestJson: $childManifestJson, ')
           ..write('metadataSnapshotJson: $metadataSnapshotJson, ')
           ..write('deletedAt: $deletedAt, ')
-          ..write('expiresAt: $expiresAt')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('trashMode: $trashMode')
           ..write(')'))
         .toString();
   }
@@ -3627,6 +3660,7 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
     metadataSnapshotJson,
     deletedAt,
     expiresAt,
+    trashMode,
   );
   @override
   bool operator ==(Object other) =>
@@ -3648,7 +3682,8 @@ class RecycleBinItem extends DataClass implements Insertable<RecycleBinItem> {
           other.childManifestJson == this.childManifestJson &&
           other.metadataSnapshotJson == this.metadataSnapshotJson &&
           other.deletedAt == this.deletedAt &&
-          other.expiresAt == this.expiresAt);
+          other.expiresAt == this.expiresAt &&
+          other.trashMode == this.trashMode);
 }
 
 class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
@@ -3669,6 +3704,7 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
   final Value<String> metadataSnapshotJson;
   final Value<int> deletedAt;
   final Value<int> expiresAt;
+  final Value<String> trashMode;
   final Value<int> rowid;
   const RecycleBinItemsCompanion({
     this.id = const Value.absent(),
@@ -3688,6 +3724,7 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
     this.metadataSnapshotJson = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.expiresAt = const Value.absent(),
+    this.trashMode = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RecycleBinItemsCompanion.insert({
@@ -3708,6 +3745,7 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
     this.metadataSnapshotJson = const Value.absent(),
     required int deletedAt,
     required int expiresAt,
+    this.trashMode = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        originalUri = Value(originalUri),
@@ -3737,6 +3775,7 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
     Expression<String>? metadataSnapshotJson,
     Expression<int>? deletedAt,
     Expression<int>? expiresAt,
+    Expression<String>? trashMode,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3760,6 +3799,7 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
         'metadata_snapshot_json': metadataSnapshotJson,
       if (deletedAt != null) 'deleted_at': deletedAt,
       if (expiresAt != null) 'expires_at': expiresAt,
+      if (trashMode != null) 'trash_mode': trashMode,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3782,6 +3822,7 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
     Value<String>? metadataSnapshotJson,
     Value<int>? deletedAt,
     Value<int>? expiresAt,
+    Value<String>? trashMode,
     Value<int>? rowid,
   }) {
     return RecycleBinItemsCompanion(
@@ -3802,6 +3843,7 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
       metadataSnapshotJson: metadataSnapshotJson ?? this.metadataSnapshotJson,
       deletedAt: deletedAt ?? this.deletedAt,
       expiresAt: expiresAt ?? this.expiresAt,
+      trashMode: trashMode ?? this.trashMode,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3862,6 +3904,9 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
     if (expiresAt.present) {
       map['expires_at'] = Variable<int>(expiresAt.value);
     }
+    if (trashMode.present) {
+      map['trash_mode'] = Variable<String>(trashMode.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3888,6 +3933,7 @@ class RecycleBinItemsCompanion extends UpdateCompanion<RecycleBinItem> {
           ..write('metadataSnapshotJson: $metadataSnapshotJson, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('expiresAt: $expiresAt, ')
+          ..write('trashMode: $trashMode, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4859,6 +4905,1621 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
   }
 }
 
+class $BackgroundTasksTable extends BackgroundTasks
+    with TableInfo<$BackgroundTasksTable, BackgroundTask> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BackgroundTasksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _inputUriMeta = const VerificationMeta(
+    'inputUri',
+  );
+  @override
+  late final GeneratedColumn<String> inputUri = GeneratedColumn<String>(
+    'input_uri',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _progressMeta = const VerificationMeta(
+    'progress',
+  );
+  @override
+  late final GeneratedColumn<double> progress = GeneratedColumn<double>(
+    'progress',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
+  static const VerificationMeta _bytesProcessedMeta = const VerificationMeta(
+    'bytesProcessed',
+  );
+  @override
+  late final GeneratedColumn<int> bytesProcessed = GeneratedColumn<int>(
+    'bytes_processed',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _totalBytesMeta = const VerificationMeta(
+    'totalBytes',
+  );
+  @override
+  late final GeneratedColumn<int> totalBytes = GeneratedColumn<int>(
+    'total_bytes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _speedBytesPerSecMeta = const VerificationMeta(
+    'speedBytesPerSec',
+  );
+  @override
+  late final GeneratedColumn<int> speedBytesPerSec = GeneratedColumn<int>(
+    'speed_bytes_per_sec',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _etaMsMeta = const VerificationMeta('etaMs');
+  @override
+  late final GeneratedColumn<int> etaMs = GeneratedColumn<int>(
+    'eta_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _outputPathMeta = const VerificationMeta(
+    'outputPath',
+  );
+  @override
+  late final GeneratedColumn<String> outputPath = GeneratedColumn<String>(
+    'output_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _outputUriMeta = const VerificationMeta(
+    'outputUri',
+  );
+  @override
+  late final GeneratedColumn<String> outputUri = GeneratedColumn<String>(
+    'output_uri',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _errorMessageMeta = const VerificationMeta(
+    'errorMessage',
+  );
+  @override
+  late final GeneratedColumn<String> errorMessage = GeneratedColumn<String>(
+    'error_message',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _canRetryMeta = const VerificationMeta(
+    'canRetry',
+  );
+  @override
+  late final GeneratedColumn<bool> canRetry = GeneratedColumn<bool>(
+    'can_retry',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("can_retry" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _canPauseMeta = const VerificationMeta(
+    'canPause',
+  );
+  @override
+  late final GeneratedColumn<bool> canPause = GeneratedColumn<bool>(
+    'can_pause',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("can_pause" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _metadataJsonMeta = const VerificationMeta(
+    'metadataJson',
+  );
+  @override
+  late final GeneratedColumn<String> metadataJson = GeneratedColumn<String>(
+    'metadata_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<int> startedAt = GeneratedColumn<int>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    type,
+    title,
+    inputUri,
+    status,
+    progress,
+    bytesProcessed,
+    totalBytes,
+    speedBytesPerSec,
+    etaMs,
+    outputPath,
+    outputUri,
+    errorMessage,
+    canRetry,
+    canPause,
+    metadataJson,
+    startedAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'background_tasks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BackgroundTask> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('input_uri')) {
+      context.handle(
+        _inputUriMeta,
+        inputUri.isAcceptableOrUnknown(data['input_uri']!, _inputUriMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_inputUriMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('progress')) {
+      context.handle(
+        _progressMeta,
+        progress.isAcceptableOrUnknown(data['progress']!, _progressMeta),
+      );
+    }
+    if (data.containsKey('bytes_processed')) {
+      context.handle(
+        _bytesProcessedMeta,
+        bytesProcessed.isAcceptableOrUnknown(
+          data['bytes_processed']!,
+          _bytesProcessedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('total_bytes')) {
+      context.handle(
+        _totalBytesMeta,
+        totalBytes.isAcceptableOrUnknown(data['total_bytes']!, _totalBytesMeta),
+      );
+    }
+    if (data.containsKey('speed_bytes_per_sec')) {
+      context.handle(
+        _speedBytesPerSecMeta,
+        speedBytesPerSec.isAcceptableOrUnknown(
+          data['speed_bytes_per_sec']!,
+          _speedBytesPerSecMeta,
+        ),
+      );
+    }
+    if (data.containsKey('eta_ms')) {
+      context.handle(
+        _etaMsMeta,
+        etaMs.isAcceptableOrUnknown(data['eta_ms']!, _etaMsMeta),
+      );
+    }
+    if (data.containsKey('output_path')) {
+      context.handle(
+        _outputPathMeta,
+        outputPath.isAcceptableOrUnknown(data['output_path']!, _outputPathMeta),
+      );
+    }
+    if (data.containsKey('output_uri')) {
+      context.handle(
+        _outputUriMeta,
+        outputUri.isAcceptableOrUnknown(data['output_uri']!, _outputUriMeta),
+      );
+    }
+    if (data.containsKey('error_message')) {
+      context.handle(
+        _errorMessageMeta,
+        errorMessage.isAcceptableOrUnknown(
+          data['error_message']!,
+          _errorMessageMeta,
+        ),
+      );
+    }
+    if (data.containsKey('can_retry')) {
+      context.handle(
+        _canRetryMeta,
+        canRetry.isAcceptableOrUnknown(data['can_retry']!, _canRetryMeta),
+      );
+    }
+    if (data.containsKey('can_pause')) {
+      context.handle(
+        _canPauseMeta,
+        canPause.isAcceptableOrUnknown(data['can_pause']!, _canPauseMeta),
+      );
+    }
+    if (data.containsKey('metadata_json')) {
+      context.handle(
+        _metadataJsonMeta,
+        metadataJson.isAcceptableOrUnknown(
+          data['metadata_json']!,
+          _metadataJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BackgroundTask map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BackgroundTask(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      inputUri: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}input_uri'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      progress: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}progress'],
+      )!,
+      bytesProcessed: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}bytes_processed'],
+      )!,
+      totalBytes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_bytes'],
+      )!,
+      speedBytesPerSec: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}speed_bytes_per_sec'],
+      )!,
+      etaMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}eta_ms'],
+      )!,
+      outputPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}output_path'],
+      )!,
+      outputUri: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}output_uri'],
+      )!,
+      errorMessage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_message'],
+      ),
+      canRetry: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}can_retry'],
+      )!,
+      canPause: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}can_pause'],
+      )!,
+      metadataJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}metadata_json'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}started_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $BackgroundTasksTable createAlias(String alias) {
+    return $BackgroundTasksTable(attachedDatabase, alias);
+  }
+}
+
+class BackgroundTask extends DataClass implements Insertable<BackgroundTask> {
+  final String id;
+  final String type;
+  final String title;
+  final String inputUri;
+  final String status;
+  final double progress;
+  final int bytesProcessed;
+  final int totalBytes;
+  final int speedBytesPerSec;
+  final int etaMs;
+  final String outputPath;
+  final String outputUri;
+  final String? errorMessage;
+  final bool canRetry;
+  final bool canPause;
+  final String metadataJson;
+  final int startedAt;
+  final int updatedAt;
+  const BackgroundTask({
+    required this.id,
+    required this.type,
+    required this.title,
+    required this.inputUri,
+    required this.status,
+    required this.progress,
+    required this.bytesProcessed,
+    required this.totalBytes,
+    required this.speedBytesPerSec,
+    required this.etaMs,
+    required this.outputPath,
+    required this.outputUri,
+    this.errorMessage,
+    required this.canRetry,
+    required this.canPause,
+    required this.metadataJson,
+    required this.startedAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['type'] = Variable<String>(type);
+    map['title'] = Variable<String>(title);
+    map['input_uri'] = Variable<String>(inputUri);
+    map['status'] = Variable<String>(status);
+    map['progress'] = Variable<double>(progress);
+    map['bytes_processed'] = Variable<int>(bytesProcessed);
+    map['total_bytes'] = Variable<int>(totalBytes);
+    map['speed_bytes_per_sec'] = Variable<int>(speedBytesPerSec);
+    map['eta_ms'] = Variable<int>(etaMs);
+    map['output_path'] = Variable<String>(outputPath);
+    map['output_uri'] = Variable<String>(outputUri);
+    if (!nullToAbsent || errorMessage != null) {
+      map['error_message'] = Variable<String>(errorMessage);
+    }
+    map['can_retry'] = Variable<bool>(canRetry);
+    map['can_pause'] = Variable<bool>(canPause);
+    map['metadata_json'] = Variable<String>(metadataJson);
+    map['started_at'] = Variable<int>(startedAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  BackgroundTasksCompanion toCompanion(bool nullToAbsent) {
+    return BackgroundTasksCompanion(
+      id: Value(id),
+      type: Value(type),
+      title: Value(title),
+      inputUri: Value(inputUri),
+      status: Value(status),
+      progress: Value(progress),
+      bytesProcessed: Value(bytesProcessed),
+      totalBytes: Value(totalBytes),
+      speedBytesPerSec: Value(speedBytesPerSec),
+      etaMs: Value(etaMs),
+      outputPath: Value(outputPath),
+      outputUri: Value(outputUri),
+      errorMessage: errorMessage == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorMessage),
+      canRetry: Value(canRetry),
+      canPause: Value(canPause),
+      metadataJson: Value(metadataJson),
+      startedAt: Value(startedAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory BackgroundTask.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BackgroundTask(
+      id: serializer.fromJson<String>(json['id']),
+      type: serializer.fromJson<String>(json['type']),
+      title: serializer.fromJson<String>(json['title']),
+      inputUri: serializer.fromJson<String>(json['inputUri']),
+      status: serializer.fromJson<String>(json['status']),
+      progress: serializer.fromJson<double>(json['progress']),
+      bytesProcessed: serializer.fromJson<int>(json['bytesProcessed']),
+      totalBytes: serializer.fromJson<int>(json['totalBytes']),
+      speedBytesPerSec: serializer.fromJson<int>(json['speedBytesPerSec']),
+      etaMs: serializer.fromJson<int>(json['etaMs']),
+      outputPath: serializer.fromJson<String>(json['outputPath']),
+      outputUri: serializer.fromJson<String>(json['outputUri']),
+      errorMessage: serializer.fromJson<String?>(json['errorMessage']),
+      canRetry: serializer.fromJson<bool>(json['canRetry']),
+      canPause: serializer.fromJson<bool>(json['canPause']),
+      metadataJson: serializer.fromJson<String>(json['metadataJson']),
+      startedAt: serializer.fromJson<int>(json['startedAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'type': serializer.toJson<String>(type),
+      'title': serializer.toJson<String>(title),
+      'inputUri': serializer.toJson<String>(inputUri),
+      'status': serializer.toJson<String>(status),
+      'progress': serializer.toJson<double>(progress),
+      'bytesProcessed': serializer.toJson<int>(bytesProcessed),
+      'totalBytes': serializer.toJson<int>(totalBytes),
+      'speedBytesPerSec': serializer.toJson<int>(speedBytesPerSec),
+      'etaMs': serializer.toJson<int>(etaMs),
+      'outputPath': serializer.toJson<String>(outputPath),
+      'outputUri': serializer.toJson<String>(outputUri),
+      'errorMessage': serializer.toJson<String?>(errorMessage),
+      'canRetry': serializer.toJson<bool>(canRetry),
+      'canPause': serializer.toJson<bool>(canPause),
+      'metadataJson': serializer.toJson<String>(metadataJson),
+      'startedAt': serializer.toJson<int>(startedAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  BackgroundTask copyWith({
+    String? id,
+    String? type,
+    String? title,
+    String? inputUri,
+    String? status,
+    double? progress,
+    int? bytesProcessed,
+    int? totalBytes,
+    int? speedBytesPerSec,
+    int? etaMs,
+    String? outputPath,
+    String? outputUri,
+    Value<String?> errorMessage = const Value.absent(),
+    bool? canRetry,
+    bool? canPause,
+    String? metadataJson,
+    int? startedAt,
+    int? updatedAt,
+  }) => BackgroundTask(
+    id: id ?? this.id,
+    type: type ?? this.type,
+    title: title ?? this.title,
+    inputUri: inputUri ?? this.inputUri,
+    status: status ?? this.status,
+    progress: progress ?? this.progress,
+    bytesProcessed: bytesProcessed ?? this.bytesProcessed,
+    totalBytes: totalBytes ?? this.totalBytes,
+    speedBytesPerSec: speedBytesPerSec ?? this.speedBytesPerSec,
+    etaMs: etaMs ?? this.etaMs,
+    outputPath: outputPath ?? this.outputPath,
+    outputUri: outputUri ?? this.outputUri,
+    errorMessage: errorMessage.present ? errorMessage.value : this.errorMessage,
+    canRetry: canRetry ?? this.canRetry,
+    canPause: canPause ?? this.canPause,
+    metadataJson: metadataJson ?? this.metadataJson,
+    startedAt: startedAt ?? this.startedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  BackgroundTask copyWithCompanion(BackgroundTasksCompanion data) {
+    return BackgroundTask(
+      id: data.id.present ? data.id.value : this.id,
+      type: data.type.present ? data.type.value : this.type,
+      title: data.title.present ? data.title.value : this.title,
+      inputUri: data.inputUri.present ? data.inputUri.value : this.inputUri,
+      status: data.status.present ? data.status.value : this.status,
+      progress: data.progress.present ? data.progress.value : this.progress,
+      bytesProcessed: data.bytesProcessed.present
+          ? data.bytesProcessed.value
+          : this.bytesProcessed,
+      totalBytes: data.totalBytes.present
+          ? data.totalBytes.value
+          : this.totalBytes,
+      speedBytesPerSec: data.speedBytesPerSec.present
+          ? data.speedBytesPerSec.value
+          : this.speedBytesPerSec,
+      etaMs: data.etaMs.present ? data.etaMs.value : this.etaMs,
+      outputPath: data.outputPath.present
+          ? data.outputPath.value
+          : this.outputPath,
+      outputUri: data.outputUri.present ? data.outputUri.value : this.outputUri,
+      errorMessage: data.errorMessage.present
+          ? data.errorMessage.value
+          : this.errorMessage,
+      canRetry: data.canRetry.present ? data.canRetry.value : this.canRetry,
+      canPause: data.canPause.present ? data.canPause.value : this.canPause,
+      metadataJson: data.metadataJson.present
+          ? data.metadataJson.value
+          : this.metadataJson,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BackgroundTask(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('title: $title, ')
+          ..write('inputUri: $inputUri, ')
+          ..write('status: $status, ')
+          ..write('progress: $progress, ')
+          ..write('bytesProcessed: $bytesProcessed, ')
+          ..write('totalBytes: $totalBytes, ')
+          ..write('speedBytesPerSec: $speedBytesPerSec, ')
+          ..write('etaMs: $etaMs, ')
+          ..write('outputPath: $outputPath, ')
+          ..write('outputUri: $outputUri, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('canRetry: $canRetry, ')
+          ..write('canPause: $canPause, ')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    type,
+    title,
+    inputUri,
+    status,
+    progress,
+    bytesProcessed,
+    totalBytes,
+    speedBytesPerSec,
+    etaMs,
+    outputPath,
+    outputUri,
+    errorMessage,
+    canRetry,
+    canPause,
+    metadataJson,
+    startedAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BackgroundTask &&
+          other.id == this.id &&
+          other.type == this.type &&
+          other.title == this.title &&
+          other.inputUri == this.inputUri &&
+          other.status == this.status &&
+          other.progress == this.progress &&
+          other.bytesProcessed == this.bytesProcessed &&
+          other.totalBytes == this.totalBytes &&
+          other.speedBytesPerSec == this.speedBytesPerSec &&
+          other.etaMs == this.etaMs &&
+          other.outputPath == this.outputPath &&
+          other.outputUri == this.outputUri &&
+          other.errorMessage == this.errorMessage &&
+          other.canRetry == this.canRetry &&
+          other.canPause == this.canPause &&
+          other.metadataJson == this.metadataJson &&
+          other.startedAt == this.startedAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class BackgroundTasksCompanion extends UpdateCompanion<BackgroundTask> {
+  final Value<String> id;
+  final Value<String> type;
+  final Value<String> title;
+  final Value<String> inputUri;
+  final Value<String> status;
+  final Value<double> progress;
+  final Value<int> bytesProcessed;
+  final Value<int> totalBytes;
+  final Value<int> speedBytesPerSec;
+  final Value<int> etaMs;
+  final Value<String> outputPath;
+  final Value<String> outputUri;
+  final Value<String?> errorMessage;
+  final Value<bool> canRetry;
+  final Value<bool> canPause;
+  final Value<String> metadataJson;
+  final Value<int> startedAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const BackgroundTasksCompanion({
+    this.id = const Value.absent(),
+    this.type = const Value.absent(),
+    this.title = const Value.absent(),
+    this.inputUri = const Value.absent(),
+    this.status = const Value.absent(),
+    this.progress = const Value.absent(),
+    this.bytesProcessed = const Value.absent(),
+    this.totalBytes = const Value.absent(),
+    this.speedBytesPerSec = const Value.absent(),
+    this.etaMs = const Value.absent(),
+    this.outputPath = const Value.absent(),
+    this.outputUri = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.canRetry = const Value.absent(),
+    this.canPause = const Value.absent(),
+    this.metadataJson = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BackgroundTasksCompanion.insert({
+    required String id,
+    required String type,
+    required String title,
+    required String inputUri,
+    required String status,
+    this.progress = const Value.absent(),
+    this.bytesProcessed = const Value.absent(),
+    this.totalBytes = const Value.absent(),
+    this.speedBytesPerSec = const Value.absent(),
+    this.etaMs = const Value.absent(),
+    this.outputPath = const Value.absent(),
+    this.outputUri = const Value.absent(),
+    this.errorMessage = const Value.absent(),
+    this.canRetry = const Value.absent(),
+    this.canPause = const Value.absent(),
+    this.metadataJson = const Value.absent(),
+    required int startedAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       type = Value(type),
+       title = Value(title),
+       inputUri = Value(inputUri),
+       status = Value(status),
+       startedAt = Value(startedAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<BackgroundTask> custom({
+    Expression<String>? id,
+    Expression<String>? type,
+    Expression<String>? title,
+    Expression<String>? inputUri,
+    Expression<String>? status,
+    Expression<double>? progress,
+    Expression<int>? bytesProcessed,
+    Expression<int>? totalBytes,
+    Expression<int>? speedBytesPerSec,
+    Expression<int>? etaMs,
+    Expression<String>? outputPath,
+    Expression<String>? outputUri,
+    Expression<String>? errorMessage,
+    Expression<bool>? canRetry,
+    Expression<bool>? canPause,
+    Expression<String>? metadataJson,
+    Expression<int>? startedAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (type != null) 'type': type,
+      if (title != null) 'title': title,
+      if (inputUri != null) 'input_uri': inputUri,
+      if (status != null) 'status': status,
+      if (progress != null) 'progress': progress,
+      if (bytesProcessed != null) 'bytes_processed': bytesProcessed,
+      if (totalBytes != null) 'total_bytes': totalBytes,
+      if (speedBytesPerSec != null) 'speed_bytes_per_sec': speedBytesPerSec,
+      if (etaMs != null) 'eta_ms': etaMs,
+      if (outputPath != null) 'output_path': outputPath,
+      if (outputUri != null) 'output_uri': outputUri,
+      if (errorMessage != null) 'error_message': errorMessage,
+      if (canRetry != null) 'can_retry': canRetry,
+      if (canPause != null) 'can_pause': canPause,
+      if (metadataJson != null) 'metadata_json': metadataJson,
+      if (startedAt != null) 'started_at': startedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BackgroundTasksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? type,
+    Value<String>? title,
+    Value<String>? inputUri,
+    Value<String>? status,
+    Value<double>? progress,
+    Value<int>? bytesProcessed,
+    Value<int>? totalBytes,
+    Value<int>? speedBytesPerSec,
+    Value<int>? etaMs,
+    Value<String>? outputPath,
+    Value<String>? outputUri,
+    Value<String?>? errorMessage,
+    Value<bool>? canRetry,
+    Value<bool>? canPause,
+    Value<String>? metadataJson,
+    Value<int>? startedAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return BackgroundTasksCompanion(
+      id: id ?? this.id,
+      type: type ?? this.type,
+      title: title ?? this.title,
+      inputUri: inputUri ?? this.inputUri,
+      status: status ?? this.status,
+      progress: progress ?? this.progress,
+      bytesProcessed: bytesProcessed ?? this.bytesProcessed,
+      totalBytes: totalBytes ?? this.totalBytes,
+      speedBytesPerSec: speedBytesPerSec ?? this.speedBytesPerSec,
+      etaMs: etaMs ?? this.etaMs,
+      outputPath: outputPath ?? this.outputPath,
+      outputUri: outputUri ?? this.outputUri,
+      errorMessage: errorMessage ?? this.errorMessage,
+      canRetry: canRetry ?? this.canRetry,
+      canPause: canPause ?? this.canPause,
+      metadataJson: metadataJson ?? this.metadataJson,
+      startedAt: startedAt ?? this.startedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (inputUri.present) {
+      map['input_uri'] = Variable<String>(inputUri.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (progress.present) {
+      map['progress'] = Variable<double>(progress.value);
+    }
+    if (bytesProcessed.present) {
+      map['bytes_processed'] = Variable<int>(bytesProcessed.value);
+    }
+    if (totalBytes.present) {
+      map['total_bytes'] = Variable<int>(totalBytes.value);
+    }
+    if (speedBytesPerSec.present) {
+      map['speed_bytes_per_sec'] = Variable<int>(speedBytesPerSec.value);
+    }
+    if (etaMs.present) {
+      map['eta_ms'] = Variable<int>(etaMs.value);
+    }
+    if (outputPath.present) {
+      map['output_path'] = Variable<String>(outputPath.value);
+    }
+    if (outputUri.present) {
+      map['output_uri'] = Variable<String>(outputUri.value);
+    }
+    if (errorMessage.present) {
+      map['error_message'] = Variable<String>(errorMessage.value);
+    }
+    if (canRetry.present) {
+      map['can_retry'] = Variable<bool>(canRetry.value);
+    }
+    if (canPause.present) {
+      map['can_pause'] = Variable<bool>(canPause.value);
+    }
+    if (metadataJson.present) {
+      map['metadata_json'] = Variable<String>(metadataJson.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<int>(startedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BackgroundTasksCompanion(')
+          ..write('id: $id, ')
+          ..write('type: $type, ')
+          ..write('title: $title, ')
+          ..write('inputUri: $inputUri, ')
+          ..write('status: $status, ')
+          ..write('progress: $progress, ')
+          ..write('bytesProcessed: $bytesProcessed, ')
+          ..write('totalBytes: $totalBytes, ')
+          ..write('speedBytesPerSec: $speedBytesPerSec, ')
+          ..write('etaMs: $etaMs, ')
+          ..write('outputPath: $outputPath, ')
+          ..write('outputUri: $outputUri, ')
+          ..write('errorMessage: $errorMessage, ')
+          ..write('canRetry: $canRetry, ')
+          ..write('canPause: $canPause, ')
+          ..write('metadataJson: $metadataJson, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MediaTranscriptsTable extends MediaTranscripts
+    with TableInfo<$MediaTranscriptsTable, MediaTranscript> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MediaTranscriptsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentUriMeta = const VerificationMeta(
+    'contentUri',
+  );
+  @override
+  late final GeneratedColumn<String> contentUri = GeneratedColumn<String>(
+    'content_uri',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _mediaTitleMeta = const VerificationMeta(
+    'mediaTitle',
+  );
+  @override
+  late final GeneratedColumn<String> mediaTitle = GeneratedColumn<String>(
+    'media_title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _languageModeMeta = const VerificationMeta(
+    'languageMode',
+  );
+  @override
+  late final GeneratedColumn<String> languageMode = GeneratedColumn<String>(
+    'language_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _modelIdMeta = const VerificationMeta(
+    'modelId',
+  );
+  @override
+  late final GeneratedColumn<String> modelId = GeneratedColumn<String>(
+    'model_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fullTextMeta = const VerificationMeta(
+    'fullText',
+  );
+  @override
+  late final GeneratedColumn<String> fullText = GeneratedColumn<String>(
+    'full_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _segmentsJsonMeta = const VerificationMeta(
+    'segmentsJson',
+  );
+  @override
+  late final GeneratedColumn<String> segmentsJson = GeneratedColumn<String>(
+    'segments_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    contentUri,
+    mediaTitle,
+    languageMode,
+    modelId,
+    fullText,
+    segmentsJson,
+    durationMs,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'media_transcripts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MediaTranscript> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('content_uri')) {
+      context.handle(
+        _contentUriMeta,
+        contentUri.isAcceptableOrUnknown(data['content_uri']!, _contentUriMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentUriMeta);
+    }
+    if (data.containsKey('media_title')) {
+      context.handle(
+        _mediaTitleMeta,
+        mediaTitle.isAcceptableOrUnknown(data['media_title']!, _mediaTitleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mediaTitleMeta);
+    }
+    if (data.containsKey('language_mode')) {
+      context.handle(
+        _languageModeMeta,
+        languageMode.isAcceptableOrUnknown(
+          data['language_mode']!,
+          _languageModeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_languageModeMeta);
+    }
+    if (data.containsKey('model_id')) {
+      context.handle(
+        _modelIdMeta,
+        modelId.isAcceptableOrUnknown(data['model_id']!, _modelIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modelIdMeta);
+    }
+    if (data.containsKey('full_text')) {
+      context.handle(
+        _fullTextMeta,
+        fullText.isAcceptableOrUnknown(data['full_text']!, _fullTextMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fullTextMeta);
+    }
+    if (data.containsKey('segments_json')) {
+      context.handle(
+        _segmentsJsonMeta,
+        segmentsJson.isAcceptableOrUnknown(
+          data['segments_json']!,
+          _segmentsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MediaTranscript map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MediaTranscript(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      contentUri: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_uri'],
+      )!,
+      mediaTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}media_title'],
+      )!,
+      languageMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}language_mode'],
+      )!,
+      modelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}model_id'],
+      )!,
+      fullText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}full_text'],
+      )!,
+      segmentsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}segments_json'],
+      )!,
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $MediaTranscriptsTable createAlias(String alias) {
+    return $MediaTranscriptsTable(attachedDatabase, alias);
+  }
+}
+
+class MediaTranscript extends DataClass implements Insertable<MediaTranscript> {
+  final String id;
+  final String contentUri;
+  final String mediaTitle;
+  final String languageMode;
+  final String modelId;
+  final String fullText;
+  final String segmentsJson;
+  final int durationMs;
+  final int createdAt;
+  final int updatedAt;
+  const MediaTranscript({
+    required this.id,
+    required this.contentUri,
+    required this.mediaTitle,
+    required this.languageMode,
+    required this.modelId,
+    required this.fullText,
+    required this.segmentsJson,
+    required this.durationMs,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['content_uri'] = Variable<String>(contentUri);
+    map['media_title'] = Variable<String>(mediaTitle);
+    map['language_mode'] = Variable<String>(languageMode);
+    map['model_id'] = Variable<String>(modelId);
+    map['full_text'] = Variable<String>(fullText);
+    map['segments_json'] = Variable<String>(segmentsJson);
+    map['duration_ms'] = Variable<int>(durationMs);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  MediaTranscriptsCompanion toCompanion(bool nullToAbsent) {
+    return MediaTranscriptsCompanion(
+      id: Value(id),
+      contentUri: Value(contentUri),
+      mediaTitle: Value(mediaTitle),
+      languageMode: Value(languageMode),
+      modelId: Value(modelId),
+      fullText: Value(fullText),
+      segmentsJson: Value(segmentsJson),
+      durationMs: Value(durationMs),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory MediaTranscript.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MediaTranscript(
+      id: serializer.fromJson<String>(json['id']),
+      contentUri: serializer.fromJson<String>(json['contentUri']),
+      mediaTitle: serializer.fromJson<String>(json['mediaTitle']),
+      languageMode: serializer.fromJson<String>(json['languageMode']),
+      modelId: serializer.fromJson<String>(json['modelId']),
+      fullText: serializer.fromJson<String>(json['fullText']),
+      segmentsJson: serializer.fromJson<String>(json['segmentsJson']),
+      durationMs: serializer.fromJson<int>(json['durationMs']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'contentUri': serializer.toJson<String>(contentUri),
+      'mediaTitle': serializer.toJson<String>(mediaTitle),
+      'languageMode': serializer.toJson<String>(languageMode),
+      'modelId': serializer.toJson<String>(modelId),
+      'fullText': serializer.toJson<String>(fullText),
+      'segmentsJson': serializer.toJson<String>(segmentsJson),
+      'durationMs': serializer.toJson<int>(durationMs),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  MediaTranscript copyWith({
+    String? id,
+    String? contentUri,
+    String? mediaTitle,
+    String? languageMode,
+    String? modelId,
+    String? fullText,
+    String? segmentsJson,
+    int? durationMs,
+    int? createdAt,
+    int? updatedAt,
+  }) => MediaTranscript(
+    id: id ?? this.id,
+    contentUri: contentUri ?? this.contentUri,
+    mediaTitle: mediaTitle ?? this.mediaTitle,
+    languageMode: languageMode ?? this.languageMode,
+    modelId: modelId ?? this.modelId,
+    fullText: fullText ?? this.fullText,
+    segmentsJson: segmentsJson ?? this.segmentsJson,
+    durationMs: durationMs ?? this.durationMs,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  MediaTranscript copyWithCompanion(MediaTranscriptsCompanion data) {
+    return MediaTranscript(
+      id: data.id.present ? data.id.value : this.id,
+      contentUri: data.contentUri.present
+          ? data.contentUri.value
+          : this.contentUri,
+      mediaTitle: data.mediaTitle.present
+          ? data.mediaTitle.value
+          : this.mediaTitle,
+      languageMode: data.languageMode.present
+          ? data.languageMode.value
+          : this.languageMode,
+      modelId: data.modelId.present ? data.modelId.value : this.modelId,
+      fullText: data.fullText.present ? data.fullText.value : this.fullText,
+      segmentsJson: data.segmentsJson.present
+          ? data.segmentsJson.value
+          : this.segmentsJson,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaTranscript(')
+          ..write('id: $id, ')
+          ..write('contentUri: $contentUri, ')
+          ..write('mediaTitle: $mediaTitle, ')
+          ..write('languageMode: $languageMode, ')
+          ..write('modelId: $modelId, ')
+          ..write('fullText: $fullText, ')
+          ..write('segmentsJson: $segmentsJson, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    contentUri,
+    mediaTitle,
+    languageMode,
+    modelId,
+    fullText,
+    segmentsJson,
+    durationMs,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MediaTranscript &&
+          other.id == this.id &&
+          other.contentUri == this.contentUri &&
+          other.mediaTitle == this.mediaTitle &&
+          other.languageMode == this.languageMode &&
+          other.modelId == this.modelId &&
+          other.fullText == this.fullText &&
+          other.segmentsJson == this.segmentsJson &&
+          other.durationMs == this.durationMs &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class MediaTranscriptsCompanion extends UpdateCompanion<MediaTranscript> {
+  final Value<String> id;
+  final Value<String> contentUri;
+  final Value<String> mediaTitle;
+  final Value<String> languageMode;
+  final Value<String> modelId;
+  final Value<String> fullText;
+  final Value<String> segmentsJson;
+  final Value<int> durationMs;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const MediaTranscriptsCompanion({
+    this.id = const Value.absent(),
+    this.contentUri = const Value.absent(),
+    this.mediaTitle = const Value.absent(),
+    this.languageMode = const Value.absent(),
+    this.modelId = const Value.absent(),
+    this.fullText = const Value.absent(),
+    this.segmentsJson = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MediaTranscriptsCompanion.insert({
+    required String id,
+    required String contentUri,
+    required String mediaTitle,
+    required String languageMode,
+    required String modelId,
+    required String fullText,
+    this.segmentsJson = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       contentUri = Value(contentUri),
+       mediaTitle = Value(mediaTitle),
+       languageMode = Value(languageMode),
+       modelId = Value(modelId),
+       fullText = Value(fullText),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<MediaTranscript> custom({
+    Expression<String>? id,
+    Expression<String>? contentUri,
+    Expression<String>? mediaTitle,
+    Expression<String>? languageMode,
+    Expression<String>? modelId,
+    Expression<String>? fullText,
+    Expression<String>? segmentsJson,
+    Expression<int>? durationMs,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (contentUri != null) 'content_uri': contentUri,
+      if (mediaTitle != null) 'media_title': mediaTitle,
+      if (languageMode != null) 'language_mode': languageMode,
+      if (modelId != null) 'model_id': modelId,
+      if (fullText != null) 'full_text': fullText,
+      if (segmentsJson != null) 'segments_json': segmentsJson,
+      if (durationMs != null) 'duration_ms': durationMs,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MediaTranscriptsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? contentUri,
+    Value<String>? mediaTitle,
+    Value<String>? languageMode,
+    Value<String>? modelId,
+    Value<String>? fullText,
+    Value<String>? segmentsJson,
+    Value<int>? durationMs,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return MediaTranscriptsCompanion(
+      id: id ?? this.id,
+      contentUri: contentUri ?? this.contentUri,
+      mediaTitle: mediaTitle ?? this.mediaTitle,
+      languageMode: languageMode ?? this.languageMode,
+      modelId: modelId ?? this.modelId,
+      fullText: fullText ?? this.fullText,
+      segmentsJson: segmentsJson ?? this.segmentsJson,
+      durationMs: durationMs ?? this.durationMs,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (contentUri.present) {
+      map['content_uri'] = Variable<String>(contentUri.value);
+    }
+    if (mediaTitle.present) {
+      map['media_title'] = Variable<String>(mediaTitle.value);
+    }
+    if (languageMode.present) {
+      map['language_mode'] = Variable<String>(languageMode.value);
+    }
+    if (modelId.present) {
+      map['model_id'] = Variable<String>(modelId.value);
+    }
+    if (fullText.present) {
+      map['full_text'] = Variable<String>(fullText.value);
+    }
+    if (segmentsJson.present) {
+      map['segments_json'] = Variable<String>(segmentsJson.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaTranscriptsCompanion(')
+          ..write('id: $id, ')
+          ..write('contentUri: $contentUri, ')
+          ..write('mediaTitle: $mediaTitle, ')
+          ..write('languageMode: $languageMode, ')
+          ..write('modelId: $modelId, ')
+          ..write('fullText: $fullText, ')
+          ..write('segmentsJson: $segmentsJson, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$OHDatabase extends GeneratedDatabase {
   _$OHDatabase(QueryExecutor e) : super(e);
   $OHDatabaseManager get managers => $OHDatabaseManager(this);
@@ -4879,6 +6540,12 @@ abstract class _$OHDatabase extends GeneratedDatabase {
       $ExternalStorageGrantsTable(this);
   late final $AudioFolderConfigsTable audioFolderConfigs =
       $AudioFolderConfigsTable(this);
+  late final $BackgroundTasksTable backgroundTasks = $BackgroundTasksTable(
+    this,
+  );
+  late final $MediaTranscriptsTable mediaTranscripts = $MediaTranscriptsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4895,6 +6562,8 @@ abstract class _$OHDatabase extends GeneratedDatabase {
     recycleBinItems,
     externalStorageGrants,
     audioFolderConfigs,
+    backgroundTasks,
+    mediaTranscripts,
   ];
 }
 
@@ -6518,6 +8187,7 @@ typedef $$RecycleBinItemsTableCreateCompanionBuilder =
       Value<String> metadataSnapshotJson,
       required int deletedAt,
       required int expiresAt,
+      Value<String> trashMode,
       Value<int> rowid,
     });
 typedef $$RecycleBinItemsTableUpdateCompanionBuilder =
@@ -6539,6 +8209,7 @@ typedef $$RecycleBinItemsTableUpdateCompanionBuilder =
       Value<String> metadataSnapshotJson,
       Value<int> deletedAt,
       Value<int> expiresAt,
+      Value<String> trashMode,
       Value<int> rowid,
     });
 
@@ -6633,6 +8304,11 @@ class $$RecycleBinItemsTableFilterComposer
 
   ColumnFilters<int> get expiresAt => $composableBuilder(
     column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get trashMode => $composableBuilder(
+    column: $table.trashMode,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -6730,6 +8406,11 @@ class $$RecycleBinItemsTableOrderingComposer
     column: $table.expiresAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get trashMode => $composableBuilder(
+    column: $table.trashMode,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$RecycleBinItemsTableAnnotationComposer
@@ -6813,6 +8494,9 @@ class $$RecycleBinItemsTableAnnotationComposer
 
   GeneratedColumn<int> get expiresAt =>
       $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<String> get trashMode =>
+      $composableBuilder(column: $table.trashMode, builder: (column) => column);
 }
 
 class $$RecycleBinItemsTableTableManager
@@ -6865,6 +8549,7 @@ class $$RecycleBinItemsTableTableManager
                 Value<String> metadataSnapshotJson = const Value.absent(),
                 Value<int> deletedAt = const Value.absent(),
                 Value<int> expiresAt = const Value.absent(),
+                Value<String> trashMode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecycleBinItemsCompanion(
                 id: id,
@@ -6884,6 +8569,7 @@ class $$RecycleBinItemsTableTableManager
                 metadataSnapshotJson: metadataSnapshotJson,
                 deletedAt: deletedAt,
                 expiresAt: expiresAt,
+                trashMode: trashMode,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -6905,6 +8591,7 @@ class $$RecycleBinItemsTableTableManager
                 Value<String> metadataSnapshotJson = const Value.absent(),
                 required int deletedAt,
                 required int expiresAt,
+                Value<String> trashMode = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => RecycleBinItemsCompanion.insert(
                 id: id,
@@ -6924,6 +8611,7 @@ class $$RecycleBinItemsTableTableManager
                 metadataSnapshotJson: metadataSnapshotJson,
                 deletedAt: deletedAt,
                 expiresAt: expiresAt,
+                trashMode: trashMode,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -7479,6 +9167,778 @@ typedef $$AudioFolderConfigsTableProcessedTableManager =
       AudioFolderConfig,
       PrefetchHooks Function()
     >;
+typedef $$BackgroundTasksTableCreateCompanionBuilder =
+    BackgroundTasksCompanion Function({
+      required String id,
+      required String type,
+      required String title,
+      required String inputUri,
+      required String status,
+      Value<double> progress,
+      Value<int> bytesProcessed,
+      Value<int> totalBytes,
+      Value<int> speedBytesPerSec,
+      Value<int> etaMs,
+      Value<String> outputPath,
+      Value<String> outputUri,
+      Value<String?> errorMessage,
+      Value<bool> canRetry,
+      Value<bool> canPause,
+      Value<String> metadataJson,
+      required int startedAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$BackgroundTasksTableUpdateCompanionBuilder =
+    BackgroundTasksCompanion Function({
+      Value<String> id,
+      Value<String> type,
+      Value<String> title,
+      Value<String> inputUri,
+      Value<String> status,
+      Value<double> progress,
+      Value<int> bytesProcessed,
+      Value<int> totalBytes,
+      Value<int> speedBytesPerSec,
+      Value<int> etaMs,
+      Value<String> outputPath,
+      Value<String> outputUri,
+      Value<String?> errorMessage,
+      Value<bool> canRetry,
+      Value<bool> canPause,
+      Value<String> metadataJson,
+      Value<int> startedAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$BackgroundTasksTableFilterComposer
+    extends Composer<_$OHDatabase, $BackgroundTasksTable> {
+  $$BackgroundTasksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get inputUri => $composableBuilder(
+    column: $table.inputUri,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get progress => $composableBuilder(
+    column: $table.progress,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get bytesProcessed => $composableBuilder(
+    column: $table.bytesProcessed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get speedBytesPerSec => $composableBuilder(
+    column: $table.speedBytesPerSec,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get etaMs => $composableBuilder(
+    column: $table.etaMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outputPath => $composableBuilder(
+    column: $table.outputPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outputUri => $composableBuilder(
+    column: $table.outputUri,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get canRetry => $composableBuilder(
+    column: $table.canRetry,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get canPause => $composableBuilder(
+    column: $table.canPause,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BackgroundTasksTableOrderingComposer
+    extends Composer<_$OHDatabase, $BackgroundTasksTable> {
+  $$BackgroundTasksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get inputUri => $composableBuilder(
+    column: $table.inputUri,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get progress => $composableBuilder(
+    column: $table.progress,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get bytesProcessed => $composableBuilder(
+    column: $table.bytesProcessed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get speedBytesPerSec => $composableBuilder(
+    column: $table.speedBytesPerSec,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get etaMs => $composableBuilder(
+    column: $table.etaMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outputPath => $composableBuilder(
+    column: $table.outputPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outputUri => $composableBuilder(
+    column: $table.outputUri,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get canRetry => $composableBuilder(
+    column: $table.canRetry,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get canPause => $composableBuilder(
+    column: $table.canPause,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BackgroundTasksTableAnnotationComposer
+    extends Composer<_$OHDatabase, $BackgroundTasksTable> {
+  $$BackgroundTasksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get inputUri =>
+      $composableBuilder(column: $table.inputUri, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<double> get progress =>
+      $composableBuilder(column: $table.progress, builder: (column) => column);
+
+  GeneratedColumn<int> get bytesProcessed => $composableBuilder(
+    column: $table.bytesProcessed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get totalBytes => $composableBuilder(
+    column: $table.totalBytes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get speedBytesPerSec => $composableBuilder(
+    column: $table.speedBytesPerSec,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get etaMs =>
+      $composableBuilder(column: $table.etaMs, builder: (column) => column);
+
+  GeneratedColumn<String> get outputPath => $composableBuilder(
+    column: $table.outputPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get outputUri =>
+      $composableBuilder(column: $table.outputUri, builder: (column) => column);
+
+  GeneratedColumn<String> get errorMessage => $composableBuilder(
+    column: $table.errorMessage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get canRetry =>
+      $composableBuilder(column: $table.canRetry, builder: (column) => column);
+
+  GeneratedColumn<bool> get canPause =>
+      $composableBuilder(column: $table.canPause, builder: (column) => column);
+
+  GeneratedColumn<String> get metadataJson => $composableBuilder(
+    column: $table.metadataJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$BackgroundTasksTableTableManager
+    extends
+        RootTableManager<
+          _$OHDatabase,
+          $BackgroundTasksTable,
+          BackgroundTask,
+          $$BackgroundTasksTableFilterComposer,
+          $$BackgroundTasksTableOrderingComposer,
+          $$BackgroundTasksTableAnnotationComposer,
+          $$BackgroundTasksTableCreateCompanionBuilder,
+          $$BackgroundTasksTableUpdateCompanionBuilder,
+          (
+            BackgroundTask,
+            BaseReferences<_$OHDatabase, $BackgroundTasksTable, BackgroundTask>,
+          ),
+          BackgroundTask,
+          PrefetchHooks Function()
+        > {
+  $$BackgroundTasksTableTableManager(
+    _$OHDatabase db,
+    $BackgroundTasksTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BackgroundTasksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BackgroundTasksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BackgroundTasksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> inputUri = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<double> progress = const Value.absent(),
+                Value<int> bytesProcessed = const Value.absent(),
+                Value<int> totalBytes = const Value.absent(),
+                Value<int> speedBytesPerSec = const Value.absent(),
+                Value<int> etaMs = const Value.absent(),
+                Value<String> outputPath = const Value.absent(),
+                Value<String> outputUri = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                Value<bool> canRetry = const Value.absent(),
+                Value<bool> canPause = const Value.absent(),
+                Value<String> metadataJson = const Value.absent(),
+                Value<int> startedAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BackgroundTasksCompanion(
+                id: id,
+                type: type,
+                title: title,
+                inputUri: inputUri,
+                status: status,
+                progress: progress,
+                bytesProcessed: bytesProcessed,
+                totalBytes: totalBytes,
+                speedBytesPerSec: speedBytesPerSec,
+                etaMs: etaMs,
+                outputPath: outputPath,
+                outputUri: outputUri,
+                errorMessage: errorMessage,
+                canRetry: canRetry,
+                canPause: canPause,
+                metadataJson: metadataJson,
+                startedAt: startedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String type,
+                required String title,
+                required String inputUri,
+                required String status,
+                Value<double> progress = const Value.absent(),
+                Value<int> bytesProcessed = const Value.absent(),
+                Value<int> totalBytes = const Value.absent(),
+                Value<int> speedBytesPerSec = const Value.absent(),
+                Value<int> etaMs = const Value.absent(),
+                Value<String> outputPath = const Value.absent(),
+                Value<String> outputUri = const Value.absent(),
+                Value<String?> errorMessage = const Value.absent(),
+                Value<bool> canRetry = const Value.absent(),
+                Value<bool> canPause = const Value.absent(),
+                Value<String> metadataJson = const Value.absent(),
+                required int startedAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BackgroundTasksCompanion.insert(
+                id: id,
+                type: type,
+                title: title,
+                inputUri: inputUri,
+                status: status,
+                progress: progress,
+                bytesProcessed: bytesProcessed,
+                totalBytes: totalBytes,
+                speedBytesPerSec: speedBytesPerSec,
+                etaMs: etaMs,
+                outputPath: outputPath,
+                outputUri: outputUri,
+                errorMessage: errorMessage,
+                canRetry: canRetry,
+                canPause: canPause,
+                metadataJson: metadataJson,
+                startedAt: startedAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BackgroundTasksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OHDatabase,
+      $BackgroundTasksTable,
+      BackgroundTask,
+      $$BackgroundTasksTableFilterComposer,
+      $$BackgroundTasksTableOrderingComposer,
+      $$BackgroundTasksTableAnnotationComposer,
+      $$BackgroundTasksTableCreateCompanionBuilder,
+      $$BackgroundTasksTableUpdateCompanionBuilder,
+      (
+        BackgroundTask,
+        BaseReferences<_$OHDatabase, $BackgroundTasksTable, BackgroundTask>,
+      ),
+      BackgroundTask,
+      PrefetchHooks Function()
+    >;
+typedef $$MediaTranscriptsTableCreateCompanionBuilder =
+    MediaTranscriptsCompanion Function({
+      required String id,
+      required String contentUri,
+      required String mediaTitle,
+      required String languageMode,
+      required String modelId,
+      required String fullText,
+      Value<String> segmentsJson,
+      Value<int> durationMs,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$MediaTranscriptsTableUpdateCompanionBuilder =
+    MediaTranscriptsCompanion Function({
+      Value<String> id,
+      Value<String> contentUri,
+      Value<String> mediaTitle,
+      Value<String> languageMode,
+      Value<String> modelId,
+      Value<String> fullText,
+      Value<String> segmentsJson,
+      Value<int> durationMs,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$MediaTranscriptsTableFilterComposer
+    extends Composer<_$OHDatabase, $MediaTranscriptsTable> {
+  $$MediaTranscriptsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contentUri => $composableBuilder(
+    column: $table.contentUri,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mediaTitle => $composableBuilder(
+    column: $table.mediaTitle,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get languageMode => $composableBuilder(
+    column: $table.languageMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get modelId => $composableBuilder(
+    column: $table.modelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fullText => $composableBuilder(
+    column: $table.fullText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get segmentsJson => $composableBuilder(
+    column: $table.segmentsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MediaTranscriptsTableOrderingComposer
+    extends Composer<_$OHDatabase, $MediaTranscriptsTable> {
+  $$MediaTranscriptsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contentUri => $composableBuilder(
+    column: $table.contentUri,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mediaTitle => $composableBuilder(
+    column: $table.mediaTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get languageMode => $composableBuilder(
+    column: $table.languageMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get modelId => $composableBuilder(
+    column: $table.modelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fullText => $composableBuilder(
+    column: $table.fullText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get segmentsJson => $composableBuilder(
+    column: $table.segmentsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MediaTranscriptsTableAnnotationComposer
+    extends Composer<_$OHDatabase, $MediaTranscriptsTable> {
+  $$MediaTranscriptsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get contentUri => $composableBuilder(
+    column: $table.contentUri,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get mediaTitle => $composableBuilder(
+    column: $table.mediaTitle,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get languageMode => $composableBuilder(
+    column: $table.languageMode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get modelId =>
+      $composableBuilder(column: $table.modelId, builder: (column) => column);
+
+  GeneratedColumn<String> get fullText =>
+      $composableBuilder(column: $table.fullText, builder: (column) => column);
+
+  GeneratedColumn<String> get segmentsJson => $composableBuilder(
+    column: $table.segmentsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$MediaTranscriptsTableTableManager
+    extends
+        RootTableManager<
+          _$OHDatabase,
+          $MediaTranscriptsTable,
+          MediaTranscript,
+          $$MediaTranscriptsTableFilterComposer,
+          $$MediaTranscriptsTableOrderingComposer,
+          $$MediaTranscriptsTableAnnotationComposer,
+          $$MediaTranscriptsTableCreateCompanionBuilder,
+          $$MediaTranscriptsTableUpdateCompanionBuilder,
+          (
+            MediaTranscript,
+            BaseReferences<
+              _$OHDatabase,
+              $MediaTranscriptsTable,
+              MediaTranscript
+            >,
+          ),
+          MediaTranscript,
+          PrefetchHooks Function()
+        > {
+  $$MediaTranscriptsTableTableManager(
+    _$OHDatabase db,
+    $MediaTranscriptsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MediaTranscriptsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MediaTranscriptsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MediaTranscriptsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> contentUri = const Value.absent(),
+                Value<String> mediaTitle = const Value.absent(),
+                Value<String> languageMode = const Value.absent(),
+                Value<String> modelId = const Value.absent(),
+                Value<String> fullText = const Value.absent(),
+                Value<String> segmentsJson = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MediaTranscriptsCompanion(
+                id: id,
+                contentUri: contentUri,
+                mediaTitle: mediaTitle,
+                languageMode: languageMode,
+                modelId: modelId,
+                fullText: fullText,
+                segmentsJson: segmentsJson,
+                durationMs: durationMs,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String contentUri,
+                required String mediaTitle,
+                required String languageMode,
+                required String modelId,
+                required String fullText,
+                Value<String> segmentsJson = const Value.absent(),
+                Value<int> durationMs = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => MediaTranscriptsCompanion.insert(
+                id: id,
+                contentUri: contentUri,
+                mediaTitle: mediaTitle,
+                languageMode: languageMode,
+                modelId: modelId,
+                fullText: fullText,
+                segmentsJson: segmentsJson,
+                durationMs: durationMs,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MediaTranscriptsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$OHDatabase,
+      $MediaTranscriptsTable,
+      MediaTranscript,
+      $$MediaTranscriptsTableFilterComposer,
+      $$MediaTranscriptsTableOrderingComposer,
+      $$MediaTranscriptsTableAnnotationComposer,
+      $$MediaTranscriptsTableCreateCompanionBuilder,
+      $$MediaTranscriptsTableUpdateCompanionBuilder,
+      (
+        MediaTranscript,
+        BaseReferences<_$OHDatabase, $MediaTranscriptsTable, MediaTranscript>,
+      ),
+      MediaTranscript,
+      PrefetchHooks Function()
+    >;
 
 class $OHDatabaseManager {
   final _$OHDatabase _db;
@@ -7505,4 +9965,8 @@ class $OHDatabaseManager {
       $$ExternalStorageGrantsTableTableManager(_db, _db.externalStorageGrants);
   $$AudioFolderConfigsTableTableManager get audioFolderConfigs =>
       $$AudioFolderConfigsTableTableManager(_db, _db.audioFolderConfigs);
+  $$BackgroundTasksTableTableManager get backgroundTasks =>
+      $$BackgroundTasksTableTableManager(_db, _db.backgroundTasks);
+  $$MediaTranscriptsTableTableManager get mediaTranscripts =>
+      $$MediaTranscriptsTableTableManager(_db, _db.mediaTranscripts);
 }

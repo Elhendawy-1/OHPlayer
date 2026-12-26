@@ -151,8 +151,13 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
     final accent = Theme.of(context).colorScheme.primary;
     final size = MediaQuery.of(context).size;
     final safe = MediaQuery.of(context).padding;
+    final st = widget.controller.state;
+    final rawAspect = (st.hasVideoDimensions && st.videoHeight > 0)
+        ? (st.videoWidth / st.videoHeight)
+        : _aspectRatio;
+    final effectiveAspect = rawAspect.clamp(0.75, 2.4);
     final width = (size.width - 24).clamp(196.0, _maxWidth);
-    final height = (width / _aspectRatio).clamp(112.0, 144.0);
+    final height = (width / effectiveAspect).clamp(104.0, 220.0);
     final maxLeft = (size.width - width - 12).clamp(12.0, double.infinity);
     final maxTop =
         (size.height - height - safe.bottom - 88).clamp(safe.top + 12, double.infinity);

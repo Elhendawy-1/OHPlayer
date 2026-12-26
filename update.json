@@ -1,10 +1,10 @@
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "priority": "routine",
-  "titleEn": "OH Player v3.0.0",
-  "titleAr": "تحديث OH Player v3.0.0",
-  "notesEn": "Major v3.0.0 upgrade: 30-day Recycle Bin, SAF external storage & live disconnect handling, unified file/folder operations & native Sharesheet, full Audio Library with MediaSession & Audio Playlists, unified Video Collections & Smart Playlists, Clip Export V2, multi-item Continue Watching widget, and faster startup.",
-  "notesAr": "تحديث رئيسي v3.0.0: سلة محذوفات حقيقية لمدة 30 يوماً، دعم كامل للتخزين الخارجي SAF وفصل الأجهزة لحظياً، إدارة ملفات ومجلدات شاملة ومشاركة أصلية، مكتبة صوتيات متكاملة مع MediaSession وقوائم تشغيل صوتية، قوائم فيديو ذكية وموحدة، تصدير مقاطع وGIF مطوّر، ويدجت متابعة المشاهدة متعدد العناصر، وأداء أسرع.",
-  "arm64Url": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v3.0.0/OH-Player.apk",
-  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v3.0.0/OH-Player-Universal.apk"
+  "titleEn": "OH Player v4.0.0",
+  "titleAr": "تحديث OH Player v4.0.0",
+  "notesEn": "Major v4.0.0 release: Offline Speech-to-Text (whisper.cpp JNI · EN, MSA & Egyptian Arabic), Intelligent Skip Silence V2 (VAD, noise floor, music-aware), Global Background Processing (Tasks Center, resumable HTTP Range updates with SHA-256, MediaStore GIF/MP4 exports), full Light/Dark/AMOLED & Custom Accent redesign with WCAG 2.1 contrast, default Audio Library & Full-Screen Audio Player, Folders 2x2 redesign, native Trash integration, and complete EN/AR localization.",
+  "notesAr": "إصدار رئيسي v4.0.0: تحويل الكلام إلى نص أوفلاين (whisper.cpp · الإنجليزية، الفصحى والعامية المصرية)، تخطي الصمت الذكي V2 (VAD وتحليل الضوضاء وحماية الموسيقى)، مركز مهام الخلفية وتحديثات قابلة للاستئناف مع SHA-256 وتصدير GIF/MP4 إلى MediaStore، إعادة تصميم شاملة بثيمات فاتح/داكن/AMOLED وألوان مخصصة بمعيار WCAG 2.1، تفعيل مكتبة الصوتيات والمشغّل الصوتي الكامل افتراضياً، تحديث شاشة المجلدات والسلة الأصلية، وتوطين كامل عربي/إنجليزي.",
+  "arm64Url": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v4.0.0/OH-Player.apk",
+  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v4.0.0/OH-Player-Universal.apk"
 }

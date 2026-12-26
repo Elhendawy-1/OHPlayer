@@ -1,12 +1,16 @@
 package com.ohplayer.app
 
+import android.content.ContentResolver
 import android.content.Context
+import android.content.IntentSender
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Environment
 import android.os.StatFs
 import android.provider.DocumentsContract
+import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1477,6 +1481,92 @@ class RecycleBinNativeManager(
             }
         }
         return null
+    }
+
+    // --- Android 11+ (API 30+) Native MediaStore Trash Helpers ---
+
+    /**
+     * Returns true only on Android 11+ (API 30+) for `content://media/` video/audio URIs.
+     * Returns false for SAF tree/document URIs, folders, raw file paths, or older API levels.
+     */
+    fun isMediaStoreTrashSupported(uriString: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        val trimmed = uriString.trim().lowercase(Locale.ROOT)
+        if (!trimmed.startsWith("content://media/")) return false
+        val isVideo = trimmed.contains("/video/")
+        val isAudio = trimmed.contains("/audio/")
+        return isVideo || isAudio
+    }
+
+    /**
+     * Builds an [IntentSender] for Android 11+ native MediaStore Trash / Restore consent.
+     * Returns null on API < 30, empty URI list, or if no supported media URIs are provided.
+     */
+    fun buildNativeTrashIntent(uris: List<Uri>, trashed: Boolean): IntentSender? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val supported = uris.filter { isMediaStoreTrashSupported(it.toString()) }
+        if (supported.isEmpty()) return null
+        return runCatching {
+            MediaStore.createTrashRequest(context.contentResolver, supported, trashed).intentSender
+        }.getOrNull()
+    }
+
+    /**
+     * Builds an [IntentSender] for Android 11+ native MediaStore permanent delete consent.
+     * Returns null on API < 30, empty URI list, or if no supported media URIs are provided.
+     */
+    fun buildNativeDeleteIntent(uris: List<Uri>): IntentSender? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+        val supported = uris.filter { isMediaStoreTrashSupported(it.toString()) }
+        if (supported.isEmpty()) return null
+        return runCatching {
+            MediaStore.createDeleteRequest(context.contentResolver, supported).intentSender
+        }.getOrNull()
+    }
+
+    /**
+     * Queries MediaStore for each URI's native trash state using
+     * [MediaStore.QUERY_ARG_MATCH_TRASHED] = [MediaStore.MATCH_INCLUDE].
+     * Returns a map of uriString -> `"trashed"` | `"restored"` | `"deleted"`.
+     */
+    fun queryNativeTrashState(uris: List<String>): Map<String, String> {
+        val result = LinkedHashMap<String, String>(uris.size)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            for (u in uris) {
+                result[u] = "deleted"
+            }
+            return result
+        }
+
+        val queryArgs = Bundle().apply {
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+        }
+        val projection = arrayOf(MediaStore.MediaColumns.IS_TRASHED)
+
+        for (uriString in uris) {
+            if (!isMediaStoreTrashSupported(uriString)) {
+                result[uriString] = "deleted"
+                continue
+            }
+            val parsed = runCatching { Uri.parse(uriString) }.getOrNull()
+            if (parsed == null) {
+                result[uriString] = "deleted"
+                continue
+            }
+            val status = runCatching {
+                context.contentResolver.query(parsed, projection, queryArgs, null)?.use { cursor ->
+                    if (!cursor.moveToFirst()) {
+                        "deleted"
+                    } else {
+                        val idx = cursor.getColumnIndex(MediaStore.MediaColumns.IS_TRASHED)
+                        val isTrashed = if (idx >= 0) cursor.getInt(idx) != 0 else false
+                        if (isTrashed) "trashed" else "restored"
+                    }
+                } ?: "deleted"
+            }.getOrDefault("deleted")
+            result[uriString] = status
+        }
+        return result
     }
 
     private fun estimateRequiredBytes(items: List<Map<String, Any?>>): Long {

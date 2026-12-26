@@ -901,9 +901,11 @@ void main() {
         // Sync Continue Watching Widget preview card
         await tester.scrollUntilVisible(
           find.text('Sync Widget'),
-          200,
+          -300,
           scrollable: settingsScroll,
         );
+        await tester.ensureVisible(find.text('Sync Widget'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Sync Widget'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
@@ -912,7 +914,7 @@ void main() {
         // Open Action Bar Customizer & verify info dialog + back
         await tester.scrollUntilVisible(
           find.text('Customize Action Bar'),
-          200,
+          -300,
           scrollable: settingsScroll,
         );
         await tester.tap(find.text('Customize Action Bar'));
@@ -953,7 +955,7 @@ void main() {
         await tester.tap(find.text("What's New"));
         await tester.pumpAndSettle();
         expect(find.byType(WhatsNewSheet), findsOneWidget);
-        expect(find.text('Version 3.0.0'), findsOneWidget);
+        expect(find.text('Version 4.0.0'), findsOneWidget);
         await tester.tap(find.text('Awesome'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
@@ -1171,7 +1173,7 @@ void main() {
       expect(pubspec.contains('image_path: "assets/brand/oh_app_icon.png"'), isTrue);
     });
 
-    test('Client website (docs/index.html) is Android-only with favicon, OG identity, v3.0.0 & AR/EN toggle', () {
+    test('Client website (docs/index.html) is Android-only with favicon, OG identity, v4.0.0 & AR/EN toggle', () {
       final indexHtml = File('docs/index.html').readAsStringSync();
 
       expect(indexHtml, contains('rel="icon"'));
@@ -1180,7 +1182,7 @@ void main() {
       expect(indexHtml, contains('og:image'));
       expect(indexHtml, contains('focus-visible'));
       expect(indexHtml, contains('toggleLang()'));
-      expect(indexHtml, contains('v3.0.0'));
+      expect(indexHtml, contains('v4.0.0'));
       expect(indexHtml, contains('OH-Player.apk'));
       expect(indexHtml, contains('OH-Player-Universal.apk'));
       expect(indexHtml.contains('OH-Player.ipa'), isFalse);

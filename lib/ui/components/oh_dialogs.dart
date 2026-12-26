@@ -22,19 +22,20 @@ class OhBottomSheetContainer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final maxHeight = MediaQuery.sizeOf(context).height * maxHeightFactor;
     return SafeArea(
       top: false,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Container(
-          decoration: const BoxDecoration(
-            color: OHPalette.surfaceCard,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          decoration: BoxDecoration(
+            color: colors.surfaceCard,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             border: Border(
-              top: BorderSide(color: OHPalette.borderHairline),
-              left: BorderSide(color: OHPalette.borderHairline),
-              right: BorderSide(color: OHPalette.borderHairline),
+              top: BorderSide(color: colors.borderHairline),
+              left: BorderSide(color: colors.borderHairline),
+              right: BorderSide(color: colors.borderHairline),
             ),
           ),
           child: Column(
@@ -47,7 +48,7 @@ class OhBottomSheetContainer extends StatelessWidget {
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: OHPalette.textMuted.withValues(alpha: 0.45),
+                    color: colors.textMuted.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -64,8 +65,8 @@ class OhBottomSheetContainer extends StatelessWidget {
                             title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: OHPalette.textPrimary,
+                            style: TextStyle(
+                              color: colors.textPrimary,
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                             ),
@@ -76,8 +77,8 @@ class OhBottomSheetContainer extends StatelessWidget {
                               subtitle!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: OHPalette.textSecondary,
+                              style: TextStyle(
+                                color: colors.textSecondary,
                                 fontSize: 12,
                               ),
                             ),
@@ -89,14 +90,14 @@ class OhBottomSheetContainer extends StatelessWidget {
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close_rounded),
-                      color: OHPalette.textSecondary,
+                      color: colors.textSecondary,
                       tooltip: MaterialLocalizations.of(context)
                           .closeButtonTooltip,
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: OHPalette.borderHairline),
+              Divider(height: 1, color: colors.borderHairline),
               Flexible(child: child),
             ],
           ),
@@ -183,17 +184,18 @@ class _OhTextInputDialogState extends State<OhTextInputDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     return AlertDialog(
-      backgroundColor: OHPalette.surfaceCard,
+      backgroundColor: colors.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: OHPalette.borderHairline),
+        side: BorderSide(color: colors.borderHairline),
       ),
       title: Text(
         widget.title,
-        style: const TextStyle(
-          color: OHPalette.textPrimary,
+        style: TextStyle(
+          color: colors.textPrimary,
           fontSize: 17,
           fontWeight: FontWeight.w700,
         ),

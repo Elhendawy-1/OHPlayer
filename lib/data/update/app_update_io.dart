@@ -10,6 +10,26 @@ class AppUpdateCancelledException implements Exception {
   const AppUpdateCancelledException();
 }
 
+class AppUpdatePausedException implements Exception {
+  const AppUpdatePausedException({
+    required this.downloadedBytes,
+    required this.totalBytes,
+  });
+
+  final int downloadedBytes;
+  final int totalBytes;
+}
+
+class AppUpdateInsufficientStorageException implements Exception {
+  const AppUpdateInsufficientStorageException({
+    this.requiredBytes = 0,
+    this.availableBytes = 0,
+  });
+
+  final int requiredBytes;
+  final int availableBytes;
+}
+
 abstract class AppUpdateTransport {
   Future<String?> fetchText(String url);
 
@@ -18,6 +38,8 @@ abstract class AppUpdateTransport {
     required String fileName,
     required void Function(int received, int total) onProgress,
     required bool Function() isCancelled,
+    bool Function()? isPaused,
+    int resumeFromBytes = 0,
   });
 }
 
@@ -111,6 +133,8 @@ class _IoUpdateTransport implements AppUpdateTransport {
     required String fileName,
     required void Function(int received, int total) onProgress,
     required bool Function() isCancelled,
+    bool Function()? isPaused,
+    int resumeFromBytes = 0,
   }) async {
     final safeName = fileName.replaceAll(RegExp(r'[^a-zA-Z0-9._-]'), '_');
     final tempDir = await getTemporaryDirectory();
@@ -121,10 +145,18 @@ class _IoUpdateTransport implements AppUpdateTransport {
     final partFile = File('${updatesDir.path}/$safeName.part');
     final targetFile = File('${updatesDir.path}/$safeName');
 
+    var existingBytes = 0;
+    if (resumeFromBytes > 0 && await partFile.exists()) {
+      existingBytes = await partFile.length();
+    } else if (await partFile.exists() && resumeFromBytes <= 0) {
+      await partFile.delete().catchError((_) => partFile);
+    }
+
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15)
       ..userAgent = 'OHPlayer-Updater';
 
+    var paused = false;
     try {
       var currentUrl = url;
       HttpClientResponse? response;
@@ -134,6 +166,9 @@ class _IoUpdateTransport implements AppUpdateTransport {
         }
         final request = await client.getUrl(Uri.parse(currentUrl));
         request.followRedirects = false;
+        if (existingBytes > 0) {
+          request.headers.set(HttpHeaders.rangeHeader, 'bytes=$existingBytes-');
+        }
         final res = await request.close();
         if (res.statusCode == HttpStatus.movedPermanently ||
             res.statusCode == HttpStatus.found ||
@@ -152,19 +187,38 @@ class _IoUpdateTransport implements AppUpdateTransport {
         break;
       }
 
-      if (response == null || response.statusCode != HttpStatus.ok) {
+      if (response == null ||
+          (response.statusCode != HttpStatus.ok &&
+              response.statusCode != HttpStatus.partialContent)) {
         final code = response?.statusCode ?? 0;
         if (response != null) await response.drain<void>();
         throw HttpException('Update download failed with HTTP $code.');
       }
 
-      final total = response.contentLength;
-      var received = 0;
-      final sink = partFile.openWrite();
+      final isPartial = response.statusCode == HttpStatus.partialContent;
+      if (!isPartial && existingBytes > 0) {
+        existingBytes = 0;
+      }
+      final contentLen = response.contentLength;
+      final total = contentLen > 0
+          ? (isPartial ? existingBytes + contentLen : contentLen)
+          : 0;
+      var received = existingBytes;
+      final sink = partFile.openWrite(
+        mode: isPartial ? FileMode.append : FileMode.write,
+      );
       try {
         await for (final chunk in response) {
           if (isCancelled()) {
             throw const AppUpdateCancelledException();
+          }
+          if (isPaused != null && isPaused()) {
+            paused = true;
+            await sink.flush();
+            throw AppUpdatePausedException(
+              downloadedBytes: received,
+              totalBytes: total,
+            );
           }
           sink.add(chunk);
           received += chunk.length;
@@ -193,7 +247,7 @@ class _IoUpdateTransport implements AppUpdateTransport {
       await partFile.rename(targetFile.path);
       return targetFile.path;
     } catch (_) {
-      if (await partFile.exists()) {
+      if (!paused && await partFile.exists()) {
         await partFile.delete().catchError((_) => partFile);
       }
       rethrow;

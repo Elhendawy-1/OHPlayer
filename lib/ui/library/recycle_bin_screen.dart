@@ -56,6 +56,7 @@ class RecycleBinEntryView {
     this.storageLabel,
     this.dbItem,
     this.isLegacy = false,
+    this.trashMode = 'app_staged',
   });
 
   final String id;
@@ -69,6 +70,9 @@ class RecycleBinEntryView {
   final String? storageLabel;
   final RecycleBinItem? dbItem;
   final bool isLegacy;
+  final String trashMode;
+
+  bool get isNativeMediaStore => trashMode == 'native_mediastore';
 
   int remainingDays(int nowMs) =>
       VideoFileOperationMath.remainingDays(expiresAtMs, nowMs: nowMs);
@@ -103,6 +107,7 @@ class RecycleBinEntryView {
       storageLabel: isExt ? item.storageVolumeId : null,
       dbItem: item,
       isLegacy: false,
+      trashMode: item.trashMode,
     );
   }
 
@@ -620,6 +625,7 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
     required String? errorMessage,
   }) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final nowMs = widget.nowMs ?? DateTime.now().millisecondsSinceEpoch;
     final allIds = entries.map((e) => e.id).toSet();
@@ -638,7 +644,7 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
             entries.where((e) => _selection.isSelected(e.id)).toList();
 
         return Scaffold(
-          backgroundColor: OHPalette.trueBlack,
+          backgroundColor: colors.background,
           appBar: isSel
               ? PreferredSize(
                   preferredSize: const Size.fromHeight(kToolbarHeight + 8),
@@ -656,7 +662,7 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                   ),
                 )
               : AppBar(
-                  backgroundColor: OHPalette.trueBlack,
+                  backgroundColor: colors.background,
                   title: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -669,8 +675,8 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                       ),
                       Text(
                         l10n.recycleBinItemsCount(entries.length),
-                        style: const TextStyle(
-                          color: OHPalette.textSecondary,
+                        style: TextStyle(
+                          color: colors.textSecondary,
                           fontSize: 11.5,
                         ),
                       ),
@@ -879,6 +885,7 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
       );
     }
 
+    final colors = context.ohColors;
     return Column(
       children: [
         Padding(
@@ -886,9 +893,9 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: OHPalette.surfaceElevated,
+              color: colors.surfaceElevated,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: OHPalette.borderHairline),
+              border: Border.all(color: colors.borderHairline),
             ),
             child: Row(
               children: [
@@ -897,8 +904,8 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                 Expanded(
                   child: Text(
                     l10n.recycleBinSubtitle,
-                    style: const TextStyle(
-                      color: OHPalette.textSecondary,
+                    style: TextStyle(
+                      color: colors.textSecondary,
                       fontSize: 12,
                     ),
                   ),
@@ -921,12 +928,12 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
               return Material(
                 color: selected
                     ? accent.withValues(alpha: 0.14)
-                    : OHPalette.surfaceCard,
+                    : colors.surfaceCard,
                 clipBehavior: Clip.antiAlias,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                   side: BorderSide(
-                    color: selected ? accent : OHPalette.borderHairline,
+                    color: selected ? accent : colors.borderHairline,
                   ),
                 ),
                 child: InkWell(
@@ -986,8 +993,8 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                                       entry.displayName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: OHPalette.textPrimary,
+                                      style: TextStyle(
+                                        color: colors.textPrimary,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -1031,13 +1038,68 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                                   ],
                                 ],
                               ),
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: entry.isNativeMediaStore
+                                          ? accent.withValues(alpha: 0.14)
+                                          : colors.surfaceElevated,
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: entry.isNativeMediaStore
+                                            ? accent.withValues(alpha: 0.35)
+                                            : colors.borderHairline,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          entry.isNativeMediaStore
+                                              ? Icons.photo_library_outlined
+                                              : Icons.inventory_2_outlined,
+                                          size: 11,
+                                          color: entry.isNativeMediaStore
+                                              ? accent
+                                              : colors.textSecondary,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            entry.isNativeMediaStore
+                                                ? 'Device Gallery Trash'
+                                                : 'OH Player Trash',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: entry.isNativeMediaStore
+                                                  ? accent
+                                                  : colors.textSecondary,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                               const SizedBox(height: 3),
                               Text(
                                 '${_typeLabel(entry.itemType, l10n)} · ${Formatters.formatFileSize(entry.sizeBytes)} · ${l10n.recycleBinRetentionDaysLeft(daysLeft)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: OHPalette.textSecondary,
+                                style: TextStyle(
+                                  color: colors.textSecondary,
                                   fontSize: 12,
                                 ),
                               ),
@@ -1054,8 +1116,8 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                                   ].join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: OHPalette.textMuted,
+                                  style: TextStyle(
+                                    color: colors.textMuted,
                                     fontSize: 11,
                                   ),
                                 ),

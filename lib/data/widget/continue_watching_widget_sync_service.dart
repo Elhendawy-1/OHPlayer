@@ -188,10 +188,19 @@ class ContinueWatchingWidgetSyncService {
       }
     }
 
+    final sortedHistory = List<VideoHistory>.of(history)
+      ..sort((a, b) {
+        final cmp = b.lastPlayedAt.compareTo(a.lastPlayedAt);
+        if (cmp != 0) return cmp;
+        final titleCmp = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        if (titleCmp != 0) return titleCmp;
+        return a.contentUri.compareTo(b.contentUri);
+      });
+
     final output = <ContinueWatchingWidgetItem>[];
     final seenUris = <String>{};
 
-    for (final h in history) {
+    for (final h in sortedHistory) {
       if (output.length >= maxItems) break;
 
       final uri = h.contentUri.trim();

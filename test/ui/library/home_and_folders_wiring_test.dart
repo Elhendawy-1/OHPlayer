@@ -678,7 +678,7 @@ void main() {
         // Return to root and switch to Tree View
         await tester.tap(find.byIcon(Icons.arrow_back_rounded));
         await tester.pumpAndSettle();
-        await tester.tap(find.byType(ChoiceChip).last);
+        await tester.tap(find.text('Tree'));
         await tester.pumpAndSettle();
 
         final nestedBtn = find.byIcon(Icons.create_new_folder_outlined);

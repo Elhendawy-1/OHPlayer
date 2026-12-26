@@ -7,10 +7,10 @@ import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import 'oh_dialogs.dart';
 
+/// Non-blocking update bottom sheet supporting live progress, speed, ETA,
+/// pause/resume, cancel, retry, insufficient storage warnings, and install.
 class AppUpdateSheet extends ConsumerWidget {
   const AppUpdateSheet({super.key});
-
-  static const Color _urgentCrimson = Color(0xFFE53935);
 
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -21,10 +21,28 @@ class AppUpdateSheet extends ConsumerWidget {
     );
   }
 
+  String _formatSpeed(double bytesPerSec) {
+    if (bytesPerSec <= 0) return '';
+    final mbPerSec = bytesPerSec / (1024 * 1024);
+    if (mbPerSec >= 1.0) {
+      return '${mbPerSec.toStringAsFixed(1)} MB/s';
+    }
+    return '${Formatters.formatFileSize(bytesPerSec.round())}/s';
+  }
+
+  String _formatEta(int etaMs) {
+    if (etaMs <= 0) return '';
+    final seconds = (etaMs / 1000).ceil();
+    if (seconds < 60) return '${seconds}s left';
+    final minutes = seconds ~/ 60;
+    final rem = seconds % 60;
+    return '${minutes}m ${rem}s left';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
-    final accent = Theme.of(context).colorScheme.primary;
+    final colors = context.ohColors;
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
     final state = ref.watch(appUpdateProvider);
     final notifier = ref.read(appUpdateProvider.notifier);
@@ -38,14 +56,15 @@ class AppUpdateSheet extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           child: Text(
             l10n.updateUpToDateNotice(currentVersion),
-            style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(color: colors.textSecondary),
           ),
         ),
       );
     }
 
     final isUrgent = info.isUrgent;
-    final badgeColor = isUrgent ? _urgentCrimson : accent;
+    final badgeColor = isUrgent ? colors.danger : colors.accent;
+    final onBadgeColor = OHTheme.contrastSafeOnColor(badgeColor);
     final notes = isAr
         ? (info.notesAr.isNotEmpty ? info.notesAr : info.notesEn)
         : (info.notesEn.isNotEmpty ? info.notesEn : info.notesAr);
@@ -53,6 +72,16 @@ class AppUpdateSheet extends ConsumerWidget {
         ? (info.titleAr.isNotEmpty ? info.titleAr : info.titleEn)
         : (info.titleEn.isNotEmpty ? info.titleEn : info.titleAr);
     final pct = (state.downloadProgress * 100).round().clamp(0, 100);
+    final isDownloading = state.phase == AppUpdatePhase.downloading;
+    final isPaused = state.phase == AppUpdatePhase.paused || state.isPaused;
+    final speedText = _formatSpeed(state.speedBytesPerSec);
+    final etaText = _formatEta(state.etaMs);
+    final statsParts = [
+      if (state.totalBytes > 0)
+        '${Formatters.formatFileSize(state.downloadedBytes)} / ${Formatters.formatFileSize(state.totalBytes)}',
+      if (speedText.isNotEmpty) speedText,
+      if (etaText.isNotEmpty) etaText,
+    ];
 
     return OhBottomSheetContainer(
       title: l10n.updateAvailableTitle,
@@ -60,7 +89,12 @@ class AppUpdateSheet extends ConsumerWidget {
         l10n.updateVersionTransition(currentVersion, info.version),
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          8,
+          20,
+          MediaQuery.paddingOf(context).bottom + 24,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -73,7 +107,7 @@ class AppUpdateSheet extends ConsumerWidget {
                   ),
                   decoration: BoxDecoration(
                     color: badgeColor.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(OHRadii.pill),
                     border: Border.all(
                       color: badgeColor.withValues(alpha: 0.55),
                     ),
@@ -92,8 +126,8 @@ class AppUpdateSheet extends ConsumerWidget {
                 const SizedBox(width: 8),
                 Text(
                   l10n.updateApkVariantLabel(state.selectedVariant),
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: colors.textSecondary,
                     fontSize: 12,
                   ),
                 ),
@@ -102,8 +136,8 @@ class AppUpdateSheet extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(
               title,
-              style: const TextStyle(
-                color: OHPalette.textPrimary,
+              style: TextStyle(
+                color: colors.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
@@ -113,14 +147,14 @@ class AppUpdateSheet extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: OHPalette.surfaceElevated,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: OHPalette.borderHairline),
+                  color: colors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(OHRadii.md),
+                  border: Border.all(color: colors.borderHairline),
                 ),
                 child: Text(
                   notes,
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: colors.textSecondary,
                     fontSize: 13,
                     height: 1.45,
                   ),
@@ -128,57 +162,93 @@ class AppUpdateSheet extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 14),
-            if (state.phase == AppUpdatePhase.downloading) ...[
+            if (isDownloading || isPaused) ...[
               Text(
-                '${l10n.updateDownloadingLabel} ${Formatters.ltrIsolate('$pct%')}',
+                isPaused
+                    ? '${l10n.a11yPause} · ${Formatters.ltrIsolate('$pct%')}'
+                    : '${l10n.updateDownloadingLabel} ${Formatters.ltrIsolate('$pct%')}',
                 style: TextStyle(
-                  color: badgeColor,
+                  color: isPaused ? colors.warning : badgeColor,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 8),
               ClipRRect(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(OHRadii.pill),
                 child: LinearProgressIndicator(
                   value: state.totalBytes > 0 ? state.downloadProgress : null,
                   minHeight: 7,
-                  backgroundColor: OHPalette.surfaceElevated,
-                  valueColor: AlwaysStoppedAnimation<Color>(badgeColor),
+                  backgroundColor: colors.surfaceElevated,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    isPaused ? colors.warning : badgeColor,
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              if (state.totalBytes > 0)
+              if (statsParts.isNotEmpty) ...[
+                const SizedBox(height: 6),
                 Text(
-                  Formatters.ltrIsolate(
-                    '${Formatters.formatFileSize(state.downloadedBytes)} / ${Formatters.formatFileSize(state.totalBytes)}',
-                  ),
-                  style: const TextStyle(
-                    color: OHPalette.textMuted,
+                  Formatters.ltrIsolate(statsParts.join(' · ')),
+                  style: TextStyle(
+                    color: colors.textMuted,
                     fontSize: 11.5,
                   ),
                 ),
+              ],
               const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: notifier.cancelDownload,
-                style: OutlinedButton.styleFrom(
-                  side: const BorderSide(color: OHPalette.borderHairline),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: isPaused
+                          ? notifier.resumeDownload
+                          : notifier.pauseDownload,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: badgeColor,
+                        foregroundColor: onBadgeColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(OHRadii.md),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      icon: Icon(
+                        isPaused
+                            ? Icons.play_arrow_rounded
+                            : Icons.pause_rounded,
+                        size: 18,
+                      ),
+                      label: Text(
+                        isPaused ? l10n.actionResumeNow : l10n.a11yPause,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                ),
-                child: Text(
-                  l10n.updateCancelDownloadBtn,
-                  style: const TextStyle(color: OHPalette.textPrimary),
-                ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: notifier.cancelDownload,
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: colors.borderHairline),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(OHRadii.md),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                      ),
+                      child: Text(
+                        l10n.updateCancelDownloadBtn,
+                        style: TextStyle(color: colors.textPrimary),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ] else if (state.phase == AppUpdatePhase.needsInstallPermission) ...[
+            ] else if (state.phase ==
+                AppUpdatePhase.needsInstallPermission) ...[
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: badgeColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(OHRadii.md),
                   border: Border.all(color: badgeColor.withValues(alpha: 0.45)),
                 ),
                 child: Column(
@@ -186,8 +256,8 @@ class AppUpdateSheet extends ConsumerWidget {
                   children: [
                     Text(
                       l10n.updatePermissionNeededTitle,
-                      style: const TextStyle(
-                        color: OHPalette.textPrimary,
+                      style: TextStyle(
+                        color: colors.textPrimary,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -195,8 +265,8 @@ class AppUpdateSheet extends ConsumerWidget {
                     const SizedBox(height: 4),
                     Text(
                       l10n.updatePermissionNeededMsg,
-                      style: const TextStyle(
-                        color: OHPalette.textSecondary,
+                      style: TextStyle(
+                        color: colors.textSecondary,
                         fontSize: 12.5,
                       ),
                     ),
@@ -208,9 +278,9 @@ class AppUpdateSheet extends ConsumerWidget {
                 onPressed: notifier.openInstallPermissionSettings,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: badgeColor,
-                  foregroundColor: isUrgent ? Colors.white : Colors.black,
+                  foregroundColor: onBadgeColor,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(OHRadii.md),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
@@ -225,7 +295,7 @@ class AppUpdateSheet extends ConsumerWidget {
                 style: OutlinedButton.styleFrom(
                   side: BorderSide(color: badgeColor.withValues(alpha: 0.5)),
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(OHRadii.md),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
@@ -238,14 +308,47 @@ class AppUpdateSheet extends ConsumerWidget {
                 ),
               ),
             ] else ...[
-              if (state.phase == AppUpdatePhase.error &&
+              if (state.insufficientStorage ||
+                  state.errorMessage == 'insufficient_storage') ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.warning.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(OHRadii.sm),
+                    border: Border.all(
+                      color: colors.warning.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.storage_rounded,
+                        color: colors.warning,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Not enough storage space to download this update.',
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (state.phase == AppUpdatePhase.error &&
                   state.errorMessage == 'download_failed') ...[
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
                     l10n.updateDownloadFailedNotice,
-                    style: const TextStyle(
-                      color: _urgentCrimson,
+                    style: TextStyle(
+                      color: colors.danger,
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
                     ),
@@ -255,25 +358,31 @@ class AppUpdateSheet extends ConsumerWidget {
               ElevatedButton.icon(
                 onPressed: state.phase == AppUpdatePhase.readyToInstall
                     ? notifier.installDownloadedApk
-                    : notifier.downloadAndInstallUpdate,
+                    : (state.phase == AppUpdatePhase.error
+                        ? notifier.retryDownload
+                        : notifier.downloadAndInstallUpdate),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: badgeColor,
-                  foregroundColor: isUrgent ? Colors.white : Colors.black,
+                  foregroundColor: onBadgeColor,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(OHRadii.md),
                   ),
                   padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
                 icon: Icon(
                   state.phase == AppUpdatePhase.readyToInstall
                       ? Icons.install_mobile_rounded
-                      : Icons.download_rounded,
+                      : (state.phase == AppUpdatePhase.error
+                          ? Icons.refresh_rounded
+                          : Icons.download_rounded),
                   size: 19,
                 ),
                 label: Text(
                   state.phase == AppUpdatePhase.readyToInstall
                       ? l10n.updateInstallNowBtn
-                      : l10n.updateDownloadInstallBtn,
+                      : (state.phase == AppUpdatePhase.error
+                          ? l10n.retryBtn
+                          : l10n.updateDownloadInstallBtn),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -285,7 +394,7 @@ class AppUpdateSheet extends ConsumerWidget {
                 },
                 child: Text(
                   l10n.updateLaterBtn,
-                  style: const TextStyle(color: OHPalette.textSecondary),
+                  style: TextStyle(color: colors.textSecondary),
                 ),
               ),
             ],
@@ -293,8 +402,8 @@ class AppUpdateSheet extends ConsumerWidget {
             Text(
               l10n.updatePrivacyNote,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: OHPalette.textMuted,
+              style: TextStyle(
+                color: colors.textMuted,
                 fontSize: 11,
                 height: 1.35,
               ),

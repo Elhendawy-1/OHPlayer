@@ -185,6 +185,7 @@ enum AppUpdatePhase {
   upToDate,
   available,
   downloading,
+  paused,
   readyToInstall,
   needsInstallPermission,
   error,
@@ -197,6 +198,10 @@ class AppUpdateState {
     this.downloadProgress = 0.0,
     this.downloadedBytes = 0,
     this.totalBytes = 0,
+    this.speedBytesPerSec = 0.0,
+    this.etaMs = 0,
+    this.isPaused = false,
+    this.insufficientStorage = false,
     this.downloadedApkPath,
     this.selectedVariant = 'ARM64',
     this.errorMessage,
@@ -208,6 +213,10 @@ class AppUpdateState {
   final double downloadProgress;
   final int downloadedBytes;
   final int totalBytes;
+  final double speedBytesPerSec;
+  final int etaMs;
+  final bool isPaused;
+  final bool insufficientStorage;
   final String? downloadedApkPath;
   final String selectedVariant;
   final String? errorMessage;
@@ -223,6 +232,10 @@ class AppUpdateState {
     double? downloadProgress,
     int? downloadedBytes,
     int? totalBytes,
+    double? speedBytesPerSec,
+    int? etaMs,
+    bool? isPaused,
+    bool? insufficientStorage,
     String? downloadedApkPath,
     bool clearDownloadedApkPath = false,
     String? selectedVariant,
@@ -238,6 +251,10 @@ class AppUpdateState {
       downloadProgress: downloadProgress ?? this.downloadProgress,
       downloadedBytes: downloadedBytes ?? this.downloadedBytes,
       totalBytes: totalBytes ?? this.totalBytes,
+      speedBytesPerSec: speedBytesPerSec ?? this.speedBytesPerSec,
+      etaMs: etaMs ?? this.etaMs,
+      isPaused: isPaused ?? this.isPaused,
+      insufficientStorage: insufficientStorage ?? this.insufficientStorage,
       downloadedApkPath: clearDownloadedApkPath
           ? null
           : (downloadedApkPath ?? this.downloadedApkPath),
@@ -245,6 +262,77 @@ class AppUpdateState {
       errorMessage:
           clearErrorMessage ? null : (errorMessage ?? this.errorMessage),
       dismissedVersion: dismissedVersion ?? this.dismissedVersion,
+    );
+  }
+
+  Map<String, dynamic> toPersistJson() {
+    return {
+      'phase': phase.name,
+      'version': availableUpdate?.version,
+      'selectedVariant': selectedVariant,
+      'downloadProgress': downloadProgress,
+      'downloadedBytes': downloadedBytes,
+      'totalBytes': totalBytes,
+      'isPaused': isPaused,
+      'insufficientStorage': insufficientStorage,
+      'downloadedApkPath': downloadedApkPath,
+      'errorMessage': errorMessage,
+      'arm64Url': availableUpdate?.arm64Url,
+      'universalUrl': availableUpdate?.universalUrl,
+      'arm64Sha256': availableUpdate?.arm64Sha256,
+      'universalSha256': availableUpdate?.universalSha256,
+      'sha256': availableUpdate?.sha256,
+      'titleEn': availableUpdate?.titleEn,
+      'titleAr': availableUpdate?.titleAr,
+      'notesEn': availableUpdate?.notesEn,
+      'notesAr': availableUpdate?.notesAr,
+      'priority': availableUpdate?.priority.name,
+    };
+  }
+
+  static AppUpdateState? fromPersistJson(Map<String, dynamic> json) {
+    final phaseName = json['phase']?.toString();
+    final phase = AppUpdatePhase.values.firstWhere(
+      (p) => p.name == phaseName,
+      orElse: () => AppUpdatePhase.idle,
+    );
+    if (phase == AppUpdatePhase.idle || phase == AppUpdatePhase.upToDate) {
+      return null;
+    }
+    AppUpdateInfo? info;
+    final version = json['version']?.toString().trim() ?? '';
+    final arm64Url = json['arm64Url']?.toString().trim();
+    final universalUrl = json['universalUrl']?.toString().trim();
+    if (version.isNotEmpty &&
+        ((arm64Url != null && arm64Url.isNotEmpty) ||
+            (universalUrl != null && universalUrl.isNotEmpty))) {
+      info = AppUpdateInfo(
+        version: version,
+        priority: json['priority']?.toString() == UpdatePriority.urgent.name
+            ? UpdatePriority.urgent
+            : UpdatePriority.routine,
+        titleEn: json['titleEn']?.toString() ?? 'OH Player v$version',
+        titleAr: json['titleAr']?.toString() ?? 'تحديث OH Player v$version',
+        notesEn: json['notesEn']?.toString() ?? '',
+        notesAr: json['notesAr']?.toString() ?? '',
+        arm64Url: arm64Url,
+        universalUrl: universalUrl,
+        arm64Sha256: json['arm64Sha256']?.toString(),
+        universalSha256: json['universalSha256']?.toString(),
+        sha256: json['sha256']?.toString(),
+      );
+    }
+    return AppUpdateState(
+      phase: phase,
+      availableUpdate: info,
+      selectedVariant: json['selectedVariant']?.toString() ?? 'ARM64',
+      downloadProgress: (json['downloadProgress'] as num?)?.toDouble() ?? 0.0,
+      downloadedBytes: (json['downloadedBytes'] as num?)?.toInt() ?? 0,
+      totalBytes: (json['totalBytes'] as num?)?.toInt() ?? 0,
+      isPaused: json['isPaused'] == true || phase == AppUpdatePhase.paused,
+      insufficientStorage: json['insufficientStorage'] == true,
+      downloadedApkPath: json['downloadedApkPath']?.toString(),
+      errorMessage: json['errorMessage']?.toString(),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
+import 'core/config/app_config.dart';
 import 'core/theme/oh_theme.dart';
 import 'data/media/video_thumbnail_provider.dart';
 import 'data/prefs/user_preferences.dart';
@@ -61,25 +62,52 @@ class _OHPlayerAppState extends ConsumerState<OHPlayerApp>
 
   @override
   Widget build(BuildContext context) {
-    // Scope MaterialApp strictly to accentPreset & language so updating
+    // Scope MaterialApp strictly to appearance & language so updating
     // playback/audio/sort settings never rebuilds the entire widget tree.
     final appearance = ref.watch(
       userPreferencesProvider.select((asyncVal) {
         final prefs = asyncVal.value ?? const UserPreferences();
         return (
+          themeMode: prefs.themeMode,
           accentPreset: prefs.accentPreset,
+          customAccentHex: prefs.customAccentHex,
+          useDynamicColor: prefs.useDynamicColor,
+          highContrastMode: prefs.highContrastMode,
           language: prefs.language,
         );
       }),
     );
 
-    final theme = OHTheme.dark(appearance.accentPreset);
+    final lightTheme = OHTheme.light(
+      appearance.accentPreset,
+      customAccentHex: appearance.customAccentHex,
+      highContrastMode: appearance.highContrastMode,
+    );
+    final darkTheme = appearance.themeMode == AppThemeMode.amoled
+        ? OHTheme.amoled(
+            appearance.accentPreset,
+            customAccentHex: appearance.customAccentHex,
+            highContrastMode: appearance.highContrastMode,
+          )
+        : OHTheme.dark(
+            appearance.accentPreset,
+            customAccentHex: appearance.customAccentHex,
+            highContrastMode: appearance.highContrastMode,
+          );
+
+    final flutterThemeMode = switch (appearance.themeMode) {
+      AppThemeMode.system => ThemeMode.system,
+      AppThemeMode.light => ThemeMode.light,
+      AppThemeMode.dark => ThemeMode.dark,
+      AppThemeMode.amoled => ThemeMode.dark,
+    };
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'OH Player',
-      themeMode: ThemeMode.dark,
-      theme: theme,
-      darkTheme: theme,
+      themeMode: flutterThemeMode,
+      theme: lightTheme,
+      darkTheme: darkTheme,
       locale: Locale(appearance.language.tag),
       supportedLocales: const [
         Locale('en'),

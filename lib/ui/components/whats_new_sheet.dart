@@ -19,52 +19,53 @@ class WhatsNewSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
 
     final items = isAr
         ? const [
             (
-              Icons.system_update_rounded,
-              'تحديثات مباشرة من GitHub داخل التطبيق',
-              'إشعار تلقائي عند توفر إصدار جديد مع تمييز التحديث الضروري والروتيني، تحميل داخل التطبيق بشريط تقدم، وفتح المثبّت مباشرة.',
+              Icons.transcribe_rounded,
+              'تحويل الكلام إلى نص أوفلاين (EN / الفصحى / العامية المصرية)',
+              'محرك whisper.cpp v1.7.6 مدمج محلياً مع إدارة النماذج ودعم العامية المصرية بدون رفع ملفاتك.',
             ),
             (
-              Icons.picture_in_picture_alt_rounded,
-              'نافذة PiP موحّدة 16:9 وأزرار متناسقة',
-              'أزرار تحكم دائرية متساوية تماماً (رجوع · تشغيل/إيقاف · تقديم) وتمركز مثالي للفيديو الطولي والعرضي على شاشة OLED سوداء.',
+              Icons.graphic_eq_rounded,
+              'تخطي الصمت الذكي V2 للفيديو والصوت',
+              'تحليل صوتي ذكي بفلترة ترددات الكلام وتتبع الضوضاء وحماية الموسيقى وإعدادات مخصصة.',
             ),
             (
-              Icons.headphones_rounded,
-              'تطوير شامل لتحكمات قسم الصوتيات',
-              'مشغّل صوتي مصغّر مرفوع فوق الشريط السفلي بأربعة صفوف مريحة، استجابة فورية لجميع الأزرار، وقفل لمنع ارتداد شريط التمرير.',
+              Icons.downloading_rounded,
+              'مركز مهام الخلفية والتحديثات والتصدير',
+              'تحديثات قابلة للاستئناف مع تحقق SHA-256، وتصدير GIF/MP4 مباشر إلى MediaStore دون البقاء في الشاشة.',
             ),
             (
-              Icons.folder_open_rounded,
-              'رجوع متدرّج في شجرة المجلدات وخروج بضغطتين',
-              'زر الرجوع داخل المجلدات الفرعية يرجع مستوى واحد للخلف، ومن الشاشة الرئيسية يتطلب ضغطتين خلال ثانيتين مع إشعار واضح.',
+              Icons.palette_rounded,
+              'ثيمات Light / Dark / AMOLED وتخصيص شامل',
+              'ألوان مخصصة بمعيار WCAG 2.1، تفعيل مكتبة الصوتيات افتراضياً مع المشغّل الكامل، وتوطين كامل عربي/إنجليزي.',
             ),
           ]
         : const [
             (
-              Icons.system_update_rounded,
-              'Direct GitHub In-App Updates',
-              'Automatic release detection with Urgent vs Routine badges, in-app APK download progress bar, and direct Android installer launch.',
+              Icons.transcribe_rounded,
+              'Offline Speech-to-Text (EN / MSA / Egyptian Arabic)',
+              'Bundled whisper.cpp v1.7.6 JNI engine with offline model manager and dedicated Egyptian Arabic mode.',
             ),
             (
-              Icons.picture_in_picture_alt_rounded,
-              'Unified 16:9 PiP & Equal Transport Buttons',
-              'Three perfectly uniform circular buttons (Rewind · Play/Pause · Forward) with centered BoxFit.contain framing for both portrait and landscape videos.',
+              Icons.graphic_eq_rounded,
+              'Intelligent Skip Silence V2',
+              'Voice-band VAD with adaptive noise floor, music-aware protection, and dedicated Video/Audio settings.',
             ),
             (
-              Icons.headphones_rounded,
-              'Overhauled Audio Player Controls',
-              'Clean 4-row mini player positioned above the floating dock with instant button response, smooth scrubbing, and seek-lock protection.',
+              Icons.downloading_rounded,
+              'Global Background Tasks, Updates & Exports',
+              'Resumable HTTP Range updates with SHA-256 verification and background MediaStore GIF/MP4 exports.',
             ),
             (
-              Icons.folder_open_rounded,
-              'Folder Tree Back Nav & Double-Back Exit',
-              'System back steps up one folder level inside FolderTreeView, and Home requires double-back within 2s with a clear toast.',
+              Icons.palette_rounded,
+              'Light / Dark / AMOLED Redesign & Audio Suite',
+              'Custom accent picker with true WCAG 2.1 contrast, default Audio Library & Full Player, and full EN/AR localization.',
             ),
           ];
 
@@ -105,8 +106,8 @@ class WhatsNewSheet extends StatelessWidget {
                               children: [
                                 Text(
                                   title,
-                                  style: const TextStyle(
-                                    color: OHPalette.textPrimary,
+                                  style: TextStyle(
+                                    color: colors.textPrimary,
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -114,8 +115,8 @@ class WhatsNewSheet extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   desc,
-                                  style: const TextStyle(
-                                    color: OHPalette.textSecondary,
+                                  style: TextStyle(
+                                    color: colors.textSecondary,
                                     fontSize: 12,
                                     height: 1.35,
                                   ),
@@ -134,8 +135,8 @@ class WhatsNewSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
             child: FilledButton(
               style: FilledButton.styleFrom(
-                backgroundColor: OHPalette.pureWhite,
-                foregroundColor: Colors.black,
+                backgroundColor: accent,
+                foregroundColor: OHTheme.contrastSafeOnColor(accent),
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),

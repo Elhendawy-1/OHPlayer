@@ -31,6 +31,7 @@ class AudioQueueSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final oh = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final audioState = ref.watch(audioPlaybackProvider);
     final notifier = ref.read(audioPlaybackProvider.notifier);
@@ -65,8 +66,8 @@ class AudioQueueSheet extends ConsumerWidget {
                     Icons.shuffle_rounded,
                     size: 16,
                     color: audioState.shuffleEnabled
-                        ? Colors.black
-                        : OHPalette.textSecondary,
+                        ? oh.onAccent
+                        : oh.textSecondary,
                   ),
                   label: Text(
                     audioState.shuffleEnabled
@@ -74,19 +75,19 @@ class AudioQueueSheet extends ConsumerWidget {
                         : l10n.audioShuffleOff,
                     style: TextStyle(
                       color: audioState.shuffleEnabled
-                          ? Colors.black
-                          : OHPalette.textPrimary,
+                          ? oh.onAccent
+                          : oh.textPrimary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   backgroundColor: audioState.shuffleEnabled
                       ? accent
-                      : OHPalette.surfaceElevated,
+                      : oh.surfaceElevated,
                   side: BorderSide(
                     color: audioState.shuffleEnabled
                         ? accent
-                        : OHPalette.borderHairline,
+                        : oh.borderHairline,
                   ),
                   onPressed: notifier.toggleShuffle,
                 ),
@@ -95,46 +96,46 @@ class AudioQueueSheet extends ConsumerWidget {
                     repeatIcon,
                     size: 16,
                     color: audioState.repeatMode != AudioRepeatMode.off
-                        ? Colors.black
-                        : OHPalette.textSecondary,
+                        ? oh.onAccent
+                        : oh.textSecondary,
                   ),
                   label: Text(
                     repeatLabel,
                     style: TextStyle(
                       color: audioState.repeatMode != AudioRepeatMode.off
-                          ? Colors.black
-                          : OHPalette.textPrimary,
+                          ? oh.onAccent
+                          : oh.textPrimary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   backgroundColor: audioState.repeatMode != AudioRepeatMode.off
                       ? accent
-                      : OHPalette.surfaceElevated,
+                      : oh.surfaceElevated,
                   side: BorderSide(
                     color: audioState.repeatMode != AudioRepeatMode.off
                         ? accent
-                        : OHPalette.borderHairline,
+                        : oh.borderHairline,
                   ),
                   onPressed: notifier.cycleRepeatMode,
                 ),
                 if (hasUpcoming)
                   ActionChip(
-                    avatar: const Icon(
+                    avatar: Icon(
                       Icons.clear_all_rounded,
                       size: 16,
-                      color: OHPalette.textSecondary,
+                      color: oh.textSecondary,
                     ),
                     label: Text(
                       l10n.audioClearUpcoming,
-                      style: const TextStyle(
-                        color: OHPalette.textPrimary,
+                      style: TextStyle(
+                        color: oh.textPrimary,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    backgroundColor: OHPalette.surfaceElevated,
-                    side: const BorderSide(color: OHPalette.borderHairline),
+                    backgroundColor: oh.surfaceElevated,
+                    side: BorderSide(color: oh.borderHairline),
                     onPressed: notifier.clearUpcomingQueue,
                   ),
               ],
@@ -145,15 +146,53 @@ class AudioQueueSheet extends ConsumerWidget {
               padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 24),
               child: Text(
                 l10n.audioQueueEmpty,
-                style: const TextStyle(color: OHPalette.textSecondary),
+                style: TextStyle(color: oh.textSecondary),
               ),
             )
           else
             Flexible(
               child: ReorderableListView.builder(
                 shrinkWrap: true,
+                buildDefaultDragHandles: false,
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                 itemCount: queue.length,
+                proxyDecorator: (child, index, animation) {
+                  return AnimatedBuilder(
+                    animation: animation,
+                    builder: (ctx, child) {
+                      final t = Curves.easeOut.transform(animation.value);
+                      final scale = 1.0 + (0.02 * t);
+                      return Transform.scale(
+                        scale: scale,
+                        child: Material(
+                          color: Colors.transparent,
+                          elevation: 0,
+                          borderRadius: BorderRadius.circular(14),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: accent.withValues(alpha: 0.55 * t),
+                                width: 1.2,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(
+                                    alpha: 0.30 * t,
+                                  ),
+                                  blurRadius: 16 * t,
+                                  offset: Offset(0, 6 * t),
+                                ),
+                              ],
+                            ),
+                            child: child,
+                          ),
+                        ),
+                      );
+                    },
+                    child: child,
+                  );
+                },
                 onReorderItem: (oldIndex, newIndex) => notifier.reorderQueue(
                   oldIndex,
                   newIndex > oldIndex ? newIndex + 1 : newIndex,
@@ -167,14 +206,14 @@ class AudioQueueSheet extends ConsumerWidget {
                     child: Material(
                       color: isCurrent
                           ? accent.withValues(alpha: 0.14)
-                          : OHPalette.surfaceElevated,
+                          : oh.surfaceElevated,
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                         side: BorderSide(
                           color: isCurrent
                               ? accent.withValues(alpha: 0.65)
-                              : OHPalette.borderHairline,
+                              : oh.borderHairline,
                         ),
                       ),
                       child: ListTile(
@@ -187,7 +226,7 @@ class AudioQueueSheet extends ConsumerWidget {
                           isCurrent && audioState.isPlaying
                               ? Icons.graphic_eq_rounded
                               : Icons.music_note_rounded,
-                          color: isCurrent ? accent : OHPalette.textSecondary,
+                          color: isCurrent ? accent : oh.textSecondary,
                           size: 20,
                         ),
                         title: Text(
@@ -195,7 +234,7 @@ class AudioQueueSheet extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: isCurrent ? accent : OHPalette.textPrimary,
+                            color: isCurrent ? accent : oh.textPrimary,
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                           ),
@@ -204,8 +243,8 @@ class AudioQueueSheet extends ConsumerWidget {
                           '${track.artist} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(track.durationMs))}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textMuted,
+                          style: TextStyle(
+                            color: oh.textMuted,
                             fontSize: 11,
                           ),
                         ),
@@ -214,19 +253,25 @@ class AudioQueueSheet extends ConsumerWidget {
                           children: [
                             IconButton(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.close_rounded,
                                 size: 18,
-                                color: OHPalette.textMuted,
+                                color: oh.textMuted,
                               ),
                               onPressed: () => notifier.removeFromQueue(index),
                             ),
                             ReorderableDragStartListener(
                               index: index,
-                              child: const Icon(
-                                Icons.drag_handle_rounded,
-                                color: OHPalette.textMuted,
-                                size: 20,
+                              child: SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Center(
+                                  child: Icon(
+                                    Icons.drag_handle_rounded,
+                                    color: oh.textMuted,
+                                    size: 20,
+                                  ),
+                                ),
                               ),
                             ),
                           ],

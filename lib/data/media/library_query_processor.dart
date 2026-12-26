@@ -8,12 +8,53 @@ class LibraryQueryProcessor {
   static const int shortClipThresholdMs = 5000;
   static const int longVideoThresholdMs = 20 * 60 * 1000;
 
+  static String _normalizeUriOrPath(String raw) {
+    var value = raw.trim();
+    if (value.isEmpty) return '';
+    if (value.toLowerCase().startsWith('file://')) {
+      try {
+        value = Uri.parse(value).toFilePath();
+      } catch (_) {
+        value = Uri.decodeFull(value.substring(7));
+      }
+    }
+    value = value.replaceAll('\\', '/');
+    while (value.length > 1 && value.endsWith('/')) {
+      value = value.substring(0, value.length - 1);
+    }
+    return value.toLowerCase();
+  }
+
   static List<VideoItem> mergeHistory(
     List<VideoItem> videos,
     Map<String, VideoHistory> historyMap,
   ) {
+    if (historyMap.isEmpty) return videos;
+
+    final normalizedFallback = <String, VideoHistory>{};
+    for (final entry in historyMap.entries) {
+      final normKey = _normalizeUriOrPath(entry.key);
+      if (normKey.isEmpty) continue;
+      final existing = normalizedFallback[normKey];
+      if (existing == null || entry.value.lastPlayedAt > existing.lastPlayedAt) {
+        normalizedFallback[normKey] = entry.value;
+      }
+    }
+
     return videos.map((video) {
-      final history = historyMap[video.contentUri];
+      VideoHistory? history = historyMap[video.contentUri];
+      if (history == null) {
+        final normUri = _normalizeUriOrPath(video.contentUri);
+        if (normUri.isNotEmpty) {
+          history = normalizedFallback[normUri];
+        }
+      }
+      if (history == null && video.filePath.trim().isNotEmpty) {
+        final normPath = _normalizeUriOrPath(video.filePath);
+        if (normPath.isNotEmpty) {
+          history = normalizedFallback[normPath];
+        }
+      }
       if (history == null) return video;
       return video.copyWith(
         durationMs: video.durationMs == 0 && history.durationMs > 0
@@ -32,9 +73,22 @@ class LibraryQueryProcessor {
     Set<String> excludedFolderIds,
   ) {
     final list = videos
-        .where((v) => !excludedFolderIds.contains(v.folderId) && v.isInProgress)
+        .where(
+          (v) =>
+              v.contentUri.trim().isNotEmpty &&
+              v.title.trim().isNotEmpty &&
+              !excludedFolderIds.contains(v.folderId) &&
+              v.isInProgress,
+        )
         .toList()
-      ..sort((a, b) => b.lastPlayedAt.compareTo(a.lastPlayedAt));
+      ..sort((a, b) {
+        final playedCmp = b.lastPlayedAt.compareTo(a.lastPlayedAt);
+        if (playedCmp != 0) return playedCmp;
+        final titleCmp =
+            a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        if (titleCmp != 0) return titleCmp;
+        return a.id.compareTo(b.id);
+      });
     return list.take(12).toList();
   }
 

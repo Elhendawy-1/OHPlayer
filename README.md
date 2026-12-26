@@ -22,7 +22,7 @@
 
 <p>
   <a href="#download"><strong>Download</strong></a> ·
-  <a href="#whats-new-in-v252"><strong>What's New</strong></a> ·
+  <a href="#whats-new-in-v400"><strong>What's New</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#supported-formats"><strong>Formats</strong></a> ·
   <a href="#privacy--security"><strong>Privacy</strong></a> ·
@@ -91,6 +91,11 @@ Direct downloads always point to the **latest release** — every download autom
 </div>
 
 ---
+
+## What's New in v4.0.0
+
+> [!TIP]
+> **OH Player v4.0.0** introduces **Offline Speech-to-Text (`whisper.cpp` v1.7.6 JNI · English, Modern Standard Arabic & Egyptian Arabic)**, **Intelligent Skip Silence V2 (VAD, adaptive noise floor, music-aware)**, **Global Background Processing (Tasks Center, resumable HTTP Range updates with SHA-256, MediaStore GIF/MP4 exports)**, a **full Light / Dark / AMOLED & Custom Accent redesign with WCAG 2.1 contrast**, **default Audio Library & Full-Screen Audio Player**, **Folders 2×2 + full-width USB OTG redesign**, **native Android 11+ MediaStore Trash integration**, and **complete EN/AR localization**.
 
 ## What's New in v3.0.0
 
@@ -235,6 +240,13 @@ flutter build apk --release --split-per-abi
 ## نظرة شاملة بالعربية
 
 **OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
+
+### أبرز ما يقدّمه OH Player v4.0.0
+
+- **تحويل الكلام إلى نص أوفلاين (`whisper.cpp` v1.7.6):** دعم الإنجليزية، العربية الفصحى، ووضع مخصص للعامية المصرية مع إدارة النماذج محلياً وبدون رفع أي ملفات.
+- **تخطي الصمت الذكي V2:** تحليل صوتي ذكي (`VAD`) مع تتبع مستوى الضوضاء، حماية الموسيقى، وإعدادات كاملة للفيديو والصوت.
+- **مركز مهام الخلفية والتحديثات والتصدير:** تحديثات قابلة للإيقاف والاستئناف مع تحقق `SHA-256`، وتصدير `GIF/MP4` مباشر إلى `MediaStore` في الخلفية.
+- **إعادة تصميم شاملة وتخصيص متقدم:** ثيمات `Light / Dark / AMOLED / System` مع منتقي ألوان مخصص بمعيار `WCAG 2.1`، تفعيل مكتبة الصوتيات افتراضياً مع مشغّل صوتي كامل، تحسين شاشة المجلدات (`2×2` + بطاقة `USB OTG` كاملة)، وتوطين كامل عربي/إنجليزي.
 
 ### أبرز ما يقدّمه OH Player v3.0.0
 

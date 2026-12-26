@@ -295,7 +295,7 @@ class VideoItem {
   }
 
   bool get isInProgress =>
-      !isCompleted && lastPositionMs > 5000 && progressFraction < 0.95;
+      !isCompleted && lastPositionMs >= 1000 && progressFraction < 0.95;
 
   VideoItem copyWith({
     int? id,

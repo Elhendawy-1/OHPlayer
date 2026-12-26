@@ -144,6 +144,9 @@ class PlayerController extends ChangeNotifier {
   /// at 5Hz without rebuilding the Video widget or gesture tree.
   final ValueNotifier<int> positionNotifier = ValueNotifier<int>(0);
 
+  /// Lightweight buffered position notifier (milliseconds) for timeline rendering.
+  final ValueNotifier<int> bufferNotifier = ValueNotifier<int>(0);
+
   String _currentContentUri;
   String _currentTitle;
   String? _currentDisplayName;
@@ -172,6 +175,8 @@ class PlayerController extends ChangeNotifier {
   int _lastPositionNotifyMs = -1;
   int _lastNotifiedSec = -1;
   int _engineGen = 0;
+  int _seekGen = 0;
+  int get seekGeneration => _seekGen;
   int? _pendingSeekTargetMs;
   DateTime? _pendingSeekGuardUntil;
   late final String _secureToken = 'vault_player_${identityHashCode(this)}';
@@ -891,9 +896,10 @@ class PlayerController extends ChangeNotifier {
           _exitSilenceSkip(restoreRate: true);
           _state = _state.copyWith(positionMs: loopBackMs);
           positionNotifier.value = loopBackMs;
+          _seekGen++;
           _pendingSeekTargetMs = loopBackMs;
           _pendingSeekGuardUntil = DateTime.now().add(
-            const Duration(milliseconds: 650),
+            const Duration(milliseconds: 1400),
           );
           _refreshSubtitleCuesForPosition(loopBackMs);
           unawaited(engine.seek(Duration(milliseconds: loopBackMs)));
@@ -1116,7 +1122,6 @@ class PlayerController extends ChangeNotifier {
           _hwFallbackWatchdog = Timer(hwFallbackTimeout, () async {
             if (_disposed ||
                 !_state.isPlaying ||
-                _state.durationMs <= 0 ||
                 _state.positionMs != _watchdogBaselinePosMs ||
                 _state.errorMessage != null ||
                 _state.decoderMode == DecoderMode.software) {
@@ -1279,6 +1284,7 @@ class PlayerController extends ChangeNotifier {
     if (_state.isLocked) return;
     final engine = _engine;
     if (engine == null) return;
+    _silenceController.notifySeek();
     _exitSilenceSkip(restoreRate: true);
     final burst = _skipController.computeSkip(
       direction: direction,
@@ -1294,9 +1300,10 @@ class PlayerController extends ChangeNotifier {
       isEnded: false,
     );
     positionNotifier.value = burst.targetPositionMs;
+    _seekGen++;
     _pendingSeekTargetMs = burst.targetPositionMs;
     _pendingSeekGuardUntil = DateTime.now().add(
-      const Duration(milliseconds: 650),
+      const Duration(milliseconds: 1400),
     );
     _lastPositionNotifyMs = -1;
     _lastNotifiedSec = -1;
@@ -1316,6 +1323,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> seekTo(int positionMs) async {
+    _silenceController.notifySeek();
     _exitSilenceSkip(restoreRate: true);
     final dur = _state.durationMs;
     final clamped = dur > 0
@@ -1323,9 +1331,10 @@ class PlayerController extends ChangeNotifier {
         : (positionMs < 0 ? 0 : positionMs);
     _state = _state.copyWith(positionMs: clamped, isEnded: false);
     positionNotifier.value = clamped;
+    _seekGen++;
     _pendingSeekTargetMs = clamped;
     _pendingSeekGuardUntil = DateTime.now().add(
-      const Duration(milliseconds: 650),
+      const Duration(milliseconds: 1400),
     );
     _lastPositionNotifyMs = -1;
     _lastNotifiedSec = -1;
@@ -2840,6 +2849,7 @@ class PlayerController extends ChangeNotifier {
     unawaited(persistHistory(force: true, forceWidgetSync: true));
     _disposeEngineOnly();
     positionNotifier.dispose();
+    bufferNotifier.dispose();
     super.dispose();
   }
 }

@@ -206,7 +206,12 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
 
   int _playGen = 0;
   int _silenceGen = 0;
+  int _seekGen = 0;
   int _historyReadyForGen = -1;
+
+  /// High-frequency playback position ticks (ms) so seekbars/timers update
+  /// without rebuilding the entire track list.
+  final ValueNotifier<int> positionNotifier = ValueNotifier<int>(0);
   bool _disposed = false;
   bool _bgAudioActive = false;
   bool _isNotificationPermRequested = false;
@@ -287,6 +292,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       _cancelSilenceAnalysis();
       _eventSub?.cancel();
       _eventSub = null;
+      positionNotifier.dispose();
       if (_bgAudioActive) {
         _bgAudioActive = false;
         unawaited(_bridge.stopBackgroundAudio());
@@ -1026,6 +1032,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       currentIndex: nextIndex,
       hasShuffleHistory: _shuffleHistory.isNotEmpty,
     );
+    positionNotifier.value = 0;
     _syncNowPlaying();
     _scheduleSessionPersist();
 
@@ -1062,8 +1069,22 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       }
       _syncNowPlaying();
     });
+    final posSeekGen = _seekGen;
     _posSub = engine.positionStream.listen((pos) {
       if (_disposed || gen != _playGen) return;
+      if (posSeekGen != _seekGen) {
+        // An in-flight seek started after this listener was created; guard against
+        // stale pre-seek ticks snapping backward.
+        final pendingTarget = _pendingSeekTargetMs;
+        final pendingUntil = _pendingSeekUntil;
+        final ms = pos.inMilliseconds < 0 ? 0 : pos.inMilliseconds;
+        if (pendingTarget != null &&
+            pendingUntil != null &&
+            DateTime.now().isBefore(pendingUntil) &&
+            (ms - pendingTarget).abs() > 1500) {
+          return;
+        }
+      }
       final ms = pos.inMilliseconds < 0 ? 0 : pos.inMilliseconds;
       final pendingTarget = _pendingSeekTargetMs;
       final pendingUntil = _pendingSeekUntil;
@@ -1075,6 +1096,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
         _pendingSeekTargetMs = null;
         _pendingSeekUntil = null;
       }
+      positionNotifier.value = ms;
       state = state.copyWith(positionMs: ms);
       _evaluateSkipSilence(ms);
     });
@@ -1668,14 +1690,17 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
   }
 
   void seekTo(int positionMs) {
+    _silenceController.notifySeek();
     _exitSilenceSkip(restoreRate: true);
     final effectiveDur = state.durationMs > 0
         ? state.durationMs
         : (state.activeTrack?.durationMs ?? 0);
     final maxMs = effectiveDur > 0 ? effectiveDur : (1 << 31);
     final target = positionMs.clamp(0, maxMs);
+    _seekGen++;
     _pendingSeekTargetMs = target;
     _pendingSeekUntil = DateTime.now().add(const Duration(milliseconds: 450));
+    positionNotifier.value = target;
     state = state.copyWith(positionMs: target, isCompleted: false);
     unawaited(_engine?.seek(Duration(milliseconds: target)).catchError((_) {}));
     _syncNowPlaying();
@@ -1745,6 +1770,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
         skipSilenceUnsupported: false,
         hasShuffleHistory: false,
       );
+      positionNotifier.value = 0;
       _scheduleSessionPersist(immediate: true);
     }
     if (wasBg) {

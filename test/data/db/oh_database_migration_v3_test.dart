@@ -676,11 +676,11 @@ void main() {
       final db = OHDatabase(NativeDatabase(dbFile));
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4);
       final userVersion =
           (await db.customSelect('PRAGMA user_version').getSingle())
               .read<int>('user_version');
-      expect(userVersion, 3);
+      expect(userVersion, 4);
 
       final fk = (await db.customSelect('PRAGMA foreign_keys').getSingle())
           .read<int>('foreign_keys');

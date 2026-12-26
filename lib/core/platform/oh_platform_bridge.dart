@@ -3293,6 +3293,268 @@ class OHPlatformBridge {
       );
     }
   }
+
+  // --- Audio Artwork & Dynamic System Accent ---
+
+  Future<Uint8List?> getAudioArtwork(String uri, {int albumId = 0}) async {
+    if (kIsWeb || uri.isEmpty) return null;
+    try {
+      return await _channel.invokeMethod<Uint8List>(
+        'getAudioArtwork',
+        {'uri': uri, 'albumId': albumId},
+      );
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<int?> getSystemDynamicAccentColor() async {
+    if (kIsWeb) return null;
+    try {
+      return await _channel.invokeMethod<int>('getSystemDynamicAccentColor');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  // --- Native MediaStore Trash (API 30+) ---
+
+  Future<bool> isMediaStoreTrashSupported(String uri) async {
+    if (kIsWeb || uri.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'isMediaStoreTrashSupported',
+            {'uri': uri},
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<Map<String, String>> queryNativeTrashState(List<String> uris) async {
+    if (kIsWeb || uris.isEmpty) return const {};
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'queryNativeTrashState',
+        {'uris': uris},
+      );
+      return _toStringStringMap(res);
+    } on MissingPluginException {
+      return const {};
+    } on PlatformException {
+      return const {};
+    }
+  }
+
+  Future<bool> requestNativeTrash({
+    required List<String> uris,
+    bool trashed = true,
+  }) async {
+    if (kIsWeb || uris.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'requestNativeTrash',
+            {'uris': uris, 'trashed': trashed},
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> requestNativeDelete(List<String> uris) async {
+    if (kIsWeb || uris.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'requestNativeDelete',
+            {'uris': uris},
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  // --- Background Update Download Service ---
+
+  Future<bool> startUpdateDownload({
+    required String url,
+    required String version,
+    required String fileName,
+    String sha256 = '',
+  }) async {
+    if (kIsWeb || url.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'startUpdateDownload',
+            {
+              'url': url,
+              'version': version,
+              'fileName': fileName,
+              'sha256': sha256,
+            },
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> pauseUpdateDownload() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('pauseUpdateDownload') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> resumeUpdateDownload() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('resumeUpdateDownload') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> cancelUpdateDownload() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>('cancelUpdateDownload') ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  // --- Offline Speech-to-Text (Whisper) ---
+
+  Future<bool> isTranscriptionEngineAvailable() async {
+    if (kIsWeb) return false;
+    try {
+      return await _channel
+              .invokeMethod<bool>('isTranscriptionEngineAvailable') ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<List<String>> listWhisperModels() async {
+    if (kIsWeb) return const [];
+    try {
+      final res =
+          await _channel.invokeMethod<List<dynamic>>('listWhisperModels');
+      return _toStringList(res);
+    } on MissingPluginException {
+      return const [];
+    } on PlatformException {
+      return const [];
+    }
+  }
+
+  Future<bool> deleteWhisperModel(String modelId) async {
+    if (kIsWeb || modelId.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'deleteWhisperModel',
+            {'modelId': modelId},
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<bool> downloadWhisperModel({
+    required String modelId,
+    required String url,
+    int expectedBytes = 0,
+  }) async {
+    if (kIsWeb || modelId.isEmpty || url.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'downloadWhisperModel',
+            {
+              'modelId': modelId,
+              'url': url,
+              'expectedBytes': expectedBytes,
+            },
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> startTranscription({
+    required String jobId,
+    required String contentUri,
+    required String title,
+    required String modelId,
+    String language = 'en',
+    String initialPrompt = '',
+  }) async {
+    if (kIsWeb) return null;
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'startTranscription',
+        {
+          'jobId': jobId,
+          'contentUri': contentUri,
+          'title': title,
+          'modelId': modelId,
+          'language': language,
+          'initialPrompt': initialPrompt,
+        },
+      );
+      return res == null ? null : _toStringKeyMap(res);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  Future<bool> cancelTranscription(String jobId) async {
+    if (kIsWeb || jobId.isEmpty) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'cancelTranscription',
+            {'jobId': jobId},
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
 }
 
 extension on List<Map<String, String>> {

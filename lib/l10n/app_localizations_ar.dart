@@ -956,7 +956,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sleepFadeOutTitle => 'تلاشي الصوت تدريجيًا (آخر 10 ث)';
 
   @override
-  String get clipExportTitle => 'تصدير مقطع / GIF';
+  String get clipExportTitle => 'تصدير مقطع';
 
   @override
   String get clipExportMp4Btn => 'تصدير MP4';
@@ -1584,7 +1584,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 3.0.0';
+  String get whatsNewVersionBadge => 'الإصدار 4.0.0';
 
   @override
   String get whatsNewBtn => 'ما الجديد';
@@ -2396,4 +2396,423 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get universalSearchAudioBadge => 'صوت';
+
+  @override
+  String get skipSilenceSensitivityLabel => 'الحساسية';
+
+  @override
+  String get skipSilenceSensitivityLow => 'منخفضة';
+
+  @override
+  String get skipSilenceSensitivityBalanced => 'متوازنة';
+
+  @override
+  String get skipSilenceSensitivityHigh => 'عالية';
+
+  @override
+  String get skipSilenceMinDurationLabel => 'الحد الأدنى لمدة الصمت';
+
+  @override
+  String get skipSilenceRetainedPauseLabel => 'الوقفة الطبيعية المحفوظة';
+
+  @override
+  String get skipSilenceSpeechPaddingLabel => 'هامش الكلام';
+
+  @override
+  String get skipSilenceMusicAwareTitle => 'حماية الموسيقى والخلفيات';
+
+  @override
+  String get skipSilenceMusicAwareHint =>
+      'يمنع تخطي المقاطع الموسيقية أو الخلفيات الهادئة';
+
+  @override
+  String get skipSilenceResetBtn => 'استعادة افتراضيات تخطي الصمت';
+
+  @override
+  String get sttTitle => 'تحويل الكلام إلى نص';
+
+  @override
+  String get sttSubtitle => 'تحويل صوتي أوفلاين 100% على الجهاز';
+
+  @override
+  String get sttLangEnglish => 'الإنجليزية';
+
+  @override
+  String get sttLangMsa => 'العربية الفصحى';
+
+  @override
+  String get sttLangEgyptian => 'العربية المصرية';
+
+  @override
+  String get sttModelManagerTitle => 'نماذج الصوت';
+
+  @override
+  String get sttModelDownload => 'تنزيل النموذج';
+
+  @override
+  String get sttModelDelete => 'حذف النموذج';
+
+  @override
+  String get sttModelActive => 'نشط';
+
+  @override
+  String get sttConsentTitle => 'تنزيل نموذج أوفلاين';
+
+  @override
+  String get sttConsentBody =>
+      'يعمل هذا النموذج أوفلاين 100% بعد تنزيله مرة واحدة. لا يتم رفع أي صوت إطلاقًا.';
+
+  @override
+  String get sttStartBtn => 'تحويل إلى نص';
+
+  @override
+  String get sttExportTxt => 'تصدير TXT';
+
+  @override
+  String get sttExportSrt => 'تصدير SRT';
+
+  @override
+  String get sttNoTranscripts => 'لا توجد نصوص محفوظة بعد';
+
+  @override
+  String get tasksCenterTitle => 'المهام في الخلفية';
+
+  @override
+  String get tasksActiveTab => 'النشطة';
+
+  @override
+  String get tasksCompletedTab => 'المكتملة';
+
+  @override
+  String get tasksClearCompleted => 'مسح المكتملة';
+
+  @override
+  String get tasksEmptyTitle => 'لا توجد مهام في الخلفية';
+
+  @override
+  String get tasksEmptySubtitle =>
+      'ستظهر عمليات التصدير والتحويل والتنزيل هنا.';
+
+  @override
+  String get taskStatusQueued => 'في الانتظار';
+
+  @override
+  String get taskStatusPreparing => 'جارٍ التجهيز';
+
+  @override
+  String get taskStatusRunning => 'قيد التشغيل';
+
+  @override
+  String get taskStatusPaused => 'متوقف مؤقتًا';
+
+  @override
+  String get taskStatusCompleted => 'مكتمل';
+
+  @override
+  String get taskStatusFailed => 'فشل';
+
+  @override
+  String get taskStatusCancelled => 'ملغى';
+
+  @override
+  String get taskActionPause => 'إيقاف مؤقت';
+
+  @override
+  String get taskActionResume => 'استئناف';
+
+  @override
+  String get taskActionCancel => 'إلغاء';
+
+  @override
+  String get taskActionRetry => 'إعادة المحاولة';
+
+  @override
+  String get taskActionDismiss => 'إخفاء';
+
+  @override
+  String get updateDownloadPause => 'إيقاف مؤقت';
+
+  @override
+  String get updateDownloadResume => 'استئناف';
+
+  @override
+  String get updateDownloadSpeed => 'السرعة';
+
+  @override
+  String get updateDownloadEta => 'الوقت المتبقي';
+
+  @override
+  String get updateStorageRequired => 'المساحة المطلوبة';
+
+  @override
+  String get updateDownloadBackgroundHint => 'يستمر التنزيل بأمان في الخلفية';
+
+  @override
+  String get themeModeTitle => 'نمط المظهر';
+
+  @override
+  String get themeModeSystem => 'النظام';
+
+  @override
+  String get themeModeLight => 'فاتح';
+
+  @override
+  String get themeModeDark => 'داكن استوديو';
+
+  @override
+  String get themeModeAmoled => 'أسود AMOLED';
+
+  @override
+  String get themeCustomAccent => 'لون مخصص';
+
+  @override
+  String get themeDynamicColor => 'ألوان ديناميكية';
+
+  @override
+  String get themeHighContrast => 'تباين عالٍ';
+
+  @override
+  String get themeResetBtn => 'استعادة افتراضيات المظهر';
+
+  @override
+  String get layoutCustomizationTitle => 'التخطيط والمكتبة';
+
+  @override
+  String get layoutViewModeGrid => 'عرض شبكي';
+
+  @override
+  String get layoutViewModeList => 'عرض قائمة';
+
+  @override
+  String get layoutGridColumns => 'أعمدة الشبكة';
+
+  @override
+  String get layoutDensityTitle => 'الكثافة';
+
+  @override
+  String get layoutDensityComfortable => 'مريح';
+
+  @override
+  String get layoutDensityCompact => 'مضغوط';
+
+  @override
+  String get layoutThumbnailSize => 'حجم الصور المصغّرة';
+
+  @override
+  String get layoutThumbSmall => 'صغير';
+
+  @override
+  String get layoutThumbMedium => 'متوسط';
+
+  @override
+  String get layoutThumbLarge => 'كبير';
+
+  @override
+  String get layoutMetadataTitle => 'معلومات البطاقة';
+
+  @override
+  String get layoutDefaultTab => 'التبويب الافتراضي';
+
+  @override
+  String get layoutNavBarStyle => 'نمط شريط التنقل';
+
+  @override
+  String get layoutNavFloating => 'كبسولة عائمة';
+
+  @override
+  String get layoutNavDocked => 'شريط ثابت';
+
+  @override
+  String get layoutResetBtn => 'استعادة افتراضيات التخطيط';
+
+  @override
+  String get audioPlayerTitle => 'يعمل الآن';
+
+  @override
+  String get audioPlayerLyrics => 'كلمات';
+
+  @override
+  String get audioPlayerQueue => 'القائمة';
+
+  @override
+  String get audioPlayerShuffle => 'عشوائي';
+
+  @override
+  String get audioPlayerRepeat => 'تكرار';
+
+  @override
+  String get trashModeNative => 'سلة النظام';
+
+  @override
+  String get trashModeAppStaged => 'سلة التطبيق';
+
+  @override
+  String get trashModePermanent => 'حذف نهائي';
+
+  @override
+  String get settingsCatAppearance => 'المظهر والتخطيط';
+
+  @override
+  String get settingsCatPlayback => 'التشغيل والتحكم';
+
+  @override
+  String get settingsCatAudio => 'الصوت وتخطي الصمت';
+
+  @override
+  String get settingsCatLibrary => 'المكتبة والتخزين';
+
+  @override
+  String get settingsCatIntelligence => 'الترجمة وتحويل الكلام';
+
+  @override
+  String get settingsCatSystem => 'المهام والخصوصية والتحديثات';
+
+  @override
+  String get clipExportFormatGif => 'GIF متحرك';
+
+  @override
+  String get clipExportFormatMp4 => 'فيديو MP4';
+
+  @override
+  String get clipExportQuality => 'الجودة';
+
+  @override
+  String get clipExportFps => 'معدل الإطارات';
+
+  @override
+  String get clipExportStartBtn => 'بدء التصدير';
+
+  @override
+  String get clipExportBurnSubs => 'دمج الترجمة';
+
+  @override
+  String get settingsSectionAppearanceLayout => 'المظهر والتخطيط';
+
+  @override
+  String get settingsSectionPlaybackVideo => 'التشغيل والفيديو';
+
+  @override
+  String get settingsSectionAudioSkipSilence => 'الصوت وتخطي الصمت';
+
+  @override
+  String get settingsSectionMediaLibraryStorage => 'المكتبة والتخزين';
+
+  @override
+  String get settingsSectionSystemUpdates => 'النظام والتحديثات';
+
+  @override
+  String get settingsSectionStatsDiagnostics => 'الإحصائيات والتشخيص';
+
+  @override
+  String get settingsSectionAbout => 'حول التطبيق';
+
+  @override
+  String get skipSilenceSettingsTitle => 'إعدادات تخطي الصمت';
+
+  @override
+  String get sttModelsAndLanguageTitle => 'نماذج تحويل الكلام واللغة';
+
+  @override
+  String get sttTranscribeAudioTitle => 'تحويل الصوت إلى نص';
+
+  @override
+  String get sttCancelBtn => 'إلغاء';
+
+  @override
+  String get sttCopyBtn => 'نسخ';
+
+  @override
+  String get sttShareBtn => 'مشاركة';
+
+  @override
+  String get sttExportBtn => 'تصدير';
+
+  @override
+  String get sttDeleteBtn => 'حذف';
+
+  @override
+  String get sttOfflineModelsTitle => 'النماذج المحلية (أوفلاين)';
+
+  @override
+  String get sttModelInstalled => 'مثبّت';
+
+  @override
+  String get sttOfflinePrivacyNotice =>
+      'تحويل أوفلاين 100% على الجهاز. لا يتم رفع أي صوت إطلاقًا.';
+
+  @override
+  String get tasksRecentTab => 'الأخيرة';
+
+  @override
+  String get tasksOpenOutput => 'فتح الملف';
+
+  @override
+  String get appearanceDynamicColorHint => 'تكييف اللون مع خلفية النظام';
+
+  @override
+  String get appearanceHighContrastHint =>
+      'زيادة تباين الحدود والنصوص في جميع الشاشات';
+
+  @override
+  String wcagContrastBadge(String ratio) {
+    return 'WCAG $ratio:1';
+  }
+
+  @override
+  String get colorHueLabel => 'تدرج اللون';
+
+  @override
+  String get colorSaturationLabel => 'التشبع';
+
+  @override
+  String get colorLightnessLabel => 'الإضاءة';
+
+  @override
+  String get colorHexLabel => 'كود Hex';
+
+  @override
+  String get layoutDensitySpacious => 'واسع';
+
+  @override
+  String get layoutDefaultLibraryView => 'العرض الافتراضي للمكتبة';
+
+  @override
+  String get layoutMetaDuration => 'المدة';
+
+  @override
+  String get layoutMetaSize => 'حجم الملف';
+
+  @override
+  String get layoutMetaResolution => 'الدقة';
+
+  @override
+  String get layoutMetaFolder => 'اسم المجلد';
+
+  @override
+  String get resetToDefaultsBtn => 'استعادة الافتراضي';
+
+  @override
+  String get resetToDefaultsConfirmTitle => 'استعادة الإعدادات الافتراضية؟';
+
+  @override
+  String get resetToDefaultsConfirmBody =>
+      'سيتم إعادة ضبط إعدادات هذا القسم إلى القيم الافتراضية.';
+
+  @override
+  String get skipSilenceEnableTitle => 'تفعيل تخطي الصمت';
+
+  @override
+  String get skipSilenceSensitivityConservative => 'متحفظ';
+
+  @override
+  String get skipSilenceSensitivityAggressive => 'قوي';
+
+  @override
+  String get skipSilenceRetainedNaturalPause => 'الوقفة الطبيعية المحفوظة';
+
+  @override
+  String get skipSilenceSpeechPreservationPadding => 'هامش حماية الكلام';
+
+  @override
+  String get skipSilenceRestoreDefaultsBtn => 'استعادة الافتراضيات';
 }

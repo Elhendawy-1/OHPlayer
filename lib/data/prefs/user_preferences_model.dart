@@ -19,6 +19,20 @@ class UserPreferences {
     this.volumeBoostEnabled = true,
     this.forceSdr = false,
     this.accentPreset = AccentPreset.galaxyBlue,
+    this.themeMode = AppThemeMode.amoled,
+    this.customAccentHex,
+    this.useDynamicColor = false,
+    this.highContrastMode = false,
+    this.defaultLibraryViewGrid = false,
+    this.gridColumns = 2,
+    this.layoutDensity = LayoutDensity.comfortable,
+    this.thumbnailSize = ThumbnailSize.medium,
+    this.showMetadataDuration = true,
+    this.showMetadataSize = true,
+    this.showMetadataResolution = true,
+    this.showMetadataFolder = true,
+    this.defaultLandingTab = 'home',
+    this.navBarStyle = NavBarStyle.floatingPill,
     this.language = AppLanguage.english,
     this.actionBarButtons = PlayerActionButton.defaultOrder,
     this.subtitleFontSizeSp = 20.0,
@@ -26,6 +40,11 @@ class UserPreferences {
     this.subtitleBgOpacity = 0.55,
     this.audioSoundMode = AudioSoundMode.standard,
     this.skipSilenceEnabled = false,
+    this.skipSilenceSensitivity = SkipSilenceSensitivity.balanced,
+    this.skipSilenceMinDurationMs = 650,
+    this.skipSilenceRetainedPauseMs = 200,
+    this.skipSilenceSpeechPaddingMs = 150,
+    this.skipSilenceMusicAware = true,
     this.nightVisualFilter = false,
     this.autoPlayNext = true,
     this.vaultPinHash,
@@ -33,7 +52,7 @@ class UserPreferences {
     this.vaultLockedUntilMs = 0,
     this.vaultStorageError = false,
     this.vaultStorageStatus = VaultStorageStatus.ok,
-    this.audioSectionEnabled = false,
+    this.audioSectionEnabled = true,
     this.hasSeenOnboardingTips = false,
     this.sleepTimerFadeOut = true,
     this.lastSeenAppVersion = '',
@@ -50,6 +69,8 @@ class UserPreferences {
     this.widgetMaxItems = 5,
     this.audioMinDurationSec = 0,
     this.autoCheckUpdatesOnStartup = true,
+    this.defaultTranscriptionLang = 'en',
+    this.selectedWhisperModelId = 'base-q5_1',
   });
 
   final int skipBackwardSeconds;
@@ -60,6 +81,20 @@ class UserPreferences {
   final bool volumeBoostEnabled;
   final bool forceSdr;
   final AccentPreset accentPreset;
+  final AppThemeMode themeMode;
+  final int? customAccentHex;
+  final bool useDynamicColor;
+  final bool highContrastMode;
+  final bool defaultLibraryViewGrid;
+  final int gridColumns;
+  final LayoutDensity layoutDensity;
+  final ThumbnailSize thumbnailSize;
+  final bool showMetadataDuration;
+  final bool showMetadataSize;
+  final bool showMetadataResolution;
+  final bool showMetadataFolder;
+  final String defaultLandingTab;
+  final NavBarStyle navBarStyle;
   final AppLanguage language;
   final List<PlayerActionButton> actionBarButtons;
   final double subtitleFontSizeSp;
@@ -67,6 +102,11 @@ class UserPreferences {
   final double subtitleBgOpacity;
   final AudioSoundMode audioSoundMode;
   final bool skipSilenceEnabled;
+  final SkipSilenceSensitivity skipSilenceSensitivity;
+  final int skipSilenceMinDurationMs;
+  final int skipSilenceRetainedPauseMs;
+  final int skipSilenceSpeechPaddingMs;
+  final bool skipSilenceMusicAware;
   final bool nightVisualFilter;
   final bool autoPlayNext;
   final String? vaultPinHash;
@@ -91,12 +131,25 @@ class UserPreferences {
   final int widgetMaxItems;
   final int audioMinDurationSec;
   final bool autoCheckUpdatesOnStartup;
+  final String defaultTranscriptionLang;
+  final String selectedWhisperModelId;
+
+  static const _sentinel = Object();
 
   MediaSortConfig get videoSortConfig =>
       MediaSortConfig(field: sortField, direction: sortDirection);
 
   MediaSortConfig get folderSortConfig =>
       MediaSortConfig(field: folderSortField, direction: folderSortDirection);
+
+  SkipSilenceConfig get skipSilenceConfig => SkipSilenceConfig(
+        enabled: skipSilenceEnabled,
+        sensitivity: skipSilenceSensitivity,
+        minSilenceMs: skipSilenceMinDurationMs,
+        retainedPauseMs: skipSilenceRetainedPauseMs,
+        speechPaddingMs: skipSilenceSpeechPaddingMs,
+        musicAware: skipSilenceMusicAware,
+      );
 
   bool get hasCustomGestures =>
       leftVerticalSwipe != PlayerGestureDefaults.leftVertical ||
@@ -115,6 +168,20 @@ class UserPreferences {
     bool? volumeBoostEnabled,
     bool? forceSdr,
     AccentPreset? accentPreset,
+    AppThemeMode? themeMode,
+    Object? customAccentHex = _sentinel,
+    bool? useDynamicColor,
+    bool? highContrastMode,
+    bool? defaultLibraryViewGrid,
+    int? gridColumns,
+    LayoutDensity? layoutDensity,
+    ThumbnailSize? thumbnailSize,
+    bool? showMetadataDuration,
+    bool? showMetadataSize,
+    bool? showMetadataResolution,
+    bool? showMetadataFolder,
+    String? defaultLandingTab,
+    NavBarStyle? navBarStyle,
     AppLanguage? language,
     List<PlayerActionButton>? actionBarButtons,
     double? subtitleFontSizeSp,
@@ -122,6 +189,11 @@ class UserPreferences {
     double? subtitleBgOpacity,
     AudioSoundMode? audioSoundMode,
     bool? skipSilenceEnabled,
+    SkipSilenceSensitivity? skipSilenceSensitivity,
+    int? skipSilenceMinDurationMs,
+    int? skipSilenceRetainedPauseMs,
+    int? skipSilenceSpeechPaddingMs,
+    bool? skipSilenceMusicAware,
     bool? nightVisualFilter,
     bool? autoPlayNext,
     String? vaultPinHash,
@@ -146,6 +218,8 @@ class UserPreferences {
     int? widgetMaxItems,
     int? audioMinDurationSec,
     bool? autoCheckUpdatesOnStartup,
+    String? defaultTranscriptionLang,
+    String? selectedWhisperModelId,
   }) {
     return UserPreferences(
       skipBackwardSeconds: skipBackwardSeconds ?? this.skipBackwardSeconds,
@@ -156,6 +230,24 @@ class UserPreferences {
       volumeBoostEnabled: volumeBoostEnabled ?? this.volumeBoostEnabled,
       forceSdr: forceSdr ?? this.forceSdr,
       accentPreset: accentPreset ?? this.accentPreset,
+      themeMode: themeMode ?? this.themeMode,
+      customAccentHex: identical(customAccentHex, _sentinel)
+          ? this.customAccentHex
+          : customAccentHex as int?,
+      useDynamicColor: useDynamicColor ?? this.useDynamicColor,
+      highContrastMode: highContrastMode ?? this.highContrastMode,
+      defaultLibraryViewGrid:
+          defaultLibraryViewGrid ?? this.defaultLibraryViewGrid,
+      gridColumns: gridColumns ?? this.gridColumns,
+      layoutDensity: layoutDensity ?? this.layoutDensity,
+      thumbnailSize: thumbnailSize ?? this.thumbnailSize,
+      showMetadataDuration: showMetadataDuration ?? this.showMetadataDuration,
+      showMetadataSize: showMetadataSize ?? this.showMetadataSize,
+      showMetadataResolution:
+          showMetadataResolution ?? this.showMetadataResolution,
+      showMetadataFolder: showMetadataFolder ?? this.showMetadataFolder,
+      defaultLandingTab: defaultLandingTab ?? this.defaultLandingTab,
+      navBarStyle: navBarStyle ?? this.navBarStyle,
       language: language ?? this.language,
       actionBarButtons: actionBarButtons ?? this.actionBarButtons,
       subtitleFontSizeSp: subtitleFontSizeSp ?? this.subtitleFontSizeSp,
@@ -163,6 +255,16 @@ class UserPreferences {
       subtitleBgOpacity: subtitleBgOpacity ?? this.subtitleBgOpacity,
       audioSoundMode: audioSoundMode ?? this.audioSoundMode,
       skipSilenceEnabled: skipSilenceEnabled ?? this.skipSilenceEnabled,
+      skipSilenceSensitivity:
+          skipSilenceSensitivity ?? this.skipSilenceSensitivity,
+      skipSilenceMinDurationMs:
+          skipSilenceMinDurationMs ?? this.skipSilenceMinDurationMs,
+      skipSilenceRetainedPauseMs:
+          skipSilenceRetainedPauseMs ?? this.skipSilenceRetainedPauseMs,
+      skipSilenceSpeechPaddingMs:
+          skipSilenceSpeechPaddingMs ?? this.skipSilenceSpeechPaddingMs,
+      skipSilenceMusicAware:
+          skipSilenceMusicAware ?? this.skipSilenceMusicAware,
       nightVisualFilter: nightVisualFilter ?? this.nightVisualFilter,
       autoPlayNext: autoPlayNext ?? this.autoPlayNext,
       vaultPinHash: vaultPinHash ?? this.vaultPinHash,
@@ -191,6 +293,10 @@ class UserPreferences {
       audioMinDurationSec: audioMinDurationSec ?? this.audioMinDurationSec,
       autoCheckUpdatesOnStartup:
           autoCheckUpdatesOnStartup ?? this.autoCheckUpdatesOnStartup,
+      defaultTranscriptionLang:
+          defaultTranscriptionLang ?? this.defaultTranscriptionLang,
+      selectedWhisperModelId:
+          selectedWhisperModelId ?? this.selectedWhisperModelId,
     );
   }
 }

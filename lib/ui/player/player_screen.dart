@@ -1301,51 +1301,88 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                     ),
                                   ),
 
-                                  // Center LTR Transport Cluster
-                                  Center(
-                                    child: Directionality(
-                                      textDirection: TextDirection.ltr,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          CustomSkipButton(
-                                            direction: SkipDirection.backward,
-                                            seconds: st.skipBackwardSeconds,
-                                            onTap: () => _controller
-                                                .triggerSkip(
-                                              SkipDirection.backward,
+                                  // Center LTR Transport Cluster — symmetric safe-area clearance
+                                  // so asymmetric punch-hole cutouts in landscape never shift Play/Pause.
+                                  Builder(
+                                    builder: (context) {
+                                      final mq = MediaQuery.of(context);
+                                      final symInset = mq.padding.left > mq.padding.right
+                                          ? mq.padding.left
+                                          : mq.padding.right;
+                                      final gap = (mq.size.width *
+                                              (isLandscape ? 0.06 : 0.08))
+                                          .clamp(24.0, 48.0);
+                                      return Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: symInset,
+                                        ),
+                                        child: SizedBox(
+                                          width: double.infinity,
+                                          child: Center(
+                                            child: Directionality(
+                                              textDirection: TextDirection.ltr,
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  SizedBox(
+                                                    width: 72,
+                                                    height: 72,
+                                                    child: Center(
+                                                      child: CustomSkipButton(
+                                                        direction: SkipDirection
+                                                            .backward,
+                                                        seconds: st
+                                                            .skipBackwardSeconds,
+                                                        onTap: () => _controller
+                                                            .triggerSkip(
+                                                          SkipDirection
+                                                              .backward,
+                                                        ),
+                                                        onLongPress: () =>
+                                                            _controller
+                                                                .openSkipPicker(
+                                                          SkipDirection
+                                                              .backward,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: gap),
+                                                  CenterPlayPauseButton(
+                                                    isPlaying: st.isPlaying,
+                                                    isBuffering: st.isBuffering,
+                                                    onTap: _controller
+                                                        .togglePlayPause,
+                                                  ),
+                                                  SizedBox(width: gap),
+                                                  SizedBox(
+                                                    width: 72,
+                                                    height: 72,
+                                                    child: Center(
+                                                      child: CustomSkipButton(
+                                                        direction: SkipDirection
+                                                            .forward,
+                                                        seconds: st
+                                                            .skipForwardSeconds,
+                                                        onTap: () => _controller
+                                                            .triggerSkip(
+                                                          SkipDirection.forward,
+                                                        ),
+                                                        onLongPress: () =>
+                                                            _controller
+                                                                .openSkipPicker(
+                                                          SkipDirection.forward,
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             ),
-                                            onLongPress: () => _controller
-                                                .openSkipPicker(
-                                              SkipDirection.backward,
-                                            ),
                                           ),
-                                          SizedBox(
-                                            width: isLandscape ? 44 : 30,
-                                          ),
-                                          CenterPlayPauseButton(
-                                            isPlaying: st.isPlaying,
-                                            isBuffering: st.isBuffering,
-                                            onTap: _controller.togglePlayPause,
-                                          ),
-                                          SizedBox(
-                                            width: isLandscape ? 44 : 30,
-                                          ),
-                                          CustomSkipButton(
-                                            direction: SkipDirection.forward,
-                                            seconds: st.skipForwardSeconds,
-                                            onTap: () => _controller
-                                                .triggerSkip(
-                                              SkipDirection.forward,
-                                            ),
-                                            onLongPress: () => _controller
-                                                .openSkipPicker(
-                                              SkipDirection.forward,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
+                                        ),
+                                      );
+                                    },
                                   ),
 
                                   // Bottom Controls

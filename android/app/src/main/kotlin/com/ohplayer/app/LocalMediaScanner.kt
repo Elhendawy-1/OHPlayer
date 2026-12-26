@@ -2,10 +2,15 @@ package com.ohplayer.app
 
 import android.content.ContentUris
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.util.Size
 import androidx.documentfile.provider.DocumentFile
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
 
@@ -700,6 +705,65 @@ class LocalMediaScanner(private val context: Context) {
                 null
             }
         }.getOrNull()
+    }
+
+    /**
+     * Extracts embedded album artwork via [MediaMetadataRetriever] and falls back
+     * on API 29+ to [android.content.ContentResolver.loadThumbnail] using [albumId].
+     * Downscales to max 512px and encodes as JPEG bytes.
+     */
+    fun getAudioArtwork(uriString: String, albumId: Long = 0L): ByteArray? {
+        var bitmap: Bitmap? = null
+        if (uriString.isNotBlank()) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                val uri = Uri.parse(uriString)
+                if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+                    retriever.setDataSource(uri.path)
+                } else {
+                    retriever.setDataSource(context, uri)
+                }
+                val embedded = retriever.embeddedPicture
+                if (embedded != null && embedded.isNotEmpty()) {
+                    bitmap = BitmapFactory.decodeByteArray(embedded, 0, embedded.size)
+                }
+            } catch (_: Throwable) {
+                // Fall back to loadThumbnail below
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+        if (bitmap == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && albumId > 0L) {
+            runCatching {
+                val albumArtUri = ContentUris.withAppendedId(
+                    MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                    albumId
+                )
+                bitmap = context.contentResolver.loadThumbnail(albumArtUri, Size(512, 512), null)
+            }
+        }
+        val bmp = bitmap ?: return null
+        val maxDim = 512
+        val scaled = if (bmp.width > maxDim || bmp.height > maxDim) {
+            val ratio = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height)
+            val targetW = (bmp.width * ratio).toInt().coerceAtLeast(1)
+            val targetH = (bmp.height * ratio).toInt().coerceAtLeast(1)
+            Bitmap.createScaledBitmap(bmp, targetW, targetH, true).also {
+                if (it !== bmp) bmp.recycle()
+            }
+        } else {
+            bmp
+        }
+        return try {
+            ByteArrayOutputStream().use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                out.toByteArray()
+            }
+        } catch (_: Throwable) {
+            null
+        } finally {
+            scaled.recycle()
+        }
     }
 
     private fun subtitleMatchScore(subFileName: String, rawBase: String, normBase: String): Int {

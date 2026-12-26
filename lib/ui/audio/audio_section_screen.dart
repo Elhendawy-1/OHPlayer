@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/platform/oh_platform_bridge.dart';
+import '../../core/selection/active_selection_host.dart';
 import '../../core/selection/selection_controller.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
@@ -30,6 +31,7 @@ import '../player/player_controller.dart';
 import 'audio_bookmarks_sheet.dart';
 import 'audio_playback_notifier.dart';
 import 'audio_queue_sheet.dart';
+import 'full_audio_player_sheet.dart';
 
 export 'audio_playback_notifier.dart';
 
@@ -105,6 +107,7 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
 
   static const _kAudioSortFieldPref = 'audio_section_sort_field_v1';
   static const _kAudioSortDirPref = 'audio_section_sort_dir_v1';
+  static const _kSelectionOwnerId = 'audio_section_screen';
   _AudioSectionTab _activeTab = _AudioSectionTab.tracks;
   String? _selectedFolderId;
   int? _selectedPlaylistId;
@@ -122,6 +125,7 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _selectionCtrl.addListener(_syncSelectionHost);
     unawaited(_loadPersistedSort());
     Future.microtask(() {
       if (!mounted) return;
@@ -512,15 +516,16 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     final l10n = AppLocalizations.of(context)!;
     final bridge = ref.read(platformBridgeProvider);
     final res = await bridge.shareMedia(
-      items: [
-        for (final t in tracks)
-          {
-            'contentUri': t.contentUri,
-            'filePath': t.filePath,
-            'mimeType': t.mimeType.isNotEmpty ? t.mimeType : 'audio/*',
-            'displayName': _fileNameWithExt(t),
-          },
-      ],
+      items: tracks
+          .map(
+            (t) => <String, String>{
+              'contentUri': t.contentUri,
+              'filePath': t.filePath,
+              'mimeType': t.mimeType.isNotEmpty ? t.mimeType : 'audio/*',
+              'displayName': _fileNameWithExt(t),
+            },
+          )
+          .toList(),
     );
     if (!mounted) return;
     if (!res.success) {
@@ -671,14 +676,15 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     if (!mounted || chosen == null) return;
     final target = chosen!;
 
-    final itemsPayload = <Map<String, String>>[
-      for (final t in tracks)
-        {
-          'contentUri': t.contentUri,
-          'filePath': t.filePath,
-          'displayName': _fileNameWithExt(t),
-        },
-    ];
+    final itemsPayload = tracks
+        .map(
+          (t) => <String, String>{
+            'contentUri': t.contentUri,
+            'filePath': t.filePath,
+            'displayName': _fileNameWithExt(t),
+          },
+        )
+        .toList();
 
     var policy = FileConflictPolicy.ask;
     final conflictRes = await bridge.checkFileConflicts(
@@ -1429,9 +1435,44 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     unawaited(_playlistsSub?.cancel());
     unawaited(_playlistItemsSub?.cancel());
     unawaited(_audioHistorySub?.cancel());
+    _selectionCtrl.removeListener(_syncSelectionHost);
     _selectionCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _syncSelectionHost() {
+    if (!mounted) return;
+    final host = ref.read(activeSelectionHostProvider.notifier);
+    if (!_selectionCtrl.isSelectionMode) {
+      host.clearOverlay(_kSelectionOwnerId);
+      return;
+    }
+    final selectedTracks = <AudioItem>[
+      for (final t in _tracks)
+        if (_selectionCtrl.isSelected(t.contentUri)) t,
+    ];
+    host.setOverlay(
+      ActiveSelectionOverlay(
+        ownerId: _kSelectionOwnerId,
+        selectedCount: _selectionCtrl.count,
+        onCancel: _selectionCtrl.exit,
+        barBuilder: (ctx) => SelectionBottomActionBar(
+          controller: _selectionCtrl,
+          selectedCount: _selectionCtrl.count,
+          isBusy: _isFileOpBusy,
+          showVault: false,
+          onShare: () => _shareTracks(selectedTracks),
+          onCopy: () => _transferTracks(selectedTracks, isCopy: true),
+          onMove: () => _transferTracks(selectedTracks, isCopy: false),
+          onAddToPlaylist: () => _showAddAudioToPlaylistSheet(
+            selectedTracks.map((t) => t.contentUri).toList(),
+          ),
+          onVault: () {},
+          onDelete: () => _moveTracksToRecycleBin(selectedTracks),
+        ),
+      ),
+    );
   }
 
   @override
@@ -1986,8 +2027,46 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
                     ),
                   )
                 : ReorderableListView.builder(
+                    buildDefaultDragHandles: false,
                     padding: EdgeInsets.fromLTRB(20, 0, 20, bottomPad),
                     itemCount: tracks.length,
+                    proxyDecorator: (child, index, animation) {
+                      return AnimatedBuilder(
+                        animation: animation,
+                        builder: (ctx, child) {
+                          final t = Curves.easeOut.transform(animation.value);
+                          final scale = 1.0 + (0.02 * t);
+                          return Transform.scale(
+                            scale: scale,
+                            child: Material(
+                              color: Colors.transparent,
+                              elevation: 0,
+                              borderRadius: BorderRadius.circular(14),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: 0.55 * t),
+                                    width: 1.2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.30 * t,
+                                      ),
+                                      blurRadius: 16 * t,
+                                      offset: Offset(0, 6 * t),
+                                    ),
+                                  ],
+                                ),
+                                child: child,
+                              ),
+                            ),
+                          );
+                        },
+                        child: child,
+                      );
+                    },
                     onReorderItem: (oldIndex, newIndex) {
                       unawaited(
                         ref.read(dataStoreProvider).reorderPlaylistItem(
@@ -2590,8 +2669,21 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
         color: OHPalette.surfaceElevated,
         elevation: 16,
         borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => FullAudioPlayerSheet.show(
+            context,
+            engineFactory: widget.engineFactory,
+            onOpenSleepTimer: () => _showAudioSleepTimerSheet(
+              context,
+              l10n,
+              accent,
+              audioState,
+              audioNotifier,
+            ),
+          ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           decoration: BoxDecoration(
             color: OHPalette.surfaceElevated,
             borderRadius: BorderRadius.circular(20),
@@ -2876,6 +2968,7 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
               ),
             ],
           ),
+        ),
         ),
       ),
     );

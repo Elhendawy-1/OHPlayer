@@ -61,6 +61,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
     final state = ref.watch(libraryProvider);
     final notifier = ref.read(libraryProvider.notifier);
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
@@ -73,7 +74,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
 
     if (!state.hasPermission) {
       return ColoredBox(
-        color: OHPalette.trueBlack,
+        color: colors.background,
         child: SafeArea(
           bottom: false,
           child: Column(
@@ -122,10 +123,10 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
             .toList(growable: false);
 
     return ColoredBox(
-      color: OHPalette.trueBlack,
+      color: colors.background,
       child: RefreshIndicator(
         color: accent,
-        backgroundColor: OHPalette.surfaceCard,
+        backgroundColor: colors.surfaceCard,
         onRefresh: notifier.refreshLibrary,
         child: CustomScrollView(
           slivers: [

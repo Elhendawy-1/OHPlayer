@@ -50,6 +50,7 @@ class SelectionTopBar extends StatelessWidget {
 
   Widget _buildBar(BuildContext context, int effectiveCount) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final computedAllSelected = allSelected ??
         (totalVisibleCount != null &&
@@ -60,10 +61,10 @@ class SelectionTopBar extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: const BoxDecoration(
-        color: OHPalette.surfaceCard,
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
         border: Border(
-          bottom: BorderSide(color: OHPalette.borderHairline),
+          bottom: BorderSide(color: colors.borderHairline),
         ),
       ),
       child: Row(
@@ -71,7 +72,7 @@ class SelectionTopBar extends StatelessWidget {
           IconButton(
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             onPressed: onClose,
-            icon: const Icon(Icons.close_rounded, color: OHPalette.textPrimary),
+            icon: Icon(Icons.close_rounded, color: colors.textPrimary),
           ),
           const SizedBox(width: 4),
           Expanded(
@@ -79,8 +80,8 @@ class SelectionTopBar extends StatelessWidget {
               l10n.fileOpSelectedCount(effectiveCount),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: OHPalette.textPrimary,
+              style: TextStyle(
+                color: colors.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
@@ -153,76 +154,103 @@ class SelectionBottomActionBar extends StatelessWidget {
 
   Widget _buildBar(BuildContext context, bool disabled) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textScaleLarge = MediaQuery.textScalerOf(context).scale(14) > 16.5;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: OHPalette.glassFill,
+        color: colors.glassFill,
         borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: OHPalette.glassStroke),
-        boxShadow: const [
+        border: Border.all(color: colors.glassStroke),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x80000000),
+            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.12),
             blurRadius: 20,
-            offset: Offset(0, 8),
+            offset: const Offset(0, 8),
           ),
         ],
       ),
-      child: Row(
-        children: [
-          if (onShare != null)
-            Expanded(
-              child: _ActionBarButton(
-                icon: Icons.share_rounded,
-                label: l10n.actionShare,
-                color: OHPalette.textPrimary,
-                onTap: disabled ? null : onShare,
+      child: LayoutBuilder(
+        builder: (ctx, constraints) {
+          final hasSecondary = onAddToPlaylist != null || showVault;
+          final compact =
+              hasSecondary && (constraints.maxWidth < 380 || textScaleLarge);
+
+          return Row(
+            children: [
+              if (onShare != null)
+                Expanded(
+                  child: _ActionBarButton(
+                    icon: Icons.share_rounded,
+                    label: l10n.actionShare,
+                    color: colors.textPrimary,
+                    onTap: disabled ? null : onShare,
+                  ),
+                ),
+              if (onCopy != null)
+                Expanded(
+                  child: _ActionBarButton(
+                    icon: Icons.file_copy_outlined,
+                    label: l10n.fileOpCopy,
+                    color: colors.textPrimary,
+                    onTap: disabled ? null : onCopy,
+                  ),
+                ),
+              Expanded(
+                child: _ActionBarButton(
+                  icon: Icons.drive_file_move_rounded,
+                  label: l10n.fileOpMove,
+                  color: colors.textPrimary,
+                  onTap: disabled ? null : onMove,
+                ),
               ),
-            ),
-          if (onCopy != null)
-            Expanded(
-              child: _ActionBarButton(
-                icon: Icons.file_copy_outlined,
-                label: l10n.fileOpCopy,
-                color: OHPalette.textPrimary,
-                onTap: disabled ? null : onCopy,
+              if (!compact) ...[
+                if (onAddToPlaylist != null)
+                  Expanded(
+                    child: _ActionBarButton(
+                      icon: Icons.playlist_add_rounded,
+                      label: l10n.playlistsTitle,
+                      color: accent,
+                      onTap: disabled ? null : onAddToPlaylist,
+                    ),
+                  ),
+                if (showVault)
+                  Expanded(
+                    child: _ActionBarButton(
+                      icon: Icons.lock_rounded,
+                      label: l10n.fileOpVault,
+                      color: accent,
+                      onTap: disabled ? null : onVault,
+                    ),
+                  ),
+              ],
+              Expanded(
+                child: _ActionBarButton(
+                  icon: Icons.delete_outline_rounded,
+                  label: l10n.fileOpDelete,
+                  color: colors.danger,
+                  onTap: disabled ? null : onDelete,
+                ),
               ),
-            ),
-          Expanded(
-            child: _ActionBarButton(
-              icon: Icons.drive_file_move_rounded,
-              label: l10n.fileOpMove,
-              color: OHPalette.textPrimary,
-              onTap: disabled ? null : onMove,
-            ),
-          ),
-          if (onAddToPlaylist != null)
-            Expanded(
-              child: _ActionBarButton(
-                icon: Icons.playlist_add_rounded,
-                label: l10n.playlistsTitle,
-                color: accent,
-                onTap: disabled ? null : onAddToPlaylist,
-              ),
-            ),
-          if (showVault)
-            Expanded(
-              child: _ActionBarButton(
-                icon: Icons.lock_rounded,
-                label: l10n.fileOpVault,
-                color: accent,
-                onTap: disabled ? null : onVault,
-              ),
-            ),
-          Expanded(
-            child: _ActionBarButton(
-              icon: Icons.delete_outline_rounded,
-              label: l10n.fileOpDelete,
-              color: OHPalette.cinemaRed,
-              onTap: disabled ? null : onDelete,
-            ),
-          ),
-        ],
+              if (compact)
+                Expanded(
+                  child: _SelectionOverflowMenuButton(
+                    label: l10n.actionMore,
+                    color: disabled ? colors.textMuted : colors.textPrimary,
+                    enabled: !disabled,
+                    playlistLabel:
+                        onAddToPlaylist != null ? l10n.playlistsTitle : null,
+                    onAddToPlaylist: onAddToPlaylist,
+                    vaultLabel: showVault ? l10n.fileOpVault : null,
+                    onVault: showVault ? onVault : null,
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -256,8 +284,9 @@ class _ActionBarButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final enabled = onTap != null;
-    final effectiveColor = enabled ? color : OHPalette.textMuted;
+    final effectiveColor = enabled ? color : colors.textMuted;
     return Opacity(
       opacity: enabled ? 1.0 : 0.45,
       child: InkWell(
@@ -279,6 +308,105 @@ class _ActionBarButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: effectiveColor,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectionOverflowMenuButton extends StatelessWidget {
+  const _SelectionOverflowMenuButton({
+    required this.label,
+    required this.color,
+    required this.enabled,
+    this.playlistLabel,
+    this.onAddToPlaylist,
+    this.vaultLabel,
+    this.onVault,
+  });
+
+  final String label;
+  final Color color;
+  final bool enabled;
+  final String? playlistLabel;
+  final VoidCallback? onAddToPlaylist;
+  final String? vaultLabel;
+  final VoidCallback? onVault;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.ohColors;
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.45,
+      child: PopupMenuButton<String>(
+        enabled: enabled,
+        tooltip: label,
+        color: colors.surfaceCard,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: colors.borderHairline),
+        ),
+        onSelected: (value) {
+          if (value == 'playlist') {
+            onAddToPlaylist?.call();
+          } else if (value == 'vault') {
+            onVault?.call();
+          }
+        },
+        itemBuilder: (ctx) => [
+          if (playlistLabel != null && onAddToPlaylist != null)
+            PopupMenuItem<String>(
+              value: 'playlist',
+              child: Row(
+                children: [
+                  Icon(Icons.playlist_add_rounded,
+                      size: 18, color: colors.accent),
+                  const SizedBox(width: 10),
+                  Text(
+                    playlistLabel!,
+                    style: TextStyle(color: colors.textPrimary),
+                  ),
+                ],
+              ),
+            ),
+          if (vaultLabel != null && onVault != null)
+            PopupMenuItem<String>(
+              value: 'vault',
+              child: Row(
+                children: [
+                  Icon(Icons.lock_rounded, size: 18, color: colors.accent),
+                  const SizedBox(width: 10),
+                  Text(
+                    vaultLabel!,
+                    style: TextStyle(color: colors.textPrimary),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.more_horiz_rounded, color: color, size: 21),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: color,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1673,30 +1801,25 @@ class _SortDirectionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Material(
       color: selected
-          ? accent.withValues(alpha: 0.16)
-          : OHPalette.surfaceElevated,
+          ? accent.withValues(alpha: 0.14)
+          : colors.surfaceElevated,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: 46),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? accent : OHPalette.borderHairline,
-            ),
-          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
                 size: 18,
-                color: selected ? accent : OHPalette.textSecondary,
+                color: selected ? accent : colors.textSecondary,
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -1705,7 +1828,7 @@ class _SortDirectionButton extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: selected ? accent : OHPalette.textPrimary,
+                    color: selected ? accent : colors.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),

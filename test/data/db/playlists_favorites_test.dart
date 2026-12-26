@@ -49,7 +49,7 @@ void main() {
       final db = OHDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 3);
+      expect(db.schemaVersion, 4);
       expect(await db.toggleFavorite('file:///movie.mkv'), isTrue);
       final plId = await db.createPlaylist('Weekend');
       expect(await db.addVideosToPlaylist(plId, ['file:///movie.mkv', 'file:///ep2.mkv']), 2);

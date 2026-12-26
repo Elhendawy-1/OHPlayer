@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/selection/selection_controller.dart';
+import '../../core/selection/active_selection_host.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/media/video_file_operation_math.dart';
@@ -44,8 +45,34 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
   SmartPlaylistKind? _selectedSmartKind;
   String _detailQuery = '';
 
+  static const String _kSelectionOwnerId = 'playlists_screen';
+
+  @override
+  void initState() {
+    super.initState();
+    _selectionCtrl.addListener(_syncSelectionHost);
+  }
+
+  void _syncSelectionHost() {
+    if (!mounted) return;
+    final host = ref.read(activeSelectionHostProvider.notifier);
+    if (!_selectionCtrl.isSelectionMode) {
+      host.clearOverlay(_kSelectionOwnerId);
+      return;
+    }
+    host.setOverlay(
+      ActiveSelectionOverlay(
+        ownerId: _kSelectionOwnerId,
+        selectedCount: _selectionCtrl.count,
+        onCancel: _selectionCtrl.exit,
+        barBuilder: (ctx) => const SizedBox.shrink(),
+      ),
+    );
+  }
+
   @override
   void dispose() {
+    _selectionCtrl.removeListener(_syncSelectionHost);
     _selectionCtrl.dispose();
     _detailSearchCtrl.dispose();
     super.dispose();
@@ -541,8 +568,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
 
     // Unified Video Collections Hub View
+    final c = context.ohColors;
     return ColoredBox(
-      color: OHPalette.trueBlack,
+      color: c.background,
       child: SafeArea(
         bottom: false,
         child: ListView(
@@ -553,9 +581,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
               children: [
                 IconButton(
                   onPressed: widget.onBack,
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.arrow_back_rounded,
-                    color: OHPalette.textPrimary,
+                    color: c.textPrimary,
                   ),
                 ),
                 Expanded(
@@ -566,7 +594,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                     style: Theme.of(context)
                         .textTheme
                         .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                        ?.copyWith(
+                          color: c.textPrimary,
+                          fontWeight: FontWeight.w800,
+                        ),
                   ),
                 ),
                 OutlinedButton.icon(
@@ -762,16 +793,30 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 _sectionFilter == _CollectionsSectionFilter.playlists) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      l10n.playlistsYourSection,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                    Row(
+                      children: [
+                        Text(
+                          l10n.playlistsYourSection,
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                color: c.textPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                        ),
+                        const SizedBox(width: 8),
+                        _StatPill(text: '${state.playlists.length}'),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    _StatPill(text: '${state.playlists.length}'),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Logical collections — files are never moved on disk',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: c.textSecondary,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1628,6 +1673,40 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                 ),
                                 sliver: SliverReorderableList(
                                   itemCount: items.length,
+                                  proxyDecorator: (child, index, animation) {
+                                    return AnimatedBuilder(
+                                      animation: animation,
+                                      builder: (context, child) {
+                                        final t = Curves.easeInOut
+                                            .transform(animation.value);
+                                        final scale = 1.0 + (0.02 * t);
+                                        return Transform.scale(
+                                          scale: scale,
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            elevation: 0,
+                                            child: DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                                boxShadow: [
+                                                  BoxShadow(
+                                                    color: accent.withValues(
+                                                      alpha: 0.18 * t,
+                                                    ),
+                                                    blurRadius: 12 * t,
+                                                    spreadRadius: 1 * t,
+                                                  ),
+                                                ],
+                                              ),
+                                              child: child,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      child: child,
+                                    );
+                                  },
                                   onReorderItem: (oldIndex, newIndex) {
                                     notifier.reorderPlaylistItem(
                                       activePlaylist!.id,

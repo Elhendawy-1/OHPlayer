@@ -1823,7 +1823,7 @@ abstract class AppLocalizations {
   /// No description provided for @clipExportTitle.
   ///
   /// In en, this message translates to:
-  /// **'Export Clip / GIF'**
+  /// **'Export Clip'**
   String get clipExportTitle;
 
   /// No description provided for @clipExportMp4Btn.
@@ -2921,7 +2921,7 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 3.0.0'**
+  /// **'Version 4.0.0'**
   String get whatsNewVersionBadge;
 
   /// No description provided for @whatsNewBtn.
@@ -4273,6 +4273,828 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Audio'**
   String get universalSearchAudioBadge;
+
+  /// No description provided for @skipSilenceSensitivityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Sensitivity'**
+  String get skipSilenceSensitivityLabel;
+
+  /// No description provided for @skipSilenceSensitivityLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get skipSilenceSensitivityLow;
+
+  /// No description provided for @skipSilenceSensitivityBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get skipSilenceSensitivityBalanced;
+
+  /// No description provided for @skipSilenceSensitivityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get skipSilenceSensitivityHigh;
+
+  /// No description provided for @skipSilenceMinDurationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum Silence Duration'**
+  String get skipSilenceMinDurationLabel;
+
+  /// No description provided for @skipSilenceRetainedPauseLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Natural Pause Retained'**
+  String get skipSilenceRetainedPauseLabel;
+
+  /// No description provided for @skipSilenceSpeechPaddingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech Padding'**
+  String get skipSilenceSpeechPaddingLabel;
+
+  /// No description provided for @skipSilenceMusicAwareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Music-Aware Protection'**
+  String get skipSilenceMusicAwareTitle;
+
+  /// No description provided for @skipSilenceMusicAwareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevents skipping quiet music or ambient passages'**
+  String get skipSilenceMusicAwareHint;
+
+  /// No description provided for @skipSilenceResetBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Skip Silence Defaults'**
+  String get skipSilenceResetBtn;
+
+  /// No description provided for @sttTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech to Text'**
+  String get sttTitle;
+
+  /// No description provided for @sttSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'100% offline on-device transcription'**
+  String get sttSubtitle;
+
+  /// No description provided for @sttLangEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get sttLangEnglish;
+
+  /// No description provided for @sttLangMsa.
+  ///
+  /// In en, this message translates to:
+  /// **'Modern Standard Arabic'**
+  String get sttLangMsa;
+
+  /// No description provided for @sttLangEgyptian.
+  ///
+  /// In en, this message translates to:
+  /// **'Egyptian Arabic'**
+  String get sttLangEgyptian;
+
+  /// No description provided for @sttModelManagerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech Models'**
+  String get sttModelManagerTitle;
+
+  /// No description provided for @sttModelDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Model'**
+  String get sttModelDownload;
+
+  /// No description provided for @sttModelDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Model'**
+  String get sttModelDelete;
+
+  /// No description provided for @sttModelActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get sttModelActive;
+
+  /// No description provided for @sttConsentTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Download Offline Model'**
+  String get sttConsentTitle;
+
+  /// No description provided for @sttConsentBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This speech model runs 100% offline after a one-time download. No audio is ever uploaded.'**
+  String get sttConsentBody;
+
+  /// No description provided for @sttStartBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe'**
+  String get sttStartBtn;
+
+  /// No description provided for @sttExportTxt.
+  ///
+  /// In en, this message translates to:
+  /// **'Export TXT'**
+  String get sttExportTxt;
+
+  /// No description provided for @sttExportSrt.
+  ///
+  /// In en, this message translates to:
+  /// **'Export SRT'**
+  String get sttExportSrt;
+
+  /// No description provided for @sttNoTranscripts.
+  ///
+  /// In en, this message translates to:
+  /// **'No transcripts saved yet'**
+  String get sttNoTranscripts;
+
+  /// No description provided for @tasksCenterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background Tasks'**
+  String get tasksCenterTitle;
+
+  /// No description provided for @tasksActiveTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get tasksActiveTab;
+
+  /// No description provided for @tasksCompletedTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get tasksCompletedTab;
+
+  /// No description provided for @tasksClearCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Completed'**
+  String get tasksClearCompleted;
+
+  /// No description provided for @tasksEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No background tasks'**
+  String get tasksEmptyTitle;
+
+  /// No description provided for @tasksEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Exports, conversions, transcriptions, and downloads will appear here.'**
+  String get tasksEmptySubtitle;
+
+  /// No description provided for @taskStatusQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Queued'**
+  String get taskStatusQueued;
+
+  /// No description provided for @taskStatusPreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get taskStatusPreparing;
+
+  /// No description provided for @taskStatusRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Running'**
+  String get taskStatusRunning;
+
+  /// No description provided for @taskStatusPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get taskStatusPaused;
+
+  /// No description provided for @taskStatusCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get taskStatusCompleted;
+
+  /// No description provided for @taskStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get taskStatusFailed;
+
+  /// No description provided for @taskStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get taskStatusCancelled;
+
+  /// No description provided for @taskActionPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get taskActionPause;
+
+  /// No description provided for @taskActionResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get taskActionResume;
+
+  /// No description provided for @taskActionCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get taskActionCancel;
+
+  /// No description provided for @taskActionRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get taskActionRetry;
+
+  /// No description provided for @taskActionDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get taskActionDismiss;
+
+  /// No description provided for @updateDownloadPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get updateDownloadPause;
+
+  /// No description provided for @updateDownloadResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get updateDownloadResume;
+
+  /// No description provided for @updateDownloadSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get updateDownloadSpeed;
+
+  /// No description provided for @updateDownloadEta.
+  ///
+  /// In en, this message translates to:
+  /// **'ETA'**
+  String get updateDownloadEta;
+
+  /// No description provided for @updateStorageRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage required'**
+  String get updateStorageRequired;
+
+  /// No description provided for @updateDownloadBackgroundHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Download continues safely in the background'**
+  String get updateDownloadBackgroundHint;
+
+  /// No description provided for @themeModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Mode'**
+  String get themeModeTitle;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystem;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// No description provided for @themeModeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Studio Dark'**
+  String get themeModeDark;
+
+  /// No description provided for @themeModeAmoled.
+  ///
+  /// In en, this message translates to:
+  /// **'AMOLED Black'**
+  String get themeModeAmoled;
+
+  /// No description provided for @themeCustomAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Accent'**
+  String get themeCustomAccent;
+
+  /// No description provided for @themeDynamicColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Dynamic Color'**
+  String get themeDynamicColor;
+
+  /// No description provided for @themeHighContrast.
+  ///
+  /// In en, this message translates to:
+  /// **'High Contrast'**
+  String get themeHighContrast;
+
+  /// No description provided for @themeResetBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Appearance Defaults'**
+  String get themeResetBtn;
+
+  /// No description provided for @layoutCustomizationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout & Library'**
+  String get layoutCustomizationTitle;
+
+  /// No description provided for @layoutViewModeGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid View'**
+  String get layoutViewModeGrid;
+
+  /// No description provided for @layoutViewModeList.
+  ///
+  /// In en, this message translates to:
+  /// **'List View'**
+  String get layoutViewModeList;
+
+  /// No description provided for @layoutGridColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid Columns'**
+  String get layoutGridColumns;
+
+  /// No description provided for @layoutDensityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Density'**
+  String get layoutDensityTitle;
+
+  /// No description provided for @layoutDensityComfortable.
+  ///
+  /// In en, this message translates to:
+  /// **'Comfortable'**
+  String get layoutDensityComfortable;
+
+  /// No description provided for @layoutDensityCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get layoutDensityCompact;
+
+  /// No description provided for @layoutThumbnailSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Thumbnail Size'**
+  String get layoutThumbnailSize;
+
+  /// No description provided for @layoutThumbSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get layoutThumbSmall;
+
+  /// No description provided for @layoutThumbMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get layoutThumbMedium;
+
+  /// No description provided for @layoutThumbLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get layoutThumbLarge;
+
+  /// No description provided for @layoutMetadataTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Card Metadata'**
+  String get layoutMetadataTitle;
+
+  /// No description provided for @layoutDefaultTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Landing Tab'**
+  String get layoutDefaultTab;
+
+  /// No description provided for @layoutNavBarStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation Bar Style'**
+  String get layoutNavBarStyle;
+
+  /// No description provided for @layoutNavFloating.
+  ///
+  /// In en, this message translates to:
+  /// **'Floating Pill'**
+  String get layoutNavFloating;
+
+  /// No description provided for @layoutNavDocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Docked Bar'**
+  String get layoutNavDocked;
+
+  /// No description provided for @layoutResetBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Layout Defaults'**
+  String get layoutResetBtn;
+
+  /// No description provided for @audioPlayerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Now Playing'**
+  String get audioPlayerTitle;
+
+  /// No description provided for @audioPlayerLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get audioPlayerLyrics;
+
+  /// No description provided for @audioPlayerQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get audioPlayerQueue;
+
+  /// No description provided for @audioPlayerShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle'**
+  String get audioPlayerShuffle;
+
+  /// No description provided for @audioPlayerRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get audioPlayerRepeat;
+
+  /// No description provided for @trashModeNative.
+  ///
+  /// In en, this message translates to:
+  /// **'System Trash'**
+  String get trashModeNative;
+
+  /// No description provided for @trashModeAppStaged.
+  ///
+  /// In en, this message translates to:
+  /// **'App Recycle Bin'**
+  String get trashModeAppStaged;
+
+  /// No description provided for @trashModePermanent.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent Delete'**
+  String get trashModePermanent;
+
+  /// No description provided for @settingsCatAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & Layout'**
+  String get settingsCatAppearance;
+
+  /// No description provided for @settingsCatPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback & Controls'**
+  String get settingsCatPlayback;
+
+  /// No description provided for @settingsCatAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio & Silence'**
+  String get settingsCatAudio;
+
+  /// No description provided for @settingsCatLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library & Storage'**
+  String get settingsCatLibrary;
+
+  /// No description provided for @settingsCatIntelligence.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles & Speech'**
+  String get settingsCatIntelligence;
+
+  /// No description provided for @settingsCatSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Tasks, Privacy & Updates'**
+  String get settingsCatSystem;
+
+  /// No description provided for @clipExportFormatGif.
+  ///
+  /// In en, this message translates to:
+  /// **'Animated GIF'**
+  String get clipExportFormatGif;
+
+  /// No description provided for @clipExportFormatMp4.
+  ///
+  /// In en, this message translates to:
+  /// **'MP4 Video'**
+  String get clipExportFormatMp4;
+
+  /// No description provided for @clipExportQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get clipExportQuality;
+
+  /// No description provided for @clipExportFps.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame Rate'**
+  String get clipExportFps;
+
+  /// No description provided for @clipExportStartBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Export'**
+  String get clipExportStartBtn;
+
+  /// No description provided for @clipExportBurnSubs.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn Subtitles'**
+  String get clipExportBurnSubs;
+
+  /// No description provided for @settingsSectionAppearanceLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & Layout'**
+  String get settingsSectionAppearanceLayout;
+
+  /// No description provided for @settingsSectionPlaybackVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback & Video'**
+  String get settingsSectionPlaybackVideo;
+
+  /// No description provided for @settingsSectionAudioSkipSilence.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio & Skip Silence'**
+  String get settingsSectionAudioSkipSilence;
+
+  /// No description provided for @settingsSectionMediaLibraryStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Library & Storage'**
+  String get settingsSectionMediaLibraryStorage;
+
+  /// No description provided for @settingsSectionSystemUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'System & Updates'**
+  String get settingsSectionSystemUpdates;
+
+  /// No description provided for @settingsSectionStatsDiagnostics.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats & Diagnostics'**
+  String get settingsSectionStatsDiagnostics;
+
+  /// No description provided for @settingsSectionAbout.
+  ///
+  /// In en, this message translates to:
+  /// **'About'**
+  String get settingsSectionAbout;
+
+  /// No description provided for @skipSilenceSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip Silence Settings'**
+  String get skipSilenceSettingsTitle;
+
+  /// No description provided for @sttModelsAndLanguageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech-to-Text Models & Language'**
+  String get sttModelsAndLanguageTitle;
+
+  /// No description provided for @sttTranscribeAudioTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe Audio (Speech-to-Text)'**
+  String get sttTranscribeAudioTitle;
+
+  /// No description provided for @sttCancelBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get sttCancelBtn;
+
+  /// No description provided for @sttCopyBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get sttCopyBtn;
+
+  /// No description provided for @sttShareBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get sttShareBtn;
+
+  /// No description provided for @sttExportBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get sttExportBtn;
+
+  /// No description provided for @sttDeleteBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get sttDeleteBtn;
+
+  /// No description provided for @sttOfflineModelsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Models'**
+  String get sttOfflineModelsTitle;
+
+  /// No description provided for @sttModelInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed'**
+  String get sttModelInstalled;
+
+  /// No description provided for @sttOfflinePrivacyNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'100% offline on-device transcription. No audio is ever uploaded.'**
+  String get sttOfflinePrivacyNotice;
+
+  /// No description provided for @tasksRecentTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent'**
+  String get tasksRecentTab;
+
+  /// No description provided for @tasksOpenOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Output'**
+  String get tasksOpenOutput;
+
+  /// No description provided for @appearanceDynamicColorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adapt accent palette to your system wallpaper'**
+  String get appearanceDynamicColorHint;
+
+  /// No description provided for @appearanceHighContrastHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase border and text contrast across all screens'**
+  String get appearanceHighContrastHint;
+
+  /// No description provided for @wcagContrastBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'WCAG {ratio}:1'**
+  String wcagContrastBadge(String ratio);
+
+  /// No description provided for @colorHueLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hue'**
+  String get colorHueLabel;
+
+  /// No description provided for @colorSaturationLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Saturation'**
+  String get colorSaturationLabel;
+
+  /// No description provided for @colorLightnessLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lightness'**
+  String get colorLightnessLabel;
+
+  /// No description provided for @colorHexLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hex'**
+  String get colorHexLabel;
+
+  /// No description provided for @layoutDensitySpacious.
+  ///
+  /// In en, this message translates to:
+  /// **'Spacious'**
+  String get layoutDensitySpacious;
+
+  /// No description provided for @layoutDefaultLibraryView.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Library View'**
+  String get layoutDefaultLibraryView;
+
+  /// No description provided for @layoutMetaDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get layoutMetaDuration;
+
+  /// No description provided for @layoutMetaSize.
+  ///
+  /// In en, this message translates to:
+  /// **'File Size'**
+  String get layoutMetaSize;
+
+  /// No description provided for @layoutMetaResolution.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get layoutMetaResolution;
+
+  /// No description provided for @layoutMetaFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Name'**
+  String get layoutMetaFolder;
+
+  /// No description provided for @resetToDefaultsBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to Defaults'**
+  String get resetToDefaultsBtn;
+
+  /// No description provided for @resetToDefaultsConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to Defaults?'**
+  String get resetToDefaultsConfirmTitle;
+
+  /// No description provided for @resetToDefaultsConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This will restore default settings for this section.'**
+  String get resetToDefaultsConfirmBody;
+
+  /// No description provided for @skipSilenceEnableTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable Skip Silence'**
+  String get skipSilenceEnableTitle;
+
+  /// No description provided for @skipSilenceSensitivityConservative.
+  ///
+  /// In en, this message translates to:
+  /// **'Conservative'**
+  String get skipSilenceSensitivityConservative;
+
+  /// No description provided for @skipSilenceSensitivityAggressive.
+  ///
+  /// In en, this message translates to:
+  /// **'Aggressive'**
+  String get skipSilenceSensitivityAggressive;
+
+  /// No description provided for @skipSilenceRetainedNaturalPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Retained Natural Pause'**
+  String get skipSilenceRetainedNaturalPause;
+
+  /// No description provided for @skipSilenceSpeechPreservationPadding.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech Preservation Padding'**
+  String get skipSilenceSpeechPreservationPadding;
+
+  /// No description provided for @skipSilenceRestoreDefaultsBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Defaults'**
+  String get skipSilenceRestoreDefaultsBtn;
 }
 
 class _AppLocalizationsDelegate

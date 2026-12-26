@@ -24,7 +24,7 @@ void main() {
         maxDurationMs: ClipExportService.maxGifDurationMs,
       );
       expect(ab.startMs, 5000);
-      expect(ab.endMs, 13000); // capped at 8s for GIF
+      expect(ab.endMs, 20000); // GIF now supports up to 60s
 
       final fallback = ClipExportService.computeRange(
         positionMs: 58000,

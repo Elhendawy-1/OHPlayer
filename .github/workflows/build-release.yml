@@ -95,7 +95,7 @@ jobs:
           path: artifacts
       - uses: softprops/action-gh-release@v2
         with:
-          name: "OH Player ${{ github.ref_name }} — Pure OLED Local Cinema Player"
+          name: "OH Player ${{ github.ref_name }} — Offline Cinema, Audio & Speech-to-Text Player"
           generate_release_notes: true
           body: |
             ## Direct Downloads
@@ -103,7 +103,7 @@ jobs:
             - **Android (arm64-v8a · Recommended):** `OH-Player.apk`
             - **Android (Universal · All Devices):** `OH-Player-Universal.apk`
 
-            **Android 8.0+ · 100% Offline · Zero Ads · Zero `INTERNET` Permission**
+            **Android 8.0+ · Direct GitHub Updates & Optional Offline Model Downloads · 100% Offline Local Playback · Zero Ads**
           fail_on_unmatched_files: true
           files: |
             artifacts/oh-player-android-apks/OH-Player.apk

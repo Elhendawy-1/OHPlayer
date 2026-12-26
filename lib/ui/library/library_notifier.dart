@@ -1429,8 +1429,135 @@ class LibraryNotifier extends Notifier<LibraryState> {
         );
       }
 
-        final res = await _bridge.moveToRecycleBin(items: nativeItems);
-        if (!ref.mounted) return res;
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        final nativeSupported = <VideoItem>[];
+        final stagedFallback = <VideoItem>[];
+        for (final v in videos) {
+          final supported = await _guardLegacyBridgeFake(
+            _bridge.isMediaStoreTrashSupported(v.contentUri),
+            false,
+          );
+          if (supported) {
+            nativeSupported.add(v);
+          } else {
+            stagedFallback.add(v);
+          }
+        }
+        if (!ref.mounted) {
+          return const NativeRecycleMoveResult(success: false);
+        }
+
+        final combinedStaged = <NativeRecycleStagedEntry>[];
+        var succeeded = 0;
+        var failed = 0;
+        String? errorCode;
+
+        if (nativeSupported.isNotEmpty) {
+          final uris = nativeSupported.map((v) => v.contentUri).toList();
+          final nativeOk = await _bridge.requestNativeTrash(
+            uris: uris,
+            trashed: true,
+          );
+          if (!ref.mounted) {
+            return const NativeRecycleMoveResult(success: false);
+          }
+          if (nativeOk) {
+            final removedSet = <String>{};
+            for (var i = 0; i < nativeSupported.length; i++) {
+              final v = nativeSupported[i];
+              final id = 'native_trash_${nowMs}_$i';
+              final snapJson =
+                  await migrator.buildMetadataSnapshotJson(v.contentUri);
+              await migrator.recordMovedToTrash(
+                recycleBinEntry: RecycleBinItemsCompanion.insert(
+                  id: id,
+                  originalUri: v.contentUri,
+                  originalPath: v.filePath,
+                  originalParentPath: _parentDirPath(v.filePath),
+                  originalFolderName: v.folderName,
+                  displayName: v.displayName,
+                  itemType: 'video',
+                  mimeType: Value(v.mimeType),
+                  sizeBytes: Value(v.sizeBytes),
+                  durationMs: Value(v.durationMs),
+                  storageVolumeId: Value(v.storageVolumeId),
+                  stagedPath: '',
+                  metadataSnapshotJson: Value(snapJson),
+                  deletedAt: nowMs,
+                  expiresAt: expiresAtMs,
+                  trashMode: const Value('native_mediastore'),
+                ),
+              );
+              removedSet.add(v.contentUri);
+              combinedStaged.add(
+                NativeRecycleStagedEntry(
+                  id: id,
+                  originalUri: v.contentUri,
+                  originalPath: v.filePath,
+                  originalParentPath: _parentDirPath(v.filePath),
+                  originalFolderName: v.folderName,
+                  displayName: v.displayName,
+                  itemType: 'video',
+                  stagedPath: '',
+                  deletedAt: nowMs,
+                  expiresAt: expiresAtMs,
+                ),
+              );
+            }
+            _rawVideos = _rawVideos
+                .where((v) => !removedSet.contains(v.contentUri))
+                .toList();
+            succeeded += nativeSupported.length;
+          } else {
+            failed += nativeSupported.length;
+            errorCode = 'native_trash_failed';
+          }
+        }
+
+        if (stagedFallback.isNotEmpty) {
+          final fallbackUris = stagedFallback.map((v) => v.contentUri).toSet();
+          final fallbackPayload = nativeItems
+              .where((m) => fallbackUris.contains(m['contentUri']))
+              .toList();
+          final res = await _bridge.moveToRecycleBin(items: fallbackPayload);
+          if (!ref.mounted) return res;
+          if (res.stagedEntries.isNotEmpty) {
+            for (final entry in res.stagedEntries) {
+              await migrator.recordMovedToTrash(
+                recycleBinEntry: _companionFromNativeStaged(entry),
+              );
+            }
+            final stagedUris =
+                res.stagedEntries.map((e) => e.originalUri).toSet();
+            _rawVideos = _rawVideos
+                .where((v) => !stagedUris.contains(v.contentUri))
+                .toList();
+            combinedStaged.addAll(res.stagedEntries);
+          }
+          succeeded += res.succeededCount;
+          failed += res.failedCount;
+          errorCode ??= res.errorCode;
+        }
+
+        _selection = SelectionState.idle;
+        _fileOpFeedback = FileOpFeedback(
+          type: FileOpFeedbackType.deleted,
+          extendedKind: ExtendedFileOpKind.trashed,
+          succeeded: succeeded,
+          failed: failed,
+        );
+        await refreshLibrary();
+        return NativeRecycleMoveResult(
+          success: failed == 0,
+          stagedEntries: combinedStaged,
+          succeededCount: succeeded,
+          failedCount: failed,
+          errorCode: errorCode,
+        );
+      }
+
+      final res = await _bridge.moveToRecycleBin(items: nativeItems);
+      if (!ref.mounted) return res;
 
       if (res.stagedEntries.isNotEmpty) {
         for (final entry in res.stagedEntries) {
@@ -1504,57 +1631,113 @@ class LibraryNotifier extends Notifier<LibraryState> {
         );
       }
 
-      final payload = items
-          .map(
-            (i) => <String, dynamic>{
-              'id': i.id,
-              'originalUri': i.originalUri,
-              'originalPath': i.originalPath,
-              'originalParentPath': i.originalParentPath,
-              'originalFolderName': i.originalFolderName,
-              'displayName': i.displayName,
-              'itemType': i.itemType,
-              'storageTreeUri': i.storageTreeUri ?? '',
-              'stagedPath': i.stagedPath,
-              'childManifestJson': i.childManifestJson,
-            },
-          )
+      final nativeItems = items
+          .where((i) => i.trashMode == 'native_mediastore')
+          .toList();
+      final stagedItems = items
+          .where((i) => i.trashMode != 'native_mediastore')
           .toList();
 
-      final res = await _bridge.restoreFromRecycleBin(
-        entries: payload,
-        conflictPolicy: conflictPolicy.key,
-        fallbackDir: fallbackDir,
-      );
-      if (!ref.mounted) return res;
+      final allRestored = <NativeRecycleRestoreEntry>[];
+      var succeeded = 0;
+      var failed = 0;
+      var skipped = 0;
 
-      for (final restored in res.restoredEntries) {
-        final item = byId[restored.id];
-        if (item == null) continue;
-        await migrator.relinkRestoredFromTrash(
-          trashedItem: item,
-          restoredUri: restored.newUri.isNotEmpty
-              ? restored.newUri
-              : item.originalUri,
-          restoredTitle: p.basenameWithoutExtension(
-            restored.displayName.isNotEmpty
-                ? restored.displayName
-                : item.displayName,
-          ),
-          restoredFolderName: item.originalFolderName,
-          restoredChildUriMap: restored.childRestoredMap,
+      if (nativeItems.isNotEmpty) {
+        final nativeOk = await _bridge.requestNativeTrash(
+          uris: nativeItems.map((i) => i.originalUri).toList(),
+          trashed: false,
         );
+        if (!ref.mounted) {
+          return const NativeRecycleRestoreResult(success: false);
+        }
+        if (nativeOk) {
+          for (final item in nativeItems) {
+            await migrator.relinkRestoredFromTrash(
+              trashedItem: item,
+              restoredUri: item.originalUri,
+              restoredTitle: p.basenameWithoutExtension(item.displayName),
+              restoredFolderName: item.originalFolderName,
+            );
+            allRestored.add(
+              NativeRecycleRestoreEntry(
+                id: item.id,
+                oldUri: item.originalUri,
+                newUri: item.originalUri,
+                newPath: item.originalPath,
+                displayName: item.displayName,
+              ),
+            );
+          }
+          succeeded += nativeItems.length;
+        } else {
+          failed += nativeItems.length;
+        }
+      }
+
+      if (stagedItems.isNotEmpty) {
+        final payload = stagedItems
+            .map(
+              (i) => <String, dynamic>{
+                'id': i.id,
+                'originalUri': i.originalUri,
+                'originalPath': i.originalPath,
+                'originalParentPath': i.originalParentPath,
+                'originalFolderName': i.originalFolderName,
+                'displayName': i.displayName,
+                'itemType': i.itemType,
+                'storageTreeUri': i.storageTreeUri ?? '',
+                'stagedPath': i.stagedPath,
+                'childManifestJson': i.childManifestJson,
+              },
+            )
+            .toList();
+
+        final res = await _bridge.restoreFromRecycleBin(
+          entries: payload,
+          conflictPolicy: conflictPolicy.key,
+          fallbackDir: fallbackDir,
+        );
+        if (!ref.mounted) return res;
+
+        for (final restored in res.restoredEntries) {
+          final item = byId[restored.id];
+          if (item == null) continue;
+          await migrator.relinkRestoredFromTrash(
+            trashedItem: item,
+            restoredUri: restored.newUri.isNotEmpty
+                ? restored.newUri
+                : item.originalUri,
+            restoredTitle: p.basenameWithoutExtension(
+              restored.displayName.isNotEmpty
+                  ? restored.displayName
+                  : item.displayName,
+            ),
+            restoredFolderName: item.originalFolderName,
+            restoredChildUriMap: restored.childRestoredMap,
+          );
+        }
+        allRestored.addAll(res.restoredEntries);
+        succeeded += res.succeededCount;
+        failed += res.failedCount;
+        skipped += res.skippedCount;
       }
 
       _fileOpFeedback = FileOpFeedback(
         type: FileOpFeedbackType.moved,
         extendedKind: ExtendedFileOpKind.restored,
-        succeeded: res.succeededCount,
-        failed: res.failedCount,
-        skipped: res.skippedCount,
+        succeeded: succeeded,
+        failed: failed,
+        skipped: skipped,
       );
       await refreshLibrary();
-      return res;
+      return NativeRecycleRestoreResult(
+        success: failed == 0,
+        restoredEntries: allRestored,
+        succeededCount: succeeded,
+        failedCount: failed,
+        skippedCount: skipped,
+      );
     } finally {
       _isFileOperationInProgress = false;
       _recompute();
@@ -1571,25 +1754,64 @@ class LibraryNotifier extends Notifier<LibraryState> {
     _recompute();
     try {
       final migrator = _createMigrator();
-      final stagedPaths =
-          items.map((i) => i.stagedPath).where((s) => s.isNotEmpty).toList();
-      final res = kIsWeb
-          ? NativeRecycleDeleteResult(
-              success: true,
-              deletedCount: items.length,
-              deletedPaths: stagedPaths,
-            )
-          : await _bridge.permanentlyDeleteStaged(stagedPaths);
-      if (!ref.mounted) return res;
+      final nativeItems = items
+          .where((i) => i.trashMode == 'native_mediastore')
+          .toList();
+      final stagedItems = items
+          .where((i) => i.trashMode != 'native_mediastore')
+          .toList();
 
-      final deletedSet = res.deletedPaths.toSet();
-      final cleanedItems = res.success
-          ? items
-          : items
-              .where(
-                (i) => i.stagedPath.isEmpty || deletedSet.contains(i.stagedPath),
+      final cleanedItems = <RecycleBinItem>[];
+      var deletedCount = 0;
+      var failedCount = 0;
+      final deletedPaths = <String>[];
+
+      if (nativeItems.isNotEmpty && !kIsWeb) {
+        final nativeOk = await _bridge.requestNativeDelete(
+          nativeItems.map((i) => i.originalUri).toList(),
+        );
+        if (!ref.mounted) {
+          return const NativeRecycleDeleteResult(success: false);
+        }
+        if (nativeOk) {
+          cleanedItems.addAll(nativeItems);
+          deletedCount += nativeItems.length;
+        } else {
+          failedCount += nativeItems.length;
+        }
+      } else if (nativeItems.isNotEmpty) {
+        cleanedItems.addAll(nativeItems);
+        deletedCount += nativeItems.length;
+      }
+
+      if (stagedItems.isNotEmpty) {
+        final stagedPaths = stagedItems
+            .map((i) => i.stagedPath)
+            .where((s) => s.isNotEmpty)
+            .toList();
+        final res = kIsWeb
+            ? NativeRecycleDeleteResult(
+                success: true,
+                deletedCount: stagedItems.length,
+                deletedPaths: stagedPaths,
               )
-              .toList();
+            : await _bridge.permanentlyDeleteStaged(stagedPaths);
+        if (!ref.mounted) return res;
+
+        final deletedSet = res.deletedPaths.toSet();
+        cleanedItems.addAll(
+          res.success
+              ? stagedItems
+              : stagedItems.where(
+                  (i) =>
+                      i.stagedPath.isEmpty ||
+                      deletedSet.contains(i.stagedPath),
+                ),
+        );
+        deletedCount += res.deletedCount;
+        failedCount += res.failedCount;
+        deletedPaths.addAll(res.deletedPaths);
+      }
 
       if (cleanedItems.isNotEmpty) {
         await migrator.cleanupPermanentDelete(
@@ -1604,14 +1826,45 @@ class LibraryNotifier extends Notifier<LibraryState> {
       _fileOpFeedback = FileOpFeedback(
         type: FileOpFeedbackType.deleted,
         extendedKind: ExtendedFileOpKind.permanentlyDeleted,
-        succeeded: res.deletedCount,
-        failed: res.failedCount,
+        succeeded: deletedCount,
+        failed: failedCount,
       );
-      return res;
+      return NativeRecycleDeleteResult(
+        success: failedCount == 0,
+        deletedCount: deletedCount,
+        failedCount: failedCount,
+        deletedPaths: deletedPaths,
+      );
     } finally {
       _isFileOperationInProgress = false;
       _recompute();
     }
+  }
+
+  Future<int> syncNativeTrashStatus() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return 0;
+    final all = await _store.getAllRecycleBinItems();
+    final nativeItems =
+        all.where((i) => i.trashMode == 'native_mediastore').toList();
+    if (nativeItems.isEmpty) return 0;
+
+    final states = await _bridge.queryNativeTrashState(
+      nativeItems.map((i) => i.originalUri).toList(),
+    );
+    if (!ref.mounted || states.isEmpty) return 0;
+
+    final toPrune = nativeItems.where((item) {
+      final status = states[item.originalUri]?.toLowerCase();
+      return status == 'restored' || status == 'deleted';
+    }).toList();
+    if (toPrune.isEmpty) return 0;
+
+    final migrator = _createMigrator();
+    await migrator.cleanupPermanentDelete(
+      toPrune.map((i) => i.originalUri).toList(),
+      recycleBinIds: toPrune.map((i) => i.id).toList(),
+    );
+    return toPrune.length;
   }
 
   Future<NativeRecycleDeleteResult> emptyRecycleBin() async {

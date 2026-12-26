@@ -12,11 +12,46 @@ import java.nio.ByteOrder
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.log10
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Pure Android SDK offline audio RMS silence analyzer.
+ * Configuration parameters for the adaptive multi-feature Voice Activity Detector.
+ */
+data class SkipSilenceConfig(
+    val sensitivity: String = "balanced",
+    val minSilenceMs: Long = 650L,
+    val retainedPauseMs: Long = 200L,
+    val speechPaddingMs: Long = 150L,
+    val musicAware: Boolean = true
+) {
+    fun normalized(): SkipSilenceConfig {
+        val sens = when (sensitivity.lowercase()) {
+            "low", "high", "balanced" -> sensitivity.lowercase()
+            else -> "balanced"
+        }
+        return SkipSilenceConfig(
+            sensitivity = sens,
+            minSilenceMs = minSilenceMs.coerceIn(300L, 2000L),
+            retainedPauseMs = retainedPauseMs.coerceIn(100L, 600L),
+            speechPaddingMs = speechPaddingMs.coerceIn(80L, 300L),
+            musicAware = musicAware
+        )
+    }
+
+    fun configHash(): String {
+        val n = normalized()
+        return "${n.sensitivity}|${n.minSilenceMs}|${n.retainedPauseMs}|${n.speechPaddingMs}|${n.musicAware}"
+    }
+}
+
+/**
+ * Pure Android SDK offline audio adaptive multi-feature VAD silence analyzer.
  * Decodes the selected audio track in a background single-thread executor using
  * a two-phase scan (starting from current playhead to EOF, then 0 to playhead)
  * and emits progressive batches of silence intervals `[startMs, endMs]`.
@@ -28,6 +63,13 @@ class NativeSilenceAnalyzer(private val context: Context) {
     private var executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val activeAnalysisId = AtomicReference<String?>(null)
 
+    private val cacheLock = Any()
+    private val lruCache = object : LinkedHashMap<String, List<List<Int>>>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<List<Int>>>?): Boolean {
+            return size > MAX_CACHE_ENTRIES
+        }
+    }
+
     private fun ensureExecutor(): ExecutorService {
         synchronized(executorLock) {
             if (executor.isShutdown || executor.isTerminated) {
@@ -37,6 +79,9 @@ class NativeSilenceAnalyzer(private val context: Context) {
         }
     }
 
+    /**
+     * Backward-compatible overload using default [SkipSilenceConfig].
+     */
     fun startAnalysis(
         analysisId: String,
         uriString: String,
@@ -45,25 +90,89 @@ class NativeSilenceAnalyzer(private val context: Context) {
         onBatch: (String, List<List<Int>>) -> Unit,
         onDone: (String, Boolean) -> Unit
     ) {
+        startAnalysis(
+            analysisId = analysisId,
+            uriString = uriString,
+            startFromMs = startFromMs,
+            audioTrackIndex = audioTrackIndex,
+            config = SkipSilenceConfig(),
+            onBatch = onBatch,
+            onDone = onDone
+        )
+    }
+
+    /**
+     * Config-aware overload accepting [SkipSilenceConfig] parameters.
+     */
+    fun startAnalysis(
+        analysisId: String,
+        uriString: String,
+        startFromMs: Long,
+        audioTrackIndex: Int,
+        config: SkipSilenceConfig,
+        onBatch: (String, List<List<Int>>) -> Unit,
+        onDone: (String, Boolean) -> Unit
+    ) {
         val normalizedUri = normalizeUri(uriString)
         if (!UriSafetyGuard.isPlayableOrReadableUri(context, normalizedUri)) {
             onDone(analysisId, false)
             return
         }
+        val normalizedConfig = config.normalized()
+        val trackIdx = audioTrackIndex.coerceAtLeast(1)
+        val cacheKey = "$normalizedUri|$trackIdx|${normalizedConfig.configHash()}"
+
+        val cached = synchronized(cacheLock) { lruCache[cacheKey] }
+        if (cached != null) {
+            activeAnalysisId.set(analysisId)
+            val exec = ensureExecutor()
+            runCatching {
+                exec.execute {
+                    try {
+                        if (!isCancelled(analysisId) && cached.isNotEmpty()) {
+                            onBatch(analysisId, ArrayList(cached))
+                        }
+                    } finally {
+                        if (activeAnalysisId.get() == analysisId) {
+                            onDone(analysisId, true)
+                            activeAnalysisId.compareAndSet(analysisId, null)
+                        }
+                    }
+                }
+            }.onFailure {
+                if (activeAnalysisId.compareAndSet(analysisId, null)) {
+                    onDone(analysisId, false)
+                }
+            }
+            return
+        }
+
         activeAnalysisId.set(analysisId)
         val exec = ensureExecutor()
         runCatching {
             exec.execute {
                 var supported = false
+                val collected = ArrayList<List<Int>>()
+                val collectingBatch: (String, List<List<Int>>) -> Unit = { id, batch ->
+                    collected.addAll(batch)
+                    onBatch(id, batch)
+                }
                 try {
                     if (isCancelled(analysisId)) return@execute
                     supported = analyzeUri(
                         analysisId = analysisId,
                         uriString = normalizedUri,
                         startFromMs = startFromMs.coerceAtLeast(0L),
-                        audioTrackIndex = audioTrackIndex.coerceAtLeast(1),
-                        onBatch = onBatch
+                        audioTrackIndex = trackIdx,
+                        config = normalizedConfig,
+                        onBatch = collectingBatch
                     )
+                    if (supported && !isCancelled(analysisId)) {
+                        val merged = mergeIntervals(collected)
+                        synchronized(cacheLock) {
+                            lruCache[cacheKey] = merged
+                        }
+                    }
                 } catch (_: Throwable) {
                     supported = false
                 } finally {
@@ -95,6 +204,12 @@ class NativeSilenceAnalyzer(private val context: Context) {
         }
     }
 
+    fun clearCache() {
+        synchronized(cacheLock) {
+            lruCache.clear()
+        }
+    }
+
     private fun normalizeUri(raw: String): String {
         val trimmed = raw.trim()
         return if (trimmed.startsWith("/")) Uri.fromFile(File(trimmed)).toString() else trimmed
@@ -104,11 +219,35 @@ class NativeSilenceAnalyzer(private val context: Context) {
         return activeAnalysisId.get() != analysisId || Thread.currentThread().isInterrupted
     }
 
+    private fun mergeIntervals(raw: List<List<Int>>): List<List<Int>> {
+        if (raw.size <= 1) return ArrayList(raw)
+        val sorted = raw.filter { it.size >= 2 && it[1] > it[0] }
+            .sortedWith(compareBy({ it[0] }, { it[1] }))
+        if (sorted.isEmpty()) return emptyList()
+        val merged = ArrayList<List<Int>>(sorted.size)
+        var curStart = sorted[0][0]
+        var curEnd = sorted[0][1]
+        for (i in 1 until sorted.size) {
+            val s = sorted[i][0]
+            val e = sorted[i][1]
+            if (s <= curEnd + 80) {
+                curEnd = max(curEnd, e)
+            } else {
+                merged.add(listOf(curStart, curEnd))
+                curStart = s
+                curEnd = e
+            }
+        }
+        merged.add(listOf(curStart, curEnd))
+        return merged
+    }
+
     private fun analyzeUri(
         analysisId: String,
         uriString: String,
         startFromMs: Long,
         audioTrackIndex: Int,
+        config: SkipSilenceConfig,
         onBatch: (String, List<List<Int>>) -> Unit
     ): Boolean {
         if (!UriSafetyGuard.isPlayableOrReadableUri(context, uriString)) return false
@@ -143,40 +282,28 @@ class NativeSilenceAnalyzer(private val context: Context) {
             codec.configure(format, null, null, 0)
             codec.start()
 
-            val windowMs = 40L
-            val minSilenceMs = 450L
-            val leadPadMs = 120L
-            val trailPadMs = 120L
             val pcmFormatState = PcmFormatState()
 
             if (startFromMs > 3000L) {
-                // Phase 1: scan ahead from playhead so pauses appear quickly
                 decodeRange(
                     analysisId = analysisId,
                     extractor = extractor,
                     codec = codec,
                     seekUs = startFromMs * 1000L,
                     stopAtUs = Long.MAX_VALUE,
-                    windowMs = windowMs,
-                    minSilenceMs = minSilenceMs,
-                    leadPadMs = leadPadMs,
-                    trailPadMs = trailPadMs,
+                    config = config,
                     pcmState = pcmFormatState,
                     onBatch = onBatch
                 )
                 if (!isCancelled(analysisId)) {
                     codec.flush()
-                    // Phase 2: backfill from start to playhead for backward seeks
                     decodeRange(
                         analysisId = analysisId,
                         extractor = extractor,
                         codec = codec,
                         seekUs = 0L,
                         stopAtUs = startFromMs * 1000L,
-                        windowMs = windowMs,
-                        minSilenceMs = minSilenceMs,
-                        leadPadMs = leadPadMs,
-                        trailPadMs = trailPadMs,
+                        config = config,
                         pcmState = pcmFormatState,
                         onBatch = onBatch
                     )
@@ -188,10 +315,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
                     codec = codec,
                     seekUs = 0L,
                     stopAtUs = Long.MAX_VALUE,
-                    windowMs = windowMs,
-                    minSilenceMs = minSilenceMs,
-                    leadPadMs = leadPadMs,
-                    trailPadMs = trailPadMs,
+                    config = config,
                     pcmState = pcmFormatState,
                     onBatch = onBatch
                 )
@@ -210,16 +334,79 @@ class NativeSilenceAnalyzer(private val context: Context) {
         var pcmEncoding: Int = AudioFormat.ENCODING_PCM_16BIT
     )
 
+    /**
+     * 2nd-order Butterworth biquad filter (direct form II transposed).
+     */
+    private class BiquadFilter(
+        private val b0: Double,
+        private val b1: Double,
+        private val b2: Double,
+        private val a1: Double,
+        private val a2: Double
+    ) {
+        private var z1 = 0.0
+        private var z2 = 0.0
+
+        fun process(x: Double): Double {
+            val y = b0 * x + z1
+            z1 = b1 * x - a1 * y + z2
+            z2 = b2 * x - a2 * y
+            return y
+        }
+
+        fun reset() {
+            z1 = 0.0
+            z2 = 0.0
+        }
+
+        companion object {
+            fun highPass(sampleRate: Double, cutoffHz: Double): BiquadFilter {
+                val safeFc = cutoffHz.coerceIn(20.0, sampleRate * 0.45)
+                val w0 = 2.0 * PI * safeFc / sampleRate
+                val cosW0 = cos(w0)
+                val alpha = sin(w0) / (2.0 * 0.70710678)
+                val a0 = 1.0 + alpha
+                val b0 = (1.0 + cosW0) / 2.0
+                val b1 = -(1.0 + cosW0)
+                val b2 = (1.0 + cosW0) / 2.0
+                val a1 = -2.0 * cosW0
+                val a2 = 1.0 - alpha
+                return BiquadFilter(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
+            }
+
+            fun lowPass(sampleRate: Double, cutoffHz: Double): BiquadFilter {
+                val safeFc = cutoffHz.coerceIn(100.0, sampleRate * 0.45)
+                val w0 = 2.0 * PI * safeFc / sampleRate
+                val cosW0 = cos(w0)
+                val alpha = sin(w0) / (2.0 * 0.70710678)
+                val a0 = 1.0 + alpha
+                val b0 = (1.0 - cosW0) / 2.0
+                val b1 = 1.0 - cosW0
+                val b2 = (1.0 - cosW0) / 2.0
+                val a1 = -2.0 * cosW0
+                val a2 = 1.0 - alpha
+                return BiquadFilter(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
+            }
+        }
+    }
+
+    /**
+     * Cascaded 300–3400 Hz voice-band bandpass filter.
+     */
+    private class VoiceBandFilter(sampleRate: Int) {
+        private val hp = BiquadFilter.highPass(sampleRate.toDouble(), 300.0)
+        private val lp = BiquadFilter.lowPass(sampleRate.toDouble(), min(3400.0, sampleRate * 0.45))
+
+        fun process(sample: Double): Double = lp.process(hp.process(sample))
+    }
+
     private fun decodeRange(
         analysisId: String,
         extractor: MediaExtractor,
         codec: MediaCodec,
         seekUs: Long,
         stopAtUs: Long,
-        windowMs: Long,
-        minSilenceMs: Long,
-        leadPadMs: Long,
-        trailPadMs: Long,
+        config: SkipSilenceConfig,
         pcmState: PcmFormatState,
         onBatch: (String, List<List<Int>>) -> Unit
     ) {
@@ -236,14 +423,62 @@ class NativeSilenceAnalyzer(private val context: Context) {
         var channels = pcmState.channels
         var pcmEncoding = pcmState.pcmEncoding
 
-        var accumSumSq = 0.0
-        var accumSamples = 0L
-        var windowStartMs = -1L
-        var windowTargetSamples = (sampleRate * windowMs / 1000L).coerceAtLeast(1L)
+        val frameMs = 40L
+        val hopMs = 20L
+        var frameSamples = (sampleRate * frameMs / 1000L).toInt().coerceAtLeast(32)
+        var hopSamples = (sampleRate * hopMs / 1000L).toInt().coerceAtLeast(16)
+        var monoRing = FloatArray(frameSamples)
+        var voiceRing = FloatArray(frameSamples)
+        var ringWriteIdx = 0
+        var totalSamplesInRing = 0
+        var samplesSinceLastHop = 0
+        var currentTimeMs = -1L
+        var voiceFilter = VoiceBandFilter(sampleRate)
 
-        var calibrated = false
-        val calibrationDbs = ArrayList<Double>(64)
-        var thresholdDb = -32.0
+        // Sensitivity tuning for Schmitt trigger + hangover
+        val enterOffsetDb: Double
+        val exitOffsetDb: Double
+        val hangoverMs: Long
+        when (config.sensitivity) {
+            "low" -> {
+                enterOffsetDb = 6.5
+                exitOffsetDb = 3.5
+                hangoverMs = 280L
+            }
+            "high" -> {
+                enterOffsetDb = 12.0
+                exitOffsetDb = 7.5
+                hangoverMs = 200L
+            }
+            else -> {
+                enterOffsetDb = 9.0
+                exitOffsetDb = 5.5
+                hangoverMs = 240L
+            }
+        }
+
+        val padMs = max(config.speechPaddingMs, config.retainedPauseMs / 2L)
+
+        // Rolling ~6s noise floor window (300 hops at 20ms hop)
+        val floorWindowSize = 300
+        val floorHistory = DoubleArray(floorWindowSize)
+        var floorCount = 0
+        var floorWriteIdx = 0
+        val sortScratch = DoubleArray(floorWindowSize)
+        var hopsSinceFloorUpdate = 0
+        var noiseFloorDb = -48.0
+        var floorInitialized = false
+
+        // Music-aware sliding window (~2s = 100 hops)
+        val musicWindowSize = 100
+        val musicFlags = BooleanArray(musicWindowSize)
+        var musicWriteIdx = 0
+        var musicCount = 0
+        var musicTrueCount = 0
+
+        // Schmitt-trigger speech state & hangover
+        var isSpeech = false
+        var lastSpeechActiveMs = Long.MIN_VALUE / 2
 
         var runStartMs = -1L
         var runEndMs = -1L
@@ -252,10 +487,10 @@ class NativeSilenceAnalyzer(private val context: Context) {
 
         fun flushRun() {
             if (runStartMs < 0L) return
-            if (runEndMs - runStartMs >= minSilenceMs) {
-                val trimmedStart = runStartMs + leadPadMs
-                val trimmedEnd = runEndMs - trailPadMs
-                if (trimmedEnd - trimmedStart >= 180L) {
+            if (runEndMs - runStartMs >= config.minSilenceMs) {
+                val trimmedStart = runStartMs + padMs
+                val trimmedEnd = runEndMs - padMs
+                if (trimmedEnd - trimmedStart >= 120L) {
                     pendingBatch.add(listOf(trimmedStart.toInt(), trimmedEnd.toInt()))
                 }
             }
@@ -276,30 +511,106 @@ class NativeSilenceAnalyzer(private val context: Context) {
             }
         }
 
-        fun processWindow(timeMs: Long, rms: Double) {
-            val db = if (rms > 1e-6) 20.0 * log10(rms) else -90.0
-            if (!calibrated) {
-                if (db > -80.0 && db.isFinite()) {
-                    calibrationDbs.add(db)
+        fun updateNoiseFloor(db: Double) {
+            if (db.isFinite() && db > -85.0) {
+                floorHistory[floorWriteIdx] = db
+                floorWriteIdx = (floorWriteIdx + 1) % floorWindowSize
+                if (floorCount < floorWindowSize) floorCount++
+            }
+            hopsSinceFloorUpdate++
+            if (floorCount >= 20 && (!floorInitialized || hopsSinceFloorUpdate >= 10)) {
+                hopsSinceFloorUpdate = 0
+                for (i in 0 until floorCount) {
+                    sortScratch[i] = floorHistory[i]
                 }
-                if (calibrationDbs.size >= 62) {
-                    calibrationDbs.sort()
-                    val floorIdx = ((calibrationDbs.size - 1) * 0.15).toInt()
-                    val speechIdx = ((calibrationDbs.size - 1) * 0.85).toInt()
-                    val floorDb = calibrationDbs[floorIdx]
-                    val speechDb = calibrationDbs[speechIdx]
-                    if (speechDb - floorDb >= 12.0) {
-                        thresholdDb = (floorDb + 7.0).coerceIn(-36.0, -24.0)
-                        if (thresholdDb > speechDb - 8.0) {
-                            thresholdDb = (speechDb - 8.0).coerceIn(-38.0, -24.0)
-                        }
-                    }
-                    calibrated = true
+                java.util.Arrays.sort(sortScratch, 0, floorCount)
+                val p15Idx = ((floorCount - 1) * 0.15).toInt()
+                val targetFloor = sortScratch[p15Idx].coerceIn(-75.0, -22.0)
+                if (!floorInitialized) {
+                    noiseFloorDb = targetFloor
+                    floorInitialized = true
+                } else {
+                    val alpha = if (targetFloor < noiseFloorDb) 0.25 else 0.02
+                    noiseFloorDb += alpha * (targetFloor - noiseFloorDb)
                 }
             }
-            if (db <= thresholdDb) {
-                if (runStartMs < 0L) runStartMs = timeMs
-                runEndMs = timeMs + windowMs
+        }
+
+        fun analyzeHop(frameStartMs: Long) {
+            var fullSumSq = 0.0
+            var voiceSumSq = 0.0
+            var zeroCrossings = 0
+            var prevSample = 0f
+
+            val n = frameSamples
+            val startIdx = ringWriteIdx // oldest sample in ring buffer when full
+            for (i in 0 until n) {
+                val idx = (startIdx + i) % n
+                val s = monoRing[idx]
+                val v = voiceRing[idx]
+                fullSumSq += s * s
+                voiceSumSq += v * v
+                if (i > 0 && ((s >= 0f && prevSample < 0f) || (s < 0f && prevSample >= 0f))) {
+                    zeroCrossings++
+                }
+                prevSample = s
+            }
+
+            val fullRms = sqrt(fullSumSq / n)
+            val voiceRms = sqrt(voiceSumSq / n)
+            val fullDb = if (fullRms > 1e-6) 20.0 * log10(fullRms) else -90.0
+            val voiceDb = if (voiceRms > 1e-6) 20.0 * log10(voiceRms) else -90.0
+            val voiceRatio = if (fullRms > 1e-6) voiceRms / fullRms else 0.0
+            val zcr = if (n > 1) zeroCrossings.toDouble() / (n - 1) else 0.0
+
+            updateNoiseFloor(fullDb)
+
+            // Music-aware feature: sustained energy with strong non-voice-band content
+            val aboveFloor = fullDb > noiseFloorDb + 10.0
+            val hopLooksMusical = (aboveFloor || fullDb > -35.0) && voiceRatio < 0.52
+            if (musicCount == musicWindowSize) {
+                if (musicFlags[musicWriteIdx]) musicTrueCount--
+            } else {
+                musicCount++
+            }
+            musicFlags[musicWriteIdx] = hopLooksMusical
+            if (hopLooksMusical) musicTrueCount++
+            musicWriteIdx = (musicWriteIdx + 1) % musicWindowSize
+
+            val musicActive = config.musicAware &&
+                musicCount >= 40 &&
+                (musicTrueCount.toDouble() / musicCount) >= 0.45
+
+            if (musicActive) {
+                isSpeech = true
+                lastSpeechActiveMs = frameStartMs
+                flushRun()
+                maybeFlushBatch(false)
+                return
+            }
+
+            val enterThreshold = (noiseFloorDb + enterOffsetDb).coerceIn(-60.0, -18.0)
+            val exitThreshold = (noiseFloorDb + exitOffsetDb).coerceIn(-64.0, -22.0)
+
+            val voiceBoosted = voiceDb >= enterThreshold - 2.0 && voiceRatio >= 0.40
+            val fricativeActive = zcr >= 0.14 && fullDb >= exitThreshold - 2.5
+
+            if (!isSpeech) {
+                if (fullDb >= enterThreshold || voiceBoosted) {
+                    isSpeech = true
+                    lastSpeechActiveMs = frameStartMs
+                }
+            } else {
+                if (fullDb >= exitThreshold || voiceBoosted || fricativeActive) {
+                    lastSpeechActiveMs = frameStartMs
+                } else if (frameStartMs - lastSpeechActiveMs >= hangoverMs) {
+                    isSpeech = false
+                }
+            }
+
+            if (!isSpeech) {
+                if (runStartMs < 0L) runStartMs = frameStartMs
+                runEndMs = frameStartMs + hopMs
             } else {
                 flushRun()
                 maybeFlushBatch(false)
@@ -341,7 +652,14 @@ class NativeSilenceAnalyzer(private val context: Context) {
                         pcmEncoding = outFmt.getInteger(MediaFormat.KEY_PCM_ENCODING)
                         pcmState.pcmEncoding = pcmEncoding
                     }
-                    windowTargetSamples = (sampleRate * windowMs / 1000L).coerceAtLeast(1L)
+                    frameSamples = (sampleRate * frameMs / 1000L).toInt().coerceAtLeast(32)
+                    hopSamples = (sampleRate * hopMs / 1000L).toInt().coerceAtLeast(16)
+                    monoRing = FloatArray(frameSamples)
+                    voiceRing = FloatArray(frameSamples)
+                    ringWriteIdx = 0
+                    totalSamplesInRing = 0
+                    samplesSinceLastHop = 0
+                    voiceFilter = VoiceBandFilter(sampleRate)
                 }
                 outIdx >= 0 -> {
                     val outBuf = codec.getOutputBuffer(outIdx)
@@ -354,23 +672,25 @@ class NativeSilenceAnalyzer(private val context: Context) {
                             outBuf.limit(bufferInfo.offset + bufferInfo.size)
                             outBuf.order(ByteOrder.LITTLE_ENDIAN)
                             val baseTimeMs = ptsUs / 1000L
-                            val frames = countPcmFrames(outBuf, bufferInfo.size, pcmEncoding, channels)
+                            val frames = countPcmFrames(bufferInfo.size, pcmEncoding, channels)
                             var frameIdx = 0L
                             while (frameIdx < frames && !isCancelled(analysisId)) {
-                                if (windowStartMs < 0L) {
-                                    windowStartMs = baseTimeMs + (frameIdx * 1000L / sampleRate)
+                                val mono = readMonoSample(outBuf, pcmEncoding, channels)
+                                val voice = voiceFilter.process(mono).toFloat()
+                                monoRing[ringWriteIdx] = mono.toFloat()
+                                voiceRing[ringWriteIdx] = voice
+                                ringWriteIdx = (ringWriteIdx + 1) % frameSamples
+                                if (totalSamplesInRing < frameSamples) {
+                                    totalSamplesInRing++
                                 }
-                                val sampleSq = readFrameMeanSquare(outBuf, pcmEncoding, channels)
-                                accumSumSq += sampleSq
-                                accumSamples++
+                                samplesSinceLastHop++
+                                currentTimeMs = baseTimeMs + (frameIdx * 1000L / sampleRate)
+                                if (totalSamplesInRing == frameSamples && samplesSinceLastHop >= hopSamples) {
+                                    samplesSinceLastHop = 0
+                                    val frameStartMs = (currentTimeMs - frameMs).coerceAtLeast(0L)
+                                    analyzeHop(frameStartMs)
+                                }
                                 frameIdx++
-                                if (accumSamples >= windowTargetSamples) {
-                                    val rms = sqrt(accumSumSq / accumSamples)
-                                    processWindow(windowStartMs, rms)
-                                    accumSumSq = 0.0
-                                    accumSamples = 0L
-                                    windowStartMs = -1L
-                                }
                             }
                         }
                     }
@@ -387,7 +707,6 @@ class NativeSilenceAnalyzer(private val context: Context) {
     }
 
     private fun countPcmFrames(
-        buf: ByteBuffer,
         sizeBytes: Int,
         pcmEncoding: Int,
         channels: Int
@@ -401,12 +720,12 @@ class NativeSilenceAnalyzer(private val context: Context) {
         return if (frameBytes > 0) (sizeBytes / frameBytes).toLong() else 0L
     }
 
-    private fun readFrameMeanSquare(
+    private fun readMonoSample(
         buf: ByteBuffer,
         pcmEncoding: Int,
         channels: Int
     ): Double {
-        var sumSq = 0.0
+        var sum = 0.0
         for (ch in 0 until channels) {
             val s = when (pcmEncoding) {
                 AudioFormat.ENCODING_PCM_FLOAT -> {
@@ -419,8 +738,12 @@ class NativeSilenceAnalyzer(private val context: Context) {
                     if (buf.remaining() >= 2) buf.short.toDouble() / 32768.0 else 0.0
                 }
             }
-            sumSq += s * s
+            sum += s
         }
-        return sumSq / channels
+        return if (channels > 0) sum / channels else 0.0
+    }
+
+    companion object {
+        private const val MAX_CACHE_ENTRIES = 12
     }
 }

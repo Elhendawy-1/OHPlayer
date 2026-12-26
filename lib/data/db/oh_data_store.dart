@@ -115,6 +115,22 @@ abstract class OHDataStore {
   });
   Future<int> deleteExternalStorageGrant(String treeUri);
 
+  // Background Tasks
+  Future<void> upsertBackgroundTask(BackgroundTasksCompanion entry);
+  Future<BackgroundTask?> getBackgroundTask(String id);
+  Future<List<BackgroundTask>> getAllBackgroundTasks();
+  Stream<List<BackgroundTask>> watchBackgroundTasks();
+  Future<int> deleteBackgroundTask(String id);
+  Future<int> deleteTerminalBackgroundTasks();
+
+  // Media Transcripts
+  Future<void> upsertMediaTranscript(MediaTranscriptsCompanion entry);
+  Future<MediaTranscript?> getMediaTranscript(String id);
+  Future<List<MediaTranscript>> getTranscriptsByUri(String contentUri);
+  Stream<List<MediaTranscript>> watchAllTranscripts();
+  Stream<List<MediaTranscript>> watchTranscriptsForUri(String contentUri);
+  Future<int> deleteMediaTranscript(String id);
+
   // File Operations Metadata Maintenance
   Future<void> migrateVideoUri(
     String oldUri,

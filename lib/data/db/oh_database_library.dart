@@ -459,6 +459,86 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
         .go();
   }
 
+  // --- Background Tasks ---
+  @override
+  Future<void> upsertBackgroundTask(BackgroundTasksCompanion entry) {
+    return into(backgroundTasks).insertOnConflictUpdate(entry);
+  }
+
+  @override
+  Future<BackgroundTask?> getBackgroundTask(String id) {
+    return (select(backgroundTasks)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  @override
+  Future<List<BackgroundTask>> getAllBackgroundTasks() {
+    return (select(backgroundTasks)
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+        .get();
+  }
+
+  @override
+  Stream<List<BackgroundTask>> watchBackgroundTasks() {
+    return (select(backgroundTasks)
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+        .watch();
+  }
+
+  @override
+  Future<int> deleteBackgroundTask(String id) {
+    return (delete(backgroundTasks)..where((t) => t.id.equals(id))).go();
+  }
+
+  @override
+  Future<int> deleteTerminalBackgroundTasks() {
+    return (delete(backgroundTasks)
+          ..where(
+            (t) => t.status.isIn(const ['completed', 'failed', 'cancelled']),
+          ))
+        .go();
+  }
+
+  // --- Media Transcripts ---
+  @override
+  Future<void> upsertMediaTranscript(MediaTranscriptsCompanion entry) {
+    return into(mediaTranscripts).insertOnConflictUpdate(entry);
+  }
+
+  @override
+  Future<MediaTranscript?> getMediaTranscript(String id) {
+    return (select(mediaTranscripts)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  @override
+  Future<List<MediaTranscript>> getTranscriptsByUri(String contentUri) {
+    return (select(mediaTranscripts)
+          ..where((t) => t.contentUri.equals(contentUri))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .get();
+  }
+
+  @override
+  Stream<List<MediaTranscript>> watchAllTranscripts() {
+    return (select(mediaTranscripts)
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .watch();
+  }
+
+  @override
+  Stream<List<MediaTranscript>> watchTranscriptsForUri(String contentUri) {
+    return (select(mediaTranscripts)
+          ..where((t) => t.contentUri.equals(contentUri))
+          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+        .watch();
+  }
+
+  @override
+  Future<int> deleteMediaTranscript(String id) {
+    return (delete(mediaTranscripts)..where((t) => t.id.equals(id))).go();
+  }
+
   // --- File Operations Metadata Maintenance ---
   Future<void> _migrateSingleVideoUriInTx({
     required String oldUri,

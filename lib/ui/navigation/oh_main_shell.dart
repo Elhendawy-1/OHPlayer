@@ -7,12 +7,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/platform/oh_platform_bridge.dart';
+import '../../core/selection/active_selection_host.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/db/oh_database.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
+import '../../data/tasks/background_task_manager.dart';
 import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_section_screen.dart';
@@ -30,6 +32,7 @@ import '../player/player_screen.dart';
 import '../playlists/playlists_screen.dart';
 import '../settings/action_bar_customizer_screen.dart';
 import '../settings/settings_screen.dart';
+import '../tasks/background_tasks_sheet.dart';
 import '../vault/private_vault_screen.dart';
 
 enum MainTab { home, folders, audio, settings }
@@ -435,11 +438,19 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
           lastSeenAppVersion: p.lastSeenAppVersion,
           autoCheckUpdatesOnStartup: p.autoCheckUpdatesOnStartup,
           vaultPinHash: p.vaultPinHash,
+          navBarStyle: p.navBarStyle,
         );
       }),
     );
+    final colors = context.ohColors;
     final libraryState = ref.watch(libraryProvider);
     final libraryNotifier = ref.read(libraryProvider.notifier);
+    final activeSelectionOverlay = ref.watch(activeSelectionHostProvider);
+    final activeTasks = ref.watch(
+      backgroundTaskManagerProvider.select(
+        (s) => s.tasks.where((t) => t.status.isActive).toList(growable: false),
+      ),
+    );
     final miniController = ref.watch(miniPlayerProvider);
 
     // Respect autoCheckUpdatesOnStartup preference (strict offline-only when false)
@@ -460,7 +471,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
 
     ref.listen<bool>(
       userPreferencesProvider.select(
-        (v) => v.value?.audioSectionEnabled ?? false,
+        (v) => v.value?.audioSectionEnabled ?? true,
       ),
       (prev, next) {
         if (prev == true && !next) {
@@ -591,7 +602,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         }
       },
       child: Scaffold(
-        backgroundColor: OHPalette.trueBlack,
+        backgroundColor: colors.background,
         body: Stack(
           children: [
             Positioned.fill(
@@ -668,116 +679,218 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
               },
             ),
 
-            // Floating Glass Pill Bottom Dock (or Selection Action Bar)
-            if (!isSubScreen || libraryState.isSelectionMode)
+            // Exactly ONE bottom bar: Active Selection Overlay OR Library Selection Bar OR Navigation Dock
+            if (activeSelectionOverlay != null ||
+                libraryState.isSelectionMode ||
+                !isSubScreen)
               Positioned(
-              left: 22,
-              right: 22,
-              bottom: 10,
-              child: SafeArea(
-                top: false,
-                child: libraryState.isSelectionMode
-                    ? SelectionBottomActionBar(
-                        selectedCount: libraryState.selectedUris.length,
-                        isBusy: libraryState.isFileOperationInProgress,
-                        onShare: () => MediaActionCoordinator.shareVideos(
-                          context,
-                          ref,
-                          libraryNotifier.getSelectedVideos(),
-                        ),
-                        onCopy: () =>
-                            MediaActionCoordinator.openTransferVideosSheet(
-                          context,
-                          ref,
-                          libraryNotifier.getSelectedVideos(),
-                          isCopyMode: true,
-                        ),
-                        onAddToPlaylist: () {
-                          final uris = libraryNotifier
-                              .getSelectedVideos()
-                              .map((v) => v.contentUri)
-                              .toList();
-                          MediaActionCoordinator.openAddToPlaylistSheet(
-                            context,
-                            uris,
-                          );
-                        },
-                        onMove: () =>
-                            MediaActionCoordinator.openTransferVideosSheet(
-                          context,
-                          ref,
-                          libraryNotifier.getSelectedVideos(),
-                          isCopyMode: false,
-                        ),
-                        onVault: () =>
-                            MediaActionCoordinator.moveSelectedToVaultGuarded(
-                          context,
-                          ref,
-                        ),
-                        onDelete: () => MediaActionCoordinator
-                            .confirmDeleteVideosToRecycleBin(
-                          context,
-                          ref,
-                          libraryNotifier.getSelectedVideos(),
-                        ),
-                      )
-                    : Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: OHPalette.glassFill,
-                    borderRadius: BorderRadius.circular(30),
-                    border: Border.all(color: OHPalette.glassStroke),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x80000000),
-                        blurRadius: 20,
-                        offset: Offset(0, 8),
+                left: (activeSelectionOverlay == null &&
+                        !libraryState.isSelectionMode &&
+                        shellPrefs.navBarStyle == NavBarStyle.dockedBar)
+                    ? 0
+                    : 22,
+                right: (activeSelectionOverlay == null &&
+                        !libraryState.isSelectionMode &&
+                        shellPrefs.navBarStyle == NavBarStyle.dockedBar)
+                    ? 0
+                    : 22,
+                bottom: (activeSelectionOverlay == null &&
+                        !libraryState.isSelectionMode &&
+                        shellPrefs.navBarStyle == NavBarStyle.dockedBar)
+                    ? 0
+                    : 10,
+                child: SafeArea(
+                  top: false,
+                  child: activeSelectionOverlay != null
+                      ? activeSelectionOverlay.barBuilder(context)
+                      : libraryState.isSelectionMode
+                          ? SelectionBottomActionBar(
+                              selectedCount: libraryState.selectedUris.length,
+                              isBusy: libraryState.isFileOperationInProgress,
+                              onShare: () => MediaActionCoordinator.shareVideos(
+                                context,
+                                ref,
+                                libraryNotifier.getSelectedVideos(),
+                              ),
+                              onCopy: () => MediaActionCoordinator
+                                  .openTransferVideosSheet(
+                                context,
+                                ref,
+                                libraryNotifier.getSelectedVideos(),
+                                isCopyMode: true,
+                              ),
+                              onAddToPlaylist: () {
+                                final uris = libraryNotifier
+                                    .getSelectedVideos()
+                                    .map((v) => v.contentUri)
+                                    .toList();
+                                MediaActionCoordinator.openAddToPlaylistSheet(
+                                  context,
+                                  uris,
+                                );
+                              },
+                              onMove: () => MediaActionCoordinator
+                                  .openTransferVideosSheet(
+                                context,
+                                ref,
+                                libraryNotifier.getSelectedVideos(),
+                                isCopyMode: false,
+                              ),
+                              onVault: () => MediaActionCoordinator
+                                  .moveSelectedToVaultGuarded(
+                                context,
+                                ref,
+                              ),
+                              onDelete: () => MediaActionCoordinator
+                                  .confirmDeleteVideosToRecycleBin(
+                                context,
+                                ref,
+                                libraryNotifier.getSelectedVideos(),
+                              ),
+                            )
+                          : Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: shellPrefs.navBarStyle ==
+                                        NavBarStyle.dockedBar
+                                    ? 12
+                                    : 8,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.glassFill,
+                                borderRadius: shellPrefs.navBarStyle ==
+                                        NavBarStyle.dockedBar
+                                    ? null
+                                    : BorderRadius.circular(30),
+                                border: shellPrefs.navBarStyle ==
+                                        NavBarStyle.dockedBar
+                                    ? Border(
+                                        top: BorderSide(
+                                          color: colors.borderHairline,
+                                        ),
+                                      )
+                                    : Border.all(color: colors.glassStroke),
+                                boxShadow: shellPrefs.navBarStyle ==
+                                        NavBarStyle.dockedBar
+                                    ? null
+                                    : [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(
+                                            alpha: Theme.of(context)
+                                                        .brightness ==
+                                                    Brightness.dark
+                                                ? 0.5
+                                                : 0.12,
+                                          ),
+                                          blurRadius: 20,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: _DockTabItem(
+                                      selected: _activeTab == MainTab.home,
+                                      icon: Icons.home_rounded,
+                                      label: l10n.navHome,
+                                      onTap: () => _selectTab(MainTab.home),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _DockTabItem(
+                                      selected: _activeTab == MainTab.folders,
+                                      icon: Icons.folder_rounded,
+                                      label: l10n.navFolders,
+                                      onTap: () => _selectTab(MainTab.folders),
+                                    ),
+                                  ),
+                                  if (shellPrefs.audioSectionEnabled)
+                                    Expanded(
+                                      child: _DockTabItem(
+                                        selected: _activeTab == MainTab.audio,
+                                        icon: Icons.headphones_rounded,
+                                        label: l10n.navAudio,
+                                        onTap: () => _selectTab(MainTab.audio),
+                                      ),
+                                    ),
+                                  Expanded(
+                                    child: _DockTabItem(
+                                      selected: _activeTab == MainTab.settings,
+                                      icon: Icons.settings_rounded,
+                                      label: l10n.navSettings,
+                                      onTap: () => _selectTab(MainTab.settings),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                ),
+              ),
+
+            // Floating minimal Background Tasks pill (only when active tasks exist)
+            if (activeTasks.isNotEmpty)
+              Positioned(
+                left: 22,
+                right: 22,
+                bottom: 84,
+                child: SafeArea(
+                  top: false,
+                  child: Align(
+                    alignment: Alignment.center,
+                    child: Material(
+                      color: colors.surfaceElevated,
+                      elevation: 6,
+                      shadowColor: Colors.black.withValues(alpha: 0.28),
+                      shape: StadiumBorder(
+                        side: BorderSide(color: colors.borderHairline),
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: _DockTabItem(
-                          selected: _activeTab == MainTab.home,
-                          icon: Icons.home_rounded,
-                          label: l10n.navHome,
-                          onTap: () => _selectTab(MainTab.home),
-                        ),
-                      ),
-                      Expanded(
-                        child: _DockTabItem(
-                          selected: _activeTab == MainTab.folders,
-                          icon: Icons.folder_rounded,
-                          label: l10n.navFolders,
-                          onTap: () => _selectTab(MainTab.folders),
-                        ),
-                      ),
-                      if (shellPrefs.audioSectionEnabled)
-                        Expanded(
-                          child: _DockTabItem(
-                            selected: _activeTab == MainTab.audio,
-                            icon: Icons.headphones_rounded,
-                            label: l10n.navAudio,
-                            onTap: () => _selectTab(MainTab.audio),
+                      child: InkWell(
+                        customBorder: const StadiumBorder(),
+                        onTap: () => BackgroundTasksSheet.show(context),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  value: activeTasks.length == 1 &&
+                                          activeTasks.first.progress > 0
+                                      ? activeTasks.first.progress
+                                      : null,
+                                  color: colors.accent,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  activeTasks.length == 1
+                                      ? activeTasks.first.title
+                                      : '${activeTasks.length} background tasks',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: colors.textPrimary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      Expanded(
-                        child: _DockTabItem(
-                          selected: _activeTab == MainTab.settings,
-                          icon: Icons.settings_rounded,
-                          label: l10n.navSettings,
-                          onTap: () => _selectTab(MainTab.settings),
-                        ),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
 
             // Draggable Floating Mini-Player (PiP fallback)
             if (miniController != null)
@@ -815,15 +928,16 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
 
   void _showQuickTipsDialog() {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: OHPalette.surfaceCard,
+        backgroundColor: colors.surfaceCard,
         title: Text(
           l10n.tipsTitle,
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
+          style: TextStyle(
+            color: colors.textPrimary,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -836,8 +950,8 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   '• $tip',
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: colors.textSecondary,
                     fontSize: 13,
                     height: 1.4,
                   ),
@@ -886,8 +1000,9 @@ class _DockTabItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final tint = selected ? OHPalette.pureWhite : OHPalette.textSecondary;
+    final tint = selected ? colors.textPrimary : colors.textSecondary;
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
@@ -895,7 +1010,7 @@ class _DockTabItem extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
         decoration: BoxDecoration(
           color: selected
-              ? OHPalette.pureWhite.withValues(alpha: 0.12)
+              ? colors.textPrimary.withValues(alpha: 0.12)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(22),
         ),

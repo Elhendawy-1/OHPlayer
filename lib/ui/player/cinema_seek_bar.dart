@@ -20,6 +20,7 @@ class CinemaSeekBar extends StatefulWidget {
     this.abRepeat = const ABRepeatState(),
     this.bookmarks = const [],
     this.chapters = const [],
+    this.bufferedFraction = 0.0,
   });
 
   final double value;
@@ -28,6 +29,7 @@ class CinemaSeekBar extends StatefulWidget {
   final ABRepeatState abRepeat;
   final List<VideoBookmark> bookmarks;
   final List<VideoChapter> chapters;
+  final double bufferedFraction;
   final ValueChanged<double> onTapSeek;
   final ValueChanged<double> onScrubStart;
   final ValueChanged<double> onScrubUpdate;
@@ -135,6 +137,7 @@ class _CinemaSeekBarState extends State<CinemaSeekBar> {
                     size: Size(width, _barHeight),
                     painter: _CinemaSeekBarPainter(
                       fraction: displayFraction,
+                      bufferedFraction: widget.bufferedFraction.clamp(0.0, 1.0),
                       durationMs: widget.durationMs,
                       accent: widget.accent,
                       abRepeat: widget.abRepeat,
@@ -157,6 +160,7 @@ class _CinemaSeekBarState extends State<CinemaSeekBar> {
 class _CinemaSeekBarPainter extends CustomPainter {
   _CinemaSeekBarPainter({
     required this.fraction,
+    required this.bufferedFraction,
     required this.durationMs,
     required this.accent,
     required this.abRepeat,
@@ -167,6 +171,7 @@ class _CinemaSeekBarPainter extends CustomPainter {
   });
 
   final double fraction;
+  final double bufferedFraction;
   final int durationMs;
   final Color accent;
   final ABRepeatState abRepeat;
@@ -193,6 +198,19 @@ class _CinemaSeekBarPainter extends CustomPainter {
       radius,
     );
     canvas.drawRRect(inactiveRect, inactivePaint);
+
+    // 1b. Buffered track
+    final clampedBuf = bufferedFraction.clamp(0.0, 1.0);
+    if (clampedBuf > 0.0) {
+      final bufPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.36)
+        ..style = PaintingStyle.fill;
+      final bufRect = RRect.fromRectAndRadius(
+        Rect.fromLTWH(left, cy - trackH / 2, trackWidth * clampedBuf, trackH),
+        radius,
+      );
+      canvas.drawRRect(bufRect, bufPaint);
+    }
 
     // 2. Active track
     final thumbX = left + trackWidth * fraction.clamp(0.0, 1.0);
@@ -305,6 +323,7 @@ class _CinemaSeekBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _CinemaSeekBarPainter oldDelegate) {
     return oldDelegate.fraction != fraction ||
+        oldDelegate.bufferedFraction != bufferedFraction ||
         oldDelegate.durationMs != durationMs ||
         oldDelegate.accent != accent ||
         oldDelegate.isDragging != isDragging ||

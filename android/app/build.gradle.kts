@@ -31,6 +31,14 @@ android {
         versionName = flutter.versionName
     }
 
+    if (file("src/main/cpp/CMakeLists.txt").exists() && file("src/main/cpp/whisper_jni.cpp").exists()) {
+        externalNativeBuild {
+            cmake {
+                path = file("src/main/cpp/CMakeLists.txt")
+            }
+        }
+    }
+
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {

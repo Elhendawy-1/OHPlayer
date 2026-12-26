@@ -957,7 +957,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepFadeOutTitle => 'Fade out audio (last 10s)';
 
   @override
-  String get clipExportTitle => 'Export Clip / GIF';
+  String get clipExportTitle => 'Export Clip';
 
   @override
   String get clipExportMp4Btn => 'Export MP4';
@@ -1582,7 +1582,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 3.0.0';
+  String get whatsNewVersionBadge => 'Version 4.0.0';
 
   @override
   String get whatsNewBtn => 'What\'s New';
@@ -2384,4 +2384,426 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get universalSearchAudioBadge => 'Audio';
+
+  @override
+  String get skipSilenceSensitivityLabel => 'Sensitivity';
+
+  @override
+  String get skipSilenceSensitivityLow => 'Low';
+
+  @override
+  String get skipSilenceSensitivityBalanced => 'Balanced';
+
+  @override
+  String get skipSilenceSensitivityHigh => 'High';
+
+  @override
+  String get skipSilenceMinDurationLabel => 'Minimum Silence Duration';
+
+  @override
+  String get skipSilenceRetainedPauseLabel => 'Natural Pause Retained';
+
+  @override
+  String get skipSilenceSpeechPaddingLabel => 'Speech Padding';
+
+  @override
+  String get skipSilenceMusicAwareTitle => 'Music-Aware Protection';
+
+  @override
+  String get skipSilenceMusicAwareHint =>
+      'Prevents skipping quiet music or ambient passages';
+
+  @override
+  String get skipSilenceResetBtn => 'Reset Skip Silence Defaults';
+
+  @override
+  String get sttTitle => 'Speech to Text';
+
+  @override
+  String get sttSubtitle => '100% offline on-device transcription';
+
+  @override
+  String get sttLangEnglish => 'English';
+
+  @override
+  String get sttLangMsa => 'Modern Standard Arabic';
+
+  @override
+  String get sttLangEgyptian => 'Egyptian Arabic';
+
+  @override
+  String get sttModelManagerTitle => 'Speech Models';
+
+  @override
+  String get sttModelDownload => 'Download Model';
+
+  @override
+  String get sttModelDelete => 'Delete Model';
+
+  @override
+  String get sttModelActive => 'Active';
+
+  @override
+  String get sttConsentTitle => 'Download Offline Model';
+
+  @override
+  String get sttConsentBody =>
+      'This speech model runs 100% offline after a one-time download. No audio is ever uploaded.';
+
+  @override
+  String get sttStartBtn => 'Transcribe';
+
+  @override
+  String get sttExportTxt => 'Export TXT';
+
+  @override
+  String get sttExportSrt => 'Export SRT';
+
+  @override
+  String get sttNoTranscripts => 'No transcripts saved yet';
+
+  @override
+  String get tasksCenterTitle => 'Background Tasks';
+
+  @override
+  String get tasksActiveTab => 'Active';
+
+  @override
+  String get tasksCompletedTab => 'Completed';
+
+  @override
+  String get tasksClearCompleted => 'Clear Completed';
+
+  @override
+  String get tasksEmptyTitle => 'No background tasks';
+
+  @override
+  String get tasksEmptySubtitle =>
+      'Exports, conversions, transcriptions, and downloads will appear here.';
+
+  @override
+  String get taskStatusQueued => 'Queued';
+
+  @override
+  String get taskStatusPreparing => 'Preparing';
+
+  @override
+  String get taskStatusRunning => 'Running';
+
+  @override
+  String get taskStatusPaused => 'Paused';
+
+  @override
+  String get taskStatusCompleted => 'Completed';
+
+  @override
+  String get taskStatusFailed => 'Failed';
+
+  @override
+  String get taskStatusCancelled => 'Cancelled';
+
+  @override
+  String get taskActionPause => 'Pause';
+
+  @override
+  String get taskActionResume => 'Resume';
+
+  @override
+  String get taskActionCancel => 'Cancel';
+
+  @override
+  String get taskActionRetry => 'Retry';
+
+  @override
+  String get taskActionDismiss => 'Dismiss';
+
+  @override
+  String get updateDownloadPause => 'Pause';
+
+  @override
+  String get updateDownloadResume => 'Resume';
+
+  @override
+  String get updateDownloadSpeed => 'Speed';
+
+  @override
+  String get updateDownloadEta => 'ETA';
+
+  @override
+  String get updateStorageRequired => 'Storage required';
+
+  @override
+  String get updateDownloadBackgroundHint =>
+      'Download continues safely in the background';
+
+  @override
+  String get themeModeTitle => 'Theme Mode';
+
+  @override
+  String get themeModeSystem => 'System';
+
+  @override
+  String get themeModeLight => 'Light';
+
+  @override
+  String get themeModeDark => 'Studio Dark';
+
+  @override
+  String get themeModeAmoled => 'AMOLED Black';
+
+  @override
+  String get themeCustomAccent => 'Custom Accent';
+
+  @override
+  String get themeDynamicColor => 'Dynamic Color';
+
+  @override
+  String get themeHighContrast => 'High Contrast';
+
+  @override
+  String get themeResetBtn => 'Reset Appearance Defaults';
+
+  @override
+  String get layoutCustomizationTitle => 'Layout & Library';
+
+  @override
+  String get layoutViewModeGrid => 'Grid View';
+
+  @override
+  String get layoutViewModeList => 'List View';
+
+  @override
+  String get layoutGridColumns => 'Grid Columns';
+
+  @override
+  String get layoutDensityTitle => 'Density';
+
+  @override
+  String get layoutDensityComfortable => 'Comfortable';
+
+  @override
+  String get layoutDensityCompact => 'Compact';
+
+  @override
+  String get layoutThumbnailSize => 'Thumbnail Size';
+
+  @override
+  String get layoutThumbSmall => 'Small';
+
+  @override
+  String get layoutThumbMedium => 'Medium';
+
+  @override
+  String get layoutThumbLarge => 'Large';
+
+  @override
+  String get layoutMetadataTitle => 'Card Metadata';
+
+  @override
+  String get layoutDefaultTab => 'Default Landing Tab';
+
+  @override
+  String get layoutNavBarStyle => 'Navigation Bar Style';
+
+  @override
+  String get layoutNavFloating => 'Floating Pill';
+
+  @override
+  String get layoutNavDocked => 'Docked Bar';
+
+  @override
+  String get layoutResetBtn => 'Reset Layout Defaults';
+
+  @override
+  String get audioPlayerTitle => 'Now Playing';
+
+  @override
+  String get audioPlayerLyrics => 'Lyrics';
+
+  @override
+  String get audioPlayerQueue => 'Queue';
+
+  @override
+  String get audioPlayerShuffle => 'Shuffle';
+
+  @override
+  String get audioPlayerRepeat => 'Repeat';
+
+  @override
+  String get trashModeNative => 'System Trash';
+
+  @override
+  String get trashModeAppStaged => 'App Recycle Bin';
+
+  @override
+  String get trashModePermanent => 'Permanent Delete';
+
+  @override
+  String get settingsCatAppearance => 'Appearance & Layout';
+
+  @override
+  String get settingsCatPlayback => 'Playback & Controls';
+
+  @override
+  String get settingsCatAudio => 'Audio & Silence';
+
+  @override
+  String get settingsCatLibrary => 'Library & Storage';
+
+  @override
+  String get settingsCatIntelligence => 'Subtitles & Speech';
+
+  @override
+  String get settingsCatSystem => 'Tasks, Privacy & Updates';
+
+  @override
+  String get clipExportFormatGif => 'Animated GIF';
+
+  @override
+  String get clipExportFormatMp4 => 'MP4 Video';
+
+  @override
+  String get clipExportQuality => 'Quality';
+
+  @override
+  String get clipExportFps => 'Frame Rate';
+
+  @override
+  String get clipExportStartBtn => 'Start Export';
+
+  @override
+  String get clipExportBurnSubs => 'Burn Subtitles';
+
+  @override
+  String get settingsSectionAppearanceLayout => 'Appearance & Layout';
+
+  @override
+  String get settingsSectionPlaybackVideo => 'Playback & Video';
+
+  @override
+  String get settingsSectionAudioSkipSilence => 'Audio & Skip Silence';
+
+  @override
+  String get settingsSectionMediaLibraryStorage => 'Media Library & Storage';
+
+  @override
+  String get settingsSectionSystemUpdates => 'System & Updates';
+
+  @override
+  String get settingsSectionStatsDiagnostics => 'Stats & Diagnostics';
+
+  @override
+  String get settingsSectionAbout => 'About';
+
+  @override
+  String get skipSilenceSettingsTitle => 'Skip Silence Settings';
+
+  @override
+  String get sttModelsAndLanguageTitle => 'Speech-to-Text Models & Language';
+
+  @override
+  String get sttTranscribeAudioTitle => 'Transcribe Audio (Speech-to-Text)';
+
+  @override
+  String get sttCancelBtn => 'Cancel';
+
+  @override
+  String get sttCopyBtn => 'Copy';
+
+  @override
+  String get sttShareBtn => 'Share';
+
+  @override
+  String get sttExportBtn => 'Export';
+
+  @override
+  String get sttDeleteBtn => 'Delete';
+
+  @override
+  String get sttOfflineModelsTitle => 'Offline Models';
+
+  @override
+  String get sttModelInstalled => 'Installed';
+
+  @override
+  String get sttOfflinePrivacyNotice =>
+      '100% offline on-device transcription. No audio is ever uploaded.';
+
+  @override
+  String get tasksRecentTab => 'Recent';
+
+  @override
+  String get tasksOpenOutput => 'Open Output';
+
+  @override
+  String get appearanceDynamicColorHint =>
+      'Adapt accent palette to your system wallpaper';
+
+  @override
+  String get appearanceHighContrastHint =>
+      'Increase border and text contrast across all screens';
+
+  @override
+  String wcagContrastBadge(String ratio) {
+    return 'WCAG $ratio:1';
+  }
+
+  @override
+  String get colorHueLabel => 'Hue';
+
+  @override
+  String get colorSaturationLabel => 'Saturation';
+
+  @override
+  String get colorLightnessLabel => 'Lightness';
+
+  @override
+  String get colorHexLabel => 'Hex';
+
+  @override
+  String get layoutDensitySpacious => 'Spacious';
+
+  @override
+  String get layoutDefaultLibraryView => 'Default Library View';
+
+  @override
+  String get layoutMetaDuration => 'Duration';
+
+  @override
+  String get layoutMetaSize => 'File Size';
+
+  @override
+  String get layoutMetaResolution => 'Resolution';
+
+  @override
+  String get layoutMetaFolder => 'Folder Name';
+
+  @override
+  String get resetToDefaultsBtn => 'Reset to Defaults';
+
+  @override
+  String get resetToDefaultsConfirmTitle => 'Reset to Defaults?';
+
+  @override
+  String get resetToDefaultsConfirmBody =>
+      'This will restore default settings for this section.';
+
+  @override
+  String get skipSilenceEnableTitle => 'Enable Skip Silence';
+
+  @override
+  String get skipSilenceSensitivityConservative => 'Conservative';
+
+  @override
+  String get skipSilenceSensitivityAggressive => 'Aggressive';
+
+  @override
+  String get skipSilenceRetainedNaturalPause => 'Retained Natural Pause';
+
+  @override
+  String get skipSilenceSpeechPreservationPadding =>
+      'Speech Preservation Padding';
+
+  @override
+  String get skipSilenceRestoreDefaultsBtn => 'Restore Defaults';
 }

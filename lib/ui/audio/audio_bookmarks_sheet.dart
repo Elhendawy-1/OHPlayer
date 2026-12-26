@@ -57,6 +57,7 @@ class AudioBookmarksSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final oh = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final notifier = ref.read(audioPlaybackProvider.notifier);
     final store = ref.read(dataStoreProvider);
@@ -101,8 +102,8 @@ class AudioBookmarksSheet extends ConsumerWidget {
               icon: Icon(Icons.bookmark_add_rounded, color: accent, size: 18),
               label: Text(
                 l10n.audioBookmarkAdd,
-                style: const TextStyle(
-                  color: Colors.white,
+                style: TextStyle(
+                  color: oh.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -122,7 +123,7 @@ class AudioBookmarksSheet extends ConsumerWidget {
                     child: Center(
                       child: Text(
                         l10n.audioBookmarksEmpty,
-                        style: const TextStyle(color: OHPalette.textSecondary),
+                        style: TextStyle(color: oh.textSecondary),
                       ),
                     ),
                   );
@@ -145,9 +146,9 @@ class AudioBookmarksSheet extends ConsumerWidget {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: OHPalette.surfaceElevated,
+                          color: oh.surfaceElevated,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: OHPalette.borderHairline),
+                          border: Border.all(color: oh.borderHairline),
                         ),
                         child: Row(
                           children: [
@@ -188,8 +189,8 @@ class AudioBookmarksSheet extends ConsumerWidget {
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: OHPalette.textPrimary,
+                                style: TextStyle(
+                                  color: oh.textPrimary,
                                   fontSize: 13,
                                 ),
                               ),
@@ -212,17 +213,17 @@ class AudioBookmarksSheet extends ConsumerWidget {
                                   }
                                 },
                               ),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.edit_rounded,
                                 size: 16,
-                                color: OHPalette.textSecondary,
+                                color: oh.textSecondary,
                               ),
                             ),
                             IconButton(
                               visualDensity: VisualDensity.compact,
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.delete_outline_rounded,
-                                color: OHPalette.textSecondary,
+                                color: oh.textSecondary,
                                 size: 18,
                               ),
                               onPressed: () => store.deleteBookmark(b.id),
@@ -284,16 +285,17 @@ class _BookmarkTextDialogState extends State<_BookmarkTextDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final oh = context.ohColors;
     return AlertDialog(
-      backgroundColor: OHPalette.surfaceCard,
+      backgroundColor: oh.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: OHPalette.borderHairline),
+        side: BorderSide(color: oh.borderHairline),
       ),
       title: Text(
         widget.title,
-        style: const TextStyle(
-          color: OHPalette.textPrimary,
+        style: TextStyle(
+          color: oh.textPrimary,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -317,10 +319,10 @@ class _BookmarkTextDialogState extends State<_BookmarkTextDialog> {
             autofocus: true,
             textInputAction: TextInputAction.done,
             onSubmitted: (_) => Navigator.of(context).pop(_ctrl.text.trim()),
-            style: const TextStyle(color: OHPalette.textPrimary),
+            style: TextStyle(color: oh.textPrimary),
             decoration: InputDecoration(
               hintText: widget.hintText,
-              hintStyle: const TextStyle(color: OHPalette.textMuted),
+              hintStyle: TextStyle(color: oh.textMuted),
             ),
           ),
         ],
@@ -330,7 +332,7 @@ class _BookmarkTextDialogState extends State<_BookmarkTextDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
             widget.cancelLabel,
-            style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(color: oh.textSecondary),
           ),
         ),
         TextButton(

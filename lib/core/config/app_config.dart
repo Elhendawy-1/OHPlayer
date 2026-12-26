@@ -1,5 +1,144 @@
 import 'package:flutter/foundation.dart';
 
+enum AppThemeMode {
+  system('system'),
+  light('light'),
+  dark('dark'),
+  amoled('amoled');
+
+  const AppThemeMode(this.key);
+  final String key;
+
+  static AppThemeMode fromKey(String? key) {
+    return AppThemeMode.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => AppThemeMode.amoled,
+    );
+  }
+}
+
+enum LayoutDensity {
+  comfortable('comfortable'),
+  compact('compact');
+
+  const LayoutDensity(this.key);
+  final String key;
+
+  static LayoutDensity fromKey(String? key) {
+    return LayoutDensity.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => LayoutDensity.comfortable,
+    );
+  }
+}
+
+enum ThumbnailSize {
+  small('small'),
+  medium('medium'),
+  large('large');
+
+  const ThumbnailSize(this.key);
+  final String key;
+
+  static ThumbnailSize fromKey(String? key) {
+    return ThumbnailSize.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => ThumbnailSize.medium,
+    );
+  }
+}
+
+enum NavBarStyle {
+  floatingPill('floating_pill'),
+  dockedBar('docked_bar');
+
+  const NavBarStyle(this.key);
+  final String key;
+
+  static NavBarStyle fromKey(String? key) {
+    return NavBarStyle.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => NavBarStyle.floatingPill,
+    );
+  }
+}
+
+enum SkipSilenceSensitivity {
+  low('low', -42.0),
+  balanced('balanced', -34.0),
+  high('high', -26.0);
+
+  const SkipSilenceSensitivity(this.key, this.thresholdDb);
+  final String key;
+  final double thresholdDb;
+
+  static SkipSilenceSensitivity fromKey(String? key) {
+    return SkipSilenceSensitivity.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => SkipSilenceSensitivity.balanced,
+    );
+  }
+}
+
+@immutable
+class SkipSilenceConfig {
+  const SkipSilenceConfig({
+    this.enabled = false,
+    this.sensitivity = SkipSilenceSensitivity.balanced,
+    this.minSilenceMs = 650,
+    this.retainedPauseMs = 200,
+    this.speechPaddingMs = 150,
+    this.musicAware = true,
+  });
+
+  final bool enabled;
+  final SkipSilenceSensitivity sensitivity;
+  final int minSilenceMs;
+  final int retainedPauseMs;
+  final int speechPaddingMs;
+  final bool musicAware;
+
+  SkipSilenceConfig copyWith({
+    bool? enabled,
+    SkipSilenceSensitivity? sensitivity,
+    int? minSilenceMs,
+    int? retainedPauseMs,
+    int? speechPaddingMs,
+    bool? musicAware,
+  }) {
+    return SkipSilenceConfig(
+      enabled: enabled ?? this.enabled,
+      sensitivity: sensitivity ?? this.sensitivity,
+      minSilenceMs: minSilenceMs ?? this.minSilenceMs,
+      retainedPauseMs: retainedPauseMs ?? this.retainedPauseMs,
+      speechPaddingMs: speechPaddingMs ?? this.speechPaddingMs,
+      musicAware: musicAware ?? this.musicAware,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SkipSilenceConfig &&
+          runtimeType == other.runtimeType &&
+          enabled == other.enabled &&
+          sensitivity == other.sensitivity &&
+          minSilenceMs == other.minSilenceMs &&
+          retainedPauseMs == other.retainedPauseMs &&
+          speechPaddingMs == other.speechPaddingMs &&
+          musicAware == other.musicAware;
+
+  @override
+  int get hashCode => Object.hash(
+        enabled,
+        sensitivity,
+        minSilenceMs,
+        retainedPauseMs,
+        speechPaddingMs,
+        musicAware,
+      );
+}
+
 enum AccentPreset {
   galaxyBlue('galaxy_blue'),
   cinemaRed('cinema_red'),
@@ -169,7 +308,7 @@ enum FlipMode {
 class AppConstants {
   const AppConstants._();
 
-  static const String currentAppVersion = '3.0.0';
+  static const String currentAppVersion = '4.0.0';
   static const int defaultSkipBackwardSeconds = 10;
   static const int defaultSkipForwardSeconds = 10;
   static const int minSkipSeconds = 1;

@@ -198,8 +198,12 @@ class MainActivity : FlutterFragmentActivity() {
         BackgroundPlaybackService.commandListener = remoteCommandListener
         BackgroundPlaybackService.richCommandListener = richMediaCommandListener
         ClipExportForegroundService.cancelListener = clipExportCancelListener
+        UpdateDownloadService.eventListener = { payload ->
+            runOnUiThread { eventSink?.success(payload) }
+        }
         registerPipActionReceiver()
         scheduleStartupTempCleanup()
+        handleInstallApkExtra(intent)
     }
 
     private fun scheduleStartupTempCleanup() {
@@ -258,6 +262,15 @@ class MainActivity : FlutterFragmentActivity() {
         } else {
             super.onNewIntent(intent)
             setIntent(intent)
+            handleInstallApkExtra(intent)
+        }
+    }
+
+    private fun handleInstallApkExtra(intent: Intent?) {
+        val apkPath = intent?.getStringExtra(UpdateDownloadService.EXTRA_INSTALL_APK_PATH)
+        if (!apkPath.isNullOrBlank()) {
+            intent.removeExtra(UpdateDownloadService.EXTRA_INSTALL_APK_PATH)
+            launchSafeApkInstaller(apkPath)
         }
     }
 
@@ -788,31 +801,67 @@ class MainActivity : FlutterFragmentActivity() {
                         val uri = call.argument<String>("uri").orEmpty()
                         val startFromMs = (call.argument<Number>("startFromMs")?.toLong()) ?: 0L
                         val audioTrackIndex = (call.argument<Number>("audioTrackIndex")?.toInt()) ?: 1
+                        val configMap = call.argument<Map<String, Any?>>("config")
                         if (analysisId.isNotBlank() && uri.isNotBlank()) {
-                            silenceAnalyzer.startAnalysis(
-                                analysisId = analysisId,
-                                uriString = uri,
-                                startFromMs = startFromMs,
-                                audioTrackIndex = audioTrackIndex,
-                                onBatch = { id, batch ->
-                                    emitEvent(
-                                        mapOf(
-                                            "type" to "silenceIntervals",
-                                            "analysisId" to id,
-                                            "intervals" to batch
+                            if (configMap != null) {
+                                val config = SkipSilenceConfig(
+                                    sensitivity = configMap["sensitivity"] as? String ?: "balanced",
+                                    minSilenceMs = (configMap["minSilenceMs"] as? Number)?.toLong() ?: 650L,
+                                    retainedPauseMs = (configMap["retainedPauseMs"] as? Number)?.toLong() ?: 200L,
+                                    speechPaddingMs = (configMap["speechPaddingMs"] as? Number)?.toLong() ?: 150L,
+                                    musicAware = configMap["musicAware"] as? Boolean ?: true
+                                )
+                                silenceAnalyzer.startAnalysis(
+                                    analysisId = analysisId,
+                                    uriString = uri,
+                                    startFromMs = startFromMs,
+                                    audioTrackIndex = audioTrackIndex,
+                                    config = config,
+                                    onBatch = { id, batch ->
+                                        emitEvent(
+                                            mapOf(
+                                                "type" to "silenceIntervals",
+                                                "analysisId" to id,
+                                                "intervals" to batch
+                                            )
                                         )
-                                    )
-                                },
-                                onDone = { id, supported ->
-                                    emitEvent(
-                                        mapOf(
-                                            "type" to "silenceAnalysisDone",
-                                            "analysisId" to id,
-                                            "supported" to supported
+                                    },
+                                    onDone = { id, supported ->
+                                        emitEvent(
+                                            mapOf(
+                                                "type" to "silenceAnalysisDone",
+                                                "analysisId" to id,
+                                                "supported" to supported
+                                            )
                                         )
-                                    )
-                                }
-                            )
+                                    }
+                                )
+                            } else {
+                                silenceAnalyzer.startAnalysis(
+                                    analysisId = analysisId,
+                                    uriString = uri,
+                                    startFromMs = startFromMs,
+                                    audioTrackIndex = audioTrackIndex,
+                                    onBatch = { id, batch ->
+                                        emitEvent(
+                                            mapOf(
+                                                "type" to "silenceIntervals",
+                                                "analysisId" to id,
+                                                "intervals" to batch
+                                            )
+                                        )
+                                    },
+                                    onDone = { id, supported ->
+                                        emitEvent(
+                                            mapOf(
+                                                "type" to "silenceAnalysisDone",
+                                                "analysisId" to id,
+                                                "supported" to supported
+                                            )
+                                        )
+                                    }
+                                )
+                            }
                         }
                         result.success(null)
                     }
@@ -984,6 +1033,186 @@ class MainActivity : FlutterFragmentActivity() {
                             NativeClipExporter.cancelExportStatic(exportId)
                         }
                         result.success(cancelled)
+                    }
+
+                    // --- Audio Artwork & Dynamic Accent ---
+                    "getAudioArtwork" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val albumId = (call.argument<Number>("albumId")?.toLong()) ?: 0L
+                        callExecutor.runAsync(result, callExecutor.thumbnailExecutor) {
+                            mediaScanner.getAudioArtwork(uri, albumId)
+                        }
+                    }
+                    "getSystemDynamicAccentColor" -> {
+                        val colorInt = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            runCatching {
+                                ContextCompat.getColor(this, android.R.color.system_accent1_500)
+                            }.getOrNull()
+                        } else null
+                        result.success(colorInt)
+                    }
+
+                    // --- Native MediaStore Trash (API 30+) ---
+                    "isMediaStoreTrashSupported" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        result.success(recycleBin.isMediaStoreTrashSupported(uri))
+                    }
+                    "queryNativeTrashState" -> {
+                        val uris = call.argument<List<String>>("uris").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            recycleBin.queryNativeTrashState(uris)
+                        }
+                    }
+                    "requestNativeTrash" -> {
+                        val uris = call.argument<List<String>>("uris").orEmpty()
+                            .mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+                        val trashed = call.argument<Boolean>("trashed") ?: true
+                        val sender = recycleBin.buildNativeTrashIntent(uris, trashed)
+                        if (sender == null) {
+                            result.success(false)
+                        } else if (pendingConsentAction != null) {
+                            result.success(false)
+                        } else {
+                            pendingConsentResult = result
+                            pendingConsentAction = { approved -> result.success(approved) }
+                            runCatching {
+                                intentSenderLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                            }.onFailure {
+                                pendingConsentAction = null
+                                pendingConsentResult = null
+                                result.success(false)
+                            }
+                        }
+                    }
+                    "requestNativeDelete" -> {
+                        val uris = call.argument<List<String>>("uris").orEmpty()
+                            .mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+                        val sender = recycleBin.buildNativeDeleteIntent(uris)
+                        if (sender == null) {
+                            result.success(false)
+                        } else if (pendingConsentAction != null) {
+                            result.success(false)
+                        } else {
+                            pendingConsentResult = result
+                            pendingConsentAction = { approved -> result.success(approved) }
+                            runCatching {
+                                intentSenderLauncher.launch(IntentSenderRequest.Builder(sender).build())
+                            }.onFailure {
+                                pendingConsentAction = null
+                                pendingConsentResult = null
+                                result.success(false)
+                            }
+                        }
+                    }
+
+                    // --- Background Update Download Service ---
+                    "startUpdateDownload" -> {
+                        val url = call.argument<String>("url").orEmpty()
+                        val version = call.argument<String>("version").orEmpty()
+                        val fileName = call.argument<String>("fileName").orEmpty()
+                        val sha256 = call.argument<String>("sha256").orEmpty()
+                        UpdateDownloadService.startDownload(this, url, version, fileName, sha256)
+                        result.success(true)
+                    }
+                    "pauseUpdateDownload" -> {
+                        UpdateDownloadService.pauseDownload(this)
+                        result.success(true)
+                    }
+                    "resumeUpdateDownload" -> {
+                        UpdateDownloadService.resumeDownload(this)
+                        result.success(true)
+                    }
+                    "cancelUpdateDownload" -> {
+                        UpdateDownloadService.cancelDownload(this)
+                        result.success(true)
+                    }
+
+                    // --- Offline Speech-to-Text (Whisper) ---
+                    "isTranscriptionEngineAvailable" -> {
+                        result.success(WhisperLib.isLibraryLoaded())
+                    }
+                    "listWhisperModels" -> {
+                        result.success(NativeSpeechTranscriber.listDownloadedModelIds(this))
+                    }
+                    "deleteWhisperModel" -> {
+                        val modelId = call.argument<String>("modelId").orEmpty()
+                        result.success(NativeSpeechTranscriber.deleteModel(this, modelId))
+                    }
+                    "downloadWhisperModel" -> {
+                        val modelId = call.argument<String>("modelId").orEmpty()
+                        val url = call.argument<String>("url").orEmpty()
+                        val expectedBytes = (call.argument<Number>("expectedBytes") ?: 0L).toLong()
+                        callExecutor.ioExecutor.execute {
+                            try {
+                                val ok = NativeSpeechTranscriber.downloadModel(
+                                    context = this,
+                                    modelId = modelId,
+                                    url = url,
+                                    expectedBytes = expectedBytes,
+                                    onProgress = { downloaded, total, pct ->
+                                        runOnUiThread {
+                                            eventSink?.success(
+                                                mapOf(
+                                                    "type" to "sttModelDownloadProgress",
+                                                    "modelId" to modelId,
+                                                    "bytesDownloaded" to downloaded,
+                                                    "totalBytes" to total,
+                                                    "percent" to pct
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
+                                runOnUiThread { result.success(ok) }
+                            } catch (e: Throwable) {
+                                runOnUiThread { result.error("STT_DOWNLOAD_ERROR", e.message, null) }
+                            }
+                        }
+                    }
+                    "startTranscription" -> {
+                        val jobId = call.argument<String>("jobId").orEmpty()
+                        val contentUri = call.argument<String>("contentUri").orEmpty()
+                        val title = call.argument<String>("title").orEmpty()
+                        val modelId = call.argument<String>("modelId").orEmpty()
+                        val language = call.argument<String>("language") ?: "en"
+                        val initialPrompt = call.argument<String>("initialPrompt").orEmpty()
+                        TranscriptionForegroundService.start(this, jobId, title)
+                        callExecutor.ioExecutor.execute {
+                            try {
+                                val res = NativeSpeechTranscriber.transcribe(
+                                    context = this,
+                                    jobId = jobId,
+                                    contentUri = contentUri,
+                                    modelId = modelId,
+                                    language = language,
+                                    initialPrompt = initialPrompt,
+                                    onProgress = { pct, status ->
+                                        TranscriptionForegroundService.updateProgress(this, jobId, pct, status)
+                                        runOnUiThread {
+                                            eventSink?.success(
+                                                mapOf(
+                                                    "type" to "transcriptionProgress",
+                                                    "jobId" to jobId,
+                                                    "percent" to pct,
+                                                    "statusText" to status
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
+                                runOnUiThread { result.success(res.toMap()) }
+                            } catch (e: Throwable) {
+                                runOnUiThread { result.error("STT_ERROR", e.message, null) }
+                            } finally {
+                                TranscriptionForegroundService.finish(this, jobId)
+                            }
+                        }
+                    }
+                    "cancelTranscription" -> {
+                        val jobId = call.argument<String>("jobId").orEmpty()
+                        NativeSpeechTranscriber.cancel(jobId)
+                        TranscriptionForegroundService.finish(this, jobId)
+                        result.success(true)
                     }
 
                     else -> result.notImplemented()

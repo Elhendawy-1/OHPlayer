@@ -4,6 +4,7 @@ import '../../core/config/app_config.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../l10n/app_localizations.dart';
+import '../settings/skip_silence_settings_sheet.dart';
 import 'player_controller.dart';
 
 const List<int> _subColorSwatches = [
@@ -615,7 +616,22 @@ class _AudioSubtitleBottomSheetState extends State<AudioSubtitleBottomSheet> {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => SkipSilenceSettingsSheet.show(context),
+            icon: Icon(Icons.tune_rounded, size: 16, color: accent),
+            label: Text(
+              l10n.skipSilenceSettingsTitle,
+              style: TextStyle(
+                color: accent,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
 
         // Bluetooth A/V Sync Card
         Container(

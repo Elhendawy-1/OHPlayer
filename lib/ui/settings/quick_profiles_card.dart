@@ -13,6 +13,7 @@ class QuickProfilesCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.ohColors;
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final notifier = ref.read(userPreferencesProvider.notifier);
@@ -20,17 +21,17 @@ class QuickProfilesCard extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: OHPalette.surfaceCard,
+        color: c.surfaceCard,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: OHPalette.borderHairline),
+        border: Border.all(color: c.borderHairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             l10n.quickProfilesTitle,
-            style: const TextStyle(
-              color: OHPalette.textPrimary,
+            style: TextStyle(
+              color: c.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w700,
             ),
@@ -38,8 +39,8 @@ class QuickProfilesCard extends ConsumerWidget {
           const SizedBox(height: 2),
           Text(
             l10n.quickProfilesSubtitle,
-            style: const TextStyle(
-              color: OHPalette.textSecondary,
+            style: TextStyle(
+              color: c.textSecondary,
               fontSize: 11.5,
             ),
           ),

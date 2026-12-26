@@ -10,6 +10,7 @@ import 'package:oh_player/data/prefs/user_preferences.dart';
 import 'package:oh_player/l10n/app_localizations.dart';
 import 'package:oh_player/player/engine/player_engine_adapter.dart';
 import 'package:oh_player/player/gestures/system_hardware_controller.dart';
+import 'package:oh_player/player/tools/clip_export_manager.dart';
 import 'package:oh_player/player/tools/clip_export_service.dart';
 import 'package:oh_player/ui/player/player_controller.dart';
 import 'package:oh_player/ui/player/power_tools_sheet.dart';
@@ -102,6 +103,75 @@ void main() {
       expect(range.startMs, 10000);
       expect(range.endMs, 35000);
       expect(ClipExportService.formatEta(75000), '1m 15s');
+
+      // Verify GIF allows 1s-60s custom range and MP4 allows full video duration
+      final gif60s = ClipExportService.computeRangeForOptions(
+        options: const ClipExportOptions(
+          format: ClipExportFormat.gif,
+          customStartMs: 0,
+          customEndMs: 60000,
+        ),
+        positionMs: 0,
+        durationMs: 120000,
+      );
+      expect(gif60s.durationMs, 60000);
+
+      final mp4Full = ClipExportService.computeRangeForOptions(
+        options: const ClipExportOptions(
+          format: ClipExportFormat.mp4,
+          customStartMs: 0,
+          customEndMs: 3600000,
+        ),
+        positionMs: 0,
+        durationMs: 3600000,
+      );
+      expect(mp4Full.durationMs, 3600000);
+
+      // Verify size estimate format
+      final estBytes = ClipExportService.estimateOutputSizeBytes(
+        const ClipExportOptions(
+          format: ClipExportFormat.mp4,
+          videoBitrateMbps: 8.0,
+          audioBitrateKbps: 128,
+        ),
+        10000,
+      );
+      expect(estBytes, greaterThan(0));
+      expect(ClipExportService.formatSizeEstimate(estBytes), contains('MB est.'));
+    });
+
+    test('clipExportManagerProvider tracks progress independently of PlayerController', () async {
+      final bridge = _ClipExportTestBridge();
+      final container = ProviderContainer(
+        overrides: [platformBridgeProvider.overrideWithValue(bridge)],
+      );
+      addTearDown(container.dispose);
+      addTearDown(bridge.eventCtrl.close);
+
+      final manager = container.read(clipExportManagerProvider.notifier);
+      manager.beginJob(exportId: 'bg_1', format: ClipExportFormat.gif);
+      expect(container.read(clipExportManagerProvider).isExporting, isTrue);
+
+      bridge.eventCtrl.add({
+        'type': 'clipExportProgress',
+        'exportId': 'bg_1',
+        'percent': 55,
+        'etaMs': 4000,
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(container.read(clipExportManagerProvider).progressPercent, 55);
+      expect(container.read(clipExportManagerProvider).etaMs, 4000);
+
+      bridge.eventCtrl.add({
+        'type': 'clipExportCompleted',
+        'exportId': 'bg_1',
+        'outputPath': 'content://media/external/images/media/42',
+        'sizeBytes': 123456,
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(container.read(clipExportManagerProvider).isExporting, isFalse);
+      expect(container.read(clipExportManagerProvider).status, ClipExportStatus.saved);
+      expect(container.read(clipExportManagerProvider).progressPercent, 100);
     });
 
     test('PlayerController tracks real-time clipExportProgress events and cancels cleanly', () async {

@@ -90,6 +90,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
     final notifier = ref.read(libraryProvider.notifier);
     final extSlice = ref.watch(extendedLibraryMetadataProvider);
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     _scheduleCleanerReclaimableCompute(state.allUnvaultedVideos);
@@ -97,7 +98,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
     if (state.selectedFolderId != null) {
       final activeFolder = _resolveActiveFolderSummary(state);
       return ColoredBox(
-        color: OHPalette.trueBlack,
+        color: colors.background,
         child: SafeArea(
           bottom: false,
           child: Column(
@@ -521,11 +522,16 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
     }
 
     return ColoredBox(
-      color: OHPalette.trueBlack,
+      color: colors.background,
       child: SafeArea(
         bottom: false,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 108),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            108 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -589,17 +595,17 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                       notifier.setFolderSortConfig(picked);
                     }
                   },
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.swap_vert_rounded,
-                    color: OHPalette.textSecondary,
+                    color: colors.textSecondary,
                     size: 20,
                   ),
                 ),
                 const SizedBox(width: 4),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: OHPalette.surfaceCard,
-                    side: const BorderSide(color: OHPalette.borderHairline),
+                    backgroundColor: colors.surfaceCard,
+                    side: BorderSide(color: colors.borderHairline),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(50),
                     ),
@@ -617,8 +623,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   ),
                   label: Text(
                     l10n.folderCreateNew,
-                    style: const TextStyle(
-                      color: OHPalette.textPrimary,
+                    style: TextStyle(
+                      color: colors.textPrimary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -677,23 +683,33 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
             else ...[
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  children: [
-                    ChoiceChip(
-                      label: Text(l10n.folderViewFlat),
-                      selected: !_isTreeView,
-                      onSelected: (_) {
-                        widget.folderTreeSegments?.value = const [];
-                        setState(() => _isTreeView = false);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      label: Text(l10n.folderViewTree),
-                      selected: _isTreeView,
-                      onSelected: (_) => setState(() => _isTreeView = true),
-                    ),
-                  ],
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceCard,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.borderHairline),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _FolderViewSegment(
+                        label: l10n.folderViewFlat,
+                        selected: !_isTreeView,
+                        accent: accent,
+                        onTap: () {
+                          widget.folderTreeSegments?.value = const [];
+                          setState(() => _isTreeView = false);
+                        },
+                      ),
+                      _FolderViewSegment(
+                        label: l10n.folderViewTree,
+                        selected: _isTreeView,
+                        accent: accent,
+                        onTap: () => setState(() => _isTreeView = true),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               if (_isTreeView)
@@ -873,84 +889,120 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                 ),
             ],
             const SizedBox(height: 16),
-            const Divider(height: 1, color: OHPalette.borderHairline),
+            Divider(height: 1, color: colors.borderHairline),
             const SizedBox(height: 18),
-            // Collections & Privacy Section — Full-Width Stacked Cards at Bottom
+            // Quick Spaces — compact 2-column grid
             Text(
               l10n.foldersQuickSpaces,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
+                    color: colors.textPrimary,
                   ),
             ),
             const SizedBox(height: 10),
-            _CollectionListCard(
-              icon: Icons.queue_music_rounded,
-              iconColor: accent,
-              iconBg: accent.withValues(alpha: 0.14),
-              iconBorder: accent.withValues(alpha: 0.30),
-              title: l10n.playlistsTitle,
-              badges: [
-                l10n.playlistsCountBadge(state.playlists.length),
-                l10n.favoritesCountBadge(state.favoriteVideos.length),
-              ],
-              accent: accent,
-              onTap: widget.onOpenPlaylists,
-            ),
-            const SizedBox(height: 10),
-            _CollectionListCard(
-              icon: Icons.cleaning_services_rounded,
-              iconColor: OHPalette.emeraldMint,
-              iconBg: OHPalette.emeraldMint.withValues(alpha: 0.14),
-              iconBorder: OHPalette.emeraldMint.withValues(alpha: 0.30),
-              title: l10n.storageCleanerTitle,
-              badges: [
-                Formatters.formatFileSize(_cachedReclaimableBytes),
-              ],
-              accent: accent,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const StorageCleanerScreen(),
+            // Quick Spaces — 2×2 grid + 1 full-width External Storage card
+            GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 2.2,
+              children: [
+                _QuickSpaceTile(
+                  icon: Icons.queue_music_rounded,
+                  iconColor: accent,
+                  title: l10n.playlistsTitle,
+                  badge: '${state.playlists.length}',
+                  onTap: widget.onOpenPlaylists,
                 ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            _CollectionListCard(
-              icon: Icons.delete_outline_rounded,
-              iconColor: OHPalette.warmGold,
-              iconBg: OHPalette.warmGold.withValues(alpha: 0.14),
-              iconBorder: OHPalette.warmGold.withValues(alpha: 0.30),
-              title: l10n.foldersRecycleBinTile,
-              badges: ['${state.trashCount}'],
-              accent: accent,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const RecycleBinScreen(),
+                _QuickSpaceTile(
+                  icon: Icons.cleaning_services_rounded,
+                  iconColor: colors.success,
+                  title: l10n.storageCleanerTitle,
+                  badge: Formatters.formatFileSize(_cachedReclaimableBytes),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const StorageCleanerScreen(),
+                    ),
+                  ),
                 ),
+                _QuickSpaceTile(
+                  icon: Icons.delete_outline_rounded,
+                  iconColor: colors.warning,
+                  title: l10n.foldersRecycleBinTile,
+                  badge: '${state.trashCount}',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RecycleBinScreen(),
+                    ),
+                  ),
+                ),
+                _QuickSpaceTile(
+                  icon: Icons.lock_outline_rounded,
+                  iconColor: colors.textPrimary,
+                  title: l10n.vaultTitle,
+                  badge: '${state.vaultCount}',
+                  onTap: widget.onOpenVault,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Material(
+              color: colors.surfaceCard,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: colors.borderHairline),
               ),
-            ),
-            const SizedBox(height: 10),
-            _CollectionListCard(
-              icon: Icons.lock_outline_rounded,
-              iconColor: OHPalette.textPrimary,
-              iconBg: OHPalette.surfaceElevated,
-              iconBorder: OHPalette.borderHairline,
-              title: l10n.vaultTitle,
-              subtitle: l10n.vaultSubtitleCount(state.vaultCount),
-              accent: accent,
-              onTap: widget.onOpenVault,
-            ),
-            const SizedBox(height: 10),
-            _CollectionListCard(
-              icon: Icons.usb_rounded,
-              iconColor: OHPalette.electricCyan,
-              iconBg: OHPalette.electricCyan.withValues(alpha: 0.14),
-              iconBorder: OHPalette.electricCyan.withValues(alpha: 0.30),
-              title: l10n.externalStorageTitle,
-              subtitle: l10n.externalStorageSubtitle,
-              accent: accent,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const ExternalStorageBrowserScreen(),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ExternalStorageBrowserScreen(),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: OHPalette.electricCyan.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.usb_rounded,
+                          color: OHPalette.electricCyan,
+                          size: 18,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          l10n.externalStorageTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? Icons.chevron_left_rounded
+                            : Icons.chevron_right_rounded,
+                        size: 20,
+                        color: colors.textSecondary,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1332,122 +1384,122 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
   }
 }
 
-class _CollectionListCard extends StatelessWidget {
-  const _CollectionListCard({
-    required this.icon,
-    required this.iconColor,
-    required this.iconBg,
-    required this.iconBorder,
-    required this.title,
-    this.subtitle,
-    this.badges = const [],
+class _FolderViewSegment extends StatelessWidget {
+  const _FolderViewSegment({
+    required this.label,
+    required this.selected,
     required this.accent,
     required this.onTap,
   });
 
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBg;
-  final Color iconBorder;
-  final String title;
-  final String? subtitle;
-  final List<String> badges;
+  final String label;
+  final bool selected;
   final Color accent;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
+    final fg = selected ? OHTheme.contrastSafeOnColor(accent) : colors.textSecondary;
     return Material(
-      color: OHPalette.surfaceCard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: OHPalette.borderHairline),
-      ),
+      color: selected ? accent : Colors.transparent,
+      borderRadius: BorderRadius.circular(10),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(10),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-          child: Row(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: fg,
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickSpaceTile extends StatelessWidget {
+  const _QuickSpaceTile({
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    this.badge,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String? badge;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.ohColors;
+    return Material(
+      color: colors.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: colors.borderHairline),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: iconBg,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: iconBorder),
-                ),
-                child: Icon(icon, color: iconColor, size: 22),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
+              Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: iconColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(9),
                     ),
-                    const SizedBox(height: 5),
-                    if (badges.isNotEmpty)
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        children: [
-                          for (final b in badges)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: OHPalette.surfaceElevated,
-                                borderRadius: BorderRadius.circular(50),
-                                border: Border.all(
-                                  color: OHPalette.borderHairline,
-                                ),
-                              ),
-                              child: Text(
-                                b,
-                                style: const TextStyle(
-                                  color: OHPalette.textSecondary,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                        ],
-                      )
-                    else if (subtitle != null)
-                      Text(
-                        subtitle!,
-                        style: const TextStyle(
-                          color: OHPalette.textSecondary,
-                          fontSize: 12.5,
+                    child: Icon(icon, color: iconColor, size: 17),
+                  ),
+                  const Spacer(),
+                  if (badge != null && badge!.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: colors.borderHairline),
+                      ),
+                      child: Text(
+                        badge!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: colors.textSecondary,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: OHPalette.surfaceElevated,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: OHPalette.borderHairline),
-                ),
-                child: Icon(
-                  Directionality.of(context) == TextDirection.rtl
-                      ? Icons.chevron_left_rounded
-                      : Icons.chevron_right_rounded,
-                  size: 18,
-                  color: OHPalette.textSecondary,
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: colors.textPrimary,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -1695,12 +1747,13 @@ class _FolderRowCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     return Material(
-      color: OHPalette.surfaceCard,
+      color: colors.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: OHPalette.borderHairline),
+        side: BorderSide(color: colors.borderHairline),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),

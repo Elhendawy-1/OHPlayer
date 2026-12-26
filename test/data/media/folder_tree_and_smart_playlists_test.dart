@@ -209,7 +209,7 @@ void main() {
           width: 1920,
           height: 1080,
           dateAddedSec: 300,
-          lastPositionMs: 2000,
+          lastPositionMs: 500,
         ),
       ];
 

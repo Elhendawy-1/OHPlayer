@@ -241,8 +241,14 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
-
       expect(find.text(arAutoUpdate), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text(arAudioMin),
+        -300,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(find.text(arAudioMin), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -139,16 +139,28 @@ class NativeClipExporter(private val context: Context) {
             }
 
             if (fastRemuxSucceeded) {
-                reporter.emit(100, "completed", force = true)
-                return mapOf(
-                    "success" to true,
-                    "cancelled" to false,
-                    "exportId" to safeExportId,
-                    "outputPath" to outFile.absolutePath,
-                    "modeUsed" to MODE_FAST_REMUX,
-                    "sizeBytes" to outFile.length(),
-                    "durationMs" to (endMs - startMs)
-                )
+                if (!verifyOutputPlayable(outFile)) {
+                    safeDelete(outFile)
+                    fastRemuxSucceeded = false
+                } else {
+                    val fileSize = outFile.length()
+                    val mediaStoreUri = saveVideoToMovies(outFile, outFile.name)
+                    if (mediaStoreUri != null) {
+                        safeDelete(outFile)
+                    }
+                    reporter.emit(100, "completed", force = true)
+                    ClipExportForegroundService.finishExport(context, safeExportId, "mp4", true)
+                    return mapOf(
+                        "success" to true,
+                        "cancelled" to false,
+                        "exportId" to safeExportId,
+                        "outputPath" to (mediaStoreUri ?: outFile.absolutePath),
+                        "outputUri" to mediaStoreUri,
+                        "modeUsed" to MODE_FAST_REMUX,
+                        "sizeBytes" to fileSize,
+                        "durationMs" to (endMs - startMs)
+                    )
+                }
             }
 
             if (cancelFlag.get()) {
@@ -176,19 +188,27 @@ class NativeClipExporter(private val context: Context) {
                     cancelledResult(safeExportId)
                 }
                 InternalResult.SUCCESS -> {
-                    if (outFile.exists() && outFile.length() > 0L) {
+                    if (outFile.exists() && outFile.length() > 0L && verifyOutputPlayable(outFile)) {
+                        val fileSize = outFile.length()
+                        val mediaStoreUri = saveVideoToMovies(outFile, outFile.name)
+                        if (mediaStoreUri != null) {
+                            safeDelete(outFile)
+                        }
                         reporter.emit(100, "completed", force = true)
+                        ClipExportForegroundService.finishExport(context, safeExportId, "mp4", true)
                         mapOf(
                             "success" to true,
                             "cancelled" to false,
                             "exportId" to safeExportId,
-                            "outputPath" to outFile.absolutePath,
+                            "outputPath" to (mediaStoreUri ?: outFile.absolutePath),
+                            "outputUri" to mediaStoreUri,
                             "modeUsed" to MODE_TRANSCODE,
-                            "sizeBytes" to outFile.length(),
+                            "sizeBytes" to fileSize,
                             "durationMs" to (endMs - startMs)
                         )
                     } else {
                         safeDelete(outFile)
+                        ClipExportForegroundService.finishExport(context, safeExportId, "mp4", false, "empty_output")
                         errorResult(safeExportId, "empty_output")
                     }
                 }
@@ -464,7 +484,7 @@ class NativeClipExporter(private val context: Context) {
         val useDither = !quality.equals("low", ignoreCase = true)
         val stepMs = (1000.0 / safeFps).roundToInt().coerceAtLeast(50).toLong()
         val delayCs = (100.0 / safeFps).roundToInt().coerceIn(5, 100)
-        val maxFrames = ((endMs - startMs) / stepMs).toInt().coerceIn(1, 200)
+        val maxFrames = ((endMs - startMs) / stepMs).toInt().coerceIn(1, 1200)
 
         val cancelFlag = registerCancelToken(safeExportId)
         val startedAtMs = System.currentTimeMillis()
@@ -525,6 +545,7 @@ class NativeClipExporter(private val context: Context) {
             if (finalEncoder == null || encodedFrames == 0) {
                 runCatching { fos?.close() }
                 safeDelete(outFile)
+                ClipExportForegroundService.finishExport(context, safeExportId, "gif", false, "no_frames_decoded")
                 return errorResult(safeExportId, "no_frames_decoded")
             }
 
@@ -533,21 +554,31 @@ class NativeClipExporter(private val context: Context) {
             fos?.close()
             fos = null
 
+            val fileSize = outFile.length()
+            val savedName = UriSafetyGuard.sanitizeFileName(outFile.name).ifBlank { "oh_clip_${System.currentTimeMillis()}.gif" }
+            val mediaStoreUri = saveGifToPictures(outFile, savedName)
+            if (mediaStoreUri != null) {
+                safeDelete(outFile)
+            }
+
             reporter.emit(100, "completed", force = true)
+            ClipExportForegroundService.finishExport(context, safeExportId, "gif", true)
             mapOf(
                 "success" to true,
                 "cancelled" to false,
                 "exportId" to safeExportId,
-                "outputPath" to outFile.absolutePath,
+                "outputPath" to (mediaStoreUri ?: outFile.absolutePath),
+                "outputUri" to mediaStoreUri,
                 "frameCount" to encodedFrames,
                 "fps" to safeFps,
                 "width" to targetW,
                 "height" to targetH,
-                "sizeBytes" to outFile.length()
+                "sizeBytes" to fileSize
             )
         } catch (_: Throwable) {
             runCatching { fos?.close() }
             safeDelete(outFile)
+            ClipExportForegroundService.finishExport(context, safeExportId, "gif", false, "gif_encode_exception")
             errorResult(safeExportId, "gif_encode_exception")
         } finally {
             runCatching { fos?.close() }
@@ -1961,6 +1992,106 @@ class NativeClipExporter(private val context: Context) {
         return raw
     }
 
+    private fun saveVideoToMovies(tempFile: File, rawName: String): String? {
+        val base = UriSafetyGuard.sanitizeFileName(rawName.substringBeforeLast('.')).ifBlank { "oh_clip" }
+        val ext = "mp4"
+        val safeName = "$base.$ext"
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, safeName)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/OH Player")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
+            }
+            val inserted = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)
+            if (inserted != null) {
+                val copied = runCatching {
+                    resolver.openOutputStream(inserted)?.use { out ->
+                        tempFile.inputStream().use { inp -> inp.copyTo(out) }
+                    }
+                    values.clear()
+                    values.put(MediaStore.Video.Media.IS_PENDING, 0)
+                    resolver.update(inserted, values, null, null)
+                    true
+                }.getOrDefault(false)
+                if (copied) inserted.toString() else {
+                    runCatching { resolver.delete(inserted, null, null) }
+                    null
+                }
+            } else null
+        } else {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.cacheDir
+            val folder = File(dir, "OH Player").apply { mkdirs() }
+            val destFile = resolveUniqueFile(folder, base, ext)
+            tempFile.copyTo(destFile, overwrite = true)
+            MediaScannerConnection.scanFile(context, arrayOf(destFile.absolutePath), arrayOf("video/mp4"), null)
+            destFile.absolutePath
+        }
+    }
+
+    private fun saveGifToPictures(tempFile: File, rawName: String): String? {
+        val base = UriSafetyGuard.sanitizeFileName(rawName.substringBeforeLast('.')).ifBlank { "oh_clip" }
+        val ext = "gif"
+        val safeName = "$base.$ext"
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val resolver = context.contentResolver
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, safeName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/gif")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/OH Player")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val inserted = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            if (inserted != null) {
+                val copied = runCatching {
+                    resolver.openOutputStream(inserted)?.use { out ->
+                        tempFile.inputStream().use { inp -> inp.copyTo(out) }
+                    }
+                    values.clear()
+                    values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                    resolver.update(inserted, values, null, null)
+                    true
+                }.getOrDefault(false)
+                if (copied) inserted.toString() else {
+                    runCatching { resolver.delete(inserted, null, null) }
+                    null
+                }
+            } else null
+        } else {
+            val dir = context.getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: context.cacheDir
+            val folder = File(dir, "OH Player").apply { mkdirs() }
+            val destFile = resolveUniqueFile(folder, base, ext)
+            tempFile.copyTo(destFile, overwrite = true)
+            MediaScannerConnection.scanFile(context, arrayOf(destFile.absolutePath), arrayOf("image/gif"), null)
+            destFile.absolutePath
+        }
+    }
+
+    private fun resolveUniqueFile(dir: File, baseName: String, ext: String): File {
+        var dest = File(dir, "$baseName.$ext")
+        var counter = 1
+        while (dest.exists() && counter < 1000) {
+            dest = File(dir, "$baseName ($counter).$ext")
+            counter++
+        }
+        return dest
+    }
+
+    private fun verifyOutputPlayable(file: File): Boolean {
+        if (!file.exists() || file.length() <= 0L) return false
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(file.absolutePath)
+            val dur = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            dur > 0L
+        } catch (_: Throwable) {
+            false
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
     private fun saveExtractedAudioToMusic(tempFile: File, safeName: String): String? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
@@ -2239,22 +2370,163 @@ class NativeClipExporter(private val context: Context) {
         }
 
         private fun quantizeToIndexed() {
-            var idx = 0
+            // Pass 1: build adaptive 256-color median-cut palette from frame pixels
+            val palette = buildMedianCutPalette(pixels, 256)
+            // Pass 2: map pixels to nearest palette entry with optional Floyd-Steinberg error diffusion
+            val n = width * height
+            if (!enableDither) {
+                for (i in 0 until n) {
+                    val argb = pixels[i]
+                    indexed[i] = findNearestPaletteIndex(
+                        palette,
+                        (argb ushr 16) and 0xFF,
+                        (argb ushr 8) and 0xFF,
+                        argb and 0xFF
+                    ).toByte()
+                }
+                return
+            }
+
+            val errR = FloatArray(n)
+            val errG = FloatArray(n)
+            val errB = FloatArray(n)
+            for (i in 0 until n) {
+                val argb = pixels[i]
+                errR[i] = ((argb ushr 16) and 0xFF).toFloat()
+                errG[i] = ((argb ushr 8) and 0xFF).toFloat()
+                errB[i] = (argb and 0xFF).toFloat()
+            }
+
             for (y in 0 until height) {
-                val yParity = (y and 1) shl 1
+                val row = y * width
                 for (x in 0 until width) {
-                    val argb = pixels[idx]
-                    val dither = if (enableDither) BAYER_2X2[yParity or (x and 1)] else 0
-                    val r = ((argb ushr 16) and 0xFF) + dither
-                    val g = ((argb ushr 8) and 0xFF) + dither
-                    val b = (argb and 0xFF) + dither
-                    val ri = ((r.coerceIn(0, 255) * 5) + 127) / 255
-                    val gi = ((g.coerceIn(0, 255) * 6) + 127) / 255
-                    val bi = ((b.coerceIn(0, 255) * 5) + 127) / 255
-                    indexed[idx] = ((ri * 7 + gi) * 6 + bi).toByte()
-                    idx++
+                    val idx = row + x
+                    val oldR = errR[idx].coerceIn(0f, 255f)
+                    val oldG = errG[idx].coerceIn(0f, 255f)
+                    val oldB = errB[idx].coerceIn(0f, 255f)
+                    val pIdx = findNearestPaletteIndex(palette, oldR.toInt(), oldG.toInt(), oldB.toInt())
+                    indexed[idx] = pIdx.toByte()
+
+                    val pColor = palette[pIdx]
+                    val dR = oldR - ((pColor ushr 16) and 0xFF)
+                    val dG = oldG - ((pColor ushr 8) and 0xFF)
+                    val dB = oldB - (pColor and 0xFF)
+
+                    if (x + 1 < width) {
+                        val right = idx + 1
+                        errR[right] += dR * (7f / 16f)
+                        errG[right] += dG * (7f / 16f)
+                        errB[right] += dB * (7f / 16f)
+                    }
+                    if (y + 1 < height) {
+                        if (x > 0) {
+                            val bl = idx + width - 1
+                            errR[bl] += dR * (3f / 16f)
+                            errG[bl] += dG * (3f / 16f)
+                            errB[bl] += dB * (3f / 16f)
+                        }
+                        val b = idx + width
+                        errR[b] += dR * (5f / 16f)
+                        errG[b] += dG * (5f / 16f)
+                        errB[b] += dB * (5f / 16f)
+                        if (x + 1 < width) {
+                            val br = idx + width + 1
+                            errR[br] += dR * (1f / 16f)
+                            errG[br] += dG * (1f / 16f)
+                            errB[br] += dB * (1f / 16f)
+                        }
+                    }
                 }
             }
+        }
+
+        private fun buildMedianCutPalette(srcPixels: IntArray, maxColors: Int): IntArray {
+            // Sample pixels deterministically to keep per-frame median-cut fast
+            val step = (srcPixels.size / 4096).coerceAtLeast(1)
+            val sample = ArrayList<Int>(srcPixels.size / step + 1)
+            var i = 0
+            while (i < srcPixels.size) {
+                sample.add(srcPixels[i])
+                i += step
+            }
+            if (sample.isEmpty()) return IntArray(maxColors)
+
+            val boxes = ArrayList<MutableList<Int>>(maxColors)
+            boxes.add(sample)
+            while (boxes.size < maxColors) {
+                var splitIdx = -1
+                var maxRange = -1
+                var splitChannel = 0
+                for (bIdx in boxes.indices) {
+                    val box = boxes[bIdx]
+                    if (box.size < 2) continue
+                    var minR = 255; var maxR = 0
+                    var minG = 255; var maxG = 0
+                    var minB = 255; var maxB = 0
+                    for (c in box) {
+                        val r = (c ushr 16) and 0xFF
+                        val g = (c ushr 8) and 0xFF
+                        val b = c and 0xFF
+                        if (r < minR) minR = r; if (r > maxR) maxR = r
+                        if (g < minG) minG = g; if (g > maxG) maxG = g
+                        if (b < minB) minB = b; if (b > maxB) maxB = b
+                    }
+                    val rRange = maxR - minR
+                    val gRange = maxG - minG
+                    val bRange = maxB - minB
+                    val bestRange = maxOf(rRange, gRange, bRange)
+                    if (bestRange > maxRange) {
+                        maxRange = bestRange
+                        splitIdx = bIdx
+                        splitChannel = when {
+                            rRange >= gRange && rRange >= bRange -> 16
+                            gRange >= bRange -> 8
+                            else -> 0
+                        }
+                    }
+                }
+                if (splitIdx < 0 || maxRange <= 0) break
+                val box = boxes.removeAt(splitIdx)
+                box.sortBy { (it ushr splitChannel) and 0xFF }
+                val mid = box.size / 2
+                boxes.add(box.subList(0, mid).toMutableList())
+                boxes.add(box.subList(mid, box.size).toMutableList())
+            }
+
+            val palette = IntArray(maxColors)
+            for (bIdx in boxes.indices) {
+                val box = boxes[bIdx]
+                if (box.isEmpty()) continue
+                var sumR = 0L; var sumG = 0L; var sumB = 0L
+                for (c in box) {
+                    sumR += (c ushr 16) and 0xFF
+                    sumG += (c ushr 8) and 0xFF
+                    sumB += c and 0xFF
+                }
+                val r = (sumR / box.size).toInt().coerceIn(0, 255)
+                val g = (sumG / box.size).toInt().coerceIn(0, 255)
+                val b = (sumB / box.size).toInt().coerceIn(0, 255)
+                palette[bIdx] = (r shl 16) or (g shl 8) or b
+            }
+            return palette
+        }
+
+        private fun findNearestPaletteIndex(palette: IntArray, r: Int, g: Int, b: Int): Int {
+            var bestIdx = 0
+            var bestDist = Int.MAX_VALUE
+            for (i in palette.indices) {
+                val p = palette[i]
+                val dr = r - ((p ushr 16) and 0xFF)
+                val dg = g - ((p ushr 8) and 0xFF)
+                val db = b - (p and 0xFF)
+                val dist = dr * dr + dg * dg + db * db
+                if (dist < bestDist) {
+                    bestDist = dist
+                    bestIdx = i
+                    if (dist == 0) break
+                }
+            }
+            return bestIdx
         }
 
         private fun encodeLzwData() {

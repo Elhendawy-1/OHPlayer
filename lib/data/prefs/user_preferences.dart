@@ -37,6 +37,20 @@ class UserPreferencesRepository {
   static const _kVolumeBoost = 'volume_boost';
   static const _kForceSdr = 'force_sdr';
   static const _kAccentPreset = 'accent_preset';
+  static const _kThemeMode = 'theme_mode';
+  static const _kCustomAccentHex = 'custom_accent_hex';
+  static const _kUseDynamicColor = 'use_dynamic_color';
+  static const _kHighContrastMode = 'high_contrast_mode';
+  static const _kDefaultLibraryViewGrid = 'default_library_view_grid';
+  static const _kGridColumns = 'grid_columns';
+  static const _kLayoutDensity = 'layout_density';
+  static const _kThumbnailSize = 'thumbnail_size';
+  static const _kShowMetadataDuration = 'show_metadata_duration';
+  static const _kShowMetadataSize = 'show_metadata_size';
+  static const _kShowMetadataResolution = 'show_metadata_resolution';
+  static const _kShowMetadataFolder = 'show_metadata_folder';
+  static const _kDefaultLandingTab = 'default_landing_tab';
+  static const _kNavBarStyle = 'nav_bar_style';
   static const _kLanguage = 'app_language';
   static const _kActionBarOrder = 'action_bar_order';
   static const _kSubFontSize = 'sub_font_size';
@@ -44,6 +58,11 @@ class UserPreferencesRepository {
   static const _kSubBgOpacity = 'sub_bg_opacity';
   static const _kAudioSoundMode = 'audio_sound_mode';
   static const _kSkipSilence = 'skip_silence';
+  static const _kSkipSilenceSensitivity = 'skip_silence_sensitivity';
+  static const _kSkipSilenceMinDurationMs = 'skip_silence_min_duration_ms';
+  static const _kSkipSilenceRetainedPauseMs = 'skip_silence_retained_pause_ms';
+  static const _kSkipSilenceSpeechPaddingMs = 'skip_silence_speech_padding_ms';
+  static const _kSkipSilenceMusicAware = 'skip_silence_music_aware';
   static const _kNightVisualFilter = 'night_visual_filter';
   static const _kAutoPlayNext = 'auto_play_next';
   static const _kVaultPinHash = 'oh_player_vault_pin_hash';
@@ -68,6 +87,8 @@ class UserPreferencesRepository {
   static const _kWidgetMaxItems = 'widget_max_items';
   static const _kAudioMinDurationSec = 'audio_min_duration_sec';
   static const _kAutoCheckUpdatesOnStartup = 'auto_check_updates_on_startup';
+  static const _kDefaultTranscriptionLang = 'default_transcription_lang';
+  static const _kSelectedWhisperModelId = 'selected_whisper_model_id';
 
   Future<SharedPreferences> get _prefs async =>
       _injectedPrefs ?? await SharedPreferences.getInstance();
@@ -197,6 +218,20 @@ class UserPreferencesRepository {
       volumeBoostEnabled: _readBool(p, _kVolumeBoost) ?? true,
       forceSdr: _readBool(p, _kForceSdr) ?? false,
       accentPreset: AccentPreset.fromKey(_readString(p, _kAccentPreset)),
+      themeMode: AppThemeMode.fromKey(_readString(p, _kThemeMode)),
+      customAccentHex: _readInt(p, _kCustomAccentHex),
+      useDynamicColor: _readBool(p, _kUseDynamicColor) ?? false,
+      highContrastMode: _readBool(p, _kHighContrastMode) ?? false,
+      defaultLibraryViewGrid: _readBool(p, _kDefaultLibraryViewGrid) ?? false,
+      gridColumns: (_readInt(p, _kGridColumns) ?? 2).clamp(2, 4),
+      layoutDensity: LayoutDensity.fromKey(_readString(p, _kLayoutDensity)),
+      thumbnailSize: ThumbnailSize.fromKey(_readString(p, _kThumbnailSize)),
+      showMetadataDuration: _readBool(p, _kShowMetadataDuration) ?? true,
+      showMetadataSize: _readBool(p, _kShowMetadataSize) ?? true,
+      showMetadataResolution: _readBool(p, _kShowMetadataResolution) ?? true,
+      showMetadataFolder: _readBool(p, _kShowMetadataFolder) ?? true,
+      defaultLandingTab: _readString(p, _kDefaultLandingTab) ?? 'home',
+      navBarStyle: NavBarStyle.fromKey(_readString(p, _kNavBarStyle)),
       language: AppLanguage.fromTag(_readString(p, _kLanguage)),
       actionBarButtons:
           PlayerActionButton.deserialize(_readString(p, _kActionBarOrder)),
@@ -209,6 +244,16 @@ class UserPreferencesRepository {
           (_readDouble(p, _kSubBgOpacity) ?? 0.55).clamp(0.0, 0.85),
       audioSoundMode: AudioSoundMode.fromKey(_readString(p, _kAudioSoundMode)),
       skipSilenceEnabled: _readBool(p, _kSkipSilence) ?? false,
+      skipSilenceSensitivity: SkipSilenceSensitivity.fromKey(
+        _readString(p, _kSkipSilenceSensitivity),
+      ),
+      skipSilenceMinDurationMs:
+          (_readInt(p, _kSkipSilenceMinDurationMs) ?? 650).clamp(250, 3000),
+      skipSilenceRetainedPauseMs:
+          (_readInt(p, _kSkipSilenceRetainedPauseMs) ?? 200).clamp(0, 1000),
+      skipSilenceSpeechPaddingMs:
+          (_readInt(p, _kSkipSilenceSpeechPaddingMs) ?? 150).clamp(0, 500),
+      skipSilenceMusicAware: _readBool(p, _kSkipSilenceMusicAware) ?? true,
       nightVisualFilter: _readBool(p, _kNightVisualFilter) ?? false,
       autoPlayNext: _readBool(p, _kAutoPlayNext) ?? true,
       vaultPinHash: pinHash,
@@ -216,7 +261,7 @@ class UserPreferencesRepository {
       vaultLockedUntilMs: lockedUntilMs,
       vaultStorageError: vaultStorageError,
       vaultStorageStatus: vaultStorageStatus,
-      audioSectionEnabled: _readBool(p, _kAudioSectionEnabled) ?? false,
+      audioSectionEnabled: _readBool(p, _kAudioSectionEnabled) ?? true,
       hasSeenOnboardingTips: _readBool(p, _kHasSeenTips) ?? false,
       sleepTimerFadeOut: _readBool(p, _kSleepTimerFadeOut) ?? true,
       lastSeenAppVersion: _readString(p, _kLastSeenAppVersion) ?? '',
@@ -259,6 +304,10 @@ class UserPreferencesRepository {
           (_readInt(p, _kAudioMinDurationSec) ?? 0).clamp(0, 3600),
       autoCheckUpdatesOnStartup:
           _readBool(p, _kAutoCheckUpdatesOnStartup) ?? true,
+      defaultTranscriptionLang:
+          _readString(p, _kDefaultTranscriptionLang) ?? 'en',
+      selectedWhisperModelId:
+          _readString(p, _kSelectedWhisperModelId) ?? 'base-q5_1',
     );
   }
 
@@ -286,6 +335,153 @@ class UserPreferencesRepository {
   Future<void> setAccentPreset(AccentPreset preset) async {
     final p = await _prefs;
     await p.setString(_kAccentPreset, preset.key);
+  }
+
+  Future<void> setThemeMode(AppThemeMode mode) async {
+    final p = await _prefs;
+    await p.setString(_kThemeMode, mode.key);
+  }
+
+  Future<void> setCustomAccentHex(int? hex) async {
+    final p = await _prefs;
+    if (hex == null) {
+      await p.remove(_kCustomAccentHex);
+    } else {
+      await p.setInt(_kCustomAccentHex, hex);
+    }
+  }
+
+  Future<void> setUseDynamicColor(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kUseDynamicColor, enabled);
+  }
+
+  Future<void> setHighContrastMode(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kHighContrastMode, enabled);
+  }
+
+  Future<void> setDefaultLibraryViewGrid(bool isGrid) async {
+    final p = await _prefs;
+    await p.setBool(_kDefaultLibraryViewGrid, isGrid);
+  }
+
+  Future<void> setGridColumns(int columns) async {
+    final p = await _prefs;
+    await p.setInt(_kGridColumns, columns.clamp(2, 4));
+  }
+
+  Future<void> setLayoutDensity(LayoutDensity density) async {
+    final p = await _prefs;
+    await p.setString(_kLayoutDensity, density.key);
+  }
+
+  Future<void> setThumbnailSize(ThumbnailSize size) async {
+    final p = await _prefs;
+    await p.setString(_kThumbnailSize, size.key);
+  }
+
+  Future<void> setShowMetadataDuration(bool show) async {
+    final p = await _prefs;
+    await p.setBool(_kShowMetadataDuration, show);
+  }
+
+  Future<void> setShowMetadataSize(bool show) async {
+    final p = await _prefs;
+    await p.setBool(_kShowMetadataSize, show);
+  }
+
+  Future<void> setShowMetadataResolution(bool show) async {
+    final p = await _prefs;
+    await p.setBool(_kShowMetadataResolution, show);
+  }
+
+  Future<void> setShowMetadataFolder(bool show) async {
+    final p = await _prefs;
+    await p.setBool(_kShowMetadataFolder, show);
+  }
+
+  Future<void> setDefaultLandingTab(String tab) async {
+    final p = await _prefs;
+    await p.setString(_kDefaultLandingTab, tab);
+  }
+
+  Future<void> setNavBarStyle(NavBarStyle style) async {
+    final p = await _prefs;
+    await p.setString(_kNavBarStyle, style.key);
+  }
+
+  Future<void> setSkipSilenceSensitivity(
+    SkipSilenceSensitivity sensitivity,
+  ) async {
+    final p = await _prefs;
+    await p.setString(_kSkipSilenceSensitivity, sensitivity.key);
+  }
+
+  Future<void> setSkipSilenceMinDurationMs(int ms) async {
+    final p = await _prefs;
+    await p.setInt(_kSkipSilenceMinDurationMs, ms.clamp(250, 3000));
+  }
+
+  Future<void> setSkipSilenceRetainedPauseMs(int ms) async {
+    final p = await _prefs;
+    await p.setInt(_kSkipSilenceRetainedPauseMs, ms.clamp(0, 1000));
+  }
+
+  Future<void> setSkipSilenceSpeechPaddingMs(int ms) async {
+    final p = await _prefs;
+    await p.setInt(_kSkipSilenceSpeechPaddingMs, ms.clamp(0, 500));
+  }
+
+  Future<void> setSkipSilenceMusicAware(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kSkipSilenceMusicAware, enabled);
+  }
+
+  Future<void> setDefaultTranscriptionLang(String lang) async {
+    final p = await _prefs;
+    await p.setString(_kDefaultTranscriptionLang, lang);
+  }
+
+  Future<void> setSelectedWhisperModelId(String modelId) async {
+    final p = await _prefs;
+    await p.setString(_kSelectedWhisperModelId, modelId);
+  }
+
+  Future<void> resetSkipSilenceDefaults() async {
+    final p = await _prefs;
+    await p.setBool(_kSkipSilence, false);
+    await p.setString(
+      _kSkipSilenceSensitivity,
+      SkipSilenceSensitivity.balanced.key,
+    );
+    await p.setInt(_kSkipSilenceMinDurationMs, 650);
+    await p.setInt(_kSkipSilenceRetainedPauseMs, 200);
+    await p.setInt(_kSkipSilenceSpeechPaddingMs, 150);
+    await p.setBool(_kSkipSilenceMusicAware, true);
+  }
+
+  Future<void> resetAppearanceDefaults() async {
+    final p = await _prefs;
+    await p.setString(_kThemeMode, AppThemeMode.amoled.key);
+    await p.setString(_kAccentPreset, AccentPreset.galaxyBlue.key);
+    await p.remove(_kCustomAccentHex);
+    await p.setBool(_kUseDynamicColor, false);
+    await p.setBool(_kHighContrastMode, false);
+  }
+
+  Future<void> resetLayoutDefaults() async {
+    final p = await _prefs;
+    await p.setBool(_kDefaultLibraryViewGrid, false);
+    await p.setInt(_kGridColumns, 2);
+    await p.setString(_kLayoutDensity, LayoutDensity.comfortable.key);
+    await p.setString(_kThumbnailSize, ThumbnailSize.medium.key);
+    await p.setBool(_kShowMetadataDuration, true);
+    await p.setBool(_kShowMetadataSize, true);
+    await p.setBool(_kShowMetadataResolution, true);
+    await p.setBool(_kShowMetadataFolder, true);
+    await p.setString(_kDefaultLandingTab, 'home');
+    await p.setString(_kNavBarStyle, NavBarStyle.floatingPill.key);
   }
 
   Future<void> setLanguage(AppLanguage language) async {
@@ -566,6 +762,163 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
   Future<void> setAccentPreset(AccentPreset preset) => _update(
         (r) => r.setAccentPreset(preset),
         (c) => c.copyWith(accentPreset: preset),
+      );
+
+  Future<void> setThemeMode(AppThemeMode mode) => _update(
+        (r) => r.setThemeMode(mode),
+        (c) => c.copyWith(themeMode: mode),
+      );
+
+  Future<void> setCustomAccentHex(int? hex) => _update(
+        (r) => r.setCustomAccentHex(hex),
+        (c) => c.copyWith(customAccentHex: hex),
+      );
+
+  Future<void> setUseDynamicColor(bool enabled) => _update(
+        (r) => r.setUseDynamicColor(enabled),
+        (c) => c.copyWith(useDynamicColor: enabled),
+      );
+
+  Future<void> setHighContrastMode(bool enabled) => _update(
+        (r) => r.setHighContrastMode(enabled),
+        (c) => c.copyWith(highContrastMode: enabled),
+      );
+
+  Future<void> setDefaultLibraryViewGrid(bool isGrid) => _update(
+        (r) => r.setDefaultLibraryViewGrid(isGrid),
+        (c) => c.copyWith(defaultLibraryViewGrid: isGrid),
+      );
+
+  Future<void> setGridColumns(int columns) {
+    final safe = columns.clamp(2, 4);
+    return _update(
+      (r) => r.setGridColumns(safe),
+      (c) => c.copyWith(gridColumns: safe),
+    );
+  }
+
+  Future<void> setLayoutDensity(LayoutDensity density) => _update(
+        (r) => r.setLayoutDensity(density),
+        (c) => c.copyWith(layoutDensity: density),
+      );
+
+  Future<void> setThumbnailSize(ThumbnailSize size) => _update(
+        (r) => r.setThumbnailSize(size),
+        (c) => c.copyWith(thumbnailSize: size),
+      );
+
+  Future<void> setShowMetadataDuration(bool show) => _update(
+        (r) => r.setShowMetadataDuration(show),
+        (c) => c.copyWith(showMetadataDuration: show),
+      );
+
+  Future<void> setShowMetadataSize(bool show) => _update(
+        (r) => r.setShowMetadataSize(show),
+        (c) => c.copyWith(showMetadataSize: show),
+      );
+
+  Future<void> setShowMetadataResolution(bool show) => _update(
+        (r) => r.setShowMetadataResolution(show),
+        (c) => c.copyWith(showMetadataResolution: show),
+      );
+
+  Future<void> setShowMetadataFolder(bool show) => _update(
+        (r) => r.setShowMetadataFolder(show),
+        (c) => c.copyWith(showMetadataFolder: show),
+      );
+
+  Future<void> setDefaultLandingTab(String tab) => _update(
+        (r) => r.setDefaultLandingTab(tab),
+        (c) => c.copyWith(defaultLandingTab: tab),
+      );
+
+  Future<void> setNavBarStyle(NavBarStyle style) => _update(
+        (r) => r.setNavBarStyle(style),
+        (c) => c.copyWith(navBarStyle: style),
+      );
+
+  Future<void> setSkipSilenceSensitivity(SkipSilenceSensitivity sensitivity) =>
+      _update(
+        (r) => r.setSkipSilenceSensitivity(sensitivity),
+        (c) => c.copyWith(skipSilenceSensitivity: sensitivity),
+      );
+
+  Future<void> setSkipSilenceMinDurationMs(int ms) {
+    final safe = ms.clamp(250, 3000);
+    return _update(
+      (r) => r.setSkipSilenceMinDurationMs(safe),
+      (c) => c.copyWith(skipSilenceMinDurationMs: safe),
+    );
+  }
+
+  Future<void> setSkipSilenceRetainedPauseMs(int ms) {
+    final safe = ms.clamp(0, 1000);
+    return _update(
+      (r) => r.setSkipSilenceRetainedPauseMs(safe),
+      (c) => c.copyWith(skipSilenceRetainedPauseMs: safe),
+    );
+  }
+
+  Future<void> setSkipSilenceSpeechPaddingMs(int ms) {
+    final safe = ms.clamp(0, 500);
+    return _update(
+      (r) => r.setSkipSilenceSpeechPaddingMs(safe),
+      (c) => c.copyWith(skipSilenceSpeechPaddingMs: safe),
+    );
+  }
+
+  Future<void> setSkipSilenceMusicAware(bool enabled) => _update(
+        (r) => r.setSkipSilenceMusicAware(enabled),
+        (c) => c.copyWith(skipSilenceMusicAware: enabled),
+      );
+
+  Future<void> setDefaultTranscriptionLang(String lang) => _update(
+        (r) => r.setDefaultTranscriptionLang(lang),
+        (c) => c.copyWith(defaultTranscriptionLang: lang),
+      );
+
+  Future<void> setSelectedWhisperModelId(String modelId) => _update(
+        (r) => r.setSelectedWhisperModelId(modelId),
+        (c) => c.copyWith(selectedWhisperModelId: modelId),
+      );
+
+  Future<void> resetSkipSilenceDefaults() => _update(
+        (r) => r.resetSkipSilenceDefaults(),
+        (c) => c.copyWith(
+          skipSilenceEnabled: false,
+          skipSilenceSensitivity: SkipSilenceSensitivity.balanced,
+          skipSilenceMinDurationMs: 650,
+          skipSilenceRetainedPauseMs: 200,
+          skipSilenceSpeechPaddingMs: 150,
+          skipSilenceMusicAware: true,
+        ),
+      );
+
+  Future<void> resetAppearanceDefaults() => _update(
+        (r) => r.resetAppearanceDefaults(),
+        (c) => c.copyWith(
+          themeMode: AppThemeMode.amoled,
+          accentPreset: AccentPreset.galaxyBlue,
+          customAccentHex: null,
+          useDynamicColor: false,
+          highContrastMode: false,
+        ),
+      );
+
+  Future<void> resetLayoutDefaults() => _update(
+        (r) => r.resetLayoutDefaults(),
+        (c) => c.copyWith(
+          defaultLibraryViewGrid: false,
+          gridColumns: 2,
+          layoutDensity: LayoutDensity.comfortable,
+          thumbnailSize: ThumbnailSize.medium,
+          showMetadataDuration: true,
+          showMetadataSize: true,
+          showMetadataResolution: true,
+          showMetadataFolder: true,
+          defaultLandingTab: 'home',
+          navBarStyle: NavBarStyle.floatingPill,
+        ),
       );
 
   Future<void> setSkipBackwardSeconds(int seconds) {
