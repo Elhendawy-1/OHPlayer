@@ -6,6 +6,10 @@ on:
     tags: [ 'v*' ]
   workflow_dispatch:
 
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   analyze-and-test:
     if: github.actor != 'github-actions[bot]'
@@ -34,7 +38,7 @@ jobs:
           echo "OK: Strict device isolation, HTTPS-only, and release INTERNET guardrails confirmed."
 
   build-android:
-    needs: analyze-and-test
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     outputs:
       app_version: ${{ steps.ver.outputs.app_version }}
@@ -69,6 +73,14 @@ jobs:
           flutter-version: '3.47.9'
           channel: stable
           cache: true
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/app/build.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
       - run: flutter pub get
       - run: flutter gen-l10n
       - name: Optional Release Keystore
@@ -89,12 +101,14 @@ jobs:
           else
             echo "No release keystore secrets configured; using default signing config."
           fi
-      - run: flutter build apk --release --split-per-abi
-      - run: flutter build apk --release
-      - name: Stage Named Android APKs
+      - run: flutter build apk --release --target-platform android-arm64
+      - name: Stage arm64 Release APK
         run: |
           mkdir -p release-android
-          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk release-android/OH-Player.apk
+          cp build/app/outputs/flutter-apk/app-release.apk release-android/OH-Player.apk
+      - run: flutter build apk --release --target-platform android-arm,android-arm64
+      - name: Stage Universal Release APK
+        run: |
           cp build/app/outputs/flutter-apk/app-release.apk release-android/OH-Player-Universal.apk
       - name: Verify Release APK Permissions
         run: |
@@ -107,7 +121,7 @@ jobs:
           path: release-android/*.apk
 
   publish-release:
-    needs: [build-android]
+    needs: [analyze-and-test, build-android]
     if: startsWith(github.ref, 'refs/tags/v') || needs.build-android.outputs.needs_release == 'true'
     runs-on: ubuntu-latest
     permissions:

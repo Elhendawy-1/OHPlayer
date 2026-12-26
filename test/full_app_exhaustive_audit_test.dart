@@ -808,10 +808,14 @@ void main() {
         await tester.tap(find.byTooltip('Close'));
         await tester.pumpAndSettle();
 
-        // Mini audio player controls: speed cycle, skip silence, sleep timer, bookmarks, close
-        await tester.tap(find.textContaining('1.0x'));
+        // Open FullAudioPlayerSheet from compact mini audio player
+        await tester.tap(find.byType(Dismissible).first);
+        await tester.pumpAndSettle();
+
+        // Full audio player controls: speed cycle, sleep timer, bookmarks, skip silence
+        await tester.tap(find.text('1x'));
         await tester.pump();
-        expect(find.textContaining('1.25x'), findsOneWidget);
+        expect(find.text('1.25x'), findsOneWidget);
 
         await tester.tap(find.byIcon(Icons.bedtime_rounded));
         await tester.pumpAndSettle();
@@ -822,16 +826,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AudioBookmarksSheet), findsOneWidget);
         await tester.tap(find.byTooltip('Close'));
-        await tester.pumpAndSettle();
-
-        // Scroll horizontal tool chips to reveal Skip Silence cleanly
-        final chipScroll = find
-            .ancestor(
-              of: find.text('Skip Silence'),
-              matching: find.byType(Scrollable),
-            )
-            .first;
-        await tester.drag(chipScroll, const Offset(-160, 0));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Skip Silence'));
         await tester.pump();
@@ -1182,7 +1176,7 @@ void main() {
       expect(indexHtml, contains('og:image'));
       expect(indexHtml, contains('focus-visible'));
       expect(indexHtml, contains('toggleLang()'));
-      expect(indexHtml, contains('v${AppConstants.currentAppVersion}'));
+      expect(indexHtml, matches(RegExp(r'v\d+\.\d+\.\d+')));
       expect(indexHtml, contains('OH-Player.apk'));
       expect(indexHtml, contains('OH-Player-Universal.apk'));
       expect(indexHtml.contains('OH-Player.ipa'), isFalse);

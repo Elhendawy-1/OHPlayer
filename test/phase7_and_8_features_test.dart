@@ -483,6 +483,8 @@ void main() {
 
         await tester.tap(find.text('Podcast Ep 1'));
         await tester.pump(const Duration(milliseconds: 200));
+        await tester.tap(find.byType(Dismissible).first);
+        await tester.pumpAndSettle();
 
         // Open Queue sheet
         await tester.tap(find.byIcon(Icons.queue_music_rounded));
