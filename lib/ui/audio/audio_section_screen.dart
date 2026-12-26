@@ -1743,14 +1743,11 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
           ),
-          if (!isDetail && _activeTab == _AudioSectionTab.playlists)
-            IconButton(
-              tooltip: l10n.audioPlaylistCreate,
-              onPressed: _createAudioPlaylist,
-              icon: Icon(Icons.playlist_add_rounded, color: accent),
-            ),
           if (!isDetail) ...[
             IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              padding: EdgeInsets.zero,
               tooltip: Directionality.of(context) == TextDirection.rtl
                   ? 'مكتبة التفريغات النصية'
                   : 'Saved Transcripts',
@@ -1758,9 +1755,13 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
               icon: const Icon(
                 Icons.description_outlined,
                 color: OHPalette.textSecondary,
+                size: 21,
               ),
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              padding: EdgeInsets.zero,
               tooltip: l10n.sortFieldName,
               onPressed: () async {
                 final next = await showMediaSortSheet(
@@ -1787,14 +1788,19 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
               icon: const Icon(
                 Icons.sort_rounded,
                 color: OHPalette.textSecondary,
+                size: 21,
               ),
             ),
             IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              padding: EdgeInsets.zero,
               tooltip: l10n.audioManageFolders,
               onPressed: _showManageAudioFoldersSheet,
               icon: const Icon(
                 Icons.folder_special_outlined,
                 color: OHPalette.textSecondary,
+                size: 21,
               ),
             ),
           ],

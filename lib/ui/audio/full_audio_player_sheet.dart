@@ -504,79 +504,82 @@ class _FullAudioPlayerSheetState extends ConsumerState<FullAudioPlayerSheet> {
               // Geometrically centered [Prev, -10s, Play/Pause, +10s, Next]
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    _FullTransportBtn(
-                      key: const ValueKey('full_audio_prev'),
-                      icon: Icons.skip_previous_rounded,
-                      size: 48,
-                      iconSize: 28,
-                      color: oh.textPrimary,
-                      onTap: (audioState.hasPrevious ||
-                              audioState.positionMs > 4000)
-                          ? () => notifier.skipToPrevious(
-                                engineFactory: widget.engineFactory,
-                              )
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    _FullTransportBtn(
-                      key: const ValueKey('full_audio_rew'),
-                      icon: Icons.replay_10_rounded,
-                      size: 48,
-                      iconSize: 26,
-                      color: oh.textPrimary,
-                      onTap: () => notifier.seekRelative(
-                        -audioState.skipBackwardSeconds * 1000,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _FullTransportBtn(
+                        key: const ValueKey('full_audio_prev'),
+                        icon: Icons.skip_previous_rounded,
+                        size: 48,
+                        iconSize: 28,
+                        color: oh.textPrimary,
+                        onTap: (audioState.hasPrevious ||
+                                audioState.positionMs > 4000)
+                            ? () => notifier.skipToPrevious(
+                                  engineFactory: widget.engineFactory,
+                                )
+                            : null,
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    Material(
-                      key: const ValueKey('full_audio_play_pause'),
-                      color: accent,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: notifier.togglePlayPause,
-                        child: SizedBox(
-                          width: 68,
-                          height: 68,
-                          child: Icon(
-                            audioState.isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            color: OHTheme.contrastSafeOnColor(accent),
-                            size: 36,
+                      const SizedBox(width: 10),
+                      _FullTransportBtn(
+                        key: const ValueKey('full_audio_rew'),
+                        icon: Icons.replay_10_rounded,
+                        size: 48,
+                        iconSize: 26,
+                        color: oh.textPrimary,
+                        onTap: () => notifier.seekRelative(
+                          -audioState.skipBackwardSeconds * 1000,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Material(
+                        key: const ValueKey('full_audio_play_pause'),
+                        color: accent,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: notifier.togglePlayPause,
+                          child: SizedBox(
+                            width: 68,
+                            height: 68,
+                            child: Icon(
+                              audioState.isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              color: OHTheme.contrastSafeOnColor(accent),
+                              size: 36,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 14),
-                    _FullTransportBtn(
-                      key: const ValueKey('full_audio_fwd'),
-                      icon: Icons.forward_10_rounded,
-                      size: 48,
-                      iconSize: 26,
-                      color: oh.textPrimary,
-                      onTap: () => notifier.seekRelative(
-                        audioState.skipForwardSeconds * 1000,
+                      const SizedBox(width: 14),
+                      _FullTransportBtn(
+                        key: const ValueKey('full_audio_fwd'),
+                        icon: Icons.forward_10_rounded,
+                        size: 48,
+                        iconSize: 26,
+                        color: oh.textPrimary,
+                        onTap: () => notifier.seekRelative(
+                          audioState.skipForwardSeconds * 1000,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    _FullTransportBtn(
-                      key: const ValueKey('full_audio_next'),
-                      icon: Icons.skip_next_rounded,
-                      size: 48,
-                      iconSize: 28,
-                      color: oh.textPrimary,
-                      onTap: audioState.hasNext
-                          ? () => notifier.skipToNext(
-                                engineFactory: widget.engineFactory,
-                              )
-                          : null,
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      _FullTransportBtn(
+                        key: const ValueKey('full_audio_next'),
+                        icon: Icons.skip_next_rounded,
+                        size: 48,
+                        iconSize: 28,
+                        color: oh.textPrimary,
+                        onTap: audioState.hasNext
+                            ? () => notifier.skipToNext(
+                                  engineFactory: widget.engineFactory,
+                                )
+                            : null,
+                      ),
+                    ],
+                  ),
                 ),
               ),
 

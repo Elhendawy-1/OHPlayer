@@ -94,7 +94,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
 
       // Tap compact mini-player to open FullAudioPlayerSheet
-      await tester.tap(find.byKey(const ValueKey('mini_audio_file:///storage/emulated/0/Music/a.mp3')));
+      await tester.tap(find.byType(Dismissible).first);
       await tester.pumpAndSettle();
 
       final rewBtn = find.byKey(const ValueKey('full_audio_rew'));
