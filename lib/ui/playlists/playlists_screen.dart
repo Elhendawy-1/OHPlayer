@@ -1,15 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/platform/oh_platform_bridge.dart';
+import '../../core/selection/selection_controller.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
+import '../../data/media/video_file_operation_math.dart';
 import '../../data/media/video_models.dart';
+import '../../data/playlists/smart_playlists_builder.dart';
 import '../../l10n/app_localizations.dart';
+import '../audio/audio_playback_notifier.dart';
+import '../components/media_actions/media_action_system.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
+import '../library/file_operations_sheets.dart';
 import '../library/library_notifier.dart';
 
-class PlaylistsScreen extends ConsumerWidget {
+enum _CollectionsSectionFilter { all, playlists, folders, smart }
+
+class PlaylistsScreen extends ConsumerStatefulWidget {
   const PlaylistsScreen({
     super.key,
     required this.onBack,
@@ -20,275 +32,515 @@ class PlaylistsScreen extends ConsumerWidget {
   static const int favoritesSentinelId = -1;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PlaylistsScreen> createState() => _PlaylistsScreenState();
+}
+
+class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
+  final SelectionController _selectionCtrl = SelectionController();
+  final TextEditingController _detailSearchCtrl = TextEditingController();
+
+  _CollectionsSectionFilter _sectionFilter = _CollectionsSectionFilter.all;
+  String? _selectedFolderId;
+  SmartPlaylistKind? _selectedSmartKind;
+  String _detailQuery = '';
+
+  @override
+  void dispose() {
+    _selectionCtrl.dispose();
+    _detailSearchCtrl.dispose();
+    super.dispose();
+  }
+
+  String _smartPlaylistTitle(SmartPlaylistKind kind, AppLocalizations l10n) =>
+      switch (kind) {
+        SmartPlaylistKind.recentlyAdded => l10n.smartPlaylistRecentlyAdded,
+        SmartPlaylistKind.unwatched => l10n.smartPlaylistUnwatched,
+        SmartPlaylistKind.continueWatching =>
+          l10n.smartPlaylistContinueWatching,
+        SmartPlaylistKind.ultraHd4k => l10n.smartPlaylistUltraHd4k,
+        SmartPlaylistKind.longVideos => l10n.smartPlaylistLongVideos,
+      };
+
+  IconData _smartPlaylistIcon(SmartPlaylistKind kind) => switch (kind) {
+        SmartPlaylistKind.recentlyAdded => Icons.new_releases_outlined,
+        SmartPlaylistKind.unwatched => Icons.visibility_off_outlined,
+        SmartPlaylistKind.continueWatching => Icons.play_circle_outline_rounded,
+        SmartPlaylistKind.ultraHd4k => Icons.four_k_rounded,
+        SmartPlaylistKind.longVideos => Icons.timelapse_rounded,
+      };
+
+  void _exitDetail(LibraryNotifier notifier) {
+    _selectionCtrl.exit();
+    _detailSearchCtrl.clear();
+    setState(() {
+      _selectedFolderId = null;
+      _selectedSmartKind = null;
+      _detailQuery = '';
+    });
+    notifier.selectPlaylist(null);
+  }
+
+  void _playShuffled(LibraryNotifier notifier, List<VideoItem> items) {
+    if (items.isEmpty) return;
+    final shuffled = List<VideoItem>.of(items)..shuffle(math.Random());
+    notifier.playVideoQueue(shuffled);
+  }
+
+  Future<void> _confirmDeletePlaylist(
+    BuildContext context,
+    PlaylistSummary playlist,
+    AppLocalizations l10n,
+    LibraryNotifier notifier,
+  ) async {
+    final confirmed = await OhConfirmDialog.show(
+      context,
+      title: l10n.playlistDeleteConfirmTitle,
+      message: l10n.playlistDeleteConfirmBody(playlist.name),
+      confirmLabel: l10n.playlistDelete,
+      cancelLabel: l10n.cancelBtn,
+      isDanger: true,
+    );
+    if (!mounted || !confirmed) return;
+    await notifier.deletePlaylist(playlist.id);
+    if (mounted) {
+      _selectionCtrl.exit();
+    }
+  }
+
+  Future<void> _showCreatePlaylistDialog(
+    BuildContext context,
+    AppLocalizations l10n,
+    LibraryNotifier notifier,
+  ) async {
+    final name = await OhTextInputDialog.show(
+      context,
+      title: l10n.playlistCreateNew,
+      confirmLabel: l10n.applyBtn,
+      cancelLabel: l10n.cancelBtn,
+      hintText: l10n.playlistNameHint,
+    );
+    if (!mounted || name == null || name.trim().isEmpty) return;
+    await notifier.createPlaylist(name.trim());
+  }
+
+  Future<void> _showRenamePlaylistDialog(
+    BuildContext context,
+    PlaylistSummary playlist,
+    AppLocalizations l10n,
+    LibraryNotifier notifier,
+  ) async {
+    final name = await OhTextInputDialog.show(
+      context,
+      title: l10n.playlistRename,
+      confirmLabel: l10n.applyBtn,
+      cancelLabel: l10n.cancelBtn,
+      initialValue: playlist.name,
+      hintText: l10n.playlistNameHint,
+    );
+    if (!mounted || name == null || name.trim().isEmpty) return;
+    await notifier.renamePlaylist(playlist.id, name.trim());
+  }
+
+  Future<void> _transferVideos(
+    List<VideoItem> videos, {
+    required bool isCopy,
+    required LibraryNotifier notifier,
+  }) async {
+    if (videos.isEmpty) return;
+    final l10n = AppLocalizations.of(context)!;
+    final bridge = ref.read(platformBridgeProvider);
+    final rawFolders = await bridge.getTargetFolders();
+    final volumes = await bridge.getExternalStorageVolumesTyped();
+    if (!mounted) return;
+
+    final folderOptions = rawFolders
+        .map(
+          (m) => TargetFolderOption(
+            path: m['path']?.toString() ?? '',
+            displayName: m['displayName']?.toString() ?? '',
+            relativePath: m['relativePath']?.toString() ?? '',
+            videoCount: (m['videoCount'] as num?)?.toInt() ?? 0,
+          ),
+        )
+        .where((f) => f.path.isNotEmpty)
+        .toList();
+
+    TargetFolderOption? chosen;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => MoveToFolderBottomSheet(
+        folders: folderOptions,
+        isCopyMode: isCopy,
+        title: isCopy
+            ? l10n.fileOpCopyToFolderTitle
+            : l10n.fileOpMoveToFolderTitle,
+        storageVolumes: volumes,
+        loadChildren: (dirPath, treeUri) async {
+          final entries = await bridge.browseDirectoryEnhanced(
+            dirPath: dirPath,
+            treeUri: treeUri,
+          );
+          return entries
+              .where((e) => e.isDirectory)
+              .map(
+                (e) => TargetFolderOption(
+                  path: e.path.isNotEmpty ? e.path : e.contentUri,
+                  displayName: e.name,
+                  relativePath: e.name,
+                  treeUri: e.treeUri.isNotEmpty ? e.treeUri : treeUri,
+                  isExternal: (treeUri ?? '').isNotEmpty,
+                ),
+              )
+              .toList();
+        },
+        onCreateFolderInCurrent: (parentPath, parentTreeUri, name) async {
+          final created = await bridge.createFolder(
+            parentPath: parentPath,
+            folderName: name,
+            parentTreeUri: parentTreeUri,
+          );
+          if (!created.success) return null;
+          return TargetFolderOption(
+            path: created.path.isNotEmpty ? created.path : created.documentUri,
+            displayName: created.displayName.isNotEmpty
+                ? created.displayName
+                : name,
+            relativePath: created.relativePath.isNotEmpty
+                ? created.relativePath
+                : name,
+            treeUri: created.treeUri.isNotEmpty
+                ? created.treeUri
+                : parentTreeUri,
+            isExternal: (parentTreeUri ?? '').isNotEmpty,
+          );
+        },
+        onSelectFolder: (t) => chosen = t,
+        onConfirm: (t) => chosen = t,
+        onCreateFolderAndMove: (parentPath, name) async {
+          final created = await bridge.createFolder(
+            parentPath: parentPath,
+            folderName: name,
+          );
+          if (created.success) {
+            chosen = TargetFolderOption(
+              path: created.path,
+              displayName: created.displayName,
+              relativePath: created.relativePath,
+            );
+          }
+        },
+      ),
+    );
+    if (!mounted || chosen == null) return;
+    final target = chosen!;
+
+    var policy = FileConflictPolicy.ask;
+    final conflictItems = <Map<String, String>>[
+      for (final v in videos)
+        {
+          'contentUri': v.contentUri,
+          'filePath': v.filePath,
+          'displayName': v.filePath.isNotEmpty
+              ? v.filePath.split('/').last
+              : v.title,
+        },
+    ];
+    final conflicts = await notifier.checkConflicts(
+      items: conflictItems,
+      targetDirPath: target.path,
+      targetTreeUri: target.treeUri,
+    );
+    if (!mounted) return;
+    if (conflicts.hasConflicts && conflicts.conflicts.isNotEmpty) {
+      final decision = await showFileConflictDialog(
+        context,
+        conflictingNames:
+            conflicts.conflicts.map((c) => c.displayName).toList(),
+        allowApplyToAll: conflicts.conflicts.length > 1,
+      );
+      if (!mounted ||
+          decision == null ||
+          decision.policy == FileConflictPolicy.cancel) {
+        return;
+      }
+      policy = decision.policy;
+    }
+
+    final res = isCopy
+        ? await notifier.copyVideosToFolder(
+            videos,
+            target.path,
+            targetTreeUri: target.treeUri,
+            conflictPolicy: policy,
+          )
+        : await notifier.moveVideosToFolder(
+            videos,
+            target.path,
+            targetTreeUri: target.treeUri,
+            conflictPolicy: policy,
+          );
+    if (!mounted) return;
+    _selectionCtrl.exit();
+    if (res.succeededCount > 0) {
+      showOhSnackBar(
+        context,
+        isCopy
+            ? l10n.fileOpCopiedSuccess(res.succeededCount)
+            : l10n.fileOpMovedSuccess(res.succeededCount),
+      );
+    }
+  }
+
+  Future<void> _handleVideoAction({
+    required VideoItem video,
+    required MediaAction action,
+    required List<VideoItem> items,
+    required int index,
+    required LibraryNotifier notifier,
+    required bool isFavDetail,
+    required PlaylistSummary? activePlaylist,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    switch (action) {
+      case MediaAction.play:
+        notifier.playVideoQueue(items, startIndex: index);
+      case MediaAction.playNext:
+        notifier.playVideoQueue(items, startIndex: index);
+      case MediaAction.playAsAudio:
+        await ref.read(audioPlaybackProvider.notifier).playVideoAsAudio(video);
+        if (mounted) showOhSnackBar(context, l10n.audioPlayingVideoNotice);
+      case MediaAction.favorite:
+        await notifier.toggleFavorite(video.contentUri);
+      case MediaAction.addToPlaylist:
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: OHPalette.surfaceCard,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          ),
+          builder: (_) => AddToPlaylistBottomSheet(
+            contentUris: [video.contentUri],
+            headerSubtitle: video.title,
+          ),
+        );
+      case MediaAction.share:
+        await notifier.shareVideos([video]);
+      case MediaAction.move:
+        await _transferVideos([video], isCopy: false, notifier: notifier);
+      case MediaAction.copy:
+        await _transferVideos([video], isCopy: true, notifier: notifier);
+      case MediaAction.rename:
+        final nextName = await OhTextInputDialog.show(
+          context,
+          title: l10n.videoRename,
+          confirmLabel: l10n.applyBtn,
+          cancelLabel: l10n.cancelBtn,
+          initialValue: video.title,
+          hintText: l10n.videoRenameTitle,
+        );
+        if (!mounted || nextName == null || nextName.trim().isEmpty) return;
+        await notifier.renameVideo(video, nextName.trim());
+      case MediaAction.delete:
+        await notifier.deleteVideos([video]);
+        if (mounted) {
+          showOhSnackBar(context, l10n.recycleBinMovedNotice(1));
+        }
+      case MediaAction.openContainingFolder:
+        setState(() {
+          _selectedFolderId = video.folderId;
+          _selectedSmartKind = null;
+          _detailQuery = '';
+          _detailSearchCtrl.clear();
+        });
+        notifier.selectPlaylist(null);
+      case MediaAction.fileInfo:
+        await _showVideoInfoSheet(video, l10n);
+      default:
+        break;
+    }
+  }
+
+  Future<void> _showVideoInfoSheet(
+    VideoItem video,
+    AppLocalizations l10n,
+  ) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => OhBottomSheetContainer(
+        title: l10n.mediaInfoTitle,
+        subtitle: video.title,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: OHPalette.surfaceElevated,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: OHPalette.borderHairline),
+            ),
+            child: Column(
+              children: [
+                _DetailInfoRow(
+                  label: l10n.mediaInfoFolder,
+                  value: video.folderName,
+                ),
+                const Divider(height: 16, color: OHPalette.borderHairline),
+                _DetailInfoRow(
+                  label: l10n.mediaInfoResolution,
+                  value: Formatters.ltrIsolate(
+                    '${video.width}×${video.height}',
+                  ),
+                ),
+                const Divider(height: 16, color: OHPalette.borderHairline),
+                _DetailInfoRow(
+                  label: l10n.mediaInfoDuration,
+                  value: Formatters.ltrIsolate(
+                    Formatters.formatDurationMs(video.durationMs),
+                  ),
+                ),
+                const Divider(height: 16, color: OHPalette.borderHairline),
+                _DetailInfoRow(
+                  label: l10n.mediaInfoFileSize,
+                  value: Formatters.formatFileSize(video.sizeBytes),
+                ),
+                if (video.filePath.isNotEmpty) ...[
+                  const Divider(height: 16, color: OHPalette.borderHairline),
+                  _DetailInfoRow(
+                    label: l10n.mediaInfoPath,
+                    value: video.filePath,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showFolderActions(
+    FolderSummary folder,
+    LibraryNotifier notifier,
+    AppLocalizations l10n,
+  ) async {
+    await showMediaActionsSheet(
+      context,
+      title: folder.folderName,
+      subtitle: l10n.videosCountPlural(folder.videoCount),
+      actionContext: MediaActionContext.folder,
+      allowVault: false,
+      onAction: (action) async {
+        final folderVideos = ref
+            .read(libraryProvider)
+            .allUnvaultedVideos
+            .where((v) => v.folderId == folder.folderId)
+            .toList();
+        switch (action) {
+          case MediaAction.play:
+            if (folderVideos.isNotEmpty) {
+              notifier.playVideoQueue(folderVideos);
+            }
+          case MediaAction.addToPlaylist:
+            if (folderVideos.isEmpty) return;
+            await showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              backgroundColor: OHPalette.surfaceCard,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+              ),
+              builder: (_) => AddToPlaylistBottomSheet(
+                contentUris: folderVideos.map((v) => v.contentUri).toList(),
+                suggestedNewName: folder.folderName,
+                headerSubtitle: folder.folderName,
+              ),
+            );
+          case MediaAction.share:
+            final choice = await showFolderShareChoiceSheet(
+              context,
+              folderName: folder.folderName,
+              mediaCount: folder.videoCount + folder.audioCount,
+            );
+            if (choice != null) {
+              await notifier.shareFolder(
+                folder,
+                asZip: choice == FolderShareChoice.zipArchive,
+              );
+            }
+          case MediaAction.fileInfo:
+            await showFolderInfoSheet(
+              context,
+              folderName: folder.folderName,
+              path: folder.dirPath,
+              statsFuture: ref
+                  .read(platformBridgeProvider)
+                  .getFolderStats(folderPath: folder.dirPath),
+            );
+          case MediaAction.rename:
+            final name = await OhTextInputDialog.show(
+              context,
+              title: l10n.folderRename,
+              confirmLabel: l10n.applyBtn,
+              cancelLabel: l10n.cancelBtn,
+              initialValue: folder.folderName,
+              hintText: l10n.fileOpFolderNameHint,
+            );
+            if (!mounted || name == null || name.trim().isEmpty) return;
+            await notifier.renameFolder(folder, name.trim());
+          case MediaAction.delete:
+            await notifier.deleteFolderWithData(
+              folder,
+              deleteDirectory: true,
+            );
+          default:
+            break;
+        }
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final state = ref.watch(libraryProvider);
     final notifier = ref.read(libraryProvider.notifier);
 
     final favVideos = state.favoriteVideos;
-    final favDurationMs = favVideos.fold<int>(0, (sum, v) => sum + v.durationMs);
+    final favDurationMs =
+        favVideos.fold<int>(0, (sum, v) => sum + v.durationMs);
+    final smartPlaylists = state.smartPlaylists.isNotEmpty
+        ? state.smartPlaylists
+        : SmartPlaylistsBuilder.buildUnified(state.videos);
 
-    final selectedId = state.selectedPlaylistId;
-    if (selectedId != null) {
-      final isFavDetail = selectedId == favoritesSentinelId;
-      PlaylistSummary? activePlaylist;
-      if (!isFavDetail) {
-        for (final p in state.playlists) {
-          if (p.id == selectedId) {
-            activePlaylist = p;
-            break;
-          }
-        }
-      }
-      final title = isFavDetail
-          ? l10n.playlistFavoritesTitle
-          : (activePlaylist?.name ?? l10n.playlistsTitle);
-      final items = isFavDetail ? favVideos : (activePlaylist?.videos ?? const []);
-      final totalDurationMs = items.fold<int>(0, (sum, v) => sum + v.durationMs);
+    // Check if inside any Detail view (Playlist / Favorites / Smart Playlist / Folder)
+    final selectedPlaylistId = state.selectedPlaylistId;
+    final isInDetail = selectedPlaylistId != null ||
+        _selectedFolderId != null ||
+        _selectedSmartKind != null;
 
-      return ColoredBox(
-        color: OHPalette.trueBlack,
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              // Minimal top navigation bar
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => notifier.selectPlaylist(null),
-                      icon: const Icon(
-                        Icons.arrow_back_rounded,
-                        color: OHPalette.textPrimary,
-                      ),
-                    ),
-                    const Spacer(),
-                    if (!isFavDetail && activePlaylist != null)
-                      PopupMenuButton<String>(
-                        color: OHPalette.surfaceElevated,
-                        icon: const Icon(
-                          Icons.more_vert_rounded,
-                          color: OHPalette.textSecondary,
-                        ),
-                        onSelected: (action) {
-                          if (action == 'rename') {
-                            _showRenamePlaylistDialog(
-                              context,
-                              activePlaylist!,
-                              l10n,
-                              accent,
-                              notifier,
-                            );
-                          } else if (action == 'delete') {
-                            notifier.deletePlaylist(activePlaylist!.id);
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          PopupMenuItem(
-                            value: 'rename',
-                            child: Text(
-                              l10n.playlistRename,
-                              style: const TextStyle(
-                                color: OHPalette.textPrimary,
-                              ),
-                            ),
-                          ),
-                          PopupMenuItem(
-                            value: 'delete',
-                            child: Text(
-                              l10n.playlistDelete,
-                              style: const TextStyle(color: Colors.redAccent),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 110),
-                  children: [
-                    // Studio OLED Hero Header Card
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFF141620), Color(0xFF0A0B0F)],
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isFavDetail
-                              ? accent.withValues(alpha: 0.35)
-                              : OHPalette.borderHairline,
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 54,
-                                height: 54,
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(15),
-                                  border: Border.all(
-                                    color: accent.withValues(alpha: 0.30),
-                                  ),
-                                ),
-                                child: isFavDetail || activePlaylist?.coverUri == null
-                                    ? Icon(
-                                        isFavDetail
-                                            ? Icons.star_rounded
-                                            : Icons.queue_music_rounded,
-                                        color: accent,
-                                        size: 28,
-                                      )
-                                    : ClipRRect(
-                                        borderRadius: BorderRadius.circular(14),
-                                        child: VideoThumbnailBox(
-                                          contentUri: activePlaylist?.coverUri,
-                                          iconSize: 22,
-                                        ),
-                                      ),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(fontWeight: FontWeight.w800),
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Wrap(
-                                      spacing: 6,
-                                      runSpacing: 4,
-                                      children: [
-                                        _StatPill(
-                                          text: l10n.videosCountPlural(items.length),
-                                        ),
-                                        if (items.isNotEmpty && totalDurationMs > 0)
-                                          _StatPill(
-                                            text: Formatters.ltrIsolate(
-                                              Formatters.formatDurationMs(
-                                                totalDurationMs,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (items.isNotEmpty) ...[
-                            const SizedBox(height: 16),
-                            SizedBox(
-                              width: double.infinity,
-                              child: ElevatedButton.icon(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: accent,
-                                  foregroundColor: Colors.black,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 12,
-                                  ),
-                                ),
-                                onPressed: () => notifier.playVideoQueue(items),
-                                icon: const Icon(
-                                  Icons.play_arrow_rounded,
-                                  size: 20,
-                                ),
-                                label: Text(
-                                  l10n.playlistPlayAll,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-
-                    if (items.isEmpty)
-                      _EmptyStateCard(
-                        icon: isFavDetail
-                            ? Icons.star_outline_rounded
-                            : Icons.queue_music_rounded,
-                        title: l10n.playlistItemsEmpty,
-                        subtitle: isFavDetail
-                            ? l10n.favoritesEmptyHint
-                            : l10n.playlistEmptyAddHint,
-                        accent: accent,
-                      )
-                    else
-                      for (var idx = 0; idx < items.length; idx++) ...[
-                        _QueueVideoRow(
-                          index: idx + 1,
-                          video: items[idx],
-                          accent: accent,
-                          canReorder: !isFavDetail && activePlaylist != null,
-                          canMoveUp: idx > 0,
-                          canMoveDown: idx < items.length - 1,
-                          onTap: () => notifier.playVideoQueue(
-                            items,
-                            startIndex: idx,
-                          ),
-                          onMoveUp: () => notifier.reorderPlaylistItem(
-                            activePlaylist!.id,
-                            idx,
-                            idx - 1,
-                          ),
-                          onMoveDown: () => notifier.reorderPlaylistItem(
-                            activePlaylist!.id,
-                            idx,
-                            idx + 1,
-                          ),
-                          onRemove: () {
-                            if (isFavDetail) {
-                              notifier.toggleFavorite(items[idx].contentUri);
-                            } else if (activePlaylist != null) {
-                              notifier.removeVideoFromPlaylist(
-                                activePlaylist.id,
-                                items[idx].contentUri,
-                              );
-                            }
-                          },
-                        ),
-                        if (idx < items.length - 1) const SizedBox(height: 10),
-                      ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+    if (isInDetail) {
+      return _buildDetailView(
+        context: context,
+        l10n: l10n,
+        accent: accent,
+        state: state,
+        notifier: notifier,
+        favVideos: favVideos,
+        smartPlaylists: smartPlaylists,
       );
     }
 
-    // Playlists Hub View
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final chevronIcon =
+        isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
+
+    // Unified Video Collections Hub View
     return ColoredBox(
       color: OHPalette.trueBlack,
       child: SafeArea(
@@ -296,10 +548,11 @@ class PlaylistsScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 110),
           children: [
+            // Top Header
             Row(
               children: [
                 IconButton(
-                  onPressed: onBack,
+                  onPressed: widget.onBack,
                   icon: const Icon(
                     Icons.arrow_back_rounded,
                     color: OHPalette.textPrimary,
@@ -327,10 +580,10 @@ class PlaylistsScreen extends ConsumerWidget {
                       horizontal: 12,
                       vertical: 7,
                     ),
-                    minimumSize: const Size(0, 36),
+                    minimumSize: const Size(0, 40),
                   ),
                   onPressed: () =>
-                      _showCreatePlaylistDialog(context, l10n, accent, notifier),
+                      _showCreatePlaylistDialog(context, l10n, notifier),
                   icon: Icon(Icons.add_rounded, color: accent, size: 17),
                   label: Text(
                     l10n.playlistCreateNew,
@@ -343,216 +596,412 @@ class PlaylistsScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
 
-            // Signature Favorites Showcase Banner
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () => notifier.selectPlaylist(favoritesSentinelId),
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF151824), Color(0xFF0B0C11)],
-                    ),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: accent.withValues(alpha: 0.35)),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 50,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(15),
-                          border: Border.all(
-                            color: accent.withValues(alpha: 0.32),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.star_rounded,
-                          color: accent,
-                          size: 26,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.playlistFavoritesTitle,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleMedium
-                                  ?.copyWith(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              favVideos.isEmpty
-                                  ? l10n.videosCountPlural(0)
-                                  : '${l10n.videosCountPlural(favVideos.length)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(favDurationMs))}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: OHPalette.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (favVideos.isNotEmpty)
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: accent,
-                            foregroundColor: Colors.black,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(50),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 6,
-                            ),
-                            minimumSize: const Size(0, 34),
-                          ),
-                          onPressed: () => notifier.playVideoQueue(favVideos),
-                          child: Text(
-                            l10n.playlistPlayAll,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        )
-                      else
-                        Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: OHPalette.surfaceElevated,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: OHPalette.borderHairline),
-                          ),
-                          child: const Icon(
-                            Icons.chevron_right_rounded,
-                            size: 18,
-                            color: OHPalette.textSecondary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 22),
-
-            // Section Header: Your Playlists + Count Badge
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
+            // Unified Collections Filter Pills (All / Playlists / Folders / Smart)
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  Text(
-                    l10n.playlistsYourSection,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                  _FilterChipPill(
+                    label: l10n.catAll,
+                    selected: _sectionFilter == _CollectionsSectionFilter.all,
+                    accent: accent,
+                    onTap: () => setState(
+                      () => _sectionFilter = _CollectionsSectionFilter.all,
+                    ),
                   ),
                   const SizedBox(width: 8),
-                  _StatPill(text: '${state.playlists.length}'),
+                  _FilterChipPill(
+                    label: l10n.collectionsTabPlaylists,
+                    selected:
+                        _sectionFilter == _CollectionsSectionFilter.playlists,
+                    accent: accent,
+                    onTap: () => setState(
+                      () =>
+                          _sectionFilter = _CollectionsSectionFilter.playlists,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _FilterChipPill(
+                    label: l10n.collectionsTabFolders,
+                    selected:
+                        _sectionFilter == _CollectionsSectionFilter.folders,
+                    accent: accent,
+                    onTap: () => setState(
+                      () => _sectionFilter = _CollectionsSectionFilter.folders,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _FilterChipPill(
+                    label: l10n.collectionsTabSmart,
+                    selected: _sectionFilter == _CollectionsSectionFilter.smart,
+                    accent: accent,
+                    onTap: () => setState(
+                      () => _sectionFilter = _CollectionsSectionFilter.smart,
+                    ),
+                  ),
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
 
-            if (state.playlists.isEmpty)
-              _EmptyStateCard(
-                icon: Icons.queue_music_rounded,
-                title: l10n.playlistEmptyTitle,
-                subtitle: l10n.playlistEmptySubtitle,
-                accent: accent,
-                actionLabel: l10n.playlistCreateNew,
-                onAction: () =>
-                    _showCreatePlaylistDialog(context, l10n, accent, notifier),
-              )
-            else
-              for (final pl in state.playlists)
+            // Signature Favorites Showcase Banner
+            if (_sectionFilter == _CollectionsSectionFilter.all ||
+                _sectionFilter == _CollectionsSectionFilter.playlists) ...[
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () =>
+                      notifier.selectPlaylist(PlaylistsScreen.favoritesSentinelId),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: OHPalette.surfaceCard,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: accent.withValues(alpha: 0.35)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 50,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(15),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.32),
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.star_rounded,
+                            color: accent,
+                            size: 26,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.playlistFavoritesTitle,
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .titleMedium
+                                    ?.copyWith(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                favVideos.isEmpty
+                                    ? l10n.videosCountPlural(0)
+                                    : '${l10n.videosCountPlural(favVideos.length)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(favDurationMs))}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: OHPalette.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (favVideos.isNotEmpty)
+                          ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: Colors.black,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(50),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              minimumSize: const Size(0, 38),
+                            ),
+                            onPressed: () => notifier.playVideoQueue(favVideos),
+                            child: Text(
+                              l10n.playlistPlayAll,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          )
+                        else
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: OHPalette.surfaceElevated,
+                              shape: BoxShape.circle,
+                              border:
+                                  Border.all(color: OHPalette.borderHairline),
+                            ),
+                            child: Icon(
+                              chevronIcon,
+                              size: 18,
+                              color: OHPalette.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+            ],
+
+            // Section 1: User-Created Video Playlists (Logical Collections)
+            if (_sectionFilter == _CollectionsSectionFilter.all ||
+                _sectionFilter == _CollectionsSectionFilter.playlists) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      l10n.playlistsYourSection,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(width: 8),
+                    _StatPill(text: '${state.playlists.length}'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (state.playlists.isEmpty)
+                _EmptyStateCard(
+                  icon: Icons.queue_music_rounded,
+                  title: l10n.playlistEmptyTitle,
+                  subtitle: l10n.playlistEmptySubtitle,
+                  accent: accent,
+                  actionLabel: l10n.playlistCreateNew,
+                  onAction: () =>
+                      _showCreatePlaylistDialog(context, l10n, notifier),
+                )
+              else
+                for (final pl in state.playlists)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Material(
+                      color: OHPalette.surfaceCard,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        side: const BorderSide(color: OHPalette.borderHairline),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => notifier.selectPlaylist(pl.id),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Row(
+                            children: [
+                              Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: SizedBox(
+                                      width: 92,
+                                      height: 58,
+                                      child: pl.coverUri == null
+                                          ? DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                color: OHPalette.surfaceElevated,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                                border: Border.all(
+                                                  color:
+                                                      OHPalette.borderHairline,
+                                                ),
+                                              ),
+                                              child: const Icon(
+                                                Icons.queue_music_rounded,
+                                                color: OHPalette.textMuted,
+                                                size: 24,
+                                              ),
+                                            )
+                                          : VideoThumbnailBox(
+                                              contentUri: pl.coverUri,
+                                              iconSize: 22,
+                                            ),
+                                    ),
+                                  ),
+                                  PositionedDirectional(
+                                    bottom: 4,
+                                    end: 4,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            Colors.black.withValues(alpha: 0.78),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '${pl.videoCount}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      pl.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: OHPalette.textPrimary,
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      pl.videoCount == 0
+                                          ? l10n.videosCountPlural(0)
+                                          : '${l10n.videosCountPlural(pl.videoCount)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(pl.totalDurationMs))}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: OHPalette.textSecondary,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (pl.videos.isNotEmpty)
+                                IconButton(
+                                  tooltip: l10n.playlistPlayAll,
+                                  onPressed: () =>
+                                      notifier.playVideoQueue(pl.videos),
+                                  icon: Icon(
+                                    Icons.play_arrow_rounded,
+                                    color: accent,
+                                  ),
+                                ),
+                              PopupMenuButton<String>(
+                                color: OHPalette.surfaceElevated,
+                                icon: const Icon(
+                                  Icons.more_vert_rounded,
+                                  color: OHPalette.textSecondary,
+                                  size: 20,
+                                ),
+                                onSelected: (action) {
+                                  if (action == 'rename') {
+                                    _showRenamePlaylistDialog(
+                                      context,
+                                      pl,
+                                      l10n,
+                                      notifier,
+                                    );
+                                  } else if (action == 'delete') {
+                                    _confirmDeletePlaylist(
+                                      context,
+                                      pl,
+                                      l10n,
+                                      notifier,
+                                    );
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: 'rename',
+                                    child: Text(
+                                      l10n.playlistRename,
+                                      style: const TextStyle(
+                                        color: OHPalette.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  PopupMenuItem(
+                                    value: 'delete',
+                                    child: Text(
+                                      l10n.playlistDelete,
+                                      style: const TextStyle(
+                                        color: OHPalette.cinemaRed,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              const SizedBox(height: 18),
+            ],
+
+            // Section 2: Smart Playlists (Auto-Computed Dynamic Collections)
+            if (_sectionFilter == _CollectionsSectionFilter.all ||
+                _sectionFilter == _CollectionsSectionFilter.smart) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      l10n.collectionsTabSmart,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(width: 8),
+                    _StatPill(text: '${smartPlaylists.length}'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (final sp in smartPlaylists)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
                     color: OHPalette.surfaceCard,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(16),
                       side: const BorderSide(color: OHPalette.borderHairline),
                     ),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(18),
-                      onTap: () => notifier.selectPlaylist(pl.id),
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => setState(() {
+                        _selectedSmartKind = sp.kind;
+                        _selectedFolderId = null;
+                      }),
                       child: Padding(
                         padding: const EdgeInsets.all(12),
                         child: Row(
                           children: [
-                            Stack(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: SizedBox(
-                                    width: 92,
-                                    height: 58,
-                                    child: pl.coverUri == null
-                                        ? DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              color: const Color(0xFF0B0C10),
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              border: Border.all(
-                                                color: OHPalette.borderHairline,
-                                              ),
-                                            ),
-                                            child: Icon(
-                                              Icons.queue_music_rounded,
-                                              color: OHPalette.textMuted,
-                                              size: 24,
-                                            ),
-                                          )
-                                        : VideoThumbnailBox(
-                                            contentUri: pl.coverUri,
-                                            iconSize: 22,
-                                          ),
-                                  ),
-                                ),
-                                PositionedDirectional(
-                                  bottom: 4,
-                                  end: 4,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.78),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Text(
-                                      '${pl.videoCount}',
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: accent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                _smartPlaylistIcon(sp.kind),
+                                color: accent,
+                                size: 22,
+                              ),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -560,209 +1009,951 @@ class PlaylistsScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    pl.name,
+                                    _smartPlaylistTitle(sp.kind, l10n),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: OHPalette.textPrimary,
-                                      fontSize: 14.5,
+                                      fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  const SizedBox(height: 3),
+                                  const SizedBox(height: 2),
                                   Text(
-                                    pl.videoCount == 0
-                                        ? l10n.videosCountPlural(0)
-                                        : '${l10n.videosCountPlural(pl.videoCount)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(pl.totalDurationMs))}',
+                                    '${l10n.videosCountPlural(sp.videos.length)} · ${Formatters.formatFileSize(sp.totalSizeBytes)}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
                                       color: OHPalette.textSecondary,
-                                      fontSize: 12,
+                                      fontSize: 11.5,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            if (pl.videos.isNotEmpty)
+                            if (sp.videos.isNotEmpty)
                               IconButton(
+                                tooltip: l10n.playlistPlayAll,
                                 onPressed: () =>
-                                    notifier.playVideoQueue(pl.videos),
+                                    notifier.playVideoQueue(sp.videos),
                                 icon: Icon(
                                   Icons.play_arrow_rounded,
                                   color: accent,
                                 ),
                               ),
-                            PopupMenuButton<String>(
-                              color: OHPalette.surfaceElevated,
-                              icon: const Icon(
-                                Icons.more_vert_rounded,
-                                color: OHPalette.textSecondary,
-                                size: 18,
-                              ),
-                              onSelected: (action) {
-                                if (action == 'rename') {
-                                  _showRenamePlaylistDialog(
-                                    context,
-                                    pl,
-                                    l10n,
-                                    accent,
-                                    notifier,
-                                  );
-                                } else if (action == 'delete') {
-                                  notifier.deletePlaylist(pl.id);
-                                }
-                              },
-                              itemBuilder: (_) => [
-                                PopupMenuItem(
-                                  value: 'rename',
-                                  child: Text(
-                                    l10n.playlistRename,
-                                    style: const TextStyle(
-                                      color: OHPalette.textPrimary,
-                                    ),
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Text(
-                                    l10n.playlistDelete,
-                                    style: const TextStyle(
-                                      color: Colors.redAccent,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                            Icon(chevronIcon, color: OHPalette.textMuted),
                           ],
                         ),
                       ),
                     ),
                   ),
                 ),
+              const SizedBox(height: 18),
+            ],
+
+            // Section 3: Automatically Detected Video Folders (Physical Storage)
+            if (_sectionFilter == _CollectionsSectionFilter.all ||
+                _sectionFilter == _CollectionsSectionFilter.folders) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(
+                  children: [
+                    Text(
+                      l10n.collectionsTabFolders,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(width: 8),
+                    _StatPill(text: '${state.visibleFolders.length}'),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (state.visibleFolders.isEmpty)
+                _EmptyStateCard(
+                  icon: Icons.folder_outlined,
+                  title: l10n.folderEmptyTitle,
+                  subtitle: l10n.folderEmptySubtitle,
+                  accent: accent,
+                )
+              else
+                for (final folder in state.visibleFolders)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Material(
+                      color: OHPalette.surfaceCard,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: const BorderSide(color: OHPalette.borderHairline),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => setState(() {
+                          _selectedFolderId = folder.folderId;
+                          _selectedSmartKind = null;
+                        }),
+                        onLongPress: () =>
+                            _showFolderActions(folder, notifier, l10n),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: OHPalette.surfaceElevated,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: OHPalette.borderHairline,
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.folder_rounded,
+                                  color: accent,
+                                  size: 22,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      folder.folderName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: OHPalette.textPrimary,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${l10n.videosCountPlural(folder.videoCount)} · ${Formatters.formatFileSize(folder.totalSizeBytes)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: OHPalette.textSecondary,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: l10n.actionMore,
+                                onPressed: () =>
+                                    _showFolderActions(folder, notifier, l10n),
+                                icon: const Icon(
+                                  Icons.more_vert_rounded,
+                                  color: OHPalette.textSecondary,
+                                  size: 20,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
           ],
         ),
       ),
     );
   }
 
-  void _showCreatePlaylistDialog(
-    BuildContext context,
-    AppLocalizations l10n,
-    Color accent,
-    LibraryNotifier notifier,
-  ) {
-    final ctrl = TextEditingController();
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: OHPalette.surfaceCard,
-        title: Text(
-          l10n.playlistCreateNew,
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          style: const TextStyle(color: OHPalette.textPrimary),
-          decoration: InputDecoration(
-            hintText: l10n.playlistNameHint,
-            hintStyle: const TextStyle(color: OHPalette.textMuted),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              l10n.cancelBtn,
-              style: const TextStyle(color: OHPalette.textSecondary),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: OHPalette.pureWhite,
-              foregroundColor: Colors.black,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () {
-              final name = ctrl.text.trim();
-              if (name.isEmpty) return;
-              Navigator.pop(ctx);
-              notifier.createPlaylist(name);
-            },
-            child: Text(
-              l10n.applyBtn,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
-    ).whenComplete(ctrl.dispose);
-  }
+  Widget _buildDetailView({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required Color accent,
+    required LibraryState state,
+    required LibraryNotifier notifier,
+    required List<VideoItem> favVideos,
+    required List<SmartPlaylist> smartPlaylists,
+  }) {
+    final selectedId = state.selectedPlaylistId;
+    final isFavDetail = selectedId == PlaylistsScreen.favoritesSentinelId;
+    PlaylistSummary? activePlaylist;
+    if (selectedId != null && !isFavDetail) {
+      for (final p in state.playlists) {
+        if (p.id == selectedId) {
+          activePlaylist = p;
+          break;
+        }
+      }
+    }
+    FolderSummary? activeFolder;
+    if (_selectedFolderId != null) {
+      for (final f in state.visibleFolders) {
+        if (f.folderId == _selectedFolderId) {
+          activeFolder = f;
+          break;
+        }
+      }
+    }
+    SmartPlaylist? activeSmart;
+    if (_selectedSmartKind != null) {
+      for (final sp in smartPlaylists) {
+        if (sp.kind == _selectedSmartKind) {
+          activeSmart = sp;
+          break;
+        }
+      }
+    }
 
-  void _showRenamePlaylistDialog(
-    BuildContext context,
-    PlaylistSummary playlist,
-    AppLocalizations l10n,
-    Color accent,
-    LibraryNotifier notifier,
-  ) {
-    final ctrl = TextEditingController(text: playlist.name);
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: OHPalette.surfaceCard,
-        title: Text(
-          l10n.playlistRename,
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          style: const TextStyle(color: OHPalette.textPrimary),
-          decoration: InputDecoration(
-            hintText: l10n.playlistNameHint,
-            hintStyle: const TextStyle(color: OHPalette.textMuted),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              l10n.cancelBtn,
-              style: const TextStyle(color: OHPalette.textSecondary),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: OHPalette.pureWhite,
-              foregroundColor: Colors.black,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
+    final title = activeFolder != null
+        ? activeFolder.folderName
+        : (activeSmart != null
+            ? _smartPlaylistTitle(activeSmart.kind, l10n)
+            : (isFavDetail
+                ? l10n.playlistFavoritesTitle
+                : (activePlaylist?.name ?? l10n.playlistsTitle)));
+
+    final allItems = activeFolder != null
+        ? state.allUnvaultedVideos
+            .where((v) => v.folderId == activeFolder!.folderId)
+            .toList()
+        : (activeSmart != null
+            ? activeSmart.videos
+            : (isFavDetail ? favVideos : (activePlaylist?.videos ?? const [])));
+
+    final items = _detailQuery.trim().isEmpty
+        ? allItems
+        : allItems
+            .where(
+              (v) =>
+                  v.title.toLowerCase().contains(_detailQuery.toLowerCase()) ||
+                  v.folderName
+                      .toLowerCase()
+                      .contains(_detailQuery.toLowerCase()),
+            )
+            .toList();
+
+    final totalDurationMs =
+        items.fold<int>(0, (sum, v) => sum + v.durationMs);
+
+    return ListenableBuilder(
+      listenable: _selectionCtrl,
+      builder: (context, _) {
+        final inSelection = _selectionCtrl.isSelectionMode;
+        final canReorder = activePlaylist != null &&
+            _detailQuery.trim().isEmpty &&
+            !inSelection;
+        final selectedVideos = [
+          for (final v in items)
+            if (_selectionCtrl.isSelected(v.contentUri)) v,
+        ];
+
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (inSelection) {
+              _selectionCtrl.exit();
+            } else {
+              _exitDetail(notifier);
+            }
+          },
+          child: ColoredBox(
+            color: OHPalette.trueBlack,
+            child: SafeArea(
+              bottom: false,
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      if (inSelection)
+                        SelectionTopBar(
+                          selectedCount: _selectionCtrl.count,
+                          controller: _selectionCtrl,
+                          totalVisibleCount: items.length,
+                          onClose: _selectionCtrl.exit,
+                          onSelectAll: () => _selectionCtrl.selectAll(
+                            items.map((v) => v.contentUri),
+                          ),
+                          onDeselectAll: _selectionCtrl.deselectAll,
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            children: [
+                              IconButton(
+                                onPressed: () => _exitDetail(notifier),
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  color: OHPalette.textPrimary,
+                                ),
+                              ),
+                              const Spacer(),
+                              if (activePlaylist != null)
+                                PopupMenuButton<String>(
+                                  color: OHPalette.surfaceElevated,
+                                  icon: const Icon(
+                                    Icons.more_vert_rounded,
+                                    color: OHPalette.textSecondary,
+                                  ),
+                                  onSelected: (action) {
+                                    if (action == 'rename') {
+                                      _showRenamePlaylistDialog(
+                                        context,
+                                        activePlaylist!,
+                                        l10n,
+                                        notifier,
+                                      );
+                                    } else if (action == 'delete') {
+                                      _confirmDeletePlaylist(
+                                        context,
+                                        activePlaylist!,
+                                        l10n,
+                                        notifier,
+                                      );
+                                    }
+                                  },
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(
+                                      value: 'rename',
+                                      child: Text(
+                                        l10n.playlistRename,
+                                        style: const TextStyle(
+                                          color: OHPalette.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      value: 'delete',
+                                      child: Text(
+                                        l10n.playlistDelete,
+                                        style: const TextStyle(
+                                          color: OHPalette.cinemaRed,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+
+                      Expanded(
+                        child: CustomScrollView(
+                          slivers: [
+                            // Hero Header + Search
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                              sliver: SliverToBoxAdapter(
+                                child: Column(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(18),
+                                      decoration: BoxDecoration(
+                                        color: OHPalette.surfaceCard,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: isFavDetail
+                                              ? accent.withValues(alpha: 0.35)
+                                              : OHPalette.borderHairline,
+                                        ),
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Container(
+                                                width: 54,
+                                                height: 54,
+                                                decoration: BoxDecoration(
+                                                  color: accent.withValues(
+                                                    alpha: 0.14,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(15),
+                                                  border: Border.all(
+                                                    color: accent.withValues(
+                                                      alpha: 0.30,
+                                                    ),
+                                                  ),
+                                                ),
+                                                child: (isFavDetail ||
+                                                        activeFolder != null ||
+                                                        activeSmart != null ||
+                                                        activePlaylist
+                                                                ?.coverUri ==
+                                                            null)
+                                                    ? Icon(
+                                                        activeFolder != null
+                                                            ? Icons
+                                                                .folder_rounded
+                                                            : (activeSmart !=
+                                                                    null
+                                                                ? _smartPlaylistIcon(
+                                                                    activeSmart
+                                                                        .kind,
+                                                                  )
+                                                                : (isFavDetail
+                                                                    ? Icons
+                                                                        .star_rounded
+                                                                    : Icons
+                                                                        .queue_music_rounded)),
+                                                        color: accent,
+                                                        size: 28,
+                                                      )
+                                                    : ClipRRect(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(14),
+                                                        child: VideoThumbnailBox(
+                                                          contentUri:
+                                                              activePlaylist
+                                                                  ?.coverUri,
+                                                          iconSize: 22,
+                                                        ),
+                                                      ),
+                                              ),
+                                              const SizedBox(width: 14),
+                                              Expanded(
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Text(
+                                                      title,
+                                                      maxLines: 2,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .titleLarge
+                                                          ?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight.w800,
+                                                          ),
+                                                    ),
+                                                    const SizedBox(height: 6),
+                                                    Wrap(
+                                                      spacing: 6,
+                                                      runSpacing: 4,
+                                                      children: [
+                                                        _StatPill(
+                                                          text: l10n
+                                                              .videosCountPlural(
+                                                            items.length,
+                                                          ),
+                                                        ),
+                                                        if (items.isNotEmpty &&
+                                                            totalDurationMs > 0)
+                                                          _StatPill(
+                                                            text: Formatters
+                                                                .ltrIsolate(
+                                                              Formatters
+                                                                  .formatDurationMs(
+                                                                totalDurationMs,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                      ],
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          if (items.isNotEmpty) ...[
+                                            const SizedBox(height: 16),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: ElevatedButton.icon(
+                                                    style: ElevatedButton
+                                                        .styleFrom(
+                                                      backgroundColor: accent,
+                                                      foregroundColor:
+                                                          Colors.black,
+                                                      minimumSize:
+                                                          const Size(0, 48),
+                                                      shape:
+                                                          RoundedRectangleBorder(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(14),
+                                                      ),
+                                                    ),
+                                                    onPressed: () =>
+                                                        notifier.playVideoQueue(
+                                                      items,
+                                                    ),
+                                                    icon: const Icon(
+                                                      Icons.play_arrow_rounded,
+                                                      size: 20,
+                                                    ),
+                                                    label: Text(
+                                                      l10n.playlistPlayAll,
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        fontSize: 13.5,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: OutlinedButton.icon(
+                                                    style: OutlinedButton
+                                                        .styleFrom(
+                                                      foregroundColor:
+                                                          OHPalette.textPrimary,
+                                                      side: const BorderSide(
+                                                        color: OHPalette
+                                                            .borderHairline,
+                                                      ),
+                                                      minimumSize:
+                                                          const Size(0, 48),
+                                                      shape:
+                                                          RoundedRectangleBorder(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(14),
+                                                      ),
+                                                    ),
+                                                    onPressed: () =>
+                                                        _playShuffled(
+                                                      notifier,
+                                                      items,
+                                                    ),
+                                                    icon: Icon(
+                                                      Icons.shuffle_rounded,
+                                                      color: accent,
+                                                      size: 18,
+                                                    ),
+                                                    label: Text(
+                                                      l10n.playlistShuffleAll,
+                                                      style: const TextStyle(
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 13,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                    if (allItems.length > 3) ...[
+                                      const SizedBox(height: 12),
+                                      TextField(
+                                        controller: _detailSearchCtrl,
+                                        onChanged: (v) =>
+                                            setState(() => _detailQuery = v),
+                                        style: const TextStyle(
+                                          color: OHPalette.textPrimary,
+                                        ),
+                                        decoration: InputDecoration(
+                                          hintText: l10n.searchHint,
+                                          hintStyle: const TextStyle(
+                                            color: OHPalette.textMuted,
+                                          ),
+                                          prefixIcon: const Icon(
+                                            Icons.search_rounded,
+                                            color: OHPalette.textSecondary,
+                                          ),
+                                          filled: true,
+                                          fillColor: OHPalette.surfaceCard,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                            vertical: 10,
+                                          ),
+                                          border: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                            borderSide: const BorderSide(
+                                              color: OHPalette.borderHairline,
+                                            ),
+                                          ),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                            borderSide: const BorderSide(
+                                              color: OHPalette.borderHairline,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+
+                            if (items.isEmpty)
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  110,
+                                ),
+                                sliver: SliverToBoxAdapter(
+                                  child: _EmptyStateCard(
+                                    icon: isFavDetail
+                                        ? Icons.star_outline_rounded
+                                        : Icons.queue_music_rounded,
+                                    title: l10n.playlistItemsEmpty,
+                                    subtitle: isFavDetail
+                                        ? l10n.favoritesEmptyHint
+                                        : l10n.playlistEmptyAddHint,
+                                    accent: accent,
+                                  ),
+                                ),
+                              )
+                            else if (canReorder)
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  110,
+                                ),
+                                sliver: SliverReorderableList(
+                                  itemCount: items.length,
+                                  onReorderItem: (oldIndex, newIndex) {
+                                    notifier.reorderPlaylistItem(
+                                      activePlaylist!.id,
+                                      oldIndex,
+                                      newIndex,
+                                    );
+                                  },
+                                  itemBuilder: (ctx, idx) {
+                                    final video = items[idx];
+                                    return Padding(
+                                      key: ValueKey(video.contentUri),
+                                      padding:
+                                          const EdgeInsets.only(bottom: 10),
+                                      child: _QueueVideoRow(
+                                        index: idx + 1,
+                                        dragIndex: idx,
+                                        video: video,
+                                        accent: accent,
+                                        canReorder: true,
+                                        inSelection: false,
+                                        isSelected: false,
+                                        canRemove: true,
+                                        onTap: () => notifier.playVideoQueue(
+                                          items,
+                                          startIndex: idx,
+                                        ),
+                                        onLongPress: () {
+                                          HapticFeedback.mediumImpact();
+                                          _selectionCtrl
+                                              .enterWith(video.contentUri);
+                                        },
+                                        onMore: () => showMediaActionsSheet(
+                                          ctx,
+                                          title: video.title,
+                                          subtitle: video.folderName,
+                                          actionContext: MediaActionContext
+                                              .playlistVideo,
+                                          isFavorite: state.favoriteUris
+                                              .contains(video.contentUri),
+                                          onAction: (act) => _handleVideoAction(
+                                            video: video,
+                                            action: act,
+                                            items: items,
+                                            index: idx,
+                                            notifier: notifier,
+                                            isFavDetail: false,
+                                            activePlaylist: activePlaylist,
+                                          ),
+                                        ),
+                                        onRemove: () async {
+                                          await notifier
+                                              .removeVideoFromPlaylist(
+                                            activePlaylist!.id,
+                                            video.contentUri,
+                                          );
+                                          if (!ctx.mounted) return;
+                                          showOhSnackBar(
+                                            ctx,
+                                            l10n.playlistItemRemovedNotice,
+                                            actionLabel: l10n.actionUndo,
+                                            onAction: () =>
+                                                notifier.addVideosToPlaylist(
+                                              activePlaylist!.id,
+                                              [video.contentUri],
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    );
+                                  },
+                                ),
+                              )
+                            else
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  110,
+                                ),
+                                sliver: SliverList.separated(
+                                  itemCount: items.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(height: 10),
+                                  itemBuilder: (ctx, idx) {
+                                    final video = items[idx];
+                                    final isSelected = _selectionCtrl
+                                        .isSelected(video.contentUri);
+                                    return _QueueVideoRow(
+                                      index: idx + 1,
+                                      video: video,
+                                      accent: accent,
+                                      canReorder: false,
+                                      inSelection: inSelection,
+                                      isSelected: isSelected,
+                                      canRemove:
+                                          isFavDetail || activePlaylist != null,
+                                      onTap: () {
+                                        if (inSelection) {
+                                          _selectionCtrl
+                                              .toggle(video.contentUri);
+                                          return;
+                                        }
+                                        notifier.playVideoQueue(
+                                          items,
+                                          startIndex: idx,
+                                        );
+                                      },
+                                      onLongPress: () {
+                                        HapticFeedback.mediumImpact();
+                                        if (!inSelection) {
+                                          _selectionCtrl
+                                              .enterWith(video.contentUri);
+                                        } else {
+                                          _selectionCtrl
+                                              .toggle(video.contentUri);
+                                        }
+                                      },
+                                      onMore: () => showMediaActionsSheet(
+                                        ctx,
+                                        title: video.title,
+                                        subtitle: video.folderName,
+                                        actionContext: activeFolder != null
+                                            ? MediaActionContext.video
+                                            : MediaActionContext.playlistVideo,
+                                        isFavorite: state.favoriteUris
+                                            .contains(video.contentUri),
+                                        onAction: (act) => _handleVideoAction(
+                                          video: video,
+                                          action: act,
+                                          items: items,
+                                          index: idx,
+                                          notifier: notifier,
+                                          isFavDetail: isFavDetail,
+                                          activePlaylist: activePlaylist,
+                                        ),
+                                      ),
+                                      onRemove: () async {
+                                        if (isFavDetail) {
+                                          await notifier.toggleFavorite(
+                                            video.contentUri,
+                                          );
+                                          if (!ctx.mounted) return;
+                                          showOhSnackBar(
+                                            ctx,
+                                            l10n.playlistItemRemovedNotice,
+                                            actionLabel: l10n.actionUndo,
+                                            onAction: () => notifier
+                                                .toggleFavorite(
+                                              video.contentUri,
+                                            ),
+                                          );
+                                        } else if (activePlaylist != null) {
+                                          final plId = activePlaylist.id;
+                                          await notifier
+                                              .removeVideoFromPlaylist(
+                                            plId,
+                                            video.contentUri,
+                                          );
+                                          if (!ctx.mounted) return;
+                                          showOhSnackBar(
+                                            ctx,
+                                            l10n.playlistItemRemovedNotice,
+                                            actionLabel: l10n.actionUndo,
+                                            onAction: () =>
+                                                notifier.addVideosToPlaylist(
+                                              plId,
+                                              [video.contentUri],
+                                            ),
+                                          );
+                                        }
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  if (inSelection)
+                    Positioned(
+                      left: 16,
+                      right: 16,
+                      bottom: 16 + MediaQuery.paddingOf(context).bottom,
+                      child: SelectionBottomActionBar(
+                        controller: _selectionCtrl,
+                        selectedCount: _selectionCtrl.count,
+                        showVault: false,
+                        onShare: () async {
+                          await notifier.shareVideos(selectedVideos);
+                          _selectionCtrl.exit();
+                        },
+                        onCopy: () => _transferVideos(
+                          selectedVideos,
+                          isCopy: true,
+                          notifier: notifier,
+                        ),
+                        onMove: () => _transferVideos(
+                          selectedVideos,
+                          isCopy: false,
+                          notifier: notifier,
+                        ),
+                        onAddToPlaylist: () async {
+                          await showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: OHPalette.surfaceCard,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(22),
+                              ),
+                            ),
+                            builder: (_) => AddToPlaylistBottomSheet(
+                              contentUris: selectedVideos
+                                  .map((v) => v.contentUri)
+                                  .toList(),
+                            ),
+                          );
+                          _selectionCtrl.exit();
+                        },
+                        onVault: () {},
+                        onDelete: () async {
+                          await notifier.deleteVideos(selectedVideos);
+                          _selectionCtrl.exit();
+                          if (context.mounted) {
+                            showOhSnackBar(
+                              context,
+                              l10n.recycleBinMovedNotice(selectedVideos.length),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                ],
               ),
             ),
-            onPressed: () {
-              final name = ctrl.text.trim();
-              if (name.isEmpty) return;
-              Navigator.pop(ctx);
-              notifier.renamePlaylist(playlist.id, name);
-            },
-            child: Text(
-              l10n.applyBtn,
-              style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _FilterChipPill extends StatelessWidget {
+  const _FilterChipPill({
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? accent : OHPalette.surfaceCard,
+      borderRadius: BorderRadius.circular(50),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(50),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 38),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(50),
+            border: Border.all(
+              color: selected ? accent : OHPalette.borderHairline,
             ),
           ),
-        ],
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.black : OHPalette.textPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
       ),
-    ).whenComplete(ctrl.dispose);
+    );
+  }
+}
+
+class _DetailInfoRow extends StatelessWidget {
+  const _DetailInfoRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: OHPalette.textSecondary,
+              fontSize: 12.5,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              color: OHPalette.textPrimary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -882,54 +2073,78 @@ class _QueueVideoRow extends StatelessWidget {
     required this.video,
     required this.accent,
     required this.canReorder,
-    required this.canMoveUp,
-    required this.canMoveDown,
+    required this.inSelection,
+    required this.isSelected,
+    required this.canRemove,
     required this.onTap,
-    required this.onMoveUp,
-    required this.onMoveDown,
+    required this.onLongPress,
+    required this.onMore,
     required this.onRemove,
+    this.dragIndex,
   });
 
   final int index;
+  final int? dragIndex;
   final VideoItem video;
   final Color accent;
   final bool canReorder;
-  final bool canMoveUp;
-  final bool canMoveDown;
+  final bool inSelection;
+  final bool isSelected;
+  final bool canRemove;
   final VoidCallback onTap;
-  final VoidCallback onMoveUp;
-  final VoidCallback onMoveDown;
+  final VoidCallback onLongPress;
+  final VoidCallback onMore;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final idxLabel = index.toString().padLeft(2, '0');
     return Material(
-      color: OHPalette.surfaceCard,
+      color: isSelected
+          ? accent.withValues(alpha: 0.18)
+          : OHPalette.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: OHPalette.borderHairline),
+        side: BorderSide(
+          color: isSelected
+              ? accent.withValues(alpha: 0.65)
+              : OHPalette.borderHairline,
+        ),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.all(10),
           child: Row(
             children: [
-              SizedBox(
-                width: 24,
-                child: Text(
-                  idxLabel,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: OHPalette.textMuted,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+              if (inSelection)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Icon(
+                    isSelected
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: isSelected ? accent : OHPalette.textMuted,
+                    size: 22,
+                  ),
+                )
+              else
+                SizedBox(
+                  width: 24,
+                  child: Text(
+                    idxLabel,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: OHPalette.textMuted,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-              ),
               const SizedBox(width: 6),
               Stack(
                 children: [
@@ -998,54 +2213,45 @@ class _QueueVideoRow extends StatelessWidget {
                   ],
                 ),
               ),
-              if (canReorder) ...[
-                IconButton(
-                  style: IconButton.styleFrom(
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              if (!inSelection) ...[
+                if (canRemove)
+                  IconButton(
+                    tooltip: l10n.playlistDelete,
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: onRemove,
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: OHPalette.textSecondary,
+                    ),
                   ),
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                  padding: EdgeInsets.zero,
-                  onPressed: canMoveUp ? onMoveUp : null,
-                  icon: Icon(
-                    Icons.arrow_upward_rounded,
-                    size: 16,
-                    color: canMoveUp
-                        ? OHPalette.textPrimary
-                        : OHPalette.textMuted,
+                if (canReorder && dragIndex != null)
+                  ReorderableDragStartListener(
+                    index: dragIndex!,
+                    child: const SizedBox(
+                      width: 40,
+                      height: 44,
+                      child: Icon(
+                        Icons.drag_handle_rounded,
+                        size: 20,
+                        color: OHPalette.textMuted,
+                      ),
+                    ),
+                  )
+                else
+                  IconButton(
+                    tooltip: l10n.actionMore,
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: onMore,
+                    icon: const Icon(
+                      Icons.more_vert_rounded,
+                      size: 20,
+                      color: OHPalette.textSecondary,
+                    ),
                   ),
-                ),
-                IconButton(
-                  style: IconButton.styleFrom(
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                  padding: EdgeInsets.zero,
-                  onPressed: canMoveDown ? onMoveDown : null,
-                  icon: Icon(
-                    Icons.arrow_downward_rounded,
-                    size: 16,
-                    color: canMoveDown
-                        ? OHPalette.textPrimary
-                        : OHPalette.textMuted,
-                  ),
-                ),
               ],
-              IconButton(
-                style: IconButton.styleFrom(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                padding: EdgeInsets.zero,
-                onPressed: onRemove,
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: OHPalette.textSecondary,
-                ),
-              ),
             ],
           ),
         ),
@@ -1164,7 +2370,7 @@ class _AddToPlaylistBottomSheetState
                       horizontal: 10,
                       vertical: 5,
                     ),
-                    minimumSize: const Size(0, 32),
+                    minimumSize: const Size(0, 38),
                   ),
                   onPressed: () => setState(() => _creating = !_creating),
                   icon: Icon(Icons.add_rounded, color: accent, size: 16),

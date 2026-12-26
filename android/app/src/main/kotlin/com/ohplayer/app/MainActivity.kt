@@ -19,7 +19,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.storage.StorageManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -29,24 +28,34 @@ import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import java.io.File
-import java.util.concurrent.Executors
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
 class MainActivity : FlutterFragmentActivity() {
 
     private val methodChannelName = "com.ohplayer.app/platform"
     private val eventChannelName = "com.ohplayer.app/events"
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     private var eventSink: EventChannel.EventSink? = null
     private var initialExternalUri: String? = null
     private var initialExternalUriQueue: List<String>? = null
+    private var initialExternalPayload: Map<String, Any?>? = null
     private var initialQuickAction: String? = null
+    private val bufferedNewIntentEvents = mutableListOf<Map<String, Any?>>()
+
     private var isKidsLockActive: Boolean = false
     private var autoPipEnabled: Boolean = false
     private var autoPipW: Int = 16
@@ -57,35 +66,93 @@ class MainActivity : FlutterFragmentActivity() {
     private var pipSkipForwardSec: Int = 10
     private var pipTitle: String = ""
     private var pipReceiverRegistered: Boolean = false
-    private val callExecutor = PlatformCallExecutor()
-    private val ioExecutor get() = callExecutor.ioExecutor
+
+    private val callExecutor = PlatformCallExecutor(mainHandler)
     private val mediaScanner by lazy { LocalMediaScanner(applicationContext) }
-    private val fileManager by lazy { VideoFileManager(applicationContext) }
+    private val volumeRegistry by lazy { StorageVolumeRegistry(applicationContext) }
+    private val fileOps by lazy { UnifiedFileOpsManager(applicationContext, volumeRegistry) }
+    private val recycleBin by lazy { RecycleBinNativeManager(applicationContext, volumeRegistry, fileOps) }
+    private val shareBridge by lazy { ShareBridge(applicationContext) }
+    private val legacyFileManager by lazy { VideoFileManager(applicationContext) }
     private val thumbnailEngine by lazy { NativeThumbnailEngine(applicationContext) }
     private val silenceAnalyzer by lazy { NativeSilenceAnalyzer(applicationContext) }
     private val clipExporter by lazy { NativeClipExporter(applicationContext) }
-    private var mediaObserver: ContentObserver? = null
 
-    private var pendingDeleteResult: MethodChannel.Result? = null
-    private var pendingDeleteSucceeded: Int = 0
-    private var pendingDeleteFailed: Int = 0
-    private var pendingDeleteAlreadyDeleted: List<String> = emptyList()
-    private var pendingDeleteConsentUris: List<String> = emptyList()
-    private var pendingDeleteFolderPath: String? = null
-    private var pendingDeleteFolderRemoveDir: Boolean = false
-    private var pendingDeleteIsFolderOp: Boolean = false
-    private var pendingWriteResult: MethodChannel.Result? = null
-    private var pendingWriteSucceeded: Int = 0
-    private var pendingWriteFailed: Int = 0
-    private var pendingWriteMovedMap: Map<String, String> = emptyMap()
-    private var pendingWriteConsentItems: List<Map<String, String>> = emptyList()
-    private var pendingWriteTargetDir: String = ""
-    private var pendingWriteSourceFolderPath: String? = null
-    private var pendingWriteIsFolderOp: Boolean = false
+    private var videoMediaObserver: ContentObserver? = null
+    private var audioMediaObserver: ContentObserver? = null
+    private val activeFileOps = ConcurrentHashMap<String, AtomicBoolean>()
+
+    // Modern ActivityResult state slots (zero deprecated startIntentSenderForResult / onActivityResult)
+    private var pendingConsentAction: ((Boolean) -> Unit)? = null
+    private var pendingConsentResult: MethodChannel.Result? = null
+    private var pendingSafTreeResult: MethodChannel.Result? = null
+    private var pendingPickDocResult: MethodChannel.Result? = null
+
+    private val intentSenderLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { res ->
+        val action = pendingConsentAction
+        pendingConsentAction = null
+        pendingConsentResult = null
+        action?.invoke(res.resultCode == RESULT_OK)
+    }
+
+    private val openDocumentTreeLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val result = pendingSafTreeResult ?: return@registerForActivityResult
+        pendingSafTreeResult = null
+        val treeUri = res.data?.data
+        if (res.resultCode != RESULT_OK || treeUri == null) {
+            result.success(null)
+            return@registerForActivityResult
+        }
+        val flags = res.data?.flags ?: (
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+            volumeRegistry.takePersistableTreePermission(treeUri.toString(), flags)
+        }
+    }
+
+    private val openDocumentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        val result = pendingPickDocResult ?: return@registerForActivityResult
+        pendingPickDocResult = null
+        if (res.resultCode != RESULT_OK || res.data == null) {
+            result.success(emptyList<Map<String, Any>>())
+            return@registerForActivityResult
+        }
+        val uris = ArrayList<Uri>()
+        res.data?.data?.let { uris.add(it) }
+        val clip = res.data?.clipData
+        if (clip != null) {
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i).uri?.let { u ->
+                    if (u !in uris) uris.add(u)
+                }
+            }
+        }
+        val takeFlags = (res.data?.flags ?: 0) and Intent.FLAG_GRANT_READ_URI_PERMISSION
+        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+            val picked = ArrayList<Map<String, Any>>()
+            for (u in uris) {
+                if (takeFlags != 0) {
+                    runCatching {
+                        contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }
+                val info = volumeRegistry.inspectStreamableUri(u.toString())
+                if (info != null) {
+                    picked.add(info)
+                }
+            }
+            picked
+        }
+    }
 
     companion object {
-        private const val REQ_DELETE_VIDEOS = 4101
-        private const val REQ_WRITE_VIDEOS = 4102
         private const val REQ_PIP_REWIND = 4201
         private const val REQ_PIP_TOGGLE_PLAY = 4202
         private const val REQ_PIP_FORWARD = 4203
@@ -105,25 +172,43 @@ class MainActivity : FlutterFragmentActivity() {
                 ACTION_PIP_CYCLE_SPEED -> "cycleSpeed"
                 else -> return
             }
-            runOnUiThread {
-                eventSink?.success(mapOf("type" to "remoteCommand", "command" to cmd))
-            }
+            emitEvent(mapOf("type" to "remoteCommand", "command" to cmd))
         }
     }
 
     private val remoteCommandListener: (String) -> Unit = { cmd ->
-        runOnUiThread {
-            eventSink?.success(mapOf("type" to "remoteCommand", "command" to cmd))
-        }
+        emitEvent(mapOf("type" to "remoteCommand", "command" to cmd))
+    }
+
+    private val richMediaCommandListener: (Map<String, Any>) -> Unit = { payload ->
+        val event = LinkedHashMap<String, Any>(payload.size + 1)
+        event["type"] = "media_command"
+        event.putAll(payload)
+        emitEvent(event)
+    }
+
+    private val clipExportCancelListener: (String) -> Unit = { exportId ->
+        NativeClipExporter.cancelExportStatic(exportId)
+        emitEvent(mapOf("type" to "clipExportCancelled", "exportId" to exportId))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        initialExternalUri = extractSafeUri(intent)
-        initialExternalUriQueue = extractSafeUriList(intent)
-        initialQuickAction = intent?.getStringExtra("oh_quick_action")
+        captureColdStartIntent(intent)
         BackgroundPlaybackService.commandListener = remoteCommandListener
+        BackgroundPlaybackService.richCommandListener = richMediaCommandListener
+        ClipExportForegroundService.cancelListener = clipExportCancelListener
         registerPipActionReceiver()
+        scheduleStartupTempCleanup()
+    }
+
+    private fun scheduleStartupTempCleanup() {
+        runCatching {
+            callExecutor.ioExecutor.execute {
+                runCatching { NativeClipExporter.cleanupStaleExportTempFiles(applicationContext) }
+                runCatching { shareBridge.cleanupSharedArchives() }
+            }
+        }
     }
 
     private fun registerPipActionReceiver() {
@@ -148,42 +233,97 @@ class MainActivity : FlutterFragmentActivity() {
     override fun getInitialRoute(): String = "/"
 
     override fun onNewIntent(intent: Intent) {
-        val quickAction = intent.getStringExtra("oh_quick_action")
-        val uriQueue = extractSafeUriList(intent)
-        val uri = extractSafeUri(intent)
-        if (quickAction != null && quickAction.isNotBlank()) {
+        val quickAction = intent.getStringExtra("oh_quick_action")?.takeIf { it.isNotBlank() }
+        val payload = extractIncomingPayload(intent)
+        if (quickAction != null) {
             super.onNewIntent(intent)
             setIntent(intent)
-            val sink = eventSink
-            if (sink != null) {
-                initialQuickAction = null
-                sink.success(mapOf("type" to "quickAction", "action" to quickAction))
-            } else {
-                initialQuickAction = quickAction
-            }
-        } else if (!uriQueue.isNullOrEmpty()) {
-            super.onNewIntent(intent)
-            setIntent(intent)
-            val sink = eventSink
-            if (sink != null) {
-                initialExternalUriQueue = null
-                sink.success(mapOf("type" to "externalUriQueue", "uris" to uriQueue))
-            } else {
-                initialExternalUriQueue = uriQueue
-            }
-        } else if (uri != null) {
+            dispatchOrBufferNewIntentEvent(mapOf("type" to "quickAction", "action" to quickAction))
+        } else if (payload != null) {
+            // Strip intent data before super.onNewIntent so Flutter's deep-link router ignores content:// URIs
             super.onNewIntent(Intent(intent).setData(null))
             setIntent(intent)
-            val sink = eventSink
-            if (sink != null) {
-                initialExternalUri = null
-                sink.success(mapOf("type" to "externalUri", "uri" to uri))
-            } else {
-                initialExternalUri = uri
+            @Suppress("UNCHECKED_CAST")
+            val uris = (payload["uris"] as? List<String>).orEmpty()
+            val isQueue = payload["isQueue"] == true && uris.size > 1
+            val event = LinkedHashMap<String, Any?>(payload)
+            if (isQueue) {
+                event["type"] = "externalUriQueue"
+                event["uris"] = uris
+            } else if (uris.isNotEmpty()) {
+                event["type"] = "externalUri"
+                event["uri"] = uris.first()
             }
+            dispatchOrBufferNewIntentEvent(event)
         } else {
             super.onNewIntent(intent)
             setIntent(intent)
+        }
+    }
+
+    private fun captureColdStartIntent(intent: Intent?) {
+        initialQuickAction = intent?.getStringExtra("oh_quick_action")?.takeIf { it.isNotBlank() }
+        val payload = extractIncomingPayload(intent)
+        initialExternalPayload = payload
+        @Suppress("UNCHECKED_CAST")
+        val uris = (payload?.get("uris") as? List<String>).orEmpty()
+        if (payload?.get("isQueue") == true && uris.size > 1) {
+            initialExternalUriQueue = uris
+            initialExternalUri = null
+        } else if (uris.isNotEmpty()) {
+            initialExternalUri = uris.first()
+            initialExternalUriQueue = null
+        }
+    }
+
+    private fun extractIncomingPayload(intent: Intent?): Map<String, Any?>? {
+        if (intent == null) return null
+        val widgetUri = intent.getStringExtra(ContinueWatchingWidgetProvider.EXTRA_WIDGET_URI)
+        if (!widgetUri.isNullOrBlank() && UriSafetyGuard.isPlayableOrReadableUri(this, widgetUri)) {
+            val mediaType = intent.getStringExtra(ContinueWatchingWidgetProvider.EXTRA_WIDGET_MEDIA_TYPE)
+                ?.takeIf { it.isNotBlank() } ?: "video"
+            val title = intent.getStringExtra(ContinueWatchingWidgetProvider.EXTRA_WIDGET_TITLE)
+                ?.takeIf { it.isNotBlank() } ?: resolveSafeDisplayName(widgetUri) ?: "Media"
+            val posMs = intent.getLongExtra(ContinueWatchingWidgetProvider.EXTRA_WIDGET_POSITION_MS, 0L)
+                .coerceAtLeast(0L)
+            val item = mapOf<String, Any>(
+                "uri" to widgetUri,
+                "displayName" to title,
+                "mimeType" to if (mediaType == "audio") "audio/*" else "video/*",
+                "mediaType" to mediaType,
+                "sizeBytes" to 0L,
+                "positionMs" to posMs
+            )
+            return mapOf(
+                "source" to "widget",
+                "action" to (intent.action ?: "WIDGET_RESUME"),
+                "isQueue" to false,
+                "items" to listOf(item),
+                "uris" to listOf(widgetUri),
+                "mediaType" to mediaType,
+                "positionMs" to posMs,
+                "title" to title,
+                "rejectedCount" to 0
+            )
+        }
+        val parsed = shareBridge.parseIncomingIntent(intent) ?: return null
+        return parsed + mapOf("source" to "intent")
+    }
+
+    private fun dispatchOrBufferNewIntentEvent(event: Map<String, Any?>) {
+        mainHandler.post {
+            val sink = eventSink
+            if (sink != null) {
+                sink.success(event)
+            } else {
+                bufferedNewIntentEvents.add(event)
+            }
+        }
+    }
+
+    private fun emitEvent(event: Map<String, Any?>) {
+        mainHandler.post {
+            runCatching { eventSink?.success(event) }
         }
     }
 
@@ -194,6 +334,13 @@ class MainActivity : FlutterFragmentActivity() {
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
                     eventSink = events
+                    if (events != null && bufferedNewIntentEvents.isNotEmpty()) {
+                        val pending = ArrayList(bufferedNewIntentEvents)
+                        bufferedNewIntentEvents.clear()
+                        for (evt in pending) {
+                            events.success(evt)
+                        }
+                    }
                 }
 
                 override fun onCancel(arguments: Any?) {
@@ -204,8 +351,12 @@ class MainActivity : FlutterFragmentActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, methodChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    // --- Device & Display ---
                     "getDeviceCapabilities" -> result.success(readDeviceCapabilities())
                     "isAndroidEmulator" -> result.success(isAndroidEmulator())
+                    "getDeviceAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
+                    "getAudioOutputName" -> result.success(readAudioOutputName())
+                    "getIosDocumentsDirectory" -> result.success(null)
                     "setSecureScreen" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: false
                         runOnUiThread {
@@ -221,9 +372,6 @@ class MainActivity : FlutterFragmentActivity() {
                         isKidsLockActive = call.argument<Boolean>("enabled") ?: false
                         result.success(null)
                     }
-                    "getAudioOutputName" -> {
-                        result.success(readAudioOutputName())
-                    }
                     "setHdrMode" -> {
                         val forceSdr = call.argument<Boolean>("forceSdr") ?: false
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -237,6 +385,8 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                         result.success(null)
                     }
+
+                    // --- Picture-in-Picture ---
                     "enterPip" -> {
                         val w = (call.argument<Int>("aspectWidth") ?: 16).coerceAtLeast(1)
                         val h = (call.argument<Int>("aspectHeight") ?: 9).coerceAtLeast(1)
@@ -248,7 +398,12 @@ class MainActivity : FlutterFragmentActivity() {
                         call.argument<Int>("skipForwardSeconds")?.let { pipSkipForwardSec = it.coerceIn(1, 300) }
                         call.argument<String>("title")?.let { pipTitle = it }
                         val ok = enterSystemPip(w, h)
-                        result.success(mapOf("supported" to ok, "fallback" to if (ok) "none" else "in_app_mini_player"))
+                        result.success(
+                            mapOf(
+                                "supported" to ok,
+                                "fallback" to if (ok) "none" else "in_app_mini_player"
+                            )
+                        )
                     }
                     "setAutoPip" -> {
                         val enabled = call.argument<Boolean>("enabled") ?: false
@@ -271,30 +426,19 @@ class MainActivity : FlutterFragmentActivity() {
                         runOnUiThread { refreshPipParams() }
                         result.success(null)
                     }
+
+                    // --- Background Audio / MediaSession ---
                     "startBackgroundAudio" -> {
-                        val title = call.argument<String>("title") ?: "OH Player"
-                        val isPlaying = call.argument<Boolean>("isPlaying") ?: true
-                        val moveToBack = call.argument<Boolean>("moveToBack") ?: false
-                        val intent = Intent(this, BackgroundPlaybackService::class.java).apply {
-                            action = BackgroundPlaybackService.ACTION_START
-                            putExtra(BackgroundPlaybackService.EXTRA_TITLE, title)
-                            putExtra(BackgroundPlaybackService.EXTRA_IS_PLAYING, isPlaying)
-                        }
+                        val intent = buildBackgroundServiceIntent(BackgroundPlaybackService.ACTION_START, call)
                         runCatching { ContextCompat.startForegroundService(this, intent) }
-                        if (moveToBack) {
+                        if (call.argument<Boolean>("moveToBack") == true) {
                             runOnUiThread { moveTaskToBack(true) }
                         }
                         result.success(null)
                     }
                     "updateNowPlaying" -> {
                         if (BackgroundPlaybackService.isRunning) {
-                            val title = call.argument<String>("title") ?: "OH Player"
-                            val isPlaying = call.argument<Boolean>("isPlaying") ?: true
-                            val intent = Intent(this, BackgroundPlaybackService::class.java).apply {
-                                action = BackgroundPlaybackService.ACTION_UPDATE
-                                putExtra(BackgroundPlaybackService.EXTRA_TITLE, title)
-                                putExtra(BackgroundPlaybackService.EXTRA_IS_PLAYING, isPlaying)
-                            }
+                            val intent = buildBackgroundServiceIntent(BackgroundPlaybackService.ACTION_UPDATE, call)
                             runCatching { startService(intent) }
                         }
                         result.success(null)
@@ -302,12 +446,12 @@ class MainActivity : FlutterFragmentActivity() {
                     "stopBackgroundAudio" -> {
                         if (BackgroundPlaybackService.isRunning) {
                             BackgroundPlaybackService.isRunning = false
-                            runCatching {
-                                stopService(Intent(this, BackgroundPlaybackService::class.java))
-                            }
+                            runCatching { stopService(Intent(this, BackgroundPlaybackService::class.java)) }
                         }
                         result.success(null)
                     }
+
+                    // --- Incoming Intents & URI Resolution ---
                     "getInitialExternalUri" -> {
                         result.success(initialExternalUri)
                         initialExternalUri = null
@@ -316,53 +460,96 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(initialExternalUriQueue)
                         initialExternalUriQueue = null
                     }
+                    "getInitialExternalPayload" -> {
+                        val payload = initialExternalPayload
+                        initialExternalPayload = null
+                        initialExternalUri = null
+                        initialExternalUriQueue = null
+                        result.success(payload)
+                    }
                     "getInitialQuickAction" -> {
                         result.success(initialQuickAction)
                         initialQuickAction = null
                     }
+                    "resolveUriDisplayName" -> {
+                        val rawUri = call.argument<String>("uri").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            resolveSafeDisplayName(rawUri)
+                        }
+                    }
+                    "readUriBytes" -> {
+                        val rawUri = call.argument<String>("uri").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            readSafeUriBytes(rawUri)
+                        }
+                    }
+
+                    // --- Continue Watching Widget (Single + Multi-Item Video & Audio) ---
                     "updateContinueWatchingWidget" -> {
                         val uri = call.argument<String>("uri").orEmpty()
                         val title = call.argument<String>("title").orEmpty()
                         val positionMs = (call.argument<Number>("positionMs")?.toLong()) ?: 0L
                         val durationMs = (call.argument<Number>("durationMs")?.toLong()) ?: 0L
                         val folderName = call.argument<String>("folderName").orEmpty()
-                        ioExecutor.execute {
-                            ContinueWatchingWidgetProvider.updateWidgetState(
-                                applicationContext,
-                                uri,
-                                title,
-                                positionMs,
-                                durationMs,
-                                folderName
+                        val mediaType = call.argument<String>("mediaType") ?: "video"
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            ContinueWatchingWidgetProvider.saveAndRefresh(
+                                context = applicationContext,
+                                uri = uri,
+                                title = title,
+                                positionMs = positionMs,
+                                durationMs = durationMs,
+                                folderName = folderName,
+                                mediaType = mediaType
                             )
-                            runOnUiThread { result.success(null) }
+                            null
+                        }
+                    }
+                    "updateContinueWatchingWidgetItems" -> {
+                        val itemsJson = call.argument<String>("itemsJson") ?: "[]"
+                        val maxItems = (call.argument<Number>("maxItems")?.toInt()) ?: 5
+                        val accentColor = call.argument<Number>("accentColorInt")?.toInt()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            ContinueWatchingWidgetProvider.saveItemsAndRefresh(
+                                context = applicationContext,
+                                itemsJson = itemsJson,
+                                maxItems = maxItems,
+                                accentColorInt = accentColor
+                            )
+                            null
+                        }
+                    }
+                    "clearContinueWatchingWidget" -> {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            ContinueWatchingWidgetProvider.clearWidget(applicationContext)
+                            null
+                        }
+                    }
+                    "setWidgetMaxItems" -> {
+                        val maxItems = (call.argument<Number>("maxItems")?.toInt()) ?: 5
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            ContinueWatchingWidgetProvider.setMaxItems(applicationContext, maxItems)
+                            null
                         }
                     }
                     "setWidgetAccentColor" -> {
                         val colorInt = (call.argument<Number>("colorInt")?.toInt()) ?: 0xFF4C9AFF.toInt()
-                        ioExecutor.execute {
-                            ContinueWatchingWidgetProvider.updateAccentColor(
-                                applicationContext,
-                                colorInt
-                            )
-                            runOnUiThread { result.success(null) }
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            ContinueWatchingWidgetProvider.updateAccentColor(applicationContext, colorInt)
+                            null
                         }
                     }
                     "pinContinueWatchingWidget" -> {
                         runOnUiThread {
-                            val requested = ContinueWatchingWidgetProvider.requestPinWidget(this)
-                            result.success(requested)
+                            result.success(ContinueWatchingWidgetProvider.requestPinWidget(this))
                         }
                     }
-                    "getDeviceAbis" -> {
-                        result.success(Build.SUPPORTED_ABIS.toList())
-                    }
+
+                    // --- App Updates ---
                     "canInstallPackages" -> {
                         val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             packageManager.canRequestPackageInstalls()
-                        } else {
-                            true
-                        }
+                        } else true
                         result.success(canInstall)
                     }
                     "openInstallUnknownAppsSettings" -> {
@@ -375,350 +562,227 @@ class MainActivity : FlutterFragmentActivity() {
                                 startActivity(intent)
                                 true
                             }.getOrDefault(false)
-                        } else {
-                            false
-                        }
+                        } else false
                         result.success(opened)
                     }
                     "installDownloadedApk" -> {
                         val rawPath = call.argument<String>("filePath").orEmpty()
-                        val launched = runCatching {
-                            if (rawPath.isBlank()) return@runCatching false
-                            val updatesRoot = File(cacheDir, "updates").canonicalPath + File.separator
-                            val apkFile = File(rawPath).canonicalFile
-                            if (!apkFile.path.startsWith(updatesRoot) ||
-                                !apkFile.name.lowercase().endsWith(".apk") ||
-                                !apkFile.exists() ||
-                                !apkFile.isFile
-                            ) {
-                                return@runCatching false
-                            }
-                            val apkUri = FileProvider.getUriForFile(
-                                this,
-                                "$packageName.fileprovider",
-                                apkFile
-                            )
-                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(installIntent)
-                            true
-                        }.getOrDefault(false)
-                        result.success(launched)
+                        result.success(launchSafeApkInstaller(rawPath))
                     }
+
+                    // --- External Storage & SAF ---
                     "getExternalStorageVolumes" -> {
-                        ioExecutor.execute {
-                            val volumes = readExternalStorageVolumes()
-                            runOnUiThread { result.success(volumes) }
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            volumeRegistry.getStorageVolumes()
                         }
                     }
-                    "browseDirectory" -> {
-                        val dirPath = call.argument<String>("path").orEmpty()
-                        ioExecutor.execute {
-                            val entries = browseSafeDirectory(dirPath)
-                            runOnUiThread { result.success(entries) }
+                    "requestSafTreeAccess" -> {
+                        val initialUuid = call.argument<String>("volumeUuid")
+                        if (pendingSafTreeResult != null) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        pendingSafTreeResult = result
+                        runCatching {
+                            val intent = volumeRegistry.buildOpenDocumentTreeIntent(initialUuid)
+                            openDocumentTreeLauncher.launch(intent)
+                        }.onFailure {
+                            pendingSafTreeResult = null
+                            result.success(null)
                         }
                     }
-                    "resolveUriDisplayName" -> {
+                    "releaseSafTreeAccess" -> {
+                        val treeUri = call.argument<String>("treeUri").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            volumeRegistry.releasePersistableTreePermission(treeUri)
+                        }
+                    }
+                    "listPersistedSafTrees" -> {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            volumeRegistry.listPersistedTreeUris()
+                        }
+                    }
+                    "pickDocumentZeroCopy" -> {
+                        val allowMultiple = call.argument<Boolean>("allowMultiple") ?: false
+                        val mimeTypes = call.argument<List<String>>("mimeTypes")
+                            ?.filter { it.isNotBlank() }
+                            ?.toTypedArray()
+                            ?: arrayOf("video/*", "audio/*", "application/x-matroska", "application/mp4", "application/ogg")
+                        if (pendingPickDocResult != null) {
+                            result.success(emptyList<Map<String, Any>>())
+                            return@setMethodCallHandler
+                        }
+                        pendingPickDocResult = result
+                        runCatching {
+                            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "*/*"
+                                putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
+                                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, allowMultiple)
+                                addFlags(
+                                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+                                )
+                            }
+                            openDocumentLauncher.launch(intent)
+                        }.onFailure {
+                            pendingPickDocResult = null
+                            result.success(emptyList<Map<String, Any>>())
+                        }
+                    }
+                    "browseDirectory", "browseSafeDirectory" -> {
+                        val dirPath = call.argument<String>("path")
+                            ?: call.argument<String>("dirPath")
+                            ?: ""
+                        val treeUri = call.argument<String>("treeUri")
+                        val parentDocId = call.argument<String>("parentDocumentId")
+                        val includeNonMedia = call.argument<Boolean>("includeNonMedia") ?: false
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            volumeRegistry.browseDirectory(
+                                dirPath = dirPath,
+                                treeUri = treeUri,
+                                parentDocumentId = parentDocId,
+                                includeNonMedia = includeNonMedia
+                            )
+                        }
+                    }
+                    "inspectStreamableUri" -> {
                         val rawUri = call.argument<String>("uri").orEmpty()
-                        ioExecutor.execute {
-                            val name = resolveSafeDisplayName(rawUri)
-                            runOnUiThread { result.success(name) }
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            volumeRegistry.inspectStreamableUri(rawUri)
                         }
                     }
-                    "getIosDocumentsDirectory" -> result.success(null)
+
+                    // --- Media Scanner & Dedicated Thumbnail Executor ---
+                    "scanLocalVideos" -> {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            mediaScanner.scanLocalVideos()
+                        }
+                    }
+                    "scanLocalAudio" -> {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            mediaScanner.scanLocalAudio()
+                        }
+                    }
+                    "findSidecarSubtitle" -> {
+                        val title = call.argument<String>("title").orEmpty()
+                        val filePath = call.argument<String>("filePath")
+                        val parentTreeUri = call.argument<String>("parentTreeUri")
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            mediaScanner.findSidecarSubtitle(
+                                videoTitleOrFileName = title,
+                                videoFilePath = filePath,
+                                videoParentTreeUri = parentTreeUri
+                            )
+                        }
+                    }
+                    "getVideoThumbnail", "extractVideoFrame" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val timeMs = (call.argument<Number>("timeMs")?.toLong()) ?: 1000L
+                        val width = (call.argument<Number>("width")?.toInt()) ?: 480
+                        val height = (call.argument<Number>("height")?.toInt()) ?: 270
+                        callExecutor.runAsync(result, callExecutor.thumbnailExecutor) {
+                            if (uri.isNotBlank()) {
+                                thumbnailEngine.getThumbnailBytes(uri, timeMs, width, height)
+                            } else null
+                        }
+                    }
+
+                    // --- Unified File & Folder Operations ---
                     "getTargetFolders" -> {
-                        ioExecutor.execute {
-                            val list = fileManager.getTargetFolders()
-                            runOnUiThread { result.success(list) }
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            fileOps.getTargetFolders()
                         }
                     }
                     "createVideoFolder" -> {
                         val parentPath = call.argument<String>("parentPath").orEmpty()
                         val folderName = call.argument<String>("folderName").orEmpty()
-                        ioExecutor.execute {
-                            val created = fileManager.createVideoFolder(parentPath, folderName)
-                            runOnUiThread { result.success(created) }
-                        }
-                    }
-                    "moveFolder" -> {
-                        val sourceFolderPath = call.argument<String>("sourceFolderPath").orEmpty()
-                        val folderName = call.argument<String>("folderName").orEmpty()
-                        val targetParentPath = call.argument<String>("targetParentPath").orEmpty()
-                        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
-                        if (pendingWriteResult != null) {
-                            result.success(
-                                mapOf(
-                                    "success" to false,
-                                    "succeededCount" to 0,
-                                    "failedCount" to rawItems.size,
-                                    "movedUriMap" to emptyMap<String, String>(),
-                                    "errorMessage" to "Another file operation is awaiting confirmation"
-                                )
-                            )
-                            return@setMethodCallHandler
-                        }
-                        ioExecutor.execute {
-                            val outcome = fileManager.moveFolder(
-                                sourceFolderPath = sourceFolderPath,
+                        val parentTreeUri = call.argument<String>("parentTreeUri")
+                        val parentDocId = call.argument<String>("parentDocumentId")
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            val res = fileOps.createFolder(
+                                parentPath = parentPath,
                                 rawFolderName = folderName,
-                                targetParentPath = targetParentPath,
-                                items = rawItems
+                                parentTreeUri = parentTreeUri,
+                                parentDocumentId = parentDocId
                             )
-                            runOnUiThread {
-                                if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    val consentSet = outcome.pendingConsentUris.map { it.toString() }.toSet()
-                                    val consentItems = rawItems.filter { it["contentUri"] in consentSet }
-                                    pendingWriteResult = result
-                                    pendingWriteSucceeded = outcome.succeededCount
-                                    pendingWriteFailed = outcome.failedCount
-                                    pendingWriteMovedMap = outcome.movedUriMap
-                                    pendingWriteConsentItems = consentItems.ifEmpty { rawItems }
-                                    pendingWriteTargetDir = outcome.newFolderPath.orEmpty()
-                                    pendingWriteSourceFolderPath = sourceFolderPath
-                                    pendingWriteIsFolderOp = true
-                                    runCatching {
-                                        val pi = MediaStore.createWriteRequest(contentResolver, outcome.pendingConsentUris)
-                                        startIntentSenderForResult(pi.intentSender, REQ_WRITE_VIDEOS, null, 0, 0, 0)
-                                    }.onFailure {
-                                        pendingWriteResult = null
-                                        pendingWriteSucceeded = 0
-                                        pendingWriteFailed = 0
-                                        pendingWriteMovedMap = emptyMap()
-                                        pendingWriteConsentItems = emptyList()
-                                        pendingWriteTargetDir = ""
-                                        pendingWriteSourceFolderPath = null
-                                        pendingWriteIsFolderOp = false
-                                        result.success(
-                                            mapOf(
-                                                "success" to false,
-                                                "succeededCount" to outcome.succeededCount,
-                                                "failedCount" to (outcome.failedCount + outcome.pendingConsentUris.size),
-                                                "newFolderPath" to outcome.newFolderPath,
-                                                "movedUriMap" to outcome.movedUriMap,
-                                                "errorMessage" to it.message
-                                            )
-                                        )
-                                    }
-                                } else {
-                                    result.success(
-                                        mapOf(
-                                            "success" to outcome.success,
-                                            "succeededCount" to outcome.succeededCount,
-                                            "failedCount" to outcome.failedCount,
-                                            "newFolderPath" to outcome.newFolderPath,
-                                            "movedUriMap" to outcome.movedUriMap,
-                                            "errorMessage" to outcome.errorMessage
-                                        )
-                                    )
-                                }
-                            }
+                            if (res["success"] == true) res else null
                         }
                     }
-                    "deleteFolder" -> {
-                        val folderPath = call.argument<String>("folderPath").orEmpty()
-                        val deleteDirectory = call.argument<Boolean>("deleteDirectory") ?: false
-                        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
-                        if (pendingDeleteResult != null) {
-                            result.success(
-                                mapOf(
-                                    "success" to false,
-                                    "deletedCount" to 0,
-                                    "failedCount" to rawItems.size,
-                                    "errorMessage" to "Another file operation is awaiting confirmation"
-                                )
-                            )
-                            return@setMethodCallHandler
-                        }
-                        ioExecutor.execute {
-                            val outcome = fileManager.deleteFolder(folderPath, deleteDirectory, rawItems)
-                            runOnUiThread {
-                                if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    pendingDeleteResult = result
-                                    pendingDeleteSucceeded = outcome.succeededCount
-                                    pendingDeleteFailed = outcome.failedCount
-                                    pendingDeleteAlreadyDeleted = outcome.deletedUris
-                                    pendingDeleteConsentUris = outcome.pendingConsentUris.map { it.toString() }
-                                    pendingDeleteFolderPath = folderPath
-                                    pendingDeleteFolderRemoveDir = deleteDirectory
-                                    pendingDeleteIsFolderOp = true
-                                    runCatching {
-                                        val pi = MediaStore.createDeleteRequest(contentResolver, outcome.pendingConsentUris)
-                                        startIntentSenderForResult(pi.intentSender, REQ_DELETE_VIDEOS, null, 0, 0, 0)
-                                    }.onFailure {
-                                        pendingDeleteResult = null
-                                        pendingDeleteSucceeded = 0
-                                        pendingDeleteFailed = 0
-                                        pendingDeleteAlreadyDeleted = emptyList()
-                                        pendingDeleteConsentUris = emptyList()
-                                        pendingDeleteFolderPath = null
-                                        pendingDeleteFolderRemoveDir = false
-                                        pendingDeleteIsFolderOp = false
-                                        result.success(
-                                            mapOf(
-                                                "success" to false,
-                                                "deletedCount" to outcome.succeededCount,
-                                                "failedCount" to (outcome.failedCount + outcome.pendingConsentUris.size),
-                                                "errorMessage" to it.message
-                                            )
-                                        )
-                                    }
-                                } else {
-                                    result.success(
-                                        mapOf(
-                                            "success" to (outcome.failedCount == 0),
-                                            "deletedCount" to outcome.succeededCount,
-                                            "failedCount" to outcome.failedCount,
-                                            "errorMessage" to outcome.errorMessage
-                                        )
-                                    )
-                                }
-                            }
+                    "createFolder" -> {
+                        val parentPath = call.argument<String>("parentPath").orEmpty()
+                        val folderName = call.argument<String>("folderName").orEmpty()
+                        val parentTreeUri = call.argument<String>("parentTreeUri")
+                        val parentDocId = call.argument<String>("parentDocumentId")
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            fileOps.createFolder(parentPath, folderName, parentTreeUri, parentDocId)
                         }
                     }
-                    "moveVideos" -> {
-                        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
+                    "renameVideo" -> handleRenameVideo(call, result)
+                    "renameFolder" -> handleRenameFolder(call, result)
+                    "checkFileConflicts" -> {
+                        val items = call.argument<List<Map<String, String>>>("items").orEmpty()
                         val targetDirPath = call.argument<String>("targetDirPath").orEmpty()
-                        if (pendingWriteResult != null) {
-                            result.success(
-                                mapOf(
-                                    "succeededCount" to 0,
-                                    "failedCount" to rawItems.size,
-                                    "movedUriMap" to emptyMap<String, String>(),
-                                    "errorMessage" to "Another file operation is awaiting confirmation"
-                                )
-                            )
-                            return@setMethodCallHandler
-                        }
-                        ioExecutor.execute {
-                            val outcome = fileManager.moveVideos(rawItems, targetDirPath)
-                            runOnUiThread {
-                                if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    val consentSet = outcome.pendingConsentUris.map { it.toString() }.toSet()
-                                    val consentItems = rawItems.filter { it["contentUri"] in consentSet }
-                                    pendingWriteResult = result
-                                    pendingWriteSucceeded = outcome.succeededCount
-                                    pendingWriteFailed = outcome.failedCount
-                                    pendingWriteMovedMap = outcome.movedUriMap
-                                    pendingWriteConsentItems = consentItems.ifEmpty { rawItems }
-                                    pendingWriteTargetDir = targetDirPath
-                                    runCatching {
-                                        val pi = MediaStore.createWriteRequest(contentResolver, outcome.pendingConsentUris)
-                                        startIntentSenderForResult(pi.intentSender, REQ_WRITE_VIDEOS, null, 0, 0, 0)
-                                    }.onFailure {
-                                        pendingWriteResult = null
-                                        pendingWriteSucceeded = 0
-                                        pendingWriteFailed = 0
-                                        pendingWriteMovedMap = emptyMap()
-                                        pendingWriteConsentItems = emptyList()
-                                        pendingWriteTargetDir = ""
-                                        result.success(
-                                            mapOf(
-                                                "succeededCount" to outcome.succeededCount,
-                                                "failedCount" to (outcome.failedCount + outcome.pendingConsentUris.size),
-                                                "movedUriMap" to outcome.movedUriMap,
-                                                "errorMessage" to it.message
-                                            )
-                                        )
-                                    }
-                                } else {
-                                    result.success(
-                                        mapOf(
-                                            "succeededCount" to outcome.succeededCount,
-                                            "failedCount" to outcome.failedCount,
-                                            "movedUriMap" to outcome.movedUriMap,
-                                            "errorMessage" to outcome.errorMessage
-                                        )
-                                    )
-                                }
-                            }
+                        val targetTreeUri = call.argument<String>("targetTreeUri")
+                        val targetDocId = call.argument<String>("targetDocumentId")
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            fileOps.checkConflicts(items, targetDirPath, targetTreeUri, targetDocId)
                         }
                     }
-                    "deleteVideos" -> {
-                        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
-                        if (pendingDeleteResult != null) {
-                            result.success(
-                                mapOf(
-                                    "succeededCount" to 0,
-                                    "failedCount" to rawItems.size,
-                                    "deletedUris" to emptyList<String>(),
-                                    "errorMessage" to "Another file operation is awaiting confirmation"
-                                )
-                            )
-                            return@setMethodCallHandler
-                        }
-                        ioExecutor.execute {
-                            val outcome = fileManager.deleteVideos(rawItems)
-                            runOnUiThread {
-                                if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                                    pendingDeleteResult = result
-                                    pendingDeleteSucceeded = outcome.succeededCount
-                                    pendingDeleteFailed = outcome.failedCount
-                                    pendingDeleteAlreadyDeleted = outcome.deletedUris
-                                    pendingDeleteConsentUris = outcome.pendingConsentUris.map { it.toString() }
-                                    runCatching {
-                                        val pi = MediaStore.createDeleteRequest(contentResolver, outcome.pendingConsentUris)
-                                        startIntentSenderForResult(pi.intentSender, REQ_DELETE_VIDEOS, null, 0, 0, 0)
-                                    }.onFailure {
-                                        pendingDeleteResult = null
-                                        pendingDeleteSucceeded = 0
-                                        pendingDeleteFailed = 0
-                                        pendingDeleteAlreadyDeleted = emptyList()
-                                        pendingDeleteConsentUris = emptyList()
-                                        result.success(
-                                            mapOf(
-                                                "succeededCount" to outcome.succeededCount,
-                                                "failedCount" to (outcome.failedCount + outcome.pendingConsentUris.size),
-                                                "deletedUris" to outcome.deletedUris,
-                                                "errorMessage" to it.message
-                                            )
-                                        )
-                                    }
-                                } else {
-                                    result.success(
-                                        mapOf(
-                                            "succeededCount" to outcome.succeededCount,
-                                            "failedCount" to outcome.failedCount,
-                                            "deletedUris" to outcome.deletedUris,
-                                            "errorMessage" to outcome.errorMessage
-                                        )
-                                    )
-                                }
-                            }
+                    "copyFiles" -> handleCopyFiles(call, result)
+                    "moveVideos" -> handleMoveVideos(call, result)
+                    "moveFolder" -> handleMoveFolder(call, result)
+                    "getFolderStats" -> {
+                        val folderPath = call.argument<String>("folderPath").orEmpty()
+                        val treeUri = call.argument<String>("treeUri")
+                        val documentId = call.argument<String>("documentId")
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            fileOps.getFolderStats(folderPath, treeUri, documentId)
                         }
                     }
-                    "scanLocalVideos" -> {
-                        ioExecutor.execute {
-                            val list = mediaScanner.scanLocalVideos()
-                            runOnUiThread { result.success(list) }
+                    "cancelFileOperation" -> {
+                        val opId = call.argument<String>("opId")
+                        if (opId.isNullOrBlank()) {
+                            activeFileOps.values.forEach { it.set(true) }
+                        } else {
+                            activeFileOps[opId]?.set(true)
+                        }
+                        result.success(true)
+                    }
+
+                    // --- Legacy Direct Delete (Preserved for compatibility) ---
+                    "deleteVideos" -> handleLegacyDeleteVideos(call, result)
+                    "deleteFolder" -> handleLegacyDeleteFolder(call, result)
+
+                    // --- 30-Day Recycle Bin ---
+                    "moveToRecycleBin" -> handleMoveToRecycleBin(call, result)
+                    "restoreFromRecycleBin" -> handleRestoreFromRecycleBin(call, result)
+                    "permanentlyDeleteStaged" -> {
+                        val stagedPaths = call.argument<List<String>>("stagedPaths").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            recycleBin.permanentlyDelete(stagedPaths)
                         }
                     }
-                    "scanLocalAudio" -> {
-                        ioExecutor.execute {
-                            val list = mediaScanner.scanLocalAudio()
-                            runOnUiThread { result.success(list) }
+                    "purgeExpiredRecycleBin" -> {
+                        val expiredPaths = call.argument<List<String>>("expiredStagedPaths").orEmpty()
+                        val activePaths = call.argument<List<String>>("activeStagedPaths").orEmpty().toSet()
+                        val sweepOrphans = call.argument<Boolean>("sweepOrphans") ?: false
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            recycleBin.purgeOrphanedAndExpired(expiredPaths, activePaths, sweepOrphans)
                         }
                     }
-                    "findSidecarSubtitle" -> {
-                        val title = call.argument<String>("title").orEmpty()
-                        ioExecutor.execute {
-                            val sub = mediaScanner.findSidecarSubtitle(title)
-                            runOnUiThread { result.success(sub) }
+
+                    // --- Native Android Sharesheet ---
+                    "shareMedia" -> {
+                        val items = call.argument<List<Map<String, String>>>("items").orEmpty()
+                        val chooserTitle = call.argument<String>("chooserTitle")?.ifBlank { "Share" } ?: "Share"
+                        runOnUiThread {
+                            result.success(shareBridge.shareMedia(this, items, chooserTitle))
                         }
                     }
-                    "getVideoThumbnail" -> {
-                        val uri = call.argument<String>("uri").orEmpty()
-                        val timeMs = (call.argument<Number>("timeMs")?.toLong()) ?: 1000L
-                        val width = (call.argument<Number>("width")?.toInt()) ?: 480
-                        val height = (call.argument<Number>("height")?.toInt()) ?: 270
-                        ioExecutor.execute {
-                            val bytes = if (uri.isNotBlank()) {
-                                thumbnailEngine.getThumbnailBytes(uri, timeMs, width, height)
-                            } else null
-                            runOnUiThread { result.success(bytes) }
-                        }
-                    }
+                    "shareFolderAsZip" -> handleShareFolderAsZip(call, result)
+
+                    // --- Silence Analysis ---
                     "startSilenceAnalysis" -> {
                         val analysisId = call.argument<String>("analysisId").orEmpty()
                         val uri = call.argument<String>("uri").orEmpty()
@@ -731,26 +795,22 @@ class MainActivity : FlutterFragmentActivity() {
                                 startFromMs = startFromMs,
                                 audioTrackIndex = audioTrackIndex,
                                 onBatch = { id, batch ->
-                                    runOnUiThread {
-                                        eventSink?.success(
-                                            mapOf(
-                                                "type" to "silenceIntervals",
-                                                "analysisId" to id,
-                                                "intervals" to batch
-                                            )
+                                    emitEvent(
+                                        mapOf(
+                                            "type" to "silenceIntervals",
+                                            "analysisId" to id,
+                                            "intervals" to batch
                                         )
-                                    }
+                                    )
                                 },
                                 onDone = { id, supported ->
-                                    runOnUiThread {
-                                        eventSink?.success(
-                                            mapOf(
-                                                "type" to "silenceAnalysisDone",
-                                                "analysisId" to id,
-                                                "supported" to supported
-                                            )
+                                    emitEvent(
+                                        mapOf(
+                                            "type" to "silenceAnalysisDone",
+                                            "analysisId" to id,
+                                            "supported" to supported
                                         )
-                                    }
+                                    )
                                 }
                             )
                         }
@@ -761,22 +821,22 @@ class MainActivity : FlutterFragmentActivity() {
                         silenceAnalyzer.cancel(analysisId)
                         result.success(null)
                     }
+
+                    // --- Clip Export (Legacy + V2 Progress/Cancel/Transcode/Disk-GIF) ---
                     "trimVideoClip" -> {
                         val uri = call.argument<String>("uri").orEmpty()
                         val startMs = (call.argument<Number>("startMs")?.toLong()) ?: 0L
                         val endMs = (call.argument<Number>("endMs")?.toLong()) ?: 0L
                         val outputPath = call.argument<String>("outputPath").orEmpty()
-                        ioExecutor.execute {
-                            val outPath = clipExporter.trimVideoClip(uri, startMs, endMs, outputPath)
-                            runOnUiThread { result.success(outPath) }
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            clipExporter.trimVideoClip(uri, startMs, endMs, outputPath)
                         }
                     }
                     "extractAudioTrack" -> {
                         val uri = call.argument<String>("uri").orEmpty()
                         val outputFileName = call.argument<String>("outputFileName").orEmpty()
-                        ioExecutor.execute {
-                            val outPath = clipExporter.extractAudioTrack(uri, outputFileName)
-                            runOnUiThread { result.success(outPath) }
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            clipExporter.extractAudioTrack(uri, outputFileName)
                         }
                     }
                     "extractClipFrames" -> {
@@ -785,39 +845,871 @@ class MainActivity : FlutterFragmentActivity() {
                         val endMs = (call.argument<Number>("endMs")?.toLong()) ?: 0L
                         val fps = (call.argument<Number>("fps")?.toInt()) ?: 8
                         val maxWidth = (call.argument<Number>("maxWidth")?.toInt()) ?: 360
-                        ioExecutor.execute {
-                            val frames = clipExporter.extractClipFrames(uri, startMs, endMs, fps, maxWidth)
-                            runOnUiThread { result.success(frames) }
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            clipExporter.extractClipFrames(uri, startMs, endMs, fps, maxWidth)
                         }
                     }
-                    "readUriBytes" -> {
-                        val rawUri = call.argument<String>("uri").orEmpty()
-                        ioExecutor.execute {
-                            val bytes = readSafeUriBytes(rawUri)
-                            runOnUiThread { result.success(bytes) }
+                    "exportMp4Clip" -> {
+                        val exportId = call.argument<String>("exportId")?.ifBlank { null } ?: "mp4_${UUID.randomUUID()}"
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val startMs = (call.argument<Number>("startMs")?.toLong()) ?: 0L
+                        val endMs = (call.argument<Number>("endMs")?.toLong()) ?: 0L
+                        val outputPath = call.argument<String>("outputPath").orEmpty()
+                        val mode = call.argument<String>("mode") ?: NativeClipExporter.MODE_FAST_REMUX
+                        val maxHeight = (call.argument<Number>("maxHeight")?.toInt()) ?: 0
+                        val videoBitrateMbps = (call.argument<Number>("videoBitrateMbps")?.toDouble()) ?: 0.0
+                        val fps = (call.argument<Number>("fps")?.toInt()) ?: 0
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            clipExporter.exportMp4Clip(
+                                exportId = exportId,
+                                uriString = uri,
+                                startMs = startMs,
+                                endMs = endMs,
+                                outputPath = outputPath,
+                                mode = mode,
+                                maxHeight = maxHeight,
+                                videoBitrateMbps = videoBitrateMbps,
+                                fps = fps,
+                                onProgress = { pct, status, etaMs ->
+                                    emitEvent(
+                                        mapOf(
+                                            "type" to "clipExportProgress",
+                                            "exportId" to exportId,
+                                            "format" to "mp4",
+                                            "percent" to pct,
+                                            "status" to status,
+                                            "etaMs" to etaMs
+                                        )
+                                    )
+                                }
+                            )
                         }
                     }
+                    "exportGifToFile" -> {
+                        val exportId = call.argument<String>("exportId")?.ifBlank { null } ?: "gif_${UUID.randomUUID()}"
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val startMs = (call.argument<Number>("startMs")?.toLong()) ?: 0L
+                        val endMs = (call.argument<Number>("endMs")?.toLong()) ?: 0L
+                        val outputPath = call.argument<String>("outputPath").orEmpty()
+                        val fps = (call.argument<Number>("fps")?.toInt()) ?: 10
+                        val maxWidth = (call.argument<Number>("maxWidth")?.toInt()) ?: 480
+                        val quality = call.argument<String>("quality") ?: "medium"
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            clipExporter.exportGifToFile(
+                                exportId = exportId,
+                                uriString = uri,
+                                startMs = startMs,
+                                endMs = endMs,
+                                outputPath = outputPath,
+                                fps = fps,
+                                maxWidth = maxWidth,
+                                quality = quality,
+                                onProgress = { pct, status, etaMs ->
+                                    emitEvent(
+                                        mapOf(
+                                            "type" to "clipExportProgress",
+                                            "exportId" to exportId,
+                                            "format" to "gif",
+                                            "percent" to pct,
+                                            "status" to status,
+                                            "etaMs" to etaMs
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    "exportGifFramesToDisk" -> {
+                        val exportId = call.argument<String>("exportId")?.ifBlank { null } ?: "gif_frames_${UUID.randomUUID()}"
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val startMs = (call.argument<Number>("startMs")?.toLong()) ?: 0L
+                        val endMs = (call.argument<Number>("endMs")?.toLong()) ?: 0L
+                        val fps = (call.argument<Number>("fps")?.toInt()) ?: 10
+                        val maxWidth = (call.argument<Number>("maxWidth")?.toInt()) ?: 480
+                        val quality = call.argument<String>("quality") ?: "medium"
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            clipExporter.exportGifFramesToDisk(
+                                exportId = exportId,
+                                uriString = uri,
+                                startMs = startMs,
+                                endMs = endMs,
+                                fps = fps,
+                                maxWidth = maxWidth,
+                                quality = quality,
+                                onProgress = { pct, status, etaMs ->
+                                    emitEvent(
+                                        mapOf(
+                                            "type" to "clipExportProgress",
+                                            "exportId" to exportId,
+                                            "format" to "gif",
+                                            "percent" to pct,
+                                            "status" to status,
+                                            "etaMs" to etaMs
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    "extractAudioTrackV2" -> {
+                        val exportId = call.argument<String>("exportId")?.ifBlank { null } ?: "audio_${UUID.randomUUID()}"
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val outputFileName = call.argument<String>("outputFileName").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            clipExporter.extractAudioTrack(
+                                exportId = exportId,
+                                uriString = uri,
+                                outputFileName = outputFileName,
+                                onProgress = { pct, status, etaMs ->
+                                    emitEvent(
+                                        mapOf(
+                                            "type" to "clipExportProgress",
+                                            "exportId" to exportId,
+                                            "format" to "audio",
+                                            "percent" to pct,
+                                            "status" to status,
+                                            "etaMs" to etaMs
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    "cancelClipExport" -> {
+                        val exportId = call.argument<String>("exportId")
+                        val cancelled = if (exportId.isNullOrBlank()) {
+                            NativeClipExporter.cancelAllExportsStatic()
+                            true
+                        } else {
+                            NativeClipExporter.cancelExportStatic(exportId)
+                        }
+                        result.success(cancelled)
+                    }
+
                     else -> result.notImplemented()
                 }
             }
 
-        registerMediaObserver()
+        registerMediaObservers()
+        startStorageMonitoring()
     }
 
-    private fun registerMediaObserver() {
-        if (mediaObserver != null) return
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                eventSink?.success(mapOf("type" to "mediaChanged"))
+    // --- File Ops, Recycle Bin & Share Handlers with Safe Async & Consent Round-Trip ---
+
+    private fun handleRenameVideo(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val contentUri = call.argument<String>("contentUri").orEmpty()
+        val filePath = call.argument<String>("filePath").orEmpty()
+        val newDisplayName = call.argument<String>("newDisplayName").orEmpty()
+        val treeUri = call.argument<String>("treeUri")
+        runOnIoSafe(result) {
+            val outcome = fileOps.renameFile(contentUri, filePath, newDisplayName, treeUri)
+            @Suppress("UNCHECKED_CAST")
+            val consentList = (outcome["pendingConsentUris"] as? List<String>).orEmpty().mapNotNull {
+                runCatching { Uri.parse(it) }.getOrNull()
+            }
+            if (consentList.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                launchWriteConsent(
+                    result = result,
+                    uris = consentList,
+                    onApproved = {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            fileOps.renameFile(contentUri, filePath, newDisplayName, treeUri)
+                        }
+                    },
+                    onDenied = {
+                        result.success(
+                            mapOf(
+                                "success" to false,
+                                "errorCode" to "consent_denied",
+                                "errorMessage" to "Permission denied"
+                            )
+                        )
+                    }
+                )
+            } else {
+                mainHandler.post { result.success(outcome) }
             }
         }
-        runCatching {
-            contentResolver.registerContentObserver(
-                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                true,
-                observer
+    }
+
+    private fun handleRenameFolder(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val folderPath = call.argument<String>("folderPath").orEmpty()
+        val newFolderName = call.argument<String>("newFolderName").orEmpty()
+        val childItems = call.argument<List<Map<String, String>>>("items").orEmpty()
+        val treeUri = call.argument<String>("treeUri")
+        val folderDocUri = call.argument<String>("folderDocumentUri")
+        runOnIoSafe(result) {
+            val outcome = fileOps.renameFolder(folderPath, newFolderName, childItems, treeUri, folderDocUri)
+            @Suppress("UNCHECKED_CAST")
+            val consentList = (outcome["pendingConsentUris"] as? List<String>).orEmpty().mapNotNull {
+                runCatching { Uri.parse(it) }.getOrNull()
+            }
+            if (consentList.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                launchWriteConsent(
+                    result = result,
+                    uris = consentList,
+                    onApproved = {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            fileOps.renameFolder(folderPath, newFolderName, childItems, treeUri, folderDocUri)
+                        }
+                    },
+                    onDenied = {
+                        result.success(
+                            mapOf(
+                                "success" to false,
+                                "errorCode" to "consent_denied",
+                                "errorMessage" to "Permission denied"
+                            )
+                        )
+                    }
+                )
+            } else {
+                mainHandler.post { result.success(outcome) }
+            }
+        }
+    }
+
+    private fun handleCopyFiles(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val opId = call.argument<String>("opId")?.ifBlank { null } ?: "copy_${UUID.randomUUID()}"
+        val items = call.argument<List<Map<String, String>>>("items").orEmpty()
+        val targetDirPath = call.argument<String>("targetDirPath").orEmpty()
+        val targetTreeUri = call.argument<String>("targetTreeUri")
+        val targetDocId = call.argument<String>("targetDocumentId")
+        val conflictPolicy = call.argument<String>("conflictPolicy") ?: "keepBoth"
+        val includeSidecars = call.argument<Boolean>("includeSidecars") ?: true
+        val cancelFlag = AtomicBoolean(false)
+        activeFileOps[opId] = cancelFlag
+
+        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+            try {
+                fileOps.copyItems(
+                    items = items,
+                    targetDirPath = targetDirPath,
+                    targetTreeUri = targetTreeUri,
+                    targetDocumentId = targetDocId,
+                    conflictPolicy = conflictPolicy,
+                    includeSidecars = includeSidecars,
+                    progressCb = { done, total, bytes, totalBytes, name ->
+                        emitEvent(
+                            mapOf(
+                                "type" to "fileOpProgress",
+                                "opId" to opId,
+                                "operation" to "copy",
+                                "completed" to done,
+                                "total" to total,
+                                "bytesCopied" to bytes,
+                                "totalBytes" to totalBytes,
+                                "currentName" to name
+                            )
+                        )
+                    },
+                    cancelFlag = cancelFlag
+                ).toMap()
+            } finally {
+                activeFileOps.remove(opId)
+            }
+        }
+    }
+
+    private fun handleMoveVideos(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val opId = call.argument<String>("opId")?.ifBlank { null } ?: "move_${UUID.randomUUID()}"
+        val items = call.argument<List<Map<String, String>>>("items").orEmpty()
+        val targetDirPath = call.argument<String>("targetDirPath").orEmpty()
+        val targetTreeUri = call.argument<String>("targetTreeUri")
+        val targetDocId = call.argument<String>("targetDocumentId")
+        val conflictPolicy = call.argument<String>("conflictPolicy") ?: "keepBoth"
+        val includeSidecars = call.argument<Boolean>("includeSidecars") ?: true
+        val cancelFlag = AtomicBoolean(false)
+        activeFileOps[opId] = cancelFlag
+
+        runOnIoSafe(result) {
+            val outcome = try {
+                fileOps.moveItems(
+                    items = items,
+                    targetDirPath = targetDirPath,
+                    targetTreeUri = targetTreeUri,
+                    targetDocumentId = targetDocId,
+                    conflictPolicy = conflictPolicy,
+                    includeSidecars = includeSidecars,
+                    progressCb = { done, total, bytes, totalBytes, name ->
+                        emitEvent(
+                            mapOf(
+                                "type" to "fileOpProgress",
+                                "opId" to opId,
+                                "operation" to "move",
+                                "completed" to done,
+                                "total" to total,
+                                "bytesCopied" to bytes,
+                                "totalBytes" to totalBytes,
+                                "currentName" to name
+                            )
+                        )
+                    },
+                    cancelFlag = cancelFlag
+                )
+            } finally {
+                activeFileOps.remove(opId)
+            }
+
+            if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val retryItems = outcome.pendingConsentItems
+                val verifiedCopies = retryItems.filter { !it["_verifiedDestPath"].isNullOrBlank() || !it["_verifiedDestUri"].isNullOrBlank() }
+                if (verifiedCopies.size == retryItems.size && verifiedCopies.isNotEmpty()) {
+                    // Cross-storage verified copies only need OS delete consent on the original source URIs
+                    launchDeleteConsent(
+                        result = result,
+                        uris = outcome.pendingConsentUris,
+                        onApproved = {
+                            val mergedUris = LinkedHashMap(outcome.migratedUriMap)
+                            val mergedPaths = LinkedHashMap(outcome.migratedPathMap)
+                            for (it in verifiedCopies) {
+                                val oldU = it["contentUri"].orEmpty()
+                                val newU = it["_verifiedDestUri"].orEmpty()
+                                val oldP = it["filePath"].orEmpty()
+                                val newP = it["_verifiedDestPath"].orEmpty()
+                                if (oldU.isNotEmpty() && newU.isNotEmpty()) mergedUris[oldU] = newU
+                                if (oldP.isNotEmpty() && newP.isNotEmpty()) mergedPaths[oldP] = newP
+                            }
+                            result.success(
+                                FileBatchOutcome(
+                                    success = outcome.failedCount == 0 && outcome.conflicts.isEmpty(),
+                                    succeededCount = outcome.succeededCount + verifiedCopies.size,
+                                    failedCount = outcome.failedCount,
+                                    skippedCount = outcome.skippedCount,
+                                    migratedUriMap = mergedUris,
+                                    migratedPathMap = mergedPaths,
+                                    conflicts = outcome.conflicts
+                                ).toMap()
+                            )
+                        },
+                        onDenied = {
+                            // Rollback verified copies on denied source delete consent
+                            callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                                for (it in verifiedCopies) {
+                                    val destP = it["_verifiedDestPath"].orEmpty()
+                                    val destU = it["_verifiedDestUri"].orEmpty()
+                                    if (!targetTreeUri.isNullOrBlank() && destU.startsWith("content://")) {
+                                        runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, Uri.parse(destU)) }
+                                    } else if (destP.isNotBlank()) {
+                                        runCatching { File(destP).delete() }
+                                    }
+                                }
+                                outcome.copy(
+                                    success = false,
+                                    failedCount = outcome.failedCount + verifiedCopies.size,
+                                    pendingConsentUris = emptyList(),
+                                    errorCode = "consent_denied"
+                                ).toMap()
+                            }
+                        }
+                    )
+                } else {
+                    launchWriteConsent(
+                        result = result,
+                        uris = outcome.pendingConsentUris,
+                        onApproved = {
+                            callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                                val retry = fileOps.moveItems(
+                                    items = retryItems,
+                                    targetDirPath = targetDirPath,
+                                    targetTreeUri = targetTreeUri,
+                                    targetDocumentId = targetDocId,
+                                    conflictPolicy = conflictPolicy,
+                                    includeSidecars = includeSidecars
+                                )
+                                val totalFailed = outcome.failedCount + retry.failedCount + retry.pendingConsentUris.size
+                                FileBatchOutcome(
+                                    success = totalFailed == 0 && retry.conflicts.isEmpty() && outcome.conflicts.isEmpty(),
+                                    succeededCount = outcome.succeededCount + retry.succeededCount,
+                                    failedCount = totalFailed,
+                                    skippedCount = outcome.skippedCount + retry.skippedCount,
+                                    migratedUriMap = outcome.migratedUriMap + retry.migratedUriMap,
+                                    migratedPathMap = outcome.migratedPathMap + retry.migratedPathMap,
+                                    conflicts = outcome.conflicts + retry.conflicts,
+                                    errorMessage = retry.errorMessage ?: outcome.errorMessage
+                                ).toMap()
+                            }
+                        },
+                        onDenied = {
+                            result.success(
+                                outcome.copy(
+                                    success = false,
+                                    failedCount = outcome.failedCount + retryItems.size,
+                                    pendingConsentUris = emptyList(),
+                                    errorCode = "consent_denied"
+                                ).toMap()
+                            )
+                        }
+                    )
+                }
+            } else {
+                mainHandler.post { result.success(outcome.toMap()) }
+            }
+        }
+    }
+
+    private fun handleMoveFolder(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val sourceFolderPath = call.argument<String>("sourceFolderPath").orEmpty()
+        val folderName = call.argument<String>("folderName").orEmpty()
+        val targetParentPath = call.argument<String>("targetParentPath").orEmpty()
+        val targetTreeUri = call.argument<String>("targetTreeUri")
+        val targetDocId = call.argument<String>("targetDocumentId")
+        val sourceTreeUri = call.argument<String>("sourceTreeUri").orEmpty()
+        val sourceDocId = call.argument<String>("sourceDocumentId").orEmpty()
+        val conflictPolicy = call.argument<String>("conflictPolicy") ?: "keepBoth"
+
+        val folderItem = mapOf(
+            "contentUri" to sourceFolderPath,
+            "filePath" to sourceFolderPath,
+            "displayName" to folderName,
+            "isDirectory" to "true",
+            "treeUri" to sourceTreeUri,
+            "documentId" to sourceDocId
+        )
+
+        runOnIoSafe(result) {
+            val outcome = fileOps.moveItems(
+                items = listOf(folderItem),
+                targetDirPath = targetParentPath,
+                targetTreeUri = targetTreeUri,
+                targetDocumentId = targetDocId,
+                conflictPolicy = conflictPolicy,
+                includeSidecars = true
             )
-            mediaObserver = observer
+            val cleanName = UriSafetyGuard.sanitizeFolderName(folderName)
+            val newFolderPath = if (targetTreeUri.isNullOrBlank()) {
+                File(targetParentPath.trim().ifEmpty {
+                    File(android.os.Environment.getExternalStorageDirectory(), "Movies").absolutePath
+                }, cleanName).absolutePath
+            } else {
+                cleanName
+            }
+            if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val retryItems = outcome.pendingConsentItems
+                launchWriteConsent(
+                    result = result,
+                    uris = outcome.pendingConsentUris,
+                    onApproved = {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            val retry = fileOps.moveItems(
+                                items = retryItems,
+                                targetDirPath = targetParentPath,
+                                targetTreeUri = targetTreeUri,
+                                targetDocumentId = targetDocId,
+                                conflictPolicy = conflictPolicy,
+                                includeSidecars = true
+                            )
+                            val totalFailed = outcome.failedCount + retry.failedCount + retry.pendingConsentUris.size
+                            retry.copy(
+                                success = totalFailed == 0,
+                                succeededCount = outcome.succeededCount + retry.succeededCount,
+                                failedCount = totalFailed,
+                                migratedUriMap = outcome.migratedUriMap + retry.migratedUriMap,
+                                migratedPathMap = outcome.migratedPathMap + retry.migratedPathMap
+                            ).toMap() + mapOf("newFolderPath" to newFolderPath)
+                        }
+                    },
+                    onDenied = {
+                        result.success(
+                            outcome.copy(
+                                success = false,
+                                failedCount = outcome.failedCount + retryItems.size,
+                                pendingConsentUris = emptyList(),
+                                errorCode = "consent_denied"
+                            ).toMap() + mapOf("newFolderPath" to newFolderPath)
+                        )
+                    }
+                )
+            } else {
+                mainHandler.post { result.success(outcome.toMap() + mapOf("newFolderPath" to newFolderPath)) }
+            }
+        }
+    }
+
+    private fun handleMoveToRecycleBin(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val opId = call.argument<String>("opId")?.ifBlank { null } ?: "trash_${UUID.randomUUID()}"
+        @Suppress("UNCHECKED_CAST")
+        val items = (call.argument<List<Map<String, Any?>>>("items")).orEmpty()
+        val cancelFlag = AtomicBoolean(false)
+        activeFileOps[opId] = cancelFlag
+
+        runOnIoSafe(result) {
+            val outcome = try {
+                recycleBin.moveToRecycleBin(
+                    items = items,
+                    progressCb = { done, total, bytes, totalBytes, name ->
+                        emitEvent(
+                            mapOf(
+                                "type" to "fileOpProgress",
+                                "opId" to opId,
+                                "operation" to "trash",
+                                "completed" to done,
+                                "total" to total,
+                                "bytesCopied" to bytes,
+                                "totalBytes" to totalBytes,
+                                "currentName" to name
+                            )
+                        )
+                    },
+                    cancelFlag = cancelFlag
+                )
+            } finally {
+                activeFileOps.remove(opId)
+            }
+
+            if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                launchDeleteConsent(
+                    result = result,
+                    uris = outcome.pendingConsentUris,
+                    onApproved = {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            recycleBin.finalizePendingTrashConsent(outcome.pendingConsentEntries, approved = true)
+                            val allEntries = outcome.stagedEntries + outcome.pendingConsentEntries
+                            mapOf(
+                                "success" to (outcome.failedCount == 0),
+                                "stagedEntries" to allEntries,
+                                "succeededCount" to allEntries.size,
+                                "failedCount" to outcome.failedCount,
+                                "cancelled" to false,
+                                "errorCode" to null,
+                                "errorMessage" to outcome.errorMessage
+                            )
+                        }
+                    },
+                    onDenied = {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            recycleBin.finalizePendingTrashConsent(outcome.pendingConsentEntries, approved = false)
+                            mapOf(
+                                "success" to false,
+                                "stagedEntries" to outcome.stagedEntries,
+                                "succeededCount" to outcome.stagedEntries.size,
+                                "failedCount" to (outcome.failedCount + outcome.pendingConsentEntries.size),
+                                "cancelled" to false,
+                                "errorCode" to "consent_denied",
+                                "errorMessage" to "Delete permission denied"
+                            )
+                        }
+                    }
+                )
+            } else {
+                mainHandler.post { result.success(outcome.toMap()) }
+            }
+        }
+    }
+
+    private fun handleRestoreFromRecycleBin(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val opId = call.argument<String>("opId")?.ifBlank { null } ?: "restore_${UUID.randomUUID()}"
+        @Suppress("UNCHECKED_CAST")
+        val entries = (call.argument<List<Map<String, Any?>>>("entries")).orEmpty()
+        val conflictPolicy = call.argument<String>("conflictPolicy") ?: "ask"
+        val fallbackDir = call.argument<String>("fallbackDir")
+        val cancelFlag = AtomicBoolean(false)
+        activeFileOps[opId] = cancelFlag
+
+        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+            try {
+                recycleBin.restoreFromRecycleBin(
+                    entries = entries,
+                    conflictPolicy = conflictPolicy,
+                    fallbackDir = fallbackDir,
+                    progressCb = { done, total, name ->
+                        emitEvent(
+                            mapOf(
+                                "type" to "fileOpProgress",
+                                "opId" to opId,
+                                "operation" to "restore",
+                                "completed" to done,
+                                "total" to total,
+                                "bytesCopied" to 0L,
+                                "totalBytes" to 0L,
+                                "currentName" to name
+                            )
+                        )
+                    },
+                    cancelFlag = cancelFlag
+                ).toMap()
+            } finally {
+                activeFileOps.remove(opId)
+            }
+        }
+    }
+
+    private fun handleShareFolderAsZip(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val opId = call.argument<String>("opId")?.ifBlank { null } ?: "zip_${UUID.randomUUID()}"
+        val folderPath = call.argument<String>("folderPath").orEmpty()
+        val items = call.argument<List<Map<String, String>>>("items").orEmpty()
+        val archiveName = call.argument<String>("archiveName")?.ifBlank { null } ?: "OHPlayer_Folder"
+        val chooserTitle = call.argument<String>("chooserTitle")?.ifBlank { null } ?: "Share Archive"
+        val cancelFlag = AtomicBoolean(false)
+        activeFileOps[opId] = cancelFlag
+
+        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+            try {
+                shareBridge.shareFolderAsZip(
+                    activity = this,
+                    folderPath = folderPath,
+                    items = items,
+                    archiveName = archiveName,
+                    chooserTitle = chooserTitle,
+                    progressCb = { done, total, bytes, name ->
+                        emitEvent(
+                            mapOf(
+                                "type" to "fileOpProgress",
+                                "opId" to opId,
+                                "operation" to "share_zip",
+                                "completed" to done,
+                                "total" to total,
+                                "bytesCopied" to bytes,
+                                "totalBytes" to 0L,
+                                "currentName" to name
+                            )
+                        )
+                    },
+                    cancelFlag = cancelFlag
+                )
+            } finally {
+                activeFileOps.remove(opId)
+            }
+        }
+    }
+
+    private fun handleLegacyDeleteVideos(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
+        runOnIoSafe(result) {
+            val outcome = legacyFileManager.deleteVideos(rawItems)
+            if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val consentStrings = outcome.pendingConsentUris.map { it.toString() }
+                launchDeleteConsent(
+                    result = result,
+                    uris = outcome.pendingConsentUris,
+                    onApproved = {
+                        result.success(
+                            mapOf(
+                                "succeededCount" to (outcome.succeededCount + consentStrings.size),
+                                "failedCount" to outcome.failedCount,
+                                "deletedUris" to (outcome.deletedUris + consentStrings)
+                            )
+                        )
+                    },
+                    onDenied = {
+                        result.success(
+                            mapOf(
+                                "succeededCount" to outcome.succeededCount,
+                                "failedCount" to (outcome.failedCount + consentStrings.size),
+                                "deletedUris" to outcome.deletedUris
+                            )
+                        )
+                    }
+                )
+            } else {
+                mainHandler.post {
+                    result.success(
+                        mapOf(
+                            "succeededCount" to outcome.succeededCount,
+                            "failedCount" to outcome.failedCount,
+                            "deletedUris" to outcome.deletedUris,
+                            "errorMessage" to outcome.errorMessage
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun handleLegacyDeleteFolder(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        val folderPath = call.argument<String>("folderPath").orEmpty()
+        val deleteDirectory = call.argument<Boolean>("deleteDirectory") ?: false
+        val rawItems = call.argument<List<Map<String, String>>>("items").orEmpty()
+        runOnIoSafe(result) {
+            val outcome = legacyFileManager.deleteFolder(folderPath, deleteDirectory, rawItems)
+            if (outcome.pendingConsentUris.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val consentSize = outcome.pendingConsentUris.size
+                launchDeleteConsent(
+                    result = result,
+                    uris = outcome.pendingConsentUris,
+                    onApproved = {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            if (deleteDirectory && folderPath.isNotBlank()) {
+                                legacyFileManager.tryDeleteEmptyDirectory(folderPath)
+                            }
+                            mapOf(
+                                "success" to (outcome.failedCount == 0),
+                                "deletedCount" to (outcome.succeededCount + consentSize),
+                                "failedCount" to outcome.failedCount
+                            )
+                        }
+                    },
+                    onDenied = {
+                        result.success(
+                            mapOf(
+                                "success" to false,
+                                "deletedCount" to outcome.succeededCount,
+                                "failedCount" to (outcome.failedCount + consentSize)
+                            )
+                        )
+                    }
+                )
+            } else {
+                mainHandler.post {
+                    result.success(
+                        mapOf(
+                            "success" to (outcome.failedCount == 0),
+                            "deletedCount" to outcome.succeededCount,
+                            "failedCount" to outcome.failedCount,
+                            "errorMessage" to outcome.errorMessage
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private fun runOnIoSafe(result: MethodChannel.Result, block: () -> Unit) {
+        try {
+            callExecutor.ioExecutor.execute {
+                try {
+                    block()
+                } catch (t: Throwable) {
+                    mainHandler.post {
+                        result.error("NATIVE_ERROR", t.message ?: t.javaClass.simpleName, null)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            mainHandler.post {
+                result.error("EXECUTOR_SHUTDOWN", t.message ?: "Activity destroyed", null)
+            }
+        }
+    }
+
+    private fun launchWriteConsent(
+        result: MethodChannel.Result,
+        uris: List<Uri>,
+        onApproved: () -> Unit,
+        onDenied: () -> Unit
+    ) {
+        mainHandler.post {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                onDenied()
+                return@post
+            }
+            if (pendingConsentAction != null) {
+                result.success(
+                    mapOf(
+                        "success" to false,
+                        "errorCode" to "busy",
+                        "errorMessage" to "Another confirmation dialog is already active"
+                    )
+                )
+                return@post
+            }
+            runCatching {
+                val pi = MediaStore.createWriteRequest(contentResolver, uris)
+                pendingConsentResult = result
+                pendingConsentAction = { ok -> if (ok) onApproved() else onDenied() }
+                intentSenderLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+            }.onFailure {
+                pendingConsentAction = null
+                pendingConsentResult = null
+                onDenied()
+            }
+        }
+    }
+
+    private fun launchDeleteConsent(
+        result: MethodChannel.Result,
+        uris: List<Uri>,
+        onApproved: () -> Unit,
+        onDenied: () -> Unit
+    ) {
+        mainHandler.post {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                onDenied()
+                return@post
+            }
+            if (pendingConsentAction != null) {
+                result.success(
+                    mapOf(
+                        "success" to false,
+                        "errorCode" to "busy",
+                        "errorMessage" to "Another confirmation dialog is already active"
+                    )
+                )
+                return@post
+            }
+            runCatching {
+                val pi = MediaStore.createDeleteRequest(contentResolver, uris)
+                pendingConsentResult = result
+                pendingConsentAction = { ok -> if (ok) onApproved() else onDenied() }
+                intentSenderLauncher.launch(IntentSenderRequest.Builder(pi.intentSender).build())
+            }.onFailure {
+                pendingConsentAction = null
+                pendingConsentResult = null
+                onDenied()
+            }
+        }
+    }
+
+    private fun buildBackgroundServiceIntent(
+        actionName: String,
+        call: io.flutter.plugin.common.MethodCall
+    ): Intent {
+        return Intent(this, BackgroundPlaybackService::class.java).apply {
+            action = actionName
+            putExtra(BackgroundPlaybackService.EXTRA_TITLE, call.argument<String>("title") ?: "OH Player")
+            putExtra(BackgroundPlaybackService.EXTRA_ARTIST, call.argument<String>("artist").orEmpty())
+            putExtra(BackgroundPlaybackService.EXTRA_ALBUM, call.argument<String>("album").orEmpty())
+            putExtra(BackgroundPlaybackService.EXTRA_MEDIA_TYPE, call.argument<String>("mediaType") ?: "video")
+            putExtra(BackgroundPlaybackService.EXTRA_IS_PLAYING, call.argument<Boolean>("isPlaying") ?: true)
+            putExtra(BackgroundPlaybackService.EXTRA_POSITION_MS, (call.argument<Number>("positionMs")?.toLong()) ?: 0L)
+            putExtra(BackgroundPlaybackService.EXTRA_DURATION_MS, (call.argument<Number>("durationMs")?.toLong()) ?: 0L)
+            putExtra(BackgroundPlaybackService.EXTRA_SPEED, (call.argument<Number>("speed")?.toFloat()) ?: 1.0f)
+            putExtra(BackgroundPlaybackService.EXTRA_ARTWORK_URI, call.argument<String>("artworkUri").orEmpty())
+            putExtra(BackgroundPlaybackService.EXTRA_HAS_PREV, call.argument<Boolean>("hasPrev") ?: false)
+            putExtra(BackgroundPlaybackService.EXTRA_HAS_NEXT, call.argument<Boolean>("hasNext") ?: false)
+        }
+    }
+
+    private fun registerMediaObservers() {
+        if (videoMediaObserver == null) {
+            val obs = object : ContentObserver(mainHandler) {
+                override fun onChange(selfChange: Boolean) {
+                    emitEvent(mapOf("type" to "mediaChanged", "mediaType" to "video"))
+                }
+            }
+            runCatching {
+                contentResolver.registerContentObserver(
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    true,
+                    obs
+                )
+                videoMediaObserver = obs
+            }
+        }
+        if (audioMediaObserver == null) {
+            val obs = object : ContentObserver(mainHandler) {
+                override fun onChange(selfChange: Boolean) {
+                    emitEvent(mapOf("type" to "audioLibraryChanged", "mediaType" to "audio"))
+                }
+            }
+            runCatching {
+                contentResolver.registerContentObserver(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    true,
+                    obs
+                )
+                audioMediaObserver = obs
+            }
+        }
+    }
+
+    private fun startStorageMonitoring() {
+        volumeRegistry.startMonitoring { eventType, payload ->
+            val evt = LinkedHashMap<String, Any>(payload.size + 2)
+            evt["type"] = "storageVolumeChanged"
+            evt["event"] = eventType
+            evt.putAll(payload)
+            emitEvent(evt)
         }
     }
 
@@ -828,172 +1720,50 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    @Suppress("DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        when (requestCode) {
-            REQ_DELETE_VIDEOS -> {
-                val res = pendingDeleteResult ?: return
-                val alreadySucceeded = pendingDeleteSucceeded
-                val alreadyFailed = pendingDeleteFailed
-                val alreadyDeleted = pendingDeleteAlreadyDeleted
-                val consentUris = pendingDeleteConsentUris
-                val folderPath = pendingDeleteFolderPath
-                val removeDir = pendingDeleteFolderRemoveDir
-                val isFolderOp = pendingDeleteIsFolderOp
-                pendingDeleteResult = null
-                pendingDeleteSucceeded = 0
-                pendingDeleteFailed = 0
-                pendingDeleteAlreadyDeleted = emptyList()
-                pendingDeleteConsentUris = emptyList()
-                pendingDeleteFolderPath = null
-                pendingDeleteFolderRemoveDir = false
-                pendingDeleteIsFolderOp = false
-                if (isFolderOp) {
-                    if (resultCode == RESULT_OK) {
-                        if (removeDir && !folderPath.isNullOrBlank()) {
-                            ioExecutor.execute {
-                                fileManager.tryDeleteEmptyDirectory(folderPath)
-                                runOnUiThread {
-                                    res.success(
-                                        mapOf(
-                                            "success" to (alreadyFailed == 0),
-                                            "deletedCount" to (alreadySucceeded + consentUris.size),
-                                            "failedCount" to alreadyFailed
-                                        )
-                                    )
-                                }
-                            }
-                        } else {
-                            res.success(
-                                mapOf(
-                                    "success" to (alreadyFailed == 0),
-                                    "deletedCount" to (alreadySucceeded + consentUris.size),
-                                    "failedCount" to alreadyFailed
-                                )
-                            )
-                        }
-                    } else {
-                        res.success(
-                            mapOf(
-                                "success" to false,
-                                "deletedCount" to alreadySucceeded,
-                                "failedCount" to (alreadyFailed + consentUris.size)
-                            )
-                        )
-                    }
-                } else if (resultCode == RESULT_OK) {
-                    res.success(
-                        mapOf(
-                            "succeededCount" to (alreadySucceeded + consentUris.size),
-                            "failedCount" to alreadyFailed,
-                            "deletedUris" to (alreadyDeleted + consentUris)
-                        )
-                    )
-                } else {
-                    res.success(
-                        mapOf(
-                            "succeededCount" to alreadySucceeded,
-                            "failedCount" to (alreadyFailed + consentUris.size),
-                            "deletedUris" to alreadyDeleted
-                        )
-                    )
-                }
-            }
-            REQ_WRITE_VIDEOS -> {
-                val res = pendingWriteResult ?: return
-                val prevSucceeded = pendingWriteSucceeded
-                val prevFailed = pendingWriteFailed
-                val prevMovedMap = pendingWriteMovedMap
-                val consentItems = pendingWriteConsentItems
-                val targetDir = pendingWriteTargetDir
-                val sourceFolderPath = pendingWriteSourceFolderPath
-                val isFolderOp = pendingWriteIsFolderOp
-                pendingWriteResult = null
-                pendingWriteSucceeded = 0
-                pendingWriteFailed = 0
-                pendingWriteMovedMap = emptyMap()
-                pendingWriteConsentItems = emptyList()
-                pendingWriteTargetDir = ""
-                pendingWriteSourceFolderPath = null
-                pendingWriteIsFolderOp = false
-                if (resultCode == RESULT_OK) {
-                    ioExecutor.execute {
-                        val outcome = fileManager.moveVideos(consentItems, targetDir)
-                        val totalFailed = prevFailed + outcome.failedCount
-                        if (isFolderOp && totalFailed == 0 && !sourceFolderPath.isNullOrBlank()) {
-                            fileManager.tryDeleteEmptyDirectory(sourceFolderPath)
-                        }
-                        runOnUiThread {
-                            if (isFolderOp) {
-                                res.success(
-                                    mapOf(
-                                        "success" to (totalFailed == 0),
-                                        "succeededCount" to (prevSucceeded + outcome.succeededCount),
-                                        "failedCount" to totalFailed,
-                                        "newFolderPath" to targetDir,
-                                        "movedUriMap" to (prevMovedMap + outcome.movedUriMap),
-                                        "errorMessage" to outcome.errorMessage
-                                    )
-                                )
-                            } else {
-                                res.success(
-                                    mapOf(
-                                        "succeededCount" to (prevSucceeded + outcome.succeededCount),
-                                        "failedCount" to totalFailed,
-                                        "movedUriMap" to (prevMovedMap + outcome.movedUriMap),
-                                        "errorMessage" to outcome.errorMessage
-                                    )
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    if (isFolderOp) {
-                        res.success(
-                            mapOf(
-                                "success" to false,
-                                "succeededCount" to prevSucceeded,
-                                "failedCount" to (prevFailed + consentItems.size),
-                                "newFolderPath" to targetDir,
-                                "movedUriMap" to prevMovedMap
-                            )
-                        )
-                    } else {
-                        res.success(
-                            mapOf(
-                                "succeededCount" to prevSucceeded,
-                                "failedCount" to (prevFailed + consentItems.size),
-                                "movedUriMap" to prevMovedMap
-                            )
-                        )
-                    }
-                }
-            }
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_BACKGROUND) {
+            thumbnailEngine.trimMemory(0.5f)
+        } else if (level >= TRIM_MEMORY_UI_HIDDEN) {
+            thumbnailEngine.trimMemory(0.25f)
         }
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        thumbnailEngine.clear()
     }
 
     override fun onDestroy() {
         if (BackgroundPlaybackService.commandListener === remoteCommandListener) {
             BackgroundPlaybackService.commandListener = null
         }
-        pendingDeleteResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
-        pendingDeleteResult = null
-        pendingDeleteFolderPath = null
-        pendingDeleteFolderRemoveDir = false
-        pendingDeleteIsFolderOp = false
-        pendingWriteResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
-        pendingWriteResult = null
-        pendingWriteSourceFolderPath = null
-        pendingWriteIsFolderOp = false
+        if (BackgroundPlaybackService.richCommandListener === richMediaCommandListener) {
+            BackgroundPlaybackService.richCommandListener = null
+        }
+        if (ClipExportForegroundService.cancelListener === clipExportCancelListener) {
+            ClipExportForegroundService.cancelListener = null
+        }
+        pendingConsentResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
+        pendingConsentResult = null
+        pendingConsentAction = null
+        pendingSafTreeResult?.success(null)
+        pendingSafTreeResult = null
+        pendingPickDocResult?.success(emptyList<Map<String, Any>>())
+        pendingPickDocResult = null
+
+        activeFileOps.values.forEach { it.set(true) }
+        activeFileOps.clear()
+
         if (pipReceiverRegistered) {
             runCatching { unregisterReceiver(pipActionReceiver) }
             pipReceiverRegistered = false
         }
-        mediaObserver?.let { obs ->
-            runCatching { contentResolver.unregisterContentObserver(obs) }
-        }
-        mediaObserver = null
+        videoMediaObserver?.let { obs -> runCatching { contentResolver.unregisterContentObserver(obs) } }
+        videoMediaObserver = null
+        audioMediaObserver?.let { obs -> runCatching { contentResolver.unregisterContentObserver(obs) } }
+        audioMediaObserver = null
+        volumeRegistry.stopMonitoring()
         silenceAnalyzer.cancelAll()
         callExecutor.shutdown()
         super.onDestroy()
@@ -1002,7 +1772,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onStop() {
         super.onStop()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) {
-            eventSink?.success(mapOf("type" to "remoteCommand", "command" to "pipDismissed"))
+            emitEvent(mapOf("type" to "remoteCommand", "command" to "pipDismissed"))
         }
     }
 
@@ -1023,9 +1793,29 @@ class MainActivity : FlutterFragmentActivity() {
         if (isInPictureInPictureMode) {
             refreshPipParams()
         }
-        eventSink?.success(
-            mapOf("type" to "pipChanged", "isInPip" to isInPictureInPictureMode)
-        )
+        emitEvent(mapOf("type" to "pipChanged", "isInPip" to isInPictureInPictureMode))
+    }
+
+    private fun launchSafeApkInstaller(rawPath: String): Boolean {
+        return runCatching {
+            if (rawPath.isBlank()) return@runCatching false
+            val updatesRoot = File(cacheDir, "updates").canonicalPath + File.separator
+            val apkFile = File(rawPath).canonicalFile
+            if (!apkFile.path.startsWith(updatesRoot) ||
+                !apkFile.name.lowercase().endsWith(".apk") ||
+                !apkFile.exists() ||
+                !apkFile.isFile
+            ) {
+                return@runCatching false
+            }
+            val apkUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(installIntent)
+            true
+        }.getOrDefault(false)
     }
 
     private fun isAndroidEmulator(): Boolean {
@@ -1080,15 +1870,11 @@ class MainActivity : FlutterFragmentActivity() {
             ?: 60
         val supportsHdr = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             displayObj?.isHdr == true
-        } else {
-            false
-        }
+        } else false
         val supportsHdr10Plus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             @Suppress("DEPRECATION")
             displayObj?.hdrCapabilities?.supportedHdrTypes?.contains(4) == true
-        } else {
-            false
-        }
+        } else false
         val supportsPip = packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         val hasRealStylus = InputDevice.getDeviceIds().any { id ->
             val dev = InputDevice.getDevice(id)
@@ -1144,24 +1930,10 @@ class MainActivity : FlutterFragmentActivity() {
             if (pipIsPlaying) R.string.pip_action_pause else R.string.pip_action_play
         )
 
-        val rewindAction = makeAction(
-            R.drawable.ic_pip_rewind,
-            rewindLabel,
-            ACTION_PIP_REWIND,
-            REQ_PIP_REWIND
-        )
-        val playPauseAction = makeAction(
-            playPauseIcon,
-            playPauseLabel,
-            ACTION_PIP_TOGGLE_PLAY,
-            REQ_PIP_TOGGLE_PLAY
-        )
-        val forwardAction = makeAction(
-            R.drawable.ic_pip_forward,
-            forwardLabel,
-            ACTION_PIP_FORWARD,
-            REQ_PIP_FORWARD
-        )
+        val rewindAction = makeAction(R.drawable.ic_pip_rewind, rewindLabel, ACTION_PIP_REWIND, REQ_PIP_REWIND)
+        val playPauseAction = makeAction(playPauseIcon, playPauseLabel, ACTION_PIP_TOGGLE_PLAY, REQ_PIP_TOGGLE_PLAY)
+        val forwardAction = makeAction(R.drawable.ic_pip_forward, forwardLabel, ACTION_PIP_FORWARD, REQ_PIP_FORWARD)
+
         val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         return if (isRtl) {
             listOf(forwardAction, playPauseAction, rewindAction)
@@ -1202,8 +1974,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
         return runCatching {
-            val params = buildPipParams(aspectW, aspectH, autoPipEnabled)
-            enterPictureInPictureMode(params)
+            enterPictureInPictureMode(buildPipParams(aspectW, aspectH, autoPipEnabled))
         }.getOrDefault(false)
     }
 
@@ -1217,22 +1988,13 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    private fun clampAspectRatio(w: Int, h: Int): Rational {
-        val ratio = w.toFloat() / h.toFloat()
-        return when {
-            ratio < 0.42f -> Rational(42, 100)
-            ratio > 2.38f -> Rational(238, 100)
-            else -> Rational(w, h)
-        }
-    }
-
     private fun readSafeUriBytes(rawUri: String): ByteArray? {
         if (!UriSafetyGuard.isPlayableOrReadableUri(this, rawUri)) return null
         return runCatching {
-            val uri = Uri.parse(rawUri)
+            val uri = if (rawUri.startsWith("/")) Uri.fromFile(File(rawUri)) else Uri.parse(rawUri)
             val maxBytes = 5 * 1024 * 1024
             contentResolver.openInputStream(uri)?.use { input ->
-                val out = java.io.ByteArrayOutputStream()
+                val out = ByteArrayOutputStream()
                 val buf = ByteArray(8192)
                 var total = 0
                 while (true) {
@@ -1271,108 +2033,5 @@ class MainActivity : FlutterFragmentActivity() {
             }
             uri.lastPathSegment?.takeIf { it.isNotBlank() }
         }.getOrNull()
-    }
-
-    private fun extractSafeUri(intent: Intent?): String? {
-        val widgetUri = intent?.getStringExtra(ContinueWatchingWidgetProvider.EXTRA_WIDGET_URI)
-        if (!widgetUri.isNullOrBlank() && UriSafetyGuard.isPlayableOrReadableUri(this, widgetUri)) {
-            return widgetUri
-        }
-        if (intent?.action != Intent.ACTION_VIEW) return null
-        val uri: Uri = intent.data ?: return null
-        val raw = uri.toString()
-        return if (UriSafetyGuard.isPlayableOrReadableUri(this, raw)) raw else null
-    }
-
-    @Suppress("DEPRECATION")
-    private fun extractSafeUriList(intent: Intent?): List<String>? {
-        if (intent?.action != Intent.ACTION_SEND_MULTIPLE) return null
-        val collected = ArrayList<String>()
-        val seen = HashSet<String>()
-        val streamList = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
-        if (streamList != null) {
-            for (u in streamList) {
-                val raw = u.toString()
-                if (UriSafetyGuard.isPlayableOrReadableUri(this, raw) && seen.add(raw)) {
-                    collected.add(raw)
-                }
-            }
-        }
-        val clip = intent.clipData
-        if (clip != null) {
-            for (i in 0 until clip.itemCount) {
-                val raw = clip.getItemAt(i).uri?.toString().orEmpty()
-                if (raw.isNotEmpty() &&
-                    UriSafetyGuard.isPlayableOrReadableUri(this, raw) &&
-                    seen.add(raw)
-                ) {
-                    collected.add(raw)
-                }
-            }
-        }
-        return if (collected.isNotEmpty()) collected else null
-    }
-
-    private fun readExternalStorageVolumes(): List<Map<String, Any>> {
-        val results = ArrayList<Map<String, Any>>()
-        val sm = getSystemService(Context.STORAGE_SERVICE) as? StorageManager ?: return results
-        val volumes = sm.storageVolumes
-        for (vol in volumes) {
-            val path = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                vol.directory?.absolutePath
-            } else {
-                runCatching {
-                    val m = vol.javaClass.getMethod("getPath")
-                    m.invoke(vol) as? String
-                }.getOrNull()
-            }
-            if (path.isNullOrBlank()) continue
-            val desc = runCatching { vol.getDescription(this) }.getOrNull()
-                ?.takeIf { it.isNotBlank() } ?: File(path).name.ifBlank { "Storage" }
-            results.add(
-                mapOf(
-                    "name" to desc,
-                    "path" to path,
-                    "isRemovable" to vol.isRemovable,
-                    "isPrimary" to vol.isPrimary
-                )
-            )
-        }
-        return results
-    }
-
-    private fun browseSafeDirectory(dirPath: String): List<Map<String, Any>> {
-        if (dirPath.isBlank() ||
-            UriSafetyGuard.hasTraversalSegment(dirPath) ||
-            UriSafetyGuard.isInsideAppPrivateDir(this, dirPath)
-        ) {
-            return emptyList()
-        }
-        val dir = File(dirPath)
-        if (!dir.exists() || !dir.isDirectory) return emptyList()
-        val mediaExts = setOf(
-            "mp4", "mkv", "mov", "webm", "avi", "ts", "flv", "wmv", "m4v", "3gp",
-            "mp3", "m4a", "flac", "wav", "ogg", "aac", "opus"
-        )
-        val entries = dir.listFiles() ?: return emptyList()
-        val out = ArrayList<Map<String, Any>>()
-        for (f in entries.sortedWith(compareBy({ !it.isDirectory }, { it.name.lowercase() }))) {
-            if (f.name.startsWith(".")) continue
-            if (!f.isDirectory) {
-                val ext = f.extension.lowercase()
-                if (ext !in mediaExts) continue
-            }
-            out.add(
-                mapOf(
-                    "name" to f.name,
-                    "path" to f.absolutePath,
-                    "contentUri" to Uri.fromFile(f).toString(),
-                    "isDirectory" to f.isDirectory,
-                    "sizeBytes" to if (f.isDirectory) 0L else f.length(),
-                    "modifiedAtSec" to (f.lastModified() / 1000L)
-                )
-            )
-        }
-        return out
     }
 }

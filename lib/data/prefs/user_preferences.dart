@@ -6,6 +6,7 @@ import '../../core/config/app_config.dart';
 import '../../core/config/player_action_config.dart';
 import '../../core/config/player_gesture_config.dart';
 import '../../core/security/vault_pin_crypto.dart';
+import '../media/video_models.dart';
 import 'user_preferences_model.dart';
 
 export '../../core/config/player_gesture_config.dart';
@@ -49,6 +50,7 @@ class UserPreferencesRepository {
   static const _kVaultPinConfigured = 'oh_player_vault_pin_configured';
   static const _kVaultFailedAttempts = 'vault_failed_attempts';
   static const _kVaultLockedUntilMs = 'vault_locked_until_ms';
+  static const _kVaultSecureStorageDegraded = 'vault_secure_storage_degraded';
   static const _kAudioSectionEnabled = 'audio_section_enabled';
   static const _kHasSeenTips = 'has_seen_onboarding_tips';
   static const _kSleepTimerFadeOut = 'sleep_timer_fade_out';
@@ -59,6 +61,13 @@ class UserPreferencesRepository {
   static const _kDoubleTapSeekEnabled = 'gesture_double_tap_seek';
   static const _kPinchZoomEnabled = 'gesture_pinch_zoom';
   static const _kLongPressSpeedEnabled = 'gesture_long_press_speed';
+  static const _kSortField = 'library_sort_field';
+  static const _kSortDirection = 'library_sort_direction';
+  static const _kFolderSortField = 'folder_sort_field';
+  static const _kFolderSortDirection = 'folder_sort_direction';
+  static const _kWidgetMaxItems = 'widget_max_items';
+  static const _kAudioMinDurationSec = 'audio_min_duration_sec';
+  static const _kAutoCheckUpdatesOnStartup = 'auto_check_updates_on_startup';
 
   Future<SharedPreferences> get _prefs async =>
       _injectedPrefs ?? await SharedPreferences.getInstance();
@@ -98,18 +107,81 @@ class UserPreferencesRepository {
   Future<UserPreferences> load() async {
     final p = await _prefs;
     final configured = _readBool(p, _kVaultPinConfigured) ?? false;
-    String? pinHash;
+    final degradedFlag = _readBool(p, _kVaultSecureStorageDegraded) ?? false;
+
+    String? secureHash;
+    var secureReadFailed = false;
     try {
-      pinHash = await _secureStorage.read(key: _kVaultPinHash);
-    } catch (_) {}
-    if (pinHash == null || pinHash.isEmpty) {
-      pinHash = _readString(p, _kVaultPinHash);
+      secureHash = await _secureStorage.read(key: _kVaultPinHash);
+    } catch (_) {
+      secureReadFailed = true;
     }
+
+    String? pinHash;
+    var vaultStorageStatus = VaultStorageStatus.ok;
+    var vaultStorageError = false;
+
+    if (secureHash != null && secureHash.isNotEmpty) {
+      if (VaultPinCrypto.isValidStoredHashFormat(secureHash)) {
+        pinHash = secureHash;
+        if (p.containsKey(_kVaultPinHash)) {
+          await p.remove(_kVaultPinHash);
+        }
+        if (degradedFlag) {
+          await p.setBool(_kVaultSecureStorageDegraded, false);
+        }
+      } else {
+        vaultStorageError = true;
+        vaultStorageStatus = VaultStorageStatus.corruptedOrUnavailable;
+      }
+    } else {
+      final fallbackHash = _readString(p, _kVaultPinHash);
+      if (fallbackHash != null && fallbackHash.isNotEmpty) {
+        if (VaultPinCrypto.isValidStoredHashFormat(fallbackHash)) {
+          pinHash = fallbackHash;
+          if (!secureReadFailed) {
+            try {
+              await _secureStorage.write(
+                key: _kVaultPinHash,
+                value: fallbackHash,
+              );
+              await p.remove(_kVaultPinHash);
+              await p.setBool(_kVaultSecureStorageDegraded, false);
+              vaultStorageStatus = VaultStorageStatus.ok;
+            } catch (_) {
+              await p.setBool(_kVaultSecureStorageDegraded, true);
+              vaultStorageStatus = VaultStorageStatus.degradedFallback;
+            }
+          } else {
+            vaultStorageStatus = VaultStorageStatus.degradedFallback;
+          }
+        } else {
+          vaultStorageError = true;
+          vaultStorageStatus = VaultStorageStatus.corruptedOrUnavailable;
+        }
+      } else if (configured) {
+        vaultStorageError = true;
+        vaultStorageStatus = VaultStorageStatus.corruptedOrUnavailable;
+      } else if (degradedFlag) {
+        vaultStorageStatus = VaultStorageStatus.degradedFallback;
+      }
+    }
+
     if (!configured && pinHash != null && pinHash.isNotEmpty) {
       await p.setBool(_kVaultPinConfigured, true);
     }
-    final vaultStorageError =
-        configured && (pinHash == null || pinHash.isEmpty);
+
+    final lockedUntilMs = _readInt(p, _kVaultLockedUntilMs) ?? 0;
+    if (lockedUntilMs > 0) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final remaining = lockedUntilMs - now;
+      if (remaining > 0) {
+        VaultPinCrypto.armMonotonicLockout(
+          durationMs: remaining.clamp(0, VaultPinCrypto.lockoutDurationMs),
+        );
+      }
+    }
+
     final subColorStr = _readString(p, _kSubColorHex);
     return UserPreferences(
       skipBackwardSeconds: (_readInt(p, _kSkipBackward) ??
@@ -141,8 +213,9 @@ class UserPreferencesRepository {
       autoPlayNext: _readBool(p, _kAutoPlayNext) ?? true,
       vaultPinHash: pinHash,
       vaultFailedAttempts: _readInt(p, _kVaultFailedAttempts) ?? 0,
-      vaultLockedUntilMs: _readInt(p, _kVaultLockedUntilMs) ?? 0,
+      vaultLockedUntilMs: lockedUntilMs,
       vaultStorageError: vaultStorageError,
+      vaultStorageStatus: vaultStorageStatus,
       audioSectionEnabled: _readBool(p, _kAudioSectionEnabled) ?? false,
       hasSeenOnboardingTips: _readBool(p, _kHasSeenTips) ?? false,
       sleepTimerFadeOut: _readBool(p, _kSleepTimerFadeOut) ?? true,
@@ -165,6 +238,27 @@ class UserPreferencesRepository {
           PlayerGestureDefaults.pinchZoomEnabled,
       longPressSpeedEnabled: _readBool(p, _kLongPressSpeedEnabled) ??
           PlayerGestureDefaults.longPressSpeedEnabled,
+      sortField: MediaSortField.fromKey(
+        _readString(p, _kSortField),
+        fallback: MediaSortField.dateAdded,
+      ),
+      sortDirection: SortDirection.fromKey(
+        _readString(p, _kSortDirection),
+        fallback: SortDirection.desc,
+      ),
+      folderSortField: MediaSortField.fromKey(
+        _readString(p, _kFolderSortField),
+        fallback: MediaSortField.name,
+      ),
+      folderSortDirection: SortDirection.fromKey(
+        _readString(p, _kFolderSortDirection),
+        fallback: SortDirection.asc,
+      ),
+      widgetMaxItems: (_readInt(p, _kWidgetMaxItems) ?? 5).clamp(1, 10),
+      audioMinDurationSec:
+          (_readInt(p, _kAudioMinDurationSec) ?? 0).clamp(0, 3600),
+      autoCheckUpdatesOnStartup:
+          _readBool(p, _kAutoCheckUpdatesOnStartup) ?? true,
     );
   }
 
@@ -308,6 +402,53 @@ class UserPreferencesRepository {
     await p.setBool(_kLongPressSpeedEnabled, enabled);
   }
 
+  Future<void> setSortField(MediaSortField field) async {
+    final p = await _prefs;
+    await p.setString(_kSortField, field.key);
+  }
+
+  Future<void> setSortDirection(SortDirection direction) async {
+    final p = await _prefs;
+    await p.setString(_kSortDirection, direction.key);
+  }
+
+  Future<void> setSortConfig(MediaSortConfig config) async {
+    final p = await _prefs;
+    await p.setString(_kSortField, config.field.key);
+    await p.setString(_kSortDirection, config.direction.key);
+  }
+
+  Future<void> setFolderSortField(MediaSortField field) async {
+    final p = await _prefs;
+    await p.setString(_kFolderSortField, field.key);
+  }
+
+  Future<void> setFolderSortDirection(SortDirection direction) async {
+    final p = await _prefs;
+    await p.setString(_kFolderSortDirection, direction.key);
+  }
+
+  Future<void> setFolderSortConfig(MediaSortConfig config) async {
+    final p = await _prefs;
+    await p.setString(_kFolderSortField, config.field.key);
+    await p.setString(_kFolderSortDirection, config.direction.key);
+  }
+
+  Future<void> setWidgetMaxItems(int maxItems) async {
+    final p = await _prefs;
+    await p.setInt(_kWidgetMaxItems, maxItems.clamp(1, 10));
+  }
+
+  Future<void> setAudioMinDurationSec(int seconds) async {
+    final p = await _prefs;
+    await p.setInt(_kAudioMinDurationSec, seconds.clamp(0, 3600));
+  }
+
+  Future<void> setAutoCheckUpdatesOnStartup(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kAutoCheckUpdatesOnStartup, enabled);
+  }
+
   Future<void> resetGestureSettings() async {
     final p = await _prefs;
     await p.setString(
@@ -336,30 +477,52 @@ class UserPreferencesRepository {
     );
   }
 
-  Future<String> setVaultPin(String pin) async {
+  Future<({String hash, VaultStorageStatus status})> setVaultPinWithStatus(
+    String pin,
+  ) async {
     final hashed = await VaultPinCrypto.hashPin(pin);
     final p = await _prefs;
+    VaultStorageStatus status;
     try {
       await _secureStorage.write(key: _kVaultPinHash, value: hashed);
       await p.remove(_kVaultPinHash);
+      await p.setBool(_kVaultSecureStorageDegraded, false);
+      status = VaultStorageStatus.ok;
     } catch (_) {
       await p.setString(_kVaultPinHash, hashed);
+      await p.setBool(_kVaultSecureStorageDegraded, true);
+      status = VaultStorageStatus.degradedFallback;
     }
     await p.setBool(_kVaultPinConfigured, true);
     await resetVaultLockout();
-    return hashed;
+    return (hash: hashed, status: status);
+  }
+
+  Future<String> setVaultPin(String pin) async {
+    final result = await setVaultPinWithStatus(pin);
+    return result.hash;
   }
 
   Future<void> recordVaultFailure(int attempts, int lockedUntilMs) async {
     final p = await _prefs;
     await p.setInt(_kVaultFailedAttempts, attempts);
     await p.setInt(_kVaultLockedUntilMs, lockedUntilMs);
+    if (lockedUntilMs > 0) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final remaining = lockedUntilMs - now;
+      if (remaining > 0) {
+        VaultPinCrypto.armMonotonicLockout(
+          durationMs: remaining.clamp(0, VaultPinCrypto.lockoutDurationMs),
+        );
+      }
+    }
   }
 
   Future<void> resetVaultLockout() async {
     final p = await _prefs;
     await p.setInt(_kVaultFailedAttempts, 0);
     await p.setInt(_kVaultLockedUntilMs, 0);
+    VaultPinCrypto.clearMonotonicLockout();
   }
 }
 
@@ -395,11 +558,15 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
     return next;
   }
 
-  Future<void> setLanguage(AppLanguage language) =>
-      _update((r) => r.setLanguage(language), (c) => c.copyWith(language: language));
+  Future<void> setLanguage(AppLanguage language) => _update(
+        (r) => r.setLanguage(language),
+        (c) => c.copyWith(language: language),
+      );
 
-  Future<void> setAccentPreset(AccentPreset preset) =>
-      _update((r) => r.setAccentPreset(preset), (c) => c.copyWith(accentPreset: preset));
+  Future<void> setAccentPreset(AccentPreset preset) => _update(
+        (r) => r.setAccentPreset(preset),
+        (c) => c.copyWith(accentPreset: preset),
+      );
 
   Future<void> setSkipBackwardSeconds(int seconds) {
     final safe =
@@ -427,8 +594,10 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
     );
   }
 
-  Future<void> setForceSdr(bool enabled) =>
-      _update((r) => r.setForceSdr(enabled), (c) => c.copyWith(forceSdr: enabled));
+  Future<void> setForceSdr(bool enabled) => _update(
+        (r) => r.setForceSdr(enabled),
+        (c) => c.copyWith(forceSdr: enabled),
+      );
 
   Future<void> setHideShortClips(bool enabled) => _update(
         (r) => r.setHideShortClips(enabled),
@@ -565,6 +734,63 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
         (c) => c.copyWith(longPressSpeedEnabled: enabled),
       );
 
+  Future<void> setSortField(MediaSortField field) => _update(
+        (r) => r.setSortField(field),
+        (c) => c.copyWith(sortField: field),
+      );
+
+  Future<void> setSortDirection(SortDirection direction) => _update(
+        (r) => r.setSortDirection(direction),
+        (c) => c.copyWith(sortDirection: direction),
+      );
+
+  Future<void> setSortConfig(MediaSortConfig config) => _update(
+        (r) => r.setSortConfig(config),
+        (c) => c.copyWith(
+          sortField: config.field,
+          sortDirection: config.direction,
+        ),
+      );
+
+  Future<void> setFolderSortField(MediaSortField field) => _update(
+        (r) => r.setFolderSortField(field),
+        (c) => c.copyWith(folderSortField: field),
+      );
+
+  Future<void> setFolderSortDirection(SortDirection direction) => _update(
+        (r) => r.setFolderSortDirection(direction),
+        (c) => c.copyWith(folderSortDirection: direction),
+      );
+
+  Future<void> setFolderSortConfig(MediaSortConfig config) => _update(
+        (r) => r.setFolderSortConfig(config),
+        (c) => c.copyWith(
+          folderSortField: config.field,
+          folderSortDirection: config.direction,
+        ),
+      );
+
+  Future<void> setWidgetMaxItems(int maxItems) {
+    final safe = maxItems.clamp(1, 10);
+    return _update(
+      (r) => r.setWidgetMaxItems(safe),
+      (c) => c.copyWith(widgetMaxItems: safe),
+    );
+  }
+
+  Future<void> setAudioMinDurationSec(int seconds) {
+    final safe = seconds.clamp(0, 3600);
+    return _update(
+      (r) => r.setAudioMinDurationSec(safe),
+      (c) => c.copyWith(audioMinDurationSec: safe),
+    );
+  }
+
+  Future<void> setAutoCheckUpdatesOnStartup(bool enabled) => _update(
+        (r) => r.setAutoCheckUpdatesOnStartup(enabled),
+        (c) => c.copyWith(autoCheckUpdatesOnStartup: enabled),
+      );
+
   Future<void> resetGestureSettings() => _update(
         (r) => r.resetGestureSettings(),
         (c) => c.copyWith(
@@ -578,16 +804,17 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
       );
 
   Future<void> setVaultPin(String pin) {
-    late String hash;
+    late ({String hash, VaultStorageStatus status}) result;
     return _update(
       (r) async {
-        hash = await r.setVaultPin(pin);
+        result = await r.setVaultPinWithStatus(pin);
       },
       (c) => c.copyWith(
-        vaultPinHash: hash,
+        vaultPinHash: result.hash,
         vaultFailedAttempts: 0,
         vaultLockedUntilMs: 0,
         vaultStorageError: false,
+        vaultStorageStatus: result.status,
       ),
     );
   }

@@ -22,6 +22,13 @@ class MediaSourceService {
   static const int iosPhotosPageSize = 200;
   static const int iosPhotosMaxPerAlbum = 5000;
 
+  static const List<String> videoDocumentMimeTypes = [
+    'video/*',
+    'application/x-matroska',
+    'application/mp4',
+    'application/ogg',
+  ];
+
   bool _iosPhotosPermissionDenied = false;
   bool get iosPhotosPermissionDenied => _iosPhotosPermissionDenied;
 
@@ -54,6 +61,35 @@ class MediaSourceService {
     }
     results.sort((a, b) => b.dateAddedSec.compareTo(a.dateAddedSec));
     return results;
+  }
+
+  static VideoItem videoItemFromStreamable(
+    StreamableUriInfo info, {
+    String folderId = 'picked',
+    String folderName = 'Files',
+    String storageVolumeId = 'external',
+  }) {
+    final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final cleanDisplay =
+        info.displayName.trim().isEmpty ? 'video.mp4' : info.displayName.trim();
+    return VideoItem(
+      id: info.uri.hashCode,
+      contentUri: info.uri,
+      filePath: '',
+      displayName: cleanDisplay,
+      title: Formatters.cleanDisplayTitle(cleanDisplay),
+      folderId: folderId,
+      folderName: folderName,
+      durationMs: 0,
+      sizeBytes: info.sizeBytes,
+      width: 0,
+      height: 0,
+      mimeType: info.mimeType.isNotEmpty ? info.mimeType : 'video/*',
+      dateAddedSec: nowSec,
+      dateModifiedSec: nowSec,
+      dateCreatedSec: nowSec,
+      storageVolumeId: storageVolumeId,
+    );
   }
 
   bool get isIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -149,6 +185,8 @@ class MediaSourceService {
             if (!seenIds.add(uri)) continue;
             collectedIds.add(asset.id);
             final titleRaw = asset.title ?? 'video_${asset.id}.mp4';
+            final createdSec = asset.createDateSecond ?? 0;
+            final modifiedSec = asset.modifiedDateSecond ?? createdSec;
             items.add(
               VideoItem(
                 id: asset.id.hashCode,
@@ -162,7 +200,10 @@ class MediaSourceService {
                 width: asset.width,
                 height: asset.height,
                 mimeType: asset.mimeType ?? 'video/mp4',
-                dateAddedSec: asset.createDateSecond ?? 0,
+                dateAddedSec: createdSec,
+                dateModifiedSec: modifiedSec,
+                dateCreatedSec: createdSec,
+                storageVolumeId: 'ios_photos',
               ),
             );
           }
@@ -214,8 +255,31 @@ class MediaSourceService {
     return raw.map(AudioItem.fromMap).toList();
   }
 
+  /// Picks one or more media documents on Android via `ACTION_OPEN_DOCUMENT`
+  /// with zero cache copying, returning streamable `content://` URI metadata.
+  Future<List<StreamableUriInfo>> pickMediaZeroCopy({
+    bool allowMultiple = true,
+    List<String>? mimeTypes,
+  }) async {
+    if (kIsWeb) return const [];
+    return _bridge.pickDocumentZeroCopy(
+      allowMultiple: allowMultiple,
+      mimeTypes: mimeTypes,
+    );
+  }
+
   Future<VideoItem?> pickSingleVideoFile() async {
     if (kIsWeb) return null;
+    if (isAndroid) {
+      // Zero-copy SAF ACTION_OPEN_DOCUMENT: streams directly from content:// URI
+      // without copying multi-GB videos into app cache.
+      final picked = await _bridge.pickDocumentZeroCopy(
+        allowMultiple: false,
+        mimeTypes: videoDocumentMimeTypes,
+      );
+      if (picked.isEmpty) return null;
+      return videoItemFromStreamable(picked.first);
+    }
     try {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.video,
@@ -224,6 +288,7 @@ class MediaSourceService {
       final file = result?.files.singleOrNull;
       if (file == null || file.path == null) return null;
       final displayName = file.name;
+      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
       return VideoItem(
         id: file.path.hashCode,
         contentUri: Uri.file(file.path!).toString(),
@@ -237,7 +302,9 @@ class MediaSourceService {
         width: 0,
         height: 0,
         mimeType: 'video/*',
-        dateAddedSec: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        dateAddedSec: nowSec,
+        dateModifiedSec: nowSec,
+        dateCreatedSec: nowSec,
       );
     } catch (_) {
       return null;

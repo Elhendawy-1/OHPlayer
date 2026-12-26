@@ -44,12 +44,12 @@ void main() {
     });
   });
 
-  group('Favorites & Playlists (Real SQLite Drift v2)', () {
-    test('creates v2 schema and persists favorites & playlists cleanly', () async {
+  group('Favorites & Playlists (Real SQLite Drift v3)', () {
+    test('creates v3 schema and persists favorites & playlists cleanly', () async {
       final db = OHDatabase(NativeDatabase.memory());
       addTearDown(db.close);
 
-      expect(db.schemaVersion, 2);
+      expect(db.schemaVersion, 3);
       expect(await db.toggleFavorite('file:///movie.mkv'), isTrue);
       final plId = await db.createPlaylist('Weekend');
       expect(await db.addVideosToPlaylist(plId, ['file:///movie.mkv', 'file:///ep2.mkv']), 2);

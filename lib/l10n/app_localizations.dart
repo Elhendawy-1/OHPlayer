@@ -2921,7 +2921,7 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 2.5.2'**
+  /// **'Version 3.0.0'**
   String get whatsNewVersionBadge;
 
   /// No description provided for @whatsNewBtn.
@@ -3361,6 +3361,918 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close audio player'**
   String get audioCloseTooltip;
+
+  /// No description provided for @recycleBinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recycle Bin'**
+  String get recycleBinTitle;
+
+  /// No description provided for @recycleBinSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Items stay here for 30 days before automatic permanent deletion'**
+  String get recycleBinSubtitle;
+
+  /// No description provided for @recycleBinEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recycle Bin is empty'**
+  String get recycleBinEmptyTitle;
+
+  /// No description provided for @recycleBinEmptySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted videos, audio files, and folders are kept safely for 30 days.'**
+  String get recycleBinEmptySubtitle;
+
+  /// No description provided for @recycleBinRetentionDaysLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{days, plural, =0{Expires today} =1{1 day left} other{{days} days left}}'**
+  String recycleBinRetentionDaysLeft(int days);
+
+  /// No description provided for @recycleBinRestore.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore'**
+  String get recycleBinRestore;
+
+  /// No description provided for @recycleBinRestoreSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Selected'**
+  String get recycleBinRestoreSelected;
+
+  /// No description provided for @recycleBinRestoreAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore All'**
+  String get recycleBinRestoreAll;
+
+  /// No description provided for @recycleBinDeleteForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Forever'**
+  String get recycleBinDeleteForever;
+
+  /// No description provided for @recycleBinEmptyAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty Bin'**
+  String get recycleBinEmptyAction;
+
+  /// No description provided for @recycleBinDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Forever?'**
+  String get recycleBinDeleteConfirmTitle;
+
+  /// No description provided for @recycleBinDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete {count} item(s)? This cannot be undone.'**
+  String recycleBinDeleteConfirmBody(int count);
+
+  /// No description provided for @recycleBinEmptyConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty Recycle Bin?'**
+  String get recycleBinEmptyConfirmTitle;
+
+  /// No description provided for @recycleBinEmptyConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently erase all {count} item(s) ({size})? This cannot be undone.'**
+  String recycleBinEmptyConfirmBody(int count, String size);
+
+  /// No description provided for @recycleBinMovedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {count} item(s) to Recycle Bin'**
+  String recycleBinMovedNotice(int count);
+
+  /// No description provided for @recycleBinRestoredNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {count} item(s)'**
+  String recycleBinRestoredNotice(int count);
+
+  /// No description provided for @recycleBinDeletedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently deleted {count} item(s)'**
+  String recycleBinDeletedNotice(int count);
+
+  /// No description provided for @recycleBinOriginalLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Original: {path}'**
+  String recycleBinOriginalLocation(String path);
+
+  /// No description provided for @recycleBinTypeVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get recycleBinTypeVideo;
+
+  /// No description provided for @recycleBinTypeAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get recycleBinTypeAudio;
+
+  /// No description provided for @recycleBinTypeFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get recycleBinTypeFolder;
+
+  /// No description provided for @recycleBinParentRecreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Original folder was recreated'**
+  String get recycleBinParentRecreated;
+
+  /// No description provided for @recycleBinExternalDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'Original external storage is disconnected. Reconnect it or choose another location.'**
+  String get recycleBinExternalDisconnected;
+
+  /// No description provided for @recycleBinPermissionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder access permission expired. Re-grant access to restore here.'**
+  String get recycleBinPermissionExpired;
+
+  /// No description provided for @recycleBinRestoreToFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose Another Folder'**
+  String get recycleBinRestoreToFallback;
+
+  /// No description provided for @recycleBinItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Empty} =1{1 item} other{{count} items}}'**
+  String recycleBinItemsCount(int count);
+
+  /// No description provided for @extStorageTypeUsbFlash.
+  ///
+  /// In en, this message translates to:
+  /// **'USB Flash Drive'**
+  String get extStorageTypeUsbFlash;
+
+  /// No description provided for @extStorageTypeUsbOtg.
+  ///
+  /// In en, this message translates to:
+  /// **'USB OTG'**
+  String get extStorageTypeUsbOtg;
+
+  /// No description provided for @extStorageTypeSdCard.
+  ///
+  /// In en, this message translates to:
+  /// **'SD Card'**
+  String get extStorageTypeSdCard;
+
+  /// No description provided for @extStorageTypeExternalDrive.
+  ///
+  /// In en, this message translates to:
+  /// **'External Drive'**
+  String get extStorageTypeExternalDrive;
+
+  /// No description provided for @extStorageTypeMtpPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected Phone (MTP)'**
+  String get extStorageTypeMtpPhone;
+
+  /// No description provided for @extStorageSpaceSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{free} free of {total}'**
+  String extStorageSpaceSummary(String free, String total);
+
+  /// No description provided for @extStorageConnectBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect Storage / Grant Folder Access'**
+  String get extStorageConnectBtn;
+
+  /// No description provided for @extStorageGrantedFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected Folders'**
+  String get extStorageGrantedFolders;
+
+  /// No description provided for @extStorageRemoveGrant.
+  ///
+  /// In en, this message translates to:
+  /// **'Disconnect Folder'**
+  String get extStorageRemoveGrant;
+
+  /// No description provided for @extStorageMtpBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'MTP Device Detected'**
+  String get extStorageMtpBannerTitle;
+
+  /// No description provided for @extStorageMtpBannerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Android\'s system file picker to grant folder access or stream files directly from this connected phone.'**
+  String get extStorageMtpBannerBody;
+
+  /// No description provided for @extStorageDisconnectedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'External storage disconnected'**
+  String get extStorageDisconnectedBanner;
+
+  /// No description provided for @extStorageReconnectedBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'External storage connected'**
+  String get extStorageReconnectedBanner;
+
+  /// No description provided for @extStoragePlaybackInterrupted.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback paused — external storage was disconnected.'**
+  String get extStoragePlaybackInterrupted;
+
+  /// No description provided for @extStorageRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Drives'**
+  String get extStorageRefresh;
+
+  /// No description provided for @extStorageStreamingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct zero-copy streaming playback'**
+  String get extStorageStreamingHint;
+
+  /// No description provided for @fileOpCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get fileOpCopy;
+
+  /// No description provided for @fileOpCopyToFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy to Folder'**
+  String get fileOpCopyToFolderTitle;
+
+  /// No description provided for @fileOpCopiedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied {count} item(s)'**
+  String fileOpCopiedSuccess(int count);
+
+  /// No description provided for @fileOpCreateHere.
+  ///
+  /// In en, this message translates to:
+  /// **'New Folder Here'**
+  String get fileOpCreateHere;
+
+  /// No description provided for @fileOpDeselectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect All'**
+  String get fileOpDeselectAll;
+
+  /// No description provided for @fileOpDoneSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get fileOpDoneSelection;
+
+  /// No description provided for @conflictDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Name Conflict'**
+  String get conflictDialogTitle;
+
+  /// No description provided for @conflictDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" already exists in the destination folder.'**
+  String conflictDialogBody(String name);
+
+  /// No description provided for @conflictDialogBatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} item(s) already exist in the destination folder.'**
+  String conflictDialogBatchBody(int count);
+
+  /// No description provided for @conflictActionReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get conflictActionReplace;
+
+  /// No description provided for @conflictActionKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Both'**
+  String get conflictActionKeepBoth;
+
+  /// No description provided for @conflictActionSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get conflictActionSkip;
+
+  /// No description provided for @conflictApplyToAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to all conflicts'**
+  String get conflictApplyToAll;
+
+  /// No description provided for @sortFieldName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get sortFieldName;
+
+  /// No description provided for @sortFieldDateCreated.
+  ///
+  /// In en, this message translates to:
+  /// **'Date Created'**
+  String get sortFieldDateCreated;
+
+  /// No description provided for @sortFieldDateModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Date Modified'**
+  String get sortFieldDateModified;
+
+  /// No description provided for @sortFieldDateAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Date Added'**
+  String get sortFieldDateAdded;
+
+  /// No description provided for @sortFieldSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get sortFieldSize;
+
+  /// No description provided for @sortFieldMediaType.
+  ///
+  /// In en, this message translates to:
+  /// **'File Type'**
+  String get sortFieldMediaType;
+
+  /// No description provided for @sortFieldDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get sortFieldDuration;
+
+  /// No description provided for @sortFieldRecentlyPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Played'**
+  String get sortFieldRecentlyPlayed;
+
+  /// No description provided for @sortDirectionAsc.
+  ///
+  /// In en, this message translates to:
+  /// **'Ascending'**
+  String get sortDirectionAsc;
+
+  /// No description provided for @sortDirectionDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Descending'**
+  String get sortDirectionDesc;
+
+  /// No description provided for @folderInfoMediaSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{videos} videos · {audios} audio · {size}'**
+  String folderInfoMediaSummary(int videos, int audios, String size);
+
+  /// No description provided for @folderInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Info'**
+  String get folderInfoTitle;
+
+  /// No description provided for @foldersRecycleBinTile.
+  ///
+  /// In en, this message translates to:
+  /// **'Recycle Bin'**
+  String get foldersRecycleBinTile;
+
+  /// No description provided for @actionShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get actionShare;
+
+  /// No description provided for @actionShareSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Share ({count})'**
+  String actionShareSelected(int count);
+
+  /// No description provided for @shareFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Folder'**
+  String get shareFolderTitle;
+
+  /// No description provided for @shareFolderMediaFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Media Files'**
+  String get shareFolderMediaFiles;
+
+  /// No description provided for @shareFolderAsZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Share as ZIP Archive'**
+  String get shareFolderAsZip;
+
+  /// No description provided for @shareCreatingZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Creating ZIP archive...'**
+  String get shareCreatingZip;
+
+  /// No description provided for @shareZipFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create ZIP archive'**
+  String get shareZipFailed;
+
+  /// No description provided for @shareEmptyFolderNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'No media files in this folder to share'**
+  String get shareEmptyFolderNotice;
+
+  /// No description provided for @shareFailedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not share selected item(s)'**
+  String get shareFailedNotice;
+
+  /// No description provided for @incomingSharedMediaNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened {count} shared item(s)'**
+  String incomingSharedMediaNotice(int count);
+
+  /// No description provided for @audioTabTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks'**
+  String get audioTabTracks;
+
+  /// No description provided for @audioTabFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Folders'**
+  String get audioTabFolders;
+
+  /// No description provided for @audioTabPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Playlists'**
+  String get audioTabPlaylists;
+
+  /// No description provided for @audioManageFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Audio Folders'**
+  String get audioManageFolders;
+
+  /// No description provided for @audioFolderInclude.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Folder'**
+  String get audioFolderInclude;
+
+  /// No description provided for @audioFolderExclude.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude Folder'**
+  String get audioFolderExclude;
+
+  /// No description provided for @audioFolderIncludedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Included'**
+  String get audioFolderIncludedBadge;
+
+  /// No description provided for @audioFolderExcludedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Excluded'**
+  String get audioFolderExcludedBadge;
+
+  /// No description provided for @audioPlaylistCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'New Audio Playlist'**
+  String get audioPlaylistCreate;
+
+  /// No description provided for @audioPlaylistRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Audio Playlist'**
+  String get audioPlaylistRename;
+
+  /// No description provided for @audioPlaylistDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Audio Playlist'**
+  String get audioPlaylistDelete;
+
+  /// No description provided for @audioPlaylistAddBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Audio Playlist'**
+  String get audioPlaylistAddBtn;
+
+  /// No description provided for @audioPlaylistEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio playlists yet'**
+  String get audioPlaylistEmpty;
+
+  /// No description provided for @audioMinDurationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide short audio clips'**
+  String get audioMinDurationTitle;
+
+  /// No description provided for @audioMinDurationValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds, plural, =0{Off (show all)} other{Under {seconds}s}}'**
+  String audioMinDurationValue(int seconds);
+
+  /// No description provided for @audioLocalAlbumDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Local Audio'**
+  String get audioLocalAlbumDefault;
+
+  /// No description provided for @audioVideoSourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Video Audio'**
+  String get audioVideoSourceLabel;
+
+  /// No description provided for @audioOpenContainingFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Containing Folder'**
+  String get audioOpenContainingFolder;
+
+  /// No description provided for @audioTracksCountPlural.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 tracks} =1{1 track} other{{count} tracks}}'**
+  String audioTracksCountPlural(int count);
+
+  /// No description provided for @collectionsTabFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get collectionsTabFolders;
+
+  /// No description provided for @collectionsTabPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get collectionsTabPlaylists;
+
+  /// No description provided for @collectionsTabSmart.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Playlists'**
+  String get collectionsTabSmart;
+
+  /// No description provided for @smartPlaylistRecentlyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Added'**
+  String get smartPlaylistRecentlyAdded;
+
+  /// No description provided for @smartPlaylistUnwatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Unwatched'**
+  String get smartPlaylistUnwatched;
+
+  /// No description provided for @smartPlaylistContinueWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Watching'**
+  String get smartPlaylistContinueWatching;
+
+  /// No description provided for @smartPlaylistUltraHd4k.
+  ///
+  /// In en, this message translates to:
+  /// **'4K Ultra HD'**
+  String get smartPlaylistUltraHd4k;
+
+  /// No description provided for @smartPlaylistLongVideos.
+  ///
+  /// In en, this message translates to:
+  /// **'Long Videos (30m+)'**
+  String get smartPlaylistLongVideos;
+
+  /// No description provided for @playlistShuffleAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle All'**
+  String get playlistShuffleAll;
+
+  /// No description provided for @playlistDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Playlist?'**
+  String get playlistDeleteConfirmTitle;
+
+  /// No description provided for @playlistDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete \"{name}\"? Your video and audio files stay untouched.'**
+  String playlistDeleteConfirmBody(String name);
+
+  /// No description provided for @playlistItemRemovedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from playlist'**
+  String get playlistItemRemovedNotice;
+
+  /// No description provided for @actionUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get actionUndo;
+
+  /// No description provided for @clipExportSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Settings'**
+  String get clipExportSettingsTitle;
+
+  /// No description provided for @clipExportFormatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get clipExportFormatLabel;
+
+  /// No description provided for @clipExportResolutionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Resolution'**
+  String get clipExportResolutionLabel;
+
+  /// No description provided for @clipExportResolutionOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Original'**
+  String get clipExportResolutionOriginal;
+
+  /// No description provided for @clipExportFpsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame Rate'**
+  String get clipExportFpsLabel;
+
+  /// No description provided for @clipExportQualityLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quality'**
+  String get clipExportQualityLabel;
+
+  /// No description provided for @clipExportQualityLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get clipExportQualityLow;
+
+  /// No description provided for @clipExportQualityMedium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get clipExportQualityMedium;
+
+  /// No description provided for @clipExportQualityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get clipExportQualityHigh;
+
+  /// No description provided for @clipExportBitrateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Bitrate'**
+  String get clipExportBitrateLabel;
+
+  /// No description provided for @clipExportModeFastRemux.
+  ///
+  /// In en, this message translates to:
+  /// **'Fast Remux (Lossless)'**
+  String get clipExportModeFastRemux;
+
+  /// No description provided for @clipExportModeTranscode.
+  ///
+  /// In en, this message translates to:
+  /// **'Compatibility Transcode'**
+  String get clipExportModeTranscode;
+
+  /// No description provided for @clipExportProgressPercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting {percent}%'**
+  String clipExportProgressPercent(int percent);
+
+  /// No description provided for @clipExportEtaRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'~{time} remaining'**
+  String clipExportEtaRemaining(String time);
+
+  /// No description provided for @clipExportCancelBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel Export'**
+  String get clipExportCancelBtn;
+
+  /// No description provided for @clipExportCancelledNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Export cancelled'**
+  String get clipExportCancelledNotice;
+
+  /// No description provided for @clipExportBackgroundNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Export continues safely in the background'**
+  String get clipExportBackgroundNotice;
+
+  /// No description provided for @clipExportShareOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Output'**
+  String get clipExportShareOutput;
+
+  /// No description provided for @widgetMaxItemsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Widget History Items'**
+  String get widgetMaxItemsTitle;
+
+  /// No description provided for @widgetMaxItemsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Show up to {count} recent videos & audio tracks'**
+  String widgetMaxItemsHint(int count);
+
+  /// No description provided for @widgetMediaHistorySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse recent video & audio history from your home screen'**
+  String get widgetMediaHistorySubtitle;
+
+  /// No description provided for @widgetPrevItemTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous item'**
+  String get widgetPrevItemTooltip;
+
+  /// No description provided for @widgetNextItemTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next item'**
+  String get widgetNextItemTooltip;
+
+  /// No description provided for @widgetAudioBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get widgetAudioBadge;
+
+  /// No description provided for @widgetVideoBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Video'**
+  String get widgetVideoBadge;
+
+  /// No description provided for @autoCheckUpdatesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Check Updates on Startup'**
+  String get autoCheckUpdatesTitle;
+
+  /// No description provided for @autoCheckUpdatesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off for strict 100% offline startup (manual check stays available)'**
+  String get autoCheckUpdatesHint;
+
+  /// No description provided for @watchStatsUnitHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h'**
+  String watchStatsUnitHours(int hours);
+
+  /// No description provided for @watchStatsUnitMins.
+  ///
+  /// In en, this message translates to:
+  /// **'{mins}m'**
+  String watchStatsUnitMins(int mins);
+
+  /// No description provided for @watchStatsUnitSecs.
+  ///
+  /// In en, this message translates to:
+  /// **'{secs}s'**
+  String watchStatsUnitSecs(int secs);
+
+  /// No description provided for @quickProfilesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Profiles'**
+  String get quickProfilesTitle;
+
+  /// No description provided for @quickProfilesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply curated playback presets in one tap'**
+  String get quickProfilesSubtitle;
+
+  /// No description provided for @quickProfileDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get quickProfileDefault;
+
+  /// No description provided for @quickProfileStudy.
+  ///
+  /// In en, this message translates to:
+  /// **'Study'**
+  String get quickProfileStudy;
+
+  /// No description provided for @quickProfileNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Night'**
+  String get quickProfileNight;
+
+  /// No description provided for @quickProfileAppliedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied {profile} profile'**
+  String quickProfileAppliedNotice(String profile);
+
+  /// No description provided for @courseProgressTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Course Progress'**
+  String get courseProgressTitle;
+
+  /// No description provided for @courseProgressRemainingAtSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left at {speed}'**
+  String courseProgressRemainingAtSpeed(String time, String speed);
+
+  /// No description provided for @universalSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search videos, audio, folders, playlists, subtitles...'**
+  String get universalSearchHint;
+
+  /// No description provided for @universalSearchPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant offline search across your library, including audio, bookmarks & subtitle text'**
+  String get universalSearchPrompt;
+
+  /// No description provided for @universalSearchNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching results'**
+  String get universalSearchNoResults;
+
+  /// No description provided for @universalSearchAudioBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get universalSearchAudioBadge;
 }
 
 class _AppLocalizationsDelegate

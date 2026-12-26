@@ -5,15 +5,14 @@ import '../../core/util/formatters.dart';
 import '../../data/media/video_models.dart';
 import '../../data/store/extended_metadata_models.dart';
 import '../../l10n/app_localizations.dart';
+import '../components/media_actions/media_action_system.dart';
 import '../components/oh_shared_widgets.dart';
 import 'folder_settings_sheet.dart';
 
-const Color _sheetSurface = Color(0xFF0E1016);
-const Color _dangerSoft = Color(0xFFFF5C6C);
-
 /// Pure-OLED bottom sheet shown on long-press (or `⋮` tap) of any folder.
-/// Provides Add to Playlist, Move Folder, Move to Private Vault, 4 quick
-/// utilities (Pin, Hide/Restore, Rename, Settings), and a separated Delete card.
+/// Provides Add to Playlist, Share Folder (Media / ZIP), Copy Folder, Move
+/// Folder, Move to Private Vault, 4 quick utilities (Pin, Hide/Restore,
+/// Rename, Settings), and a separated Delete card.
 class FolderActionsBottomSheet extends StatelessWidget {
   const FolderActionsBottomSheet({
     super.key,
@@ -28,6 +27,9 @@ class FolderActionsBottomSheet extends StatelessWidget {
     required this.onRename,
     required this.onOpenSettings,
     required this.onDelete,
+    this.onCopyFolder,
+    this.onShareFolder,
+    this.onShowFolderInfo,
   });
 
   final FolderSummary folder;
@@ -41,6 +43,9 @@ class FolderActionsBottomSheet extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onOpenSettings;
   final VoidCallback onDelete;
+  final VoidCallback? onCopyFolder;
+  final ValueChanged<FolderShareChoice>? onShareFolder;
+  final VoidCallback? onShowFolderInfo;
 
   static Future<void> show(
     BuildContext context, {
@@ -55,6 +60,9 @@ class FolderActionsBottomSheet extends StatelessWidget {
     required VoidCallback onRename,
     required VoidCallback onOpenSettings,
     required VoidCallback onDelete,
+    VoidCallback? onCopyFolder,
+    ValueChanged<FolderShareChoice>? onShareFolder,
+    VoidCallback? onShowFolderInfo,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -73,6 +81,9 @@ class FolderActionsBottomSheet extends StatelessWidget {
         onRename: onRename,
         onOpenSettings: onOpenSettings,
         onDelete: onDelete,
+        onCopyFolder: onCopyFolder,
+        onShareFolder: onShareFolder,
+        onShowFolderInfo: onShowFolderInfo,
       ),
     );
   }
@@ -80,6 +91,22 @@ class FolderActionsBottomSheet extends StatelessWidget {
   void _run(BuildContext context, VoidCallback callback) {
     Navigator.of(context).pop();
     callback();
+  }
+
+  Future<void> _handleShareFolder(BuildContext context) async {
+    final cb = onShareFolder;
+    if (cb == null) return;
+    final navigator = Navigator.of(context);
+    final rootContext = navigator.context;
+    navigator.pop();
+    final choice = await showFolderShareChoiceSheet(
+      rootContext,
+      folderName: folder.folderName,
+      mediaCount: folder.videoCount + folder.audioCount,
+    );
+    if (choice != null) {
+      cb(choice);
+    }
   }
 
   @override
@@ -101,7 +128,7 @@ class FolderActionsBottomSheet extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Container(
         decoration: const BoxDecoration(
-          color: _sheetSurface,
+          color: OHPalette.surfaceCard,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
             top: BorderSide(color: OHPalette.borderHairline),
@@ -290,6 +317,31 @@ class FolderActionsBottomSheet extends StatelessWidget {
                             ? null
                             : () => _run(context, onAddToPlaylist),
                       ),
+                      if (onShareFolder != null) ...[
+                        const Divider(height: 1, color: OHPalette.borderHairline),
+                        _FolderActionRow(
+                          icon: Icons.share_rounded,
+                          iconColor: accent,
+                          title: l10n.shareFolderTitle,
+                          subtitle: isEmpty && folder.audioCount == 0
+                              ? l10n.shareEmptyFolderNotice
+                              : '${l10n.shareFolderMediaFiles} · ${l10n.shareFolderAsZip}',
+                          enabled: !isEmpty || folder.audioCount > 0,
+                          onTap: (isEmpty && folder.audioCount == 0)
+                              ? null
+                              : () => _handleShareFolder(context),
+                        ),
+                      ],
+                      if (onCopyFolder != null) ...[
+                        const Divider(height: 1, color: OHPalette.borderHairline),
+                        _FolderActionRow(
+                          icon: Icons.file_copy_outlined,
+                          iconColor: OHPalette.electricCyan,
+                          title: l10n.fileOpCopyToFolderTitle,
+                          subtitle: l10n.fileOpCopy,
+                          onTap: () => _run(context, onCopyFolder!),
+                        ),
+                      ],
                       const Divider(height: 1, color: OHPalette.borderHairline),
                       _FolderActionRow(
                         icon: Icons.drive_file_move_rounded,
@@ -298,6 +350,20 @@ class FolderActionsBottomSheet extends StatelessWidget {
                         subtitle: l10n.folderActionMoveHint,
                         onTap: () => _run(context, onMoveFolder),
                       ),
+                      if (onShowFolderInfo != null) ...[
+                        const Divider(height: 1, color: OHPalette.borderHairline),
+                        _FolderActionRow(
+                          icon: Icons.info_outline_rounded,
+                          iconColor: OHPalette.textSecondary,
+                          title: l10n.folderInfoTitle,
+                          subtitle: l10n.folderInfoMediaSummary(
+                            folder.videoCount,
+                            folder.audioCount,
+                            sizeLabel,
+                          ),
+                          onTap: () => _run(context, onShowFolderInfo!),
+                        ),
+                      ],
                       const Divider(height: 1, color: OHPalette.borderHairline),
                       _FolderActionRow(
                         icon: Icons.lock_rounded,
@@ -393,7 +459,7 @@ class FolderActionsBottomSheet extends StatelessWidget {
                             ),
                             child: const Icon(
                               Icons.delete_outline_rounded,
-                              color: _dangerSoft,
+                              color: OHPalette.cinemaRed,
                               size: 20,
                             ),
                           ),
@@ -405,7 +471,7 @@ class FolderActionsBottomSheet extends StatelessWidget {
                                 Text(
                                   l10n.folderDelete,
                                   style: const TextStyle(
-                                    color: _dangerSoft,
+                                    color: OHPalette.cinemaRed,
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -421,7 +487,8 @@ class FolderActionsBottomSheet extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: _dangerSoft.withValues(alpha: 0.8),
+                                    color: OHPalette.cinemaRed
+                                        .withValues(alpha: 0.8),
                                     fontSize: 11.5,
                                   ),
                                 ),
@@ -506,8 +573,10 @@ class _FolderActionRow extends StatelessWidget {
               ),
             ),
             if (enabled)
-              const Icon(
-                Icons.chevron_right_rounded,
+              Icon(
+                Directionality.of(context) == TextDirection.rtl
+                    ? Icons.chevron_left_rounded
+                    : Icons.chevron_right_rounded,
                 color: OHPalette.textMuted,
                 size: 18,
               ),

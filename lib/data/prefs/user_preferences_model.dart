@@ -1,6 +1,13 @@
 import '../../core/config/app_config.dart';
 import '../../core/config/player_action_config.dart';
 import '../../core/config/player_gesture_config.dart';
+import '../media/video_models.dart';
+
+enum VaultStorageStatus {
+  ok,
+  degradedFallback,
+  corruptedOrUnavailable,
+}
 
 class UserPreferences {
   const UserPreferences({
@@ -25,6 +32,7 @@ class UserPreferences {
     this.vaultFailedAttempts = 0,
     this.vaultLockedUntilMs = 0,
     this.vaultStorageError = false,
+    this.vaultStorageStatus = VaultStorageStatus.ok,
     this.audioSectionEnabled = false,
     this.hasSeenOnboardingTips = false,
     this.sleepTimerFadeOut = true,
@@ -35,6 +43,13 @@ class UserPreferences {
     this.doubleTapSeekEnabled = PlayerGestureDefaults.doubleTapSeekEnabled,
     this.pinchZoomEnabled = PlayerGestureDefaults.pinchZoomEnabled,
     this.longPressSpeedEnabled = PlayerGestureDefaults.longPressSpeedEnabled,
+    this.sortField = MediaSortField.dateAdded,
+    this.sortDirection = SortDirection.desc,
+    this.folderSortField = MediaSortField.name,
+    this.folderSortDirection = SortDirection.asc,
+    this.widgetMaxItems = 5,
+    this.audioMinDurationSec = 0,
+    this.autoCheckUpdatesOnStartup = true,
   });
 
   final int skipBackwardSeconds;
@@ -58,6 +73,7 @@ class UserPreferences {
   final int vaultFailedAttempts;
   final int vaultLockedUntilMs;
   final bool vaultStorageError;
+  final VaultStorageStatus vaultStorageStatus;
   final bool audioSectionEnabled;
   final bool hasSeenOnboardingTips;
   final bool sleepTimerFadeOut;
@@ -68,6 +84,19 @@ class UserPreferences {
   final bool doubleTapSeekEnabled;
   final bool pinchZoomEnabled;
   final bool longPressSpeedEnabled;
+  final MediaSortField sortField;
+  final SortDirection sortDirection;
+  final MediaSortField folderSortField;
+  final SortDirection folderSortDirection;
+  final int widgetMaxItems;
+  final int audioMinDurationSec;
+  final bool autoCheckUpdatesOnStartup;
+
+  MediaSortConfig get videoSortConfig =>
+      MediaSortConfig(field: sortField, direction: sortDirection);
+
+  MediaSortConfig get folderSortConfig =>
+      MediaSortConfig(field: folderSortField, direction: folderSortDirection);
 
   bool get hasCustomGestures =>
       leftVerticalSwipe != PlayerGestureDefaults.leftVertical ||
@@ -99,6 +128,7 @@ class UserPreferences {
     int? vaultFailedAttempts,
     int? vaultLockedUntilMs,
     bool? vaultStorageError,
+    VaultStorageStatus? vaultStorageStatus,
     bool? audioSectionEnabled,
     bool? hasSeenOnboardingTips,
     bool? sleepTimerFadeOut,
@@ -109,6 +139,13 @@ class UserPreferences {
     bool? doubleTapSeekEnabled,
     bool? pinchZoomEnabled,
     bool? longPressSpeedEnabled,
+    MediaSortField? sortField,
+    SortDirection? sortDirection,
+    MediaSortField? folderSortField,
+    SortDirection? folderSortDirection,
+    int? widgetMaxItems,
+    int? audioMinDurationSec,
+    bool? autoCheckUpdatesOnStartup,
   }) {
     return UserPreferences(
       skipBackwardSeconds: skipBackwardSeconds ?? this.skipBackwardSeconds,
@@ -132,6 +169,7 @@ class UserPreferences {
       vaultFailedAttempts: vaultFailedAttempts ?? this.vaultFailedAttempts,
       vaultLockedUntilMs: vaultLockedUntilMs ?? this.vaultLockedUntilMs,
       vaultStorageError: vaultStorageError ?? this.vaultStorageError,
+      vaultStorageStatus: vaultStorageStatus ?? this.vaultStorageStatus,
       audioSectionEnabled: audioSectionEnabled ?? this.audioSectionEnabled,
       hasSeenOnboardingTips:
           hasSeenOnboardingTips ?? this.hasSeenOnboardingTips,
@@ -145,6 +183,14 @@ class UserPreferences {
       pinchZoomEnabled: pinchZoomEnabled ?? this.pinchZoomEnabled,
       longPressSpeedEnabled:
           longPressSpeedEnabled ?? this.longPressSpeedEnabled,
+      sortField: sortField ?? this.sortField,
+      sortDirection: sortDirection ?? this.sortDirection,
+      folderSortField: folderSortField ?? this.folderSortField,
+      folderSortDirection: folderSortDirection ?? this.folderSortDirection,
+      widgetMaxItems: widgetMaxItems ?? this.widgetMaxItems,
+      audioMinDurationSec: audioMinDurationSec ?? this.audioMinDurationSec,
+      autoCheckUpdatesOnStartup:
+          autoCheckUpdatesOnStartup ?? this.autoCheckUpdatesOnStartup,
     );
   }
 }

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import 'video_models.dart';
 
 class DuplicateVideoGroup {
@@ -36,6 +38,37 @@ class StorageCleanerReport {
       totalDuplicateReclaimableBytes + totalWatchedReclaimableBytes;
 }
 
+StorageCleanerReport _analyzeStorageCleanerPayload(
+  ({List<VideoItem> videos, int maxLargestCount}) payload,
+) {
+  return StorageCleanerAnalyzer.analyze(
+    payload.videos,
+    maxLargestCount: payload.maxLargestCount,
+  );
+}
+
+/// Top-level isolate-safe entrypoint for running [StorageCleanerAnalyzer] off
+/// the UI thread on large libraries without blocking frame rendering.
+Future<StorageCleanerReport> analyzeStorageCleanerInIsolate(
+  List<VideoItem> videos, {
+  int maxLargestCount = 25,
+  int isolateThreshold = 200,
+}) async {
+  if (videos.isEmpty || videos.length < isolateThreshold || kIsWeb) {
+    return StorageCleanerAnalyzer.analyze(
+      videos,
+      maxLargestCount: maxLargestCount,
+    );
+  }
+  return compute(
+    _analyzeStorageCleanerPayload,
+    (
+      videos: List<VideoItem>.of(videos),
+      maxLargestCount: maxLargestCount,
+    ),
+  );
+}
+
 /// 100% offline library storage analyzer: finds exact-size + duration
 /// duplicates, largest files, and completed watched videos.
 abstract final class StorageCleanerAnalyzer {
@@ -45,8 +78,10 @@ abstract final class StorageCleanerAnalyzer {
     List<VideoItem> videos, {
     int maxLargestCount = 25,
   }) {
-    final totalLibraryBytes =
-        videos.fold<int>(0, (sum, v) => sum + (v.sizeBytes > 0 ? v.sizeBytes : 0));
+    final totalLibraryBytes = videos.fold<int>(
+      0,
+      (sum, v) => sum + (v.sizeBytes > 0 ? v.sizeBytes : 0),
+    );
 
     // Group duplicates by (sizeBytes, durationSec)
     final buckets = <String, List<VideoItem>>{};

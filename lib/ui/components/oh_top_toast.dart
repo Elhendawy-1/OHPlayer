@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import '../../core/theme/oh_theme.dart';
 
@@ -269,6 +270,11 @@ class _OhTopToastCardState extends State<_OhTopToastCard>
             ),
           );
 
+    final hasAction = widget.actionLabel != null && widget.onAction != null;
+    final positionedContent = hasAction
+        ? content
+        : _PassThroughHitTest(child: content);
+
     return Positioned(
       top: 10,
       left: 16,
@@ -279,12 +285,29 @@ class _OhTopToastCardState extends State<_OhTopToastCard>
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
-            child: widget.onAction != null
-                ? content
-                : IgnorePointer(child: content),
+            child: positionedContent,
           ),
         ),
       ),
     );
+  }
+}
+
+/// Allows its child (e.g. a swipe-to-dismiss [Dismissible] toast) to receive
+/// pointer events while still returning `false` from [RenderBox.hitTest] so
+/// underlying [Overlay] siblings (such as AppBar buttons) remain tappable.
+class _PassThroughHitTest extends SingleChildRenderObjectWidget {
+  const _PassThroughHitTest({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPassThroughHitTest();
+}
+
+class _RenderPassThroughHitTest extends RenderProxyBox {
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    super.hitTest(result, position: position);
+    return false;
   }
 }

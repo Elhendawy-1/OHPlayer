@@ -53,10 +53,16 @@ android {
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
+                logger.warn("WARNING: android/key.properties not found; release build is falling back to debug signing config.")
                 signingConfigs.getByName("debug")
             }
         }
     }
+}
+
+dependencies {
+    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("androidx.media:media:1.7.0")
 }
 
 kotlin {

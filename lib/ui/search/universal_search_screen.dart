@@ -1,26 +1,36 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/oh_theme.dart';
+import '../../data/db/oh_data_store.dart';
 import '../../data/db/oh_database.dart';
+import '../../data/media/media_source_service.dart';
 import '../../data/media/video_models.dart';
 import '../../data/search/universal_search_engine.dart';
 import '../../data/store/extended_metadata_store.dart';
+import '../../l10n/app_localizations.dart';
+import '../audio/audio_playback_notifier.dart';
 import '../library/library_notifier.dart';
 
 class UniversalSearchScreen extends ConsumerStatefulWidget {
   const UniversalSearchScreen({
     super.key,
     required this.onPlayVideo,
+    this.onPlayAudio,
     this.onSelectFolder,
     this.onSelectPlaylist,
     this.bookmarks = const [],
+    this.audioTracks,
   });
 
   final ValueChanged<VideoItem> onPlayVideo;
+  final ValueChanged<AudioItem>? onPlayAudio;
   final ValueChanged<FolderSummary>? onSelectFolder;
   final ValueChanged<PlaylistSummary>? onSelectPlaylist;
   final List<VideoBookmark> bookmarks;
+  final List<AudioItem>? audioTracks;
 
   @override
   ConsumerState<UniversalSearchScreen> createState() =>
@@ -30,6 +40,73 @@ class UniversalSearchScreen extends ConsumerStatefulWidget {
 class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
   final TextEditingController _ctrl = TextEditingController();
   String _query = '';
+  List<VideoBookmark> _loadedBookmarks = const [];
+  List<AudioItem> _loadedAudioTracks = const [];
+  Set<String> _vaultUris = const {};
+  Set<String> _excludedAudioFolderIds = const {};
+
+  String? _loadedBookmarkUrisKey;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadPrivacyFilters());
+    unawaited(_loadOfflineAudio());
+  }
+
+  Future<void> _loadPrivacyFilters() async {
+    try {
+      final store = ref.read(dataStoreProvider);
+      final vaultEntries = await store.watchVaultEntries().first;
+      final audioConfigs = await store.getAllAudioFolderConfigs();
+      if (!mounted) return;
+      setState(() {
+        _vaultUris = vaultEntries.map((e) => e.contentUri).toSet();
+        _excludedAudioFolderIds = audioConfigs
+            .where((c) => c.isExcluded || !c.isIncluded)
+            .map((c) => c.folderId)
+            .toSet();
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadOfflineAudio() async {
+    if (widget.audioTracks != null) return;
+    try {
+      final mediaService = ref.read(mediaSourceServiceProvider);
+      if (await mediaService.hasAudioAccess()) {
+        final audio = await mediaService.scanLocalAudio();
+        if (mounted) {
+          setState(() => _loadedAudioTracks = audio);
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _ensureBookmarksLoaded(List<VideoItem> allVideos) {
+    if (widget.bookmarks.isNotEmpty || allVideos.isEmpty) return;
+    final key = '${allVideos.length}:${allVideos.first.contentUri}';
+    if (_loadedBookmarkUrisKey == key) return;
+    _loadedBookmarkUrisKey = key;
+    unawaited(_loadBookmarksFor(allVideos));
+  }
+
+  Future<void> _loadBookmarksFor(List<VideoItem> videos) async {
+    final store = ref.read(dataStoreProvider);
+    final bookmarks = <VideoBookmark>[];
+    final seenIds = <int>{};
+    for (final v in videos) {
+      try {
+        final rows = await store.getBookmarksByUri(v.contentUri);
+        for (final b in rows) {
+          if (seenIds.add(b.id)) bookmarks.add(b);
+        }
+      } catch (_) {}
+    }
+    if (mounted) {
+      setState(() => _loadedBookmarks = bookmarks);
+    }
+  }
 
   @override
   void dispose() {
@@ -37,31 +114,51 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
     super.dispose();
   }
 
-  IconData _iconFor(SearchResultType type) => switch (type) {
-        SearchResultType.video => Icons.play_circle_outline_rounded,
-        SearchResultType.folder => Icons.folder_outlined,
-        SearchResultType.playlist => Icons.playlist_play_rounded,
-        SearchResultType.bookmark => Icons.bookmark_outline_rounded,
-        SearchResultType.subtitleCue => Icons.subtitles_outlined,
+  IconData _iconFor(SearchHitKind kind) => switch (kind) {
+        SearchHitKind.video => Icons.play_circle_outline_rounded,
+        SearchHitKind.audio => Icons.audiotrack_rounded,
+        SearchHitKind.folder => Icons.folder_outlined,
+        SearchHitKind.playlist => Icons.playlist_play_rounded,
+        SearchHitKind.bookmark => Icons.bookmark_outline_rounded,
+        SearchHitKind.subtitleCue => Icons.subtitles_outlined,
       };
 
   @override
   Widget build(BuildContext context) {
-    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final lib = ref.watch(libraryProvider);
-    final ext = ref.watch(extendedMetadataProvider);
+    final subtitleIndex = ref.watch(
+      extendedMetadataProvider.select((s) => s.subtitleIndex),
+    );
+    final extSlice = ref.watch(extendedLibraryMetadataProvider);
+    final lockedFolderIds = extSlice.folders.entries
+        .where((e) => e.value.isVaultLocked)
+        .map((e) => e.key)
+        .toSet();
     final allVideos = lib.allUnvaultedVideos.isNotEmpty
         ? lib.allUnvaultedVideos
         : lib.videos;
+    _ensureBookmarksLoaded(allVideos);
+    final excludedFolderIds = {
+      ...lib.excludedFolders.map((f) => f.folderId),
+      ...lockedFolderIds,
+    };
+    final effectiveBookmarks =
+        _loadedBookmarks.isNotEmpty ? _loadedBookmarks : widget.bookmarks;
+    final effectiveAudio = widget.audioTracks ?? _loadedAudioTracks;
 
     final hits = UniversalSearchEngine.search(
       query: _query,
       videos: allVideos,
+      audioTracks: effectiveAudio,
       folders: lib.visibleFolders,
       playlists: lib.playlists,
-      bookmarks: widget.bookmarks,
-      subtitleIndex: ext.subtitleIndex,
+      bookmarks: effectiveBookmarks,
+      subtitleIndex: subtitleIndex,
+      excludedFolderIds: excludedFolderIds,
+      excludedUris: _vaultUris,
+      excludedAudioFolderIds: _excludedAudioFolderIds,
     );
 
     return Scaffold(
@@ -75,9 +172,7 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
           style: const TextStyle(color: OHPalette.textPrimary),
           onChanged: (v) => setState(() => _query = v),
           decoration: InputDecoration(
-            hintText: isAr
-                ? 'ابحث في الفيديوهات، المجلدات، القوائم أو الترجمة...'
-                : 'Search videos, folders, playlists, subtitles...',
+            hintText: l10n.universalSearchHint,
             hintStyle: const TextStyle(
               color: OHPalette.textMuted,
               fontSize: 14,
@@ -85,8 +180,10 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
             border: InputBorder.none,
             suffixIcon: _query.isNotEmpty
                 ? IconButton(
-                    icon: const Icon(Icons.close_rounded,
-                        color: OHPalette.textSecondary),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: OHPalette.textSecondary,
+                    ),
                     onPressed: () {
                       _ctrl.clear();
                       setState(() => _query = '');
@@ -110,9 +207,7 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      isAr
-                          ? 'بحث فوري أوفلاين في كامل مكتبتك\nبما في ذلك نصوص الترجمة والـ Bookmarks'
-                          : 'Instant offline search across your library,\nincluding bookmarks & subtitle text',
+                      l10n.universalSearchPrompt,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: OHPalette.textSecondary,
@@ -126,7 +221,7 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
           : hits.isEmpty
               ? Center(
                   child: Text(
-                    isAr ? 'لا توجد نتائج مطابقة' : 'No matching results',
+                    l10n.universalSearchNoResults,
                     style: const TextStyle(color: OHPalette.textSecondary),
                   ),
                 )
@@ -144,16 +239,43 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                         side: const BorderSide(color: OHPalette.borderHairline),
                       ),
                       child: ListTile(
-                        leading: Icon(_iconFor(hit.type), color: accent),
-                        title: Text(
-                          hit.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textPrimary,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        leading: Icon(_iconFor(hit.kind), color: accent),
+                        title: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                hit.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: OHPalette.textPrimary,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            if (hit.kind == SearchHitKind.audio) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  l10n.universalSearchAudioBadge,
+                                  style: TextStyle(
+                                    color: accent,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                         subtitle: Text(
                           hit.subtitle,
@@ -165,27 +287,61 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                           ),
                         ),
                         onTap: () {
+                          final audio = hit.audio;
+                          if (audio != null) {
+                            if (widget.onPlayAudio != null) {
+                              widget.onPlayAudio!(audio);
+                            } else {
+                              unawaited(
+                                ref
+                                    .read(audioPlaybackProvider.notifier)
+                                    .playTrack(
+                                      audio,
+                                      queue: effectiveAudio.isNotEmpty
+                                          ? effectiveAudio
+                                          : [audio],
+                                    ),
+                              );
+                            }
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
+                            return;
+                          }
                           final v = hit.video;
                           if (v != null) {
                             widget.onPlayVideo(v);
-                            Navigator.of(context).pop();
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
                             return;
                           }
                           if (hit.folder != null) {
                             widget.onSelectFolder?.call(hit.folder!);
-                            Navigator.of(context).pop();
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
                             return;
                           }
                           if (hit.playlist != null) {
                             widget.onSelectPlaylist?.call(hit.playlist!);
-                            Navigator.of(context).pop();
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            }
                             return;
                           }
                           if (hit.contentUri != null) {
                             for (final candidate in allVideos) {
                               if (candidate.contentUri == hit.contentUri) {
-                                widget.onPlayVideo(candidate);
-                                Navigator.of(context).pop();
+                                final target = hit.timestampMs != null
+                                    ? candidate.copyWith(
+                                        lastPositionMs: hit.timestampMs,
+                                      )
+                                    : candidate;
+                                widget.onPlayVideo(target);
+                                if (Navigator.of(context).canPop()) {
+                                  Navigator.of(context).pop();
+                                }
                                 return;
                               }
                             }

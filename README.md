@@ -92,7 +92,7 @@ Direct downloads always point to the **latest release** — every download autom
 
 ---
 
-## What's New in v2.5.2
+## What's New in v3.0.0
 
 > [!TIP]
 > **OH Player v2.5.1** fixes the release APK **GitHub Update Checker**, enables **Permanent Release Keystore Signing**, centers **Equal-Size PiP Controls** with proper Arabic RTL order, upgrades **Audio Bookmarks** to match Video Bookmarks, and updates the Settings footer to **OH Player for Android** automatically.
@@ -230,7 +230,7 @@ flutter build apk --release --split-per-abi
 
 **OH Player** هو مشغّل سينما وصوتيات محلي مجاني بالكامل وخالٍ من الإعلانات والتتبع، مصمّم خصيصاً لشاشات **`#000000` OLED** على **Android**. يعمل **بدون إنترنت بنسبة 100%** وبصفر صلاحيات `INTERNET` — ملفاتك وبياناتك وسجل مشاهدتك لا تغادر جهازك أبداً.
 
-### أبرز ما يقدّمه OH Player v2.5.2
+### أبرز ما يقدّمه OH Player v3.0.0
 
 - **تحديثات مباشرة من GitHub داخل التطبيق:** إشعار تلقائي عند توفر إصدار جديد مع تمييز **التحديث الضروري** و**الميزات الجديدة**، تحميل مباشر مع شريط تقدم، وفتح مثبّت Android تلقائياً.
 - **نافذة PiP موحّدة (16:9) وأزرار متماثلة:** توحيد حجم الأزرار الدائرية الثلاثة (`36×36`) مع تمركز مثالي للفيديو الطولي والعرضي على شاشة OLED سوداء.

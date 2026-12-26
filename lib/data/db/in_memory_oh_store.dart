@@ -4,28 +4,36 @@ import 'oh_data_store.dart';
 import 'oh_database.dart';
 
 /// Pure-Dart in-memory [OHDataStore] used for Web visual QA previews
-/// where native SQLite FFI is unavailable.
+/// and fast unit tests where native SQLite FFI is unavailable.
 class InMemoryOHStore implements OHDataStore {
   final Map<String, VideoHistory> _history = {};
   final Map<String, FolderConfig> _folders = {};
+  final Map<String, AudioFolderConfig> _audioFolders = {};
   final Map<String, BluetoothDelay> _btDelays = {};
   final Map<int, VideoBookmark> _bookmarks = {};
   final Map<String, VaultEntry> _vault = {};
   final Set<String> _favorites = {};
   final Map<int, Playlist> _playlists = {};
   final Map<int, PlaylistItem> _playlistItems = {};
+  final Map<String, RecycleBinItem> _recycleBin = {};
+  final Map<String, ExternalStorageGrant> _storageGrants = {};
   int _nextBookmarkId = 1;
   int _nextPlaylistId = 1;
   int _nextPlaylistItemId = 1;
 
   final _historyCtrl = StreamController<List<VideoHistory>>.broadcast();
   final _foldersCtrl = StreamController<List<FolderConfig>>.broadcast();
+  final _audioFoldersCtrl =
+      StreamController<List<AudioFolderConfig>>.broadcast();
   final _btCtrl = StreamController<List<BluetoothDelay>>.broadcast();
   final _bookmarksCtrl = StreamController<List<VideoBookmark>>.broadcast();
   final _vaultCtrl = StreamController<List<VaultEntry>>.broadcast();
   final _favoritesCtrl = StreamController<Set<String>>.broadcast();
   final _playlistsCtrl = StreamController<List<Playlist>>.broadcast();
   final _playlistItemsCtrl = StreamController<List<PlaylistItem>>.broadcast();
+  final _recycleBinCtrl = StreamController<List<RecycleBinItem>>.broadcast();
+  final _storageGrantsCtrl =
+      StreamController<List<ExternalStorageGrant>>.broadcast();
 
   Stream<T> _withInitial<T>(T Function() snapshot, Stream<T> updates) async* {
     yield snapshot();
@@ -35,6 +43,23 @@ class InMemoryOHStore implements OHDataStore {
   List<VideoHistory> _sortedHistory() {
     final list = _history.values.toList()
       ..sort((a, b) => b.lastPlayedAt.compareTo(a.lastPlayedAt));
+    return list;
+  }
+
+  List<VideoHistory> _recentHistory({int limit = 20, String? mediaType}) {
+    final safeLimit = limit < 1 ? 1 : limit;
+    final list = _sortedHistory().where((h) {
+      if (mediaType != null && mediaType.isNotEmpty) {
+        return h.mediaType == mediaType;
+      }
+      return true;
+    }).take(safeLimit);
+    return list.toList();
+  }
+
+  List<AudioFolderConfig> _sortedAudioFolders() {
+    final list = _audioFolders.values.toList()
+      ..sort((a, b) => a.folderName.compareTo(b.folderName));
     return list;
   }
 
@@ -52,8 +77,11 @@ class InMemoryOHStore implements OHDataStore {
     return list;
   }
 
-  List<Playlist> _sortedPlaylists() {
-    final list = _playlists.values.toList()
+  List<Playlist> _sortedPlaylists({String? mediaType}) {
+    final list = _playlists.values.where((p) {
+      if (mediaType == null) return true;
+      return p.mediaType == mediaType;
+    }).toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
     return list;
   }
@@ -67,7 +95,19 @@ class InMemoryOHStore implements OHDataStore {
     return list;
   }
 
-  // --- Video History ---
+  List<RecycleBinItem> _sortedRecycleBin() {
+    final list = _recycleBin.values.toList()
+      ..sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
+    return list;
+  }
+
+  List<ExternalStorageGrant> _sortedStorageGrants() {
+    final list = _storageGrants.values.toList()
+      ..sort((a, b) => b.lastConnectedAt.compareTo(a.lastConnectedAt));
+    return list;
+  }
+
+  // --- Video & Audio History ---
   @override
   Future<void> upsertHistory(VideoHistoriesCompanion entry) async {
     final uri = entry.contentUri.value;
@@ -99,6 +139,12 @@ class InMemoryOHStore implements OHDataStore {
       isCompleted: entry.isCompleted.present
           ? entry.isCompleted.value
           : (existing?.isCompleted ?? false),
+      mediaType: entry.mediaType.present
+          ? entry.mediaType.value
+          : (existing?.mediaType ?? 'video'),
+      folderName: entry.folderName.present
+          ? entry.folderName.value
+          : (existing?.folderName ?? ''),
     );
     _historyCtrl.add(_sortedHistory());
   }
@@ -110,6 +156,24 @@ class InMemoryOHStore implements OHDataStore {
   @override
   Stream<List<VideoHistory>> watchAllHistory() =>
       _withInitial(_sortedHistory, _historyCtrl.stream);
+
+  @override
+  Stream<List<VideoHistory>> watchRecentMediaHistory({
+    int limit = 20,
+    String? mediaType,
+  }) =>
+      _withInitial(
+        () => _recentHistory(limit: limit, mediaType: mediaType),
+        _historyCtrl.stream
+            .map((_) => _recentHistory(limit: limit, mediaType: mediaType)),
+      );
+
+  @override
+  Future<List<VideoHistory>> getRecentMediaHistory({
+    int limit = 20,
+    String? mediaType,
+  }) async =>
+      _recentHistory(limit: limit, mediaType: mediaType);
 
   @override
   Future<int> deleteHistoryByUri(String contentUri) async {
@@ -198,6 +262,78 @@ class InMemoryOHStore implements OHDataStore {
     if (removed > 0) {
       _foldersCtrl.add(_folders.values.toList());
     }
+    return removed;
+  }
+
+  // --- Audio Folder Config ---
+  @override
+  Future<void> upsertAudioFolderConfig(
+    AudioFolderConfigsCompanion entry,
+  ) async {
+    final id = entry.folderId.value;
+    final existing = _audioFolders[id];
+    _audioFolders[id] = AudioFolderConfig(
+      folderId: id,
+      folderName: entry.folderName.present
+          ? entry.folderName.value
+          : (existing?.folderName ?? id),
+      folderPath: entry.folderPath.present
+          ? entry.folderPath.value
+          : (existing?.folderPath ?? ''),
+      isIncluded: entry.isIncluded.present
+          ? entry.isIncluded.value
+          : (existing?.isIncluded ?? true),
+      isExcluded: entry.isExcluded.present
+          ? entry.isExcluded.value
+          : (existing?.isExcluded ?? false),
+      updatedAt: entry.updatedAt.present
+          ? entry.updatedAt.value
+          : (existing?.updatedAt ?? DateTime.now().millisecondsSinceEpoch),
+    );
+    _audioFoldersCtrl.add(_sortedAudioFolders());
+  }
+
+  @override
+  Future<AudioFolderConfig?> getAudioFolderConfig(String folderId) async =>
+      _audioFolders[folderId];
+
+  @override
+  Future<List<AudioFolderConfig>> getAllAudioFolderConfigs() async =>
+      _sortedAudioFolders();
+
+  @override
+  Stream<List<AudioFolderConfig>> watchAudioFolderConfigs() =>
+      _withInitial(_sortedAudioFolders, _audioFoldersCtrl.stream);
+
+  @override
+  Future<int> setAudioFolderFilter(
+    String folderId, {
+    required String folderName,
+    String folderPath = '',
+    required bool isIncluded,
+    required bool isExcluded,
+  }) async {
+    if (folderId.isEmpty) return 0;
+    final existing = _audioFolders[folderId];
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _audioFolders[folderId] = AudioFolderConfig(
+      folderId: folderId,
+      folderName: folderName.isEmpty ? folderId : folderName,
+      folderPath: folderPath.isNotEmpty
+          ? folderPath
+          : (existing?.folderPath ?? ''),
+      isIncluded: isIncluded,
+      isExcluded: isExcluded,
+      updatedAt: now,
+    );
+    _audioFoldersCtrl.add(_sortedAudioFolders());
+    return 1;
+  }
+
+  @override
+  Future<int> deleteAudioFolderConfig(String folderId) async {
+    final removed = _audioFolders.remove(folderId) != null ? 1 : 0;
+    if (removed > 0) _audioFoldersCtrl.add(_sortedAudioFolders());
     return removed;
   }
 
@@ -315,8 +451,9 @@ class InMemoryOHStore implements OHDataStore {
 
   // --- Playlists ---
   @override
-  Future<int> createPlaylist(String name) async {
+  Future<int> createPlaylist(String name, {String mediaType = 'video'}) async {
     final clean = name.trim();
+    final safeType = mediaType == 'audio' ? 'audio' : 'video';
     final id = _nextPlaylistId++;
     final now = DateTime.now().millisecondsSinceEpoch;
     _playlists[id] = Playlist(
@@ -324,6 +461,7 @@ class InMemoryOHStore implements OHDataStore {
       name: clean.isEmpty ? 'Playlist' : clean,
       createdAt: now,
       updatedAt: now,
+      mediaType: safeType,
     );
     _playlistsCtrl.add(_sortedPlaylists());
     return id;
@@ -355,6 +493,21 @@ class InMemoryOHStore implements OHDataStore {
   @override
   Stream<List<Playlist>> watchPlaylists() =>
       _withInitial(_sortedPlaylists, _playlistsCtrl.stream);
+
+  @override
+  Future<List<Playlist>> getPlaylistsByMediaType(String mediaType) async {
+    final safeType = mediaType == 'audio' ? 'audio' : 'video';
+    return _sortedPlaylists(mediaType: safeType);
+  }
+
+  @override
+  Stream<List<Playlist>> watchPlaylistsByMediaType(String mediaType) {
+    final safeType = mediaType == 'audio' ? 'audio' : 'video';
+    return _withInitial(
+      () => _sortedPlaylists(mediaType: safeType),
+      _playlistsCtrl.stream.map((_) => _sortedPlaylists(mediaType: safeType)),
+    );
+  }
 
   @override
   Stream<List<PlaylistItem>> watchAllPlaylistItems() =>
@@ -449,33 +602,266 @@ class InMemoryOHStore implements OHDataStore {
     _playlistsCtrl.add(_sortedPlaylists());
   }
 
-  // --- File Operations Metadata Maintenance ---
+  // --- Recycle Bin ---
+  RecycleBinItem _buildRecycleBinItem(RecycleBinItemsCompanion entry) {
+    final id = entry.id.value;
+    final existing = _recycleBin[id];
+    return RecycleBinItem(
+      id: id,
+      originalUri: entry.originalUri.present
+          ? entry.originalUri.value
+          : (existing?.originalUri ?? ''),
+      originalPath: entry.originalPath.present
+          ? entry.originalPath.value
+          : (existing?.originalPath ?? ''),
+      originalParentPath: entry.originalParentPath.present
+          ? entry.originalParentPath.value
+          : (existing?.originalParentPath ?? ''),
+      originalFolderName: entry.originalFolderName.present
+          ? entry.originalFolderName.value
+          : (existing?.originalFolderName ?? ''),
+      displayName: entry.displayName.present
+          ? entry.displayName.value
+          : (existing?.displayName ?? ''),
+      itemType: entry.itemType.present
+          ? entry.itemType.value
+          : (existing?.itemType ?? 'video'),
+      mimeType: entry.mimeType.present
+          ? entry.mimeType.value
+          : (existing?.mimeType ?? ''),
+      sizeBytes: entry.sizeBytes.present
+          ? entry.sizeBytes.value
+          : (existing?.sizeBytes ?? 0),
+      durationMs: entry.durationMs.present
+          ? entry.durationMs.value
+          : (existing?.durationMs ?? 0),
+      storageVolumeId: entry.storageVolumeId.present
+          ? entry.storageVolumeId.value
+          : (existing?.storageVolumeId ?? ''),
+      storageTreeUri: entry.storageTreeUri.present
+          ? entry.storageTreeUri.value
+          : existing?.storageTreeUri,
+      stagedPath: entry.stagedPath.present
+          ? entry.stagedPath.value
+          : (existing?.stagedPath ?? ''),
+      childManifestJson: entry.childManifestJson.present
+          ? entry.childManifestJson.value
+          : (existing?.childManifestJson ?? '[]'),
+      metadataSnapshotJson: entry.metadataSnapshotJson.present
+          ? entry.metadataSnapshotJson.value
+          : (existing?.metadataSnapshotJson ?? '{}'),
+      deletedAt: entry.deletedAt.present
+          ? entry.deletedAt.value
+          : (existing?.deletedAt ?? 0),
+      expiresAt: entry.expiresAt.present
+          ? entry.expiresAt.value
+          : (existing?.expiresAt ?? 0),
+    );
+  }
+
   @override
-  Future<void> migrateVideoUri(String oldUri, String newUri) async {
-    if (oldUri == newUri || oldUri.isEmpty || newUri.isEmpty) return;
+  Future<void> upsertRecycleBinItem(RecycleBinItemsCompanion entry) async {
+    _recycleBin[entry.id.value] = _buildRecycleBinItem(entry);
+    _recycleBinCtrl.add(_sortedRecycleBin());
+  }
+
+  @override
+  Future<void> upsertRecycleBinItems(
+    List<RecycleBinItemsCompanion> entries,
+  ) async {
+    if (entries.isEmpty) return;
+    for (final entry in entries) {
+      _recycleBin[entry.id.value] = _buildRecycleBinItem(entry);
+    }
+    _recycleBinCtrl.add(_sortedRecycleBin());
+  }
+
+  @override
+  Future<RecycleBinItem?> getRecycleBinItem(String id) async => _recycleBin[id];
+
+  @override
+  Future<List<RecycleBinItem>> getAllRecycleBinItems() async =>
+      _sortedRecycleBin();
+
+  @override
+  Stream<List<RecycleBinItem>> watchRecycleBinItems() =>
+      _withInitial(_sortedRecycleBin, _recycleBinCtrl.stream);
+
+  @override
+  Future<List<RecycleBinItem>> getExpiredRecycleBinItems(int nowMs) async {
+    final expired = _recycleBin.values
+        .where((item) => item.expiresAt <= nowMs)
+        .toList()
+      ..sort((a, b) => a.expiresAt.compareTo(b.expiresAt));
+    return expired;
+  }
+
+  @override
+  Future<int> deleteRecycleBinItem(String id) async {
+    final removed = _recycleBin.remove(id) != null ? 1 : 0;
+    if (removed > 0) _recycleBinCtrl.add(_sortedRecycleBin());
+    return removed;
+  }
+
+  @override
+  Future<int> deleteRecycleBinItems(List<String> ids) async {
+    if (ids.isEmpty) return 0;
+    var removed = 0;
+    for (final id in ids) {
+      if (_recycleBin.remove(id) != null) removed++;
+    }
+    if (removed > 0) _recycleBinCtrl.add(_sortedRecycleBin());
+    return removed;
+  }
+
+  @override
+  Future<int> clearRecycleBin() async {
+    final count = _recycleBin.length;
+    _recycleBin.clear();
+    _recycleBinCtrl.add(const []);
+    return count;
+  }
+
+  // --- External Storage Grants (SAF) ---
+  @override
+  Future<void> upsertExternalStorageGrant(
+    ExternalStorageGrantsCompanion entry,
+  ) async {
+    final uri = entry.treeUri.value;
+    final existing = _storageGrants[uri];
+    _storageGrants[uri] = ExternalStorageGrant(
+      treeUri: uri,
+      volumeUuid: entry.volumeUuid.present
+          ? entry.volumeUuid.value
+          : (existing?.volumeUuid ?? ''),
+      displayName: entry.displayName.present
+          ? entry.displayName.value
+          : (existing?.displayName ?? ''),
+      storageType: entry.storageType.present
+          ? entry.storageType.value
+          : (existing?.storageType ?? 'external'),
+      totalBytes: entry.totalBytes.present
+          ? entry.totalBytes.value
+          : (existing?.totalBytes ?? 0),
+      availableBytes: entry.availableBytes.present
+          ? entry.availableBytes.value
+          : (existing?.availableBytes ?? 0),
+      lastConnectedAt: entry.lastConnectedAt.present
+          ? entry.lastConnectedAt.value
+          : (existing?.lastConnectedAt ?? 0),
+      createdAt: entry.createdAt.present
+          ? entry.createdAt.value
+          : (existing?.createdAt ?? 0),
+    );
+    _storageGrantsCtrl.add(_sortedStorageGrants());
+  }
+
+  @override
+  Future<ExternalStorageGrant?> getExternalStorageGrant(String treeUri) async =>
+      _storageGrants[treeUri];
+
+  @override
+  Future<List<ExternalStorageGrant>> getAllExternalStorageGrants() async =>
+      _sortedStorageGrants();
+
+  @override
+  Stream<List<ExternalStorageGrant>> watchExternalStorageGrants() =>
+      _withInitial(_sortedStorageGrants, _storageGrantsCtrl.stream);
+
+  @override
+  Future<int> updateExternalStorageGrantStats(
+    String treeUri, {
+    required int totalBytes,
+    required int availableBytes,
+    required int lastConnectedAt,
+  }) async {
+    final existing = _storageGrants[treeUri];
+    if (existing == null) return 0;
+    _storageGrants[treeUri] = existing.copyWith(
+      totalBytes: totalBytes,
+      availableBytes: availableBytes,
+      lastConnectedAt: lastConnectedAt,
+    );
+    _storageGrantsCtrl.add(_sortedStorageGrants());
+    return 1;
+  }
+
+  @override
+  Future<int> deleteExternalStorageGrant(String treeUri) async {
+    final removed = _storageGrants.remove(treeUri) != null ? 1 : 0;
+    if (removed > 0) _storageGrantsCtrl.add(_sortedStorageGrants());
+    return removed;
+  }
+
+  // --- File Operations Metadata Maintenance ---
+  bool _migrateSingleVideoUriMutable({
+    required String oldUri,
+    required String newUri,
+    String? newTitle,
+    String? newFolderName,
+    required Set<String> dirtyStreams,
+  }) {
+    if (oldUri.isEmpty || newUri.isEmpty) return false;
+    final cleanTitle = newTitle?.trim();
+    final hasNewTitle = cleanTitle != null && cleanTitle.isNotEmpty;
+
+    if (oldUri == newUri) {
+      if (!hasNewTitle && newFolderName == null) return false;
+      var changed = false;
+      final hist = _history[oldUri];
+      if (hist != null) {
+        _history[oldUri] = hist.copyWith(
+          title: hasNewTitle ? cleanTitle : hist.title,
+          folderName: newFolderName ?? hist.folderName,
+        );
+        dirtyStreams.add('history');
+        changed = true;
+      }
+      if (hasNewTitle) {
+        final vault = _vault[oldUri];
+        if (vault != null) {
+          _vault[oldUri] = vault.copyWith(title: cleanTitle);
+          dirtyStreams.add('vault');
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
+    var changed = false;
     final hist = _history.remove(oldUri);
     if (hist != null) {
-      _history[newUri] = hist.copyWith(contentUri: newUri);
-      _historyCtrl.add(_sortedHistory());
+      _history[newUri] = hist.copyWith(
+        contentUri: newUri,
+        title: hasNewTitle ? cleanTitle : hist.title,
+        folderName: newFolderName ?? hist.folderName,
+      );
+      dirtyStreams.add('history');
+      changed = true;
     }
-    var changedBookmarks = false;
+
     for (final entry in _bookmarks.entries.toList()) {
       if (entry.value.contentUri == oldUri) {
         _bookmarks[entry.key] = entry.value.copyWith(contentUri: newUri);
-        changedBookmarks = true;
+        dirtyStreams.add('bookmarks');
+        changed = true;
       }
     }
-    if (changedBookmarks) _bookmarksCtrl.add(_bookmarks.values.toList());
 
     final vault = _vault.remove(oldUri);
     if (vault != null) {
-      _vault[newUri] = vault.copyWith(contentUri: newUri);
-      _vaultCtrl.add(_sortedVault());
+      _vault[newUri] = vault.copyWith(
+        contentUri: newUri,
+        title: hasNewTitle ? cleanTitle : vault.title,
+      );
+      dirtyStreams.add('vault');
+      changed = true;
     }
 
     if (_favorites.remove(oldUri)) {
       _favorites.add(newUri);
-      _favoritesCtrl.add(Set<String>.of(_favorites));
+      dirtyStreams.add('favorites');
+      changed = true;
     }
 
     final existingKeys = _playlistItems.values
@@ -503,9 +889,134 @@ class InMemoryOHStore implements OHDataStore {
           _playlists[pid] = _playlists[pid]!.copyWith(updatedAt: now);
         }
       }
+      dirtyStreams.add('playlistItems');
+      dirtyStreams.add('playlists');
+      changed = true;
+    }
+    return changed;
+  }
+
+  void _emitDirtyStreams(Set<String> dirtyStreams) {
+    if (dirtyStreams.contains('history')) _historyCtrl.add(_sortedHistory());
+    if (dirtyStreams.contains('folders')) {
+      _foldersCtrl.add(_folders.values.toList());
+    }
+    if (dirtyStreams.contains('audioFolders')) {
+      _audioFoldersCtrl.add(_sortedAudioFolders());
+    }
+    if (dirtyStreams.contains('bookmarks')) {
+      _bookmarksCtrl.add(_bookmarks.values.toList());
+    }
+    if (dirtyStreams.contains('vault')) _vaultCtrl.add(_sortedVault());
+    if (dirtyStreams.contains('favorites')) {
+      _favoritesCtrl.add(Set<String>.of(_favorites));
+    }
+    if (dirtyStreams.contains('playlistItems')) {
       _playlistItemsCtrl.add(_sortedPlaylistItems());
+    }
+    if (dirtyStreams.contains('playlists')) {
       _playlistsCtrl.add(_sortedPlaylists());
     }
+  }
+
+  @override
+  Future<void> migrateVideoUri(
+    String oldUri,
+    String newUri, {
+    String? newTitle,
+    String? newFolderName,
+  }) async {
+    final dirty = <String>{};
+    _migrateSingleVideoUriMutable(
+      oldUri: oldUri,
+      newUri: newUri,
+      newTitle: newTitle,
+      newFolderName: newFolderName,
+      dirtyStreams: dirty,
+    );
+    _emitDirtyStreams(dirty);
+  }
+
+  @override
+  Future<void> migrateVideoUrisBatch(
+    List<
+        ({
+          String oldUri,
+          String newUri,
+          String? newTitle,
+          String? newFolderName,
+        })> migrations,
+  ) async {
+    if (migrations.isEmpty) return;
+    final dirty = <String>{};
+    for (final item in migrations) {
+      _migrateSingleVideoUriMutable(
+        oldUri: item.oldUri,
+        newUri: item.newUri,
+        newTitle: item.newTitle,
+        newFolderName: item.newFolderName,
+        dirtyStreams: dirty,
+      );
+    }
+    _emitDirtyStreams(dirty);
+  }
+
+  @override
+  Future<void> migrateFolderPath({
+    required String oldFolderId,
+    required String newFolderId,
+    required String newFolderName,
+    String? oldFolderPath,
+    String? newFolderPath,
+    Map<String, String> movedUriMap = const {},
+    Map<String, String> renamedTitles = const {},
+  }) async {
+    if (oldFolderId.isEmpty || newFolderId.isEmpty) return;
+    final cleanFolderName =
+        newFolderName.trim().isEmpty ? newFolderId : newFolderName.trim();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final dirty = <String>{};
+
+    final oldCfg = _folders[oldFolderId];
+    if (oldCfg != null) {
+      if (oldFolderId != newFolderId) {
+        _folders.remove(oldFolderId);
+      }
+      _folders[newFolderId] = FolderConfig(
+        folderId: newFolderId,
+        folderName: cleanFolderName,
+        isExcluded: oldCfg.isExcluded,
+        customSkipIntroSec: oldCfg.customSkipIntroSec,
+      );
+      dirty.add('folders');
+    }
+
+    final oldAudioCfg = _audioFolders[oldFolderId];
+    if (oldAudioCfg != null) {
+      if (oldFolderId != newFolderId) {
+        _audioFolders.remove(oldFolderId);
+      }
+      _audioFolders[newFolderId] = AudioFolderConfig(
+        folderId: newFolderId,
+        folderName: cleanFolderName,
+        folderPath: newFolderPath ?? oldAudioCfg.folderPath,
+        isIncluded: oldAudioCfg.isIncluded,
+        isExcluded: oldAudioCfg.isExcluded,
+        updatedAt: now,
+      );
+      dirty.add('audioFolders');
+    }
+
+    for (final entry in movedUriMap.entries) {
+      _migrateSingleVideoUriMutable(
+        oldUri: entry.key,
+        newUri: entry.value,
+        newTitle: renamedTitles[entry.key],
+        newFolderName: cleanFolderName,
+        dirtyStreams: dirty,
+      );
+    }
+    _emitDirtyStreams(dirty);
   }
 
   @override
@@ -525,10 +1036,25 @@ class InMemoryOHStore implements OHDataStore {
     if (_favorites.remove(contentUri)) {
       _favoritesCtrl.add(Set<String>.of(_favorites));
     }
+    final affectedPlaylists = _playlistItems.values
+        .where((i) => i.contentUri == contentUri)
+        .map((i) => i.playlistId)
+        .toSet();
     final prevItems = _playlistItems.length;
     _playlistItems.removeWhere((_, i) => i.contentUri == contentUri);
     if (_playlistItems.length != prevItems) {
+      final now = DateTime.now().millisecondsSinceEpoch;
+      var updatedPlaylists = false;
+      for (final pid in affectedPlaylists) {
+        if (_playlists.containsKey(pid)) {
+          _playlists[pid] = _playlists[pid]!.copyWith(updatedAt: now);
+          updatedPlaylists = true;
+        }
+      }
       _playlistItemsCtrl.add(_sortedPlaylistItems());
+      if (updatedPlaylists) {
+        _playlistsCtrl.add(_sortedPlaylists());
+      }
     }
   }
 
@@ -536,11 +1062,14 @@ class InMemoryOHStore implements OHDataStore {
   Future<void> close() async {
     await _historyCtrl.close();
     await _foldersCtrl.close();
+    await _audioFoldersCtrl.close();
     await _btCtrl.close();
     await _bookmarksCtrl.close();
     await _vaultCtrl.close();
     await _favoritesCtrl.close();
     await _playlistsCtrl.close();
     await _playlistItemsCtrl.close();
+    await _recycleBinCtrl.close();
+    await _storageGrantsCtrl.close();
   }
 }

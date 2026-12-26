@@ -6,12 +6,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
 
 import 'core/theme/oh_theme.dart';
+import 'data/media/video_thumbnail_provider.dart';
 import 'data/prefs/user_preferences.dart';
 import 'l10n/app_localizations.dart';
 import 'ui/navigation/oh_main_shell.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Bound Flutter's global decoded image cache for smooth scrolling without
+  // unbounded RAM growth on large local media libraries.
+  final imageCache = PaintingBinding.instance.imageCache;
+  imageCache.maximumSize = 150;
+  imageCache.maximumSizeBytes = 48 << 20; // 48 MiB
+
   if (kIsWeb) {
     SemanticsBinding.instance.ensureSemantics();
   } else {
@@ -20,19 +27,60 @@ void main() {
   runApp(const ProviderScope(child: OHPlayerApp()));
 }
 
-class OHPlayerApp extends ConsumerWidget {
+class OHPlayerApp extends ConsumerStatefulWidget {
   const OHPlayerApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final prefs =
-        ref.watch(userPreferencesProvider).value ?? const UserPreferences();
+  ConsumerState<OHPlayerApp> createState() => _OHPlayerAppState();
+}
 
+class _OHPlayerAppState extends ConsumerState<OHPlayerApp>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    super.didHaveMemoryPressure();
+    final imageCache = PaintingBinding.instance.imageCache;
+    imageCache.clear();
+    imageCache.clearLiveImages();
+    try {
+      ref.read(videoThumbnailProvider).clear();
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Scope MaterialApp strictly to accentPreset & language so updating
+    // playback/audio/sort settings never rebuilds the entire widget tree.
+    final appearance = ref.watch(
+      userPreferencesProvider.select((asyncVal) {
+        final prefs = asyncVal.value ?? const UserPreferences();
+        return (
+          accentPreset: prefs.accentPreset,
+          language: prefs.language,
+        );
+      }),
+    );
+
+    final theme = OHTheme.dark(appearance.accentPreset);
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'OH Player',
-      theme: OHTheme.dark(prefs.accentPreset),
-      locale: Locale(prefs.language.tag),
+      themeMode: ThemeMode.dark,
+      theme: theme,
+      darkTheme: theme,
+      locale: Locale(appearance.language.tag),
       supportedLocales: const [
         Locale('en'),
         Locale('ar'),

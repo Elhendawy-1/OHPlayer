@@ -245,26 +245,24 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                               ),
                             ),
                             IconButton(
-                              visualDensity: VisualDensity.compact,
                               constraints: const BoxConstraints(
-                                minWidth: 28,
-                                minHeight: 28,
+                                minWidth: 44,
+                                minHeight: 44,
                               ),
                               padding: EdgeInsets.zero,
                               onPressed: () =>
                                   _showButtonInfo(context, btn, l10n, accent),
                               icon: const Icon(
                                 Icons.info_outline_rounded,
-                                size: 17,
+                                size: 18,
                                 color: OHPalette.textMuted,
                               ),
                             ),
                             if (isEnabled) ...[
                               IconButton(
-                                visualDensity: VisualDensity.compact,
                                 constraints: const BoxConstraints(
-                                  minWidth: 26,
-                                  minHeight: 26,
+                                  minWidth: 44,
+                                  minHeight: 44,
                                 ),
                                 padding: EdgeInsets.zero,
                                 onPressed: enabledIdx > 0
@@ -280,17 +278,16 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                                     : null,
                                 icon: Icon(
                                   Icons.arrow_upward_rounded,
-                                  size: 17,
+                                  size: 18,
                                   color: enabledIdx > 0
                                       ? OHPalette.textPrimary
                                       : OHPalette.textMuted,
                                 ),
                               ),
                               IconButton(
-                                visualDensity: VisualDensity.compact,
                                 constraints: const BoxConstraints(
-                                  minWidth: 26,
-                                  minHeight: 26,
+                                  minWidth: 44,
+                                  minHeight: 44,
                                 ),
                                 padding: EdgeInsets.zero,
                                 onPressed:
@@ -308,7 +305,7 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                                         : null,
                                 icon: Icon(
                                   Icons.arrow_downward_rounded,
-                                  size: 17,
+                                  size: 18,
                                   color: enabledIdx < enabledButtons.length - 1
                                       ? OHPalette.textPrimary
                                       : OHPalette.textMuted,

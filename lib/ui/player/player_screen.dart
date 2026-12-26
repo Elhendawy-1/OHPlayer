@@ -17,6 +17,7 @@ import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
+import '../../data/widget/continue_watching_widget_sync_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../player/gestures/gesture_math.dart';
 import '../../player/gestures/system_hardware_controller.dart';
@@ -66,6 +67,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   int _lastThumbBucketSec = -1;
   Timer? _thumbDebounce;
   Timer? _clockTimer;
+  final ValueNotifier<int> _clockTick = ValueNotifier<int>(0);
   bool _transferredToMiniPlayer = false;
   bool _isAutoAdvancing = false;
   bool _isEnteringPip = false;
@@ -95,7 +97,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     }
     _clockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted && _controller.state.controlsVisible) {
-        setState(() {});
+        _clockTick.value++;
       }
     });
     if (widget.existingController != null) {
@@ -111,6 +113,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final prefs =
           ref.read(userPreferencesProvider).value ?? const UserPreferences();
       final extNotifier = ref.read(extendedMetadataProvider.notifier);
+      final widgetSync = ref.read(continueWatchingWidgetSyncProvider);
       _controller = PlayerController(
         args: widget.args,
         dataStore: ref.read(dataStoreProvider),
@@ -123,6 +126,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         onRecordActualWatchSeconds: (sec, folderId) => extNotifier
             .recordActualWatchTime(seconds: sec, folderId: folderId),
         onRecordTimeSavedSeconds: (sec) => extNotifier.addTimeSavedSeconds(sec),
+        onRequestWidgetSync: ({required bool force}) =>
+            widgetSync.syncNow(force: force),
+        onIndexSubtitleDoc: (doc) => extNotifier.indexSubtitleDoc(doc),
       );
       _controller.addListener(_onControllerUpdated);
       _controller.init();
@@ -200,6 +206,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   void dispose() {
     _thumbDebounce?.cancel();
     _clockTimer?.cancel();
+    _clockTick.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _controller.removeListener(_onControllerUpdated);
     if (!_transferredToMiniPlayer) {
@@ -717,50 +724,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                   );
                 }
 
-                final displayFraction = _isScrubbing
-                    ? _scrubFraction
-                    : (st.durationMs > 0
-                        ? (st.positionMs / st.durationMs).clamp(0.0, 1.0)
-                        : 0.0);
-                final displayPosMs = _isScrubbing && st.durationMs > 0
-                    ? (_scrubFraction * st.durationMs).round()
-                    : st.positionMs;
-                final remainingMs =
-                    (st.durationMs - displayPosMs).clamp(0, 1 << 31);
-
-                final now = DateTime.now();
-                final use24Hour = MediaQuery.alwaysUse24HourFormatOf(context);
-                final clockStr = Formatters.formatClockTime(
-                  now,
-                  use24Hour: use24Hour,
-                  amLabel: l10n.clockAm,
-                  pmLabel: l10n.clockPm,
-                );
-                final endsEpochMs = StreamingUxMath.computeEndsAtEpochMs(
-                  nowEpochMs: now.millisecondsSinceEpoch,
-                  positionMs: displayPosMs,
-                  durationMs: st.durationMs,
-                  playbackSpeed: st.playbackSpeed,
-                );
-                final endsLabel = endsEpochMs != null
-                    ? l10n.endsAtLabel(
-                        Formatters.ltrIsolate(
-                          Formatters.formatClockTime(
-                            DateTime.fromMillisecondsSinceEpoch(endsEpochMs),
-                            use24Hour: use24Hour,
-                            amLabel: l10n.clockAm,
-                            pmLabel: l10n.clockPm,
-                          ),
-                        ),
-                      )
-                    : null;
-                final statusParts = [
-                  Formatters.ltrIsolate(clockStr),
-                  ?endsLabel,
-                  if (st.batteryPercent != null)
-                    Formatters.ltrIsolate('${st.batteryPercent}%'),
-                ];
-
                 final dimAlpha =
                     GestureMath.brightnessToExtraDimAlpha(st.brightnessLevel);
                 final visibleBarButtons = st.actionBarButtons
@@ -936,7 +899,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                l10n.playbackErrorTitle,
+                                st.isStorageDisconnected
+                                    ? l10n.extStorageDisconnectedBanner
+                                    : l10n.playbackErrorTitle,
                                 style: Theme.of(context)
                                     .textTheme
                                     .titleMedium
@@ -944,7 +909,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                st.errorMessage!,
+                                st.isStorageDisconnected
+                                    ? l10n.extStoragePlaybackInterrupted
+                                    : st.errorMessage!,
                                 maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -1199,15 +1166,93 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                                   fontWeight: FontWeight.w600,
                                                 ),
                                               ),
-                                              Text(
-                                                statusParts.join(' · '),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.68),
-                                                  fontSize: 11,
-                                                ),
+                                              ValueListenableBuilder<int>(
+                                                valueListenable: _clockTick,
+                                                builder: (context, _, _) {
+                                                  return ValueListenableBuilder<int>(
+                                                    valueListenable:
+                                                        _controller.positionNotifier,
+                                                    builder: (context, posMs, _) {
+                                                      final now = DateTime.now();
+                                                      final use24Hour = MediaQuery
+                                                          .alwaysUse24HourFormatOf(
+                                                        context,
+                                                      );
+                                                      final effectivePosMs =
+                                                          _isScrubbing &&
+                                                                  st.durationMs >
+                                                                      0
+                                                              ? (_scrubFraction *
+                                                                      st.durationMs)
+                                                                  .round()
+                                                              : posMs;
+                                                      final clockStr =
+                                                          Formatters.formatClockTime(
+                                                        now,
+                                                        use24Hour: use24Hour,
+                                                        amLabel: l10n.clockAm,
+                                                        pmLabel: l10n.clockPm,
+                                                      );
+                                                      final endsEpochMs =
+                                                          StreamingUxMath
+                                                              .computeEndsAtEpochMs(
+                                                        nowEpochMs: now
+                                                            .millisecondsSinceEpoch,
+                                                        positionMs:
+                                                            effectivePosMs,
+                                                        durationMs:
+                                                            st.durationMs,
+                                                        playbackSpeed:
+                                                            st.playbackSpeed,
+                                                      );
+                                                      final endsLabel =
+                                                          endsEpochMs != null
+                                                              ? l10n.endsAtLabel(
+                                                                  Formatters
+                                                                      .ltrIsolate(
+                                                                    Formatters
+                                                                        .formatClockTime(
+                                                                      DateTime
+                                                                          .fromMillisecondsSinceEpoch(
+                                                                        endsEpochMs,
+                                                                      ),
+                                                                      use24Hour:
+                                                                          use24Hour,
+                                                                      amLabel: l10n
+                                                                          .clockAm,
+                                                                      pmLabel: l10n
+                                                                          .clockPm,
+                                                                    ),
+                                                                  ),
+                                                                )
+                                                              : null;
+                                                      final statusParts = [
+                                                        Formatters.ltrIsolate(
+                                                          clockStr,
+                                                        ),
+                                                        ?endsLabel,
+                                                        if (st.batteryPercent !=
+                                                            null)
+                                                          Formatters.ltrIsolate(
+                                                            '${st.batteryPercent}%',
+                                                          ),
+                                                      ];
+                                                      return Text(
+                                                        statusParts.join(' · '),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                            alpha: 0.68,
+                                                          ),
+                                                          fontSize: 11,
+                                                        ),
+                                                      );
+                                                    },
+                                                  );
+                                                },
                                               ),
                                             ],
                                           ),
@@ -1581,191 +1626,268 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                             ),
                                           ),
 
-                                        // Live Seekbar Thumbnail Preview Card
-                                        if (_isScrubbing && st.durationMs > 0)
-                                          Directionality(
-                                            textDirection: TextDirection.ltr,
-                                            child: Padding(
-                                              padding: const EdgeInsets.only(
-                                                bottom: 8,
-                                              ),
-                                              child: LayoutBuilder(
-                                                builder: (context, bc) {
-                                                  final maxLeft =
-                                                      (bc.maxWidth -
-                                                              SeekbarThumbnailPreviewCard
-                                                                  .cardWidth)
-                                                          .clamp(
-                                                            0.0,
-                                                            double.infinity,
+                                        // Position-scoped Scrubber + Thumbnail Preview (5Hz updates only rebuild this subtree)
+                                        ValueListenableBuilder<int>(
+                                          valueListenable:
+                                              _controller.positionNotifier,
+                                          builder: (context, livePosMs, _) {
+                                            final displayFraction = _isScrubbing
+                                                ? _scrubFraction
+                                                : (st.durationMs > 0
+                                                    ? (livePosMs /
+                                                            st.durationMs)
+                                                        .clamp(0.0, 1.0)
+                                                    : 0.0);
+                                            final displayPosMs = _isScrubbing &&
+                                                    st.durationMs > 0
+                                                ? (_scrubFraction *
+                                                        st.durationMs)
+                                                    .round()
+                                                : livePosMs;
+                                            final remainingMs =
+                                                (st.durationMs - displayPosMs)
+                                                    .clamp(0, 1 << 31);
+                                            return Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                // Live Seekbar Thumbnail Preview Card
+                                                if (_isScrubbing &&
+                                                    st.durationMs > 0)
+                                                  Directionality(
+                                                    textDirection:
+                                                        TextDirection.ltr,
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                        bottom: 8,
+                                                      ),
+                                                      child: LayoutBuilder(
+                                                        builder: (context, bc) {
+                                                          final maxLeft =
+                                                              (bc.maxWidth -
+                                                                      SeekbarThumbnailPreviewCard
+                                                                          .cardWidth)
+                                                                  .clamp(
+                                                                    0.0,
+                                                                    double
+                                                                        .infinity,
+                                                                  );
+                                                          final left =
+                                                              ((_scrubFraction *
+                                                                          bc.maxWidth) -
+                                                                      (SeekbarThumbnailPreviewCard
+                                                                              .cardWidth /
+                                                                          2))
+                                                                  .clamp(
+                                                                    0.0,
+                                                                    maxLeft,
+                                                                  );
+                                                          return SizedBox(
+                                                            width: bc.maxWidth,
+                                                            child: Align(
+                                                              alignment:
+                                                                  Alignment
+                                                                      .centerLeft,
+                                                              child: Padding(
+                                                                padding:
+                                                                    EdgeInsets
+                                                                        .only(
+                                                                  left: left,
+                                                                ),
+                                                                child:
+                                                                    SeekbarThumbnailPreviewCard(
+                                                                  thumbnailBytes:
+                                                                      _scrubThumbnailBytes,
+                                                                  positionMs:
+                                                                      displayPosMs,
+                                                                  chapters:
+                                                                      st.chapters,
+                                                                  accent:
+                                                                      accent,
+                                                                ),
+                                                              ),
+                                                            ),
                                                           );
-                                                  final left = ((_scrubFraction *
-                                                              bc.maxWidth) -
-                                                          (SeekbarThumbnailPreviewCard
-                                                                  .cardWidth /
-                                                              2))
-                                                      .clamp(0.0, maxLeft);
-                                                  return SizedBox(
-                                                    width: bc.maxWidth,
-                                                    child: Align(
-                                                      alignment:
-                                                          Alignment.centerLeft,
-                                                      child: Padding(
-                                                        padding:
-                                                            EdgeInsets.only(
-                                                          left: left,
-                                                        ),
-                                                        child:
-                                                            SeekbarThumbnailPreviewCard(
-                                                          thumbnailBytes:
-                                                              _scrubThumbnailBytes,
-                                                          positionMs:
-                                                              displayPosMs,
-                                                          chapters: st.chapters,
-                                                          accent: accent,
-                                                        ),
+                                                        },
                                                       ),
                                                     ),
-                                                  );
-                                                },
-                                              ),
-                                            ),
-                                          ),
+                                                  ),
 
-                                        // LTR Scrubber Row (with aligned A-B & bookmark ticks)
-                                        Directionality(
-                                          textDirection: TextDirection.ltr,
-                                          child: Row(
-                                            children: [
-                                              Text(
-                                                Formatters.ltrIsolate(
-                                                  Formatters.formatDurationMs(
-                                                    displayPosMs,
-                                                  ),
-                                                ),
-                                                style: TextStyle(
-                                                  color: Colors.white
-                                                      .withValues(alpha: 0.92),
-                                                  fontSize: 12,
-                                                  fontFeatures: const [
-                                                    FontFeature
-                                                        .tabularFigures(),
-                                                  ],
-                                                ),
-                                              ),
-                                              Expanded(
-                                                child: CinemaSeekBar(
-                                                  key: const Key(
-                                                    'cinema_seek_bar',
-                                                  ),
-                                                  value: displayFraction
-                                                      .clamp(0.0, 1.0),
-                                                  durationMs: st.durationMs,
-                                                  accent: accent,
-                                                  abRepeat: st.abRepeat,
-                                                  bookmarks: st.bookmarks,
-                                                  chapters: st.chapters,
-                                                  onTapSeek: (frac) {
-                                                    _thumbDebounce?.cancel();
-                                                    _controller
-                                                        .setScrubbing(false);
-                                                    if (_isScrubbing) {
-                                                      setState(() {
-                                                        _isScrubbing = false;
-                                                        _lastThumbBucketSec =
-                                                            -1;
-                                                        _scrubThumbnailBytes =
-                                                            null;
-                                                      });
-                                                    }
-                                                    if (st.durationMs > 0) {
-                                                      _controller.seekTo(
-                                                        (frac * st.durationMs)
-                                                            .round(),
-                                                      );
-                                                    }
-                                                  },
-                                                  onScrubStart: (frac) {
-                                                    _controller
-                                                        .setScrubbing(true);
-                                                    setState(() {
-                                                      _isScrubbing = true;
-                                                      _scrubFraction = frac;
-                                                    });
-                                                    if (st.durationMs > 0) {
-                                                      _requestScrubThumbnail(
-                                                        st.contentUri,
-                                                        (frac * st.durationMs)
-                                                            .round(),
-                                                      );
-                                                    }
-                                                  },
-                                                  onScrubUpdate: (frac) {
-                                                    setState(() {
-                                                      _isScrubbing = true;
-                                                      _scrubFraction = frac;
-                                                    });
-                                                    if (st.durationMs > 0) {
-                                                      _requestScrubThumbnail(
-                                                        st.contentUri,
-                                                        (frac * st.durationMs)
-                                                            .round(),
-                                                      );
-                                                    }
-                                                  },
-                                                  onScrubEnd: (frac) {
-                                                    _thumbDebounce?.cancel();
-                                                    _controller
-                                                        .setScrubbing(false);
-                                                    setState(() {
-                                                      _isScrubbing = false;
-                                                      _lastThumbBucketSec = -1;
-                                                      _scrubThumbnailBytes =
-                                                          null;
-                                                    });
-                                                    if (st.durationMs > 0) {
-                                                      _controller.seekTo(
-                                                        (frac * st.durationMs)
-                                                            .round(),
-                                                      );
-                                                    }
-                                                  },
-                                                ),
-                                              ),
-                                              GestureDetector(
-                                                onTap: _controller
-                                                    .toggleRemainingTime,
-                                                child: Padding(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                    horizontal: 4,
-                                                    vertical: 8,
-                                                  ),
-                                                  child: Text(
-                                                    Formatters.ltrIsolate(
-                                                      st.showRemainingTime
-                                                          ? '-${Formatters.formatDurationMs(remainingMs)}'
-                                                          : Formatters
+                                                // LTR Scrubber Row (with aligned A-B & bookmark ticks)
+                                                Directionality(
+                                                  textDirection:
+                                                      TextDirection.ltr,
+                                                  child: Row(
+                                                    children: [
+                                                      Text(
+                                                        Formatters.ltrIsolate(
+                                                          Formatters
                                                               .formatDurationMs(
-                                                              st.durationMs,
-                                                            ),
-                                                    ),
-                                                    style: TextStyle(
-                                                      color: Colors.white
-                                                          .withValues(
+                                                            displayPosMs,
+                                                          ),
+                                                        ),
+                                                        style: TextStyle(
+                                                          color: Colors.white
+                                                              .withValues(
                                                             alpha: 0.92,
                                                           ),
-                                                      fontSize: 12,
-                                                      fontFeatures: const [
-                                                        FontFeature
-                                                            .tabularFigures(),
-                                                      ],
-                                                    ),
+                                                          fontSize: 12,
+                                                          fontFeatures: const [
+                                                            FontFeature
+                                                                .tabularFigures(),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                      Expanded(
+                                                        child: CinemaSeekBar(
+                                                          key: const Key(
+                                                            'cinema_seek_bar',
+                                                          ),
+                                                          value: displayFraction
+                                                              .clamp(0.0, 1.0),
+                                                          durationMs:
+                                                              st.durationMs,
+                                                          accent: accent,
+                                                          abRepeat: st.abRepeat,
+                                                          bookmarks:
+                                                              st.bookmarks,
+                                                          chapters: st.chapters,
+                                                          onTapSeek: (frac) {
+                                                            _thumbDebounce
+                                                                ?.cancel();
+                                                            _controller
+                                                                .setScrubbing(
+                                                              false,
+                                                            );
+                                                            if (_isScrubbing) {
+                                                              setState(() {
+                                                                _isScrubbing =
+                                                                    false;
+                                                                _lastThumbBucketSec =
+                                                                    -1;
+                                                                _scrubThumbnailBytes =
+                                                                    null;
+                                                              });
+                                                            }
+                                                            if (st.durationMs >
+                                                                0) {
+                                                              _controller
+                                                                  .seekTo(
+                                                                (frac *
+                                                                        st.durationMs)
+                                                                    .round(),
+                                                              );
+                                                            }
+                                                          },
+                                                          onScrubStart: (frac) {
+                                                            _controller
+                                                                .setScrubbing(
+                                                              true,
+                                                            );
+                                                            setState(() {
+                                                              _isScrubbing =
+                                                                  true;
+                                                              _scrubFraction =
+                                                                  frac;
+                                                            });
+                                                            if (st.durationMs >
+                                                                0) {
+                                                              _requestScrubThumbnail(
+                                                                st.contentUri,
+                                                                (frac *
+                                                                        st.durationMs)
+                                                                    .round(),
+                                                              );
+                                                            }
+                                                          },
+                                                          onScrubUpdate:
+                                                              (frac) {
+                                                            setState(() {
+                                                              _isScrubbing =
+                                                                  true;
+                                                              _scrubFraction =
+                                                                  frac;
+                                                            });
+                                                            if (st.durationMs >
+                                                                0) {
+                                                              _requestScrubThumbnail(
+                                                                st.contentUri,
+                                                                (frac *
+                                                                        st.durationMs)
+                                                                    .round(),
+                                                              );
+                                                            }
+                                                          },
+                                                          onScrubEnd: (frac) {
+                                                            _thumbDebounce
+                                                                ?.cancel();
+                                                            _controller
+                                                                .setScrubbing(
+                                                              false,
+                                                            );
+                                                            setState(() {
+                                                              _isScrubbing =
+                                                                  false;
+                                                              _lastThumbBucketSec =
+                                                                  -1;
+                                                              _scrubThumbnailBytes =
+                                                                  null;
+                                                            });
+                                                            if (st.durationMs >
+                                                                0) {
+                                                              _controller
+                                                                  .seekTo(
+                                                                (frac *
+                                                                        st.durationMs)
+                                                                    .round(),
+                                                              );
+                                                            }
+                                                          },
+                                                        ),
+                                                      ),
+                                                      GestureDetector(
+                                                        onTap: _controller
+                                                            .toggleRemainingTime,
+                                                        child: Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .symmetric(
+                                                            horizontal: 4,
+                                                            vertical: 8,
+                                                          ),
+                                                          child: Text(
+                                                            Formatters
+                                                                .ltrIsolate(
+                                                              st.showRemainingTime
+                                                                  ? '-${Formatters.formatDurationMs(remainingMs)}'
+                                                                  : Formatters
+                                                                      .formatDurationMs(
+                                                                      st.durationMs,
+                                                                    ),
+                                                            ),
+                                                            style: TextStyle(
+                                                              color: Colors
+                                                                  .white
+                                                                  .withValues(
+                                                                alpha: 0.92,
+                                                              ),
+                                                              fontSize: 12,
+                                                              fontFeatures: const [
+                                                                FontFeature
+                                                                    .tabularFigures(),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
-                                              ),
-                                            ],
-                                          ),
+                                              ],
+                                            );
+                                          },
                                         ),
 
                                         // Dynamic Customizable Bottom Action Bar (max 5)
@@ -1859,6 +1981,13 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                           format: format,
                           durationSec: sec,
                         ),
+                        onExportClipV2: (options) => _controller.exportClip(
+                          format: options.format,
+                          durationSec: options.durationSec,
+                          options: options,
+                        ),
+                        onCancelClipExport: _controller.cancelActiveClipExport,
+                        onShareClipExport: _controller.shareLastClipExport,
                         onOpenStats: () => _controller.toggleStatsSheet(true),
                         onAddBookmark: _controller.addBookmarkAt,
                         onRenameBookmark: _controller.renameBookmark,

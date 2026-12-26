@@ -1582,7 +1582,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 2.5.2';
+  String get whatsNewVersionBadge => 'Version 3.0.0';
 
   @override
   String get whatsNewBtn => 'What\'s New';
@@ -1837,4 +1837,551 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioCloseTooltip => 'Close audio player';
+
+  @override
+  String get recycleBinTitle => 'Recycle Bin';
+
+  @override
+  String get recycleBinSubtitle =>
+      'Items stay here for 30 days before automatic permanent deletion';
+
+  @override
+  String get recycleBinEmptyTitle => 'Recycle Bin is empty';
+
+  @override
+  String get recycleBinEmptySubtitle =>
+      'Deleted videos, audio files, and folders are kept safely for 30 days.';
+
+  @override
+  String recycleBinRetentionDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: '$days days left',
+      one: '1 day left',
+      zero: 'Expires today',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recycleBinRestore => 'Restore';
+
+  @override
+  String get recycleBinRestoreSelected => 'Restore Selected';
+
+  @override
+  String get recycleBinRestoreAll => 'Restore All';
+
+  @override
+  String get recycleBinDeleteForever => 'Delete Forever';
+
+  @override
+  String get recycleBinEmptyAction => 'Empty Bin';
+
+  @override
+  String get recycleBinDeleteConfirmTitle => 'Delete Forever?';
+
+  @override
+  String recycleBinDeleteConfirmBody(int count) {
+    return 'Permanently delete $count item(s)? This cannot be undone.';
+  }
+
+  @override
+  String get recycleBinEmptyConfirmTitle => 'Empty Recycle Bin?';
+
+  @override
+  String recycleBinEmptyConfirmBody(int count, String size) {
+    return 'Permanently erase all $count item(s) ($size)? This cannot be undone.';
+  }
+
+  @override
+  String recycleBinMovedNotice(int count) {
+    return 'Moved $count item(s) to Recycle Bin';
+  }
+
+  @override
+  String recycleBinRestoredNotice(int count) {
+    return 'Restored $count item(s)';
+  }
+
+  @override
+  String recycleBinDeletedNotice(int count) {
+    return 'Permanently deleted $count item(s)';
+  }
+
+  @override
+  String recycleBinOriginalLocation(String path) {
+    return 'Original: $path';
+  }
+
+  @override
+  String get recycleBinTypeVideo => 'Video';
+
+  @override
+  String get recycleBinTypeAudio => 'Audio';
+
+  @override
+  String get recycleBinTypeFolder => 'Folder';
+
+  @override
+  String get recycleBinParentRecreated => 'Original folder was recreated';
+
+  @override
+  String get recycleBinExternalDisconnected =>
+      'Original external storage is disconnected. Reconnect it or choose another location.';
+
+  @override
+  String get recycleBinPermissionExpired =>
+      'Folder access permission expired. Re-grant access to restore here.';
+
+  @override
+  String get recycleBinRestoreToFallback => 'Choose Another Folder';
+
+  @override
+  String recycleBinItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+      zero: 'Empty',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get extStorageTypeUsbFlash => 'USB Flash Drive';
+
+  @override
+  String get extStorageTypeUsbOtg => 'USB OTG';
+
+  @override
+  String get extStorageTypeSdCard => 'SD Card';
+
+  @override
+  String get extStorageTypeExternalDrive => 'External Drive';
+
+  @override
+  String get extStorageTypeMtpPhone => 'Connected Phone (MTP)';
+
+  @override
+  String extStorageSpaceSummary(String free, String total) {
+    return '$free free of $total';
+  }
+
+  @override
+  String get extStorageConnectBtn => 'Connect Storage / Grant Folder Access';
+
+  @override
+  String get extStorageGrantedFolders => 'Connected Folders';
+
+  @override
+  String get extStorageRemoveGrant => 'Disconnect Folder';
+
+  @override
+  String get extStorageMtpBannerTitle => 'MTP Device Detected';
+
+  @override
+  String get extStorageMtpBannerBody =>
+      'Use Android\'s system file picker to grant folder access or stream files directly from this connected phone.';
+
+  @override
+  String get extStorageDisconnectedBanner => 'External storage disconnected';
+
+  @override
+  String get extStorageReconnectedBanner => 'External storage connected';
+
+  @override
+  String get extStoragePlaybackInterrupted =>
+      'Playback paused — external storage was disconnected.';
+
+  @override
+  String get extStorageRefresh => 'Refresh Drives';
+
+  @override
+  String get extStorageStreamingHint => 'Direct zero-copy streaming playback';
+
+  @override
+  String get fileOpCopy => 'Copy';
+
+  @override
+  String get fileOpCopyToFolderTitle => 'Copy to Folder';
+
+  @override
+  String fileOpCopiedSuccess(int count) {
+    return 'Copied $count item(s)';
+  }
+
+  @override
+  String get fileOpCreateHere => 'New Folder Here';
+
+  @override
+  String get fileOpDeselectAll => 'Deselect All';
+
+  @override
+  String get fileOpDoneSelection => 'Done';
+
+  @override
+  String get conflictDialogTitle => 'Name Conflict';
+
+  @override
+  String conflictDialogBody(String name) {
+    return '\"$name\" already exists in the destination folder.';
+  }
+
+  @override
+  String conflictDialogBatchBody(int count) {
+    return '$count item(s) already exist in the destination folder.';
+  }
+
+  @override
+  String get conflictActionReplace => 'Replace';
+
+  @override
+  String get conflictActionKeepBoth => 'Keep Both';
+
+  @override
+  String get conflictActionSkip => 'Skip';
+
+  @override
+  String get conflictApplyToAll => 'Apply to all conflicts';
+
+  @override
+  String get sortFieldName => 'Name';
+
+  @override
+  String get sortFieldDateCreated => 'Date Created';
+
+  @override
+  String get sortFieldDateModified => 'Date Modified';
+
+  @override
+  String get sortFieldDateAdded => 'Date Added';
+
+  @override
+  String get sortFieldSize => 'Size';
+
+  @override
+  String get sortFieldMediaType => 'File Type';
+
+  @override
+  String get sortFieldDuration => 'Duration';
+
+  @override
+  String get sortFieldRecentlyPlayed => 'Recently Played';
+
+  @override
+  String get sortDirectionAsc => 'Ascending';
+
+  @override
+  String get sortDirectionDesc => 'Descending';
+
+  @override
+  String folderInfoMediaSummary(int videos, int audios, String size) {
+    return '$videos videos · $audios audio · $size';
+  }
+
+  @override
+  String get folderInfoTitle => 'Folder Info';
+
+  @override
+  String get foldersRecycleBinTile => 'Recycle Bin';
+
+  @override
+  String get actionShare => 'Share';
+
+  @override
+  String actionShareSelected(int count) {
+    return 'Share ($count)';
+  }
+
+  @override
+  String get shareFolderTitle => 'Share Folder';
+
+  @override
+  String get shareFolderMediaFiles => 'Share Media Files';
+
+  @override
+  String get shareFolderAsZip => 'Share as ZIP Archive';
+
+  @override
+  String get shareCreatingZip => 'Creating ZIP archive...';
+
+  @override
+  String get shareZipFailed => 'Could not create ZIP archive';
+
+  @override
+  String get shareEmptyFolderNotice => 'No media files in this folder to share';
+
+  @override
+  String get shareFailedNotice => 'Could not share selected item(s)';
+
+  @override
+  String incomingSharedMediaNotice(int count) {
+    return 'Opened $count shared item(s)';
+  }
+
+  @override
+  String get audioTabTracks => 'Tracks';
+
+  @override
+  String get audioTabFolders => 'Audio Folders';
+
+  @override
+  String get audioTabPlaylists => 'Audio Playlists';
+
+  @override
+  String get audioManageFolders => 'Manage Audio Folders';
+
+  @override
+  String get audioFolderInclude => 'Include Folder';
+
+  @override
+  String get audioFolderExclude => 'Exclude Folder';
+
+  @override
+  String get audioFolderIncludedBadge => 'Included';
+
+  @override
+  String get audioFolderExcludedBadge => 'Excluded';
+
+  @override
+  String get audioPlaylistCreate => 'New Audio Playlist';
+
+  @override
+  String get audioPlaylistRename => 'Rename Audio Playlist';
+
+  @override
+  String get audioPlaylistDelete => 'Delete Audio Playlist';
+
+  @override
+  String get audioPlaylistAddBtn => 'Add to Audio Playlist';
+
+  @override
+  String get audioPlaylistEmpty => 'No audio playlists yet';
+
+  @override
+  String get audioMinDurationTitle => 'Hide short audio clips';
+
+  @override
+  String audioMinDurationValue(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Under ${seconds}s',
+      zero: 'Off (show all)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioLocalAlbumDefault => 'Local Audio';
+
+  @override
+  String get audioVideoSourceLabel => 'Video Audio';
+
+  @override
+  String get audioOpenContainingFolder => 'Open Containing Folder';
+
+  @override
+  String audioTracksCountPlural(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks',
+      one: '1 track',
+      zero: '0 tracks',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get collectionsTabFolders => 'Folders';
+
+  @override
+  String get collectionsTabPlaylists => 'Playlists';
+
+  @override
+  String get collectionsTabSmart => 'Smart Playlists';
+
+  @override
+  String get smartPlaylistRecentlyAdded => 'Recently Added';
+
+  @override
+  String get smartPlaylistUnwatched => 'Unwatched';
+
+  @override
+  String get smartPlaylistContinueWatching => 'Continue Watching';
+
+  @override
+  String get smartPlaylistUltraHd4k => '4K Ultra HD';
+
+  @override
+  String get smartPlaylistLongVideos => 'Long Videos (30m+)';
+
+  @override
+  String get playlistShuffleAll => 'Shuffle All';
+
+  @override
+  String get playlistDeleteConfirmTitle => 'Delete Playlist?';
+
+  @override
+  String playlistDeleteConfirmBody(String name) {
+    return 'Delete \"$name\"? Your video and audio files stay untouched.';
+  }
+
+  @override
+  String get playlistItemRemovedNotice => 'Removed from playlist';
+
+  @override
+  String get actionUndo => 'Undo';
+
+  @override
+  String get clipExportSettingsTitle => 'Export Settings';
+
+  @override
+  String get clipExportFormatLabel => 'Format';
+
+  @override
+  String get clipExportResolutionLabel => 'Resolution';
+
+  @override
+  String get clipExportResolutionOriginal => 'Original';
+
+  @override
+  String get clipExportFpsLabel => 'Frame Rate';
+
+  @override
+  String get clipExportQualityLabel => 'Quality';
+
+  @override
+  String get clipExportQualityLow => 'Low';
+
+  @override
+  String get clipExportQualityMedium => 'Medium';
+
+  @override
+  String get clipExportQualityHigh => 'High';
+
+  @override
+  String get clipExportBitrateLabel => 'Bitrate';
+
+  @override
+  String get clipExportModeFastRemux => 'Fast Remux (Lossless)';
+
+  @override
+  String get clipExportModeTranscode => 'Compatibility Transcode';
+
+  @override
+  String clipExportProgressPercent(int percent) {
+    return 'Exporting $percent%';
+  }
+
+  @override
+  String clipExportEtaRemaining(String time) {
+    return '~$time remaining';
+  }
+
+  @override
+  String get clipExportCancelBtn => 'Cancel Export';
+
+  @override
+  String get clipExportCancelledNotice => 'Export cancelled';
+
+  @override
+  String get clipExportBackgroundNotice =>
+      'Export continues safely in the background';
+
+  @override
+  String get clipExportShareOutput => 'Share Output';
+
+  @override
+  String get widgetMaxItemsTitle => 'Widget History Items';
+
+  @override
+  String widgetMaxItemsHint(int count) {
+    return 'Show up to $count recent videos & audio tracks';
+  }
+
+  @override
+  String get widgetMediaHistorySubtitle =>
+      'Browse recent video & audio history from your home screen';
+
+  @override
+  String get widgetPrevItemTooltip => 'Previous item';
+
+  @override
+  String get widgetNextItemTooltip => 'Next item';
+
+  @override
+  String get widgetAudioBadge => 'Audio';
+
+  @override
+  String get widgetVideoBadge => 'Video';
+
+  @override
+  String get autoCheckUpdatesTitle => 'Auto-Check Updates on Startup';
+
+  @override
+  String get autoCheckUpdatesHint =>
+      'Turn off for strict 100% offline startup (manual check stays available)';
+
+  @override
+  String watchStatsUnitHours(int hours) {
+    return '${hours}h';
+  }
+
+  @override
+  String watchStatsUnitMins(int mins) {
+    return '${mins}m';
+  }
+
+  @override
+  String watchStatsUnitSecs(int secs) {
+    return '${secs}s';
+  }
+
+  @override
+  String get quickProfilesTitle => 'Quick Profiles';
+
+  @override
+  String get quickProfilesSubtitle =>
+      'Apply curated playback presets in one tap';
+
+  @override
+  String get quickProfileDefault => 'Default';
+
+  @override
+  String get quickProfileStudy => 'Study';
+
+  @override
+  String get quickProfileNight => 'Night';
+
+  @override
+  String quickProfileAppliedNotice(String profile) {
+    return 'Applied $profile profile';
+  }
+
+  @override
+  String get courseProgressTitle => 'Course Progress';
+
+  @override
+  String courseProgressRemainingAtSpeed(String time, String speed) {
+    return '$time left at $speed';
+  }
+
+  @override
+  String get universalSearchHint =>
+      'Search videos, audio, folders, playlists, subtitles...';
+
+  @override
+  String get universalSearchPrompt =>
+      'Instant offline search across your library, including audio, bookmarks & subtitle text';
+
+  @override
+  String get universalSearchNoResults => 'No matching results';
+
+  @override
+  String get universalSearchAudioBadge => 'Audio';
 }

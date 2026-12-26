@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <cache-path name="updates" path="updates/" />
+    <cache-path name="shared_archives" path="shared_archives/" />
+    <cache-path name="clip_export" path="clip_export/" />
+    <external-path name="external_media" path="." />
 </paths>

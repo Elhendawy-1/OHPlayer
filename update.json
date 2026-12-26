@@ -1,10 +1,10 @@
 {
-  "version": "2.5.2",
+  "version": "3.0.0",
   "priority": "routine",
-  "titleEn": "OH Player v2.5.2",
-  "titleAr": "تحديث OH Player v2.5.2",
-  "notesEn": "Clean Settings footer now displays OH Player Version 2.5.2 dynamically.",
-  "notesAr": "تحديث تذييل الإعدادات ليعرض OH Player Version 2.5.2 بشكل تلقائي مع كل إصدار.",
-  "arm64Url": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v2.5.2/OH-Player.apk",
-  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v2.5.2/OH-Player-Universal.apk"
+  "titleEn": "OH Player v3.0.0",
+  "titleAr": "تحديث OH Player v3.0.0",
+  "notesEn": "Major v3.0.0 upgrade: 30-day Recycle Bin, SAF external storage & live disconnect handling, unified file/folder operations & native Sharesheet, full Audio Library with MediaSession & Audio Playlists, unified Video Collections & Smart Playlists, Clip Export V2, multi-item Continue Watching widget, and faster startup.",
+  "notesAr": "تحديث رئيسي v3.0.0: سلة محذوفات حقيقية لمدة 30 يوماً، دعم كامل للتخزين الخارجي SAF وفصل الأجهزة لحظياً، إدارة ملفات ومجلدات شاملة ومشاركة أصلية، مكتبة صوتيات متكاملة مع MediaSession وقوائم تشغيل صوتية، قوائم فيديو ذكية وموحدة، تصدير مقاطع وGIF مطوّر، ويدجت متابعة المشاهدة متعدد العناصر، وأداء أسرع.",
+  "arm64Url": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v3.0.0/OH-Player.apk",
+  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v3.0.0/OH-Player-Universal.apk"
 }

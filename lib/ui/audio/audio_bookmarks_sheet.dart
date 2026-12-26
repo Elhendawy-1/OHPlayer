@@ -28,7 +28,7 @@ class AudioBookmarksSheet extends ConsumerWidget {
     );
   }
 
-  void _showBookmarkDialog({
+  Future<void> _showBookmarkDialog({
     required BuildContext context,
     required String title,
     required int positionMs,
@@ -36,65 +36,22 @@ class AudioBookmarksSheet extends ConsumerWidget {
     required AppLocalizations l10n,
     required Color accent,
     required ValueChanged<String> onSave,
-  }) {
-    final textCtrl = TextEditingController(text: initialName);
-    showDialog<void>(
+  }) async {
+    final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: OHPalette.surfaceCard,
-        title: Text(
-          title,
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              Formatters.ltrIsolate(Formatters.formatDurationMs(positionMs)),
-              style: TextStyle(
-                color: accent,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: textCtrl,
-              autofocus: true,
-              style: const TextStyle(color: OHPalette.textPrimary),
-              decoration: InputDecoration(
-                hintText: l10n.bookmarkNameHint,
-                hintStyle: const TextStyle(color: OHPalette.textMuted),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              l10n.cancelBtn,
-              style: const TextStyle(color: OHPalette.textSecondary),
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              final value = textCtrl.text.trim();
-              Navigator.pop(ctx);
-              onSave(value);
-            },
-            child: Text(
-              l10n.bookmarkSaveBtn,
-              style: TextStyle(color: accent, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
+      builder: (_) => _BookmarkTextDialog(
+        title: title,
+        positionMs: positionMs,
+        initialName: initialName,
+        hintText: l10n.bookmarkNameHint,
+        cancelLabel: l10n.cancelBtn,
+        saveLabel: l10n.bookmarkSaveBtn,
+        accent: accent,
       ),
-    ).whenComplete(textCtrl.dispose);
+    );
+    if (result != null) {
+      onSave(result);
+    }
   }
 
   @override
@@ -132,14 +89,11 @@ class AudioBookmarksSheet extends ConsumerWidget {
                   l10n: l10n,
                   accent: accent,
                   onSave: (name) {
-                    final label = BookmarkLabelFormatter.resolveSavedLabel(
-                      name,
-                      l10n.bookmarkDefaultScene,
-                    );
+                    // Store empty string when blank so default label localizes dynamically on read.
                     store.addBookmark(
                       contentUri: track.contentUri,
                       positionMs: frozenPosMs,
-                      label: label,
+                      label: name.trim(),
                     );
                   },
                 );
@@ -284,6 +238,112 @@ class AudioBookmarksSheet extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Owns and disposes its [TextEditingController] cleanly in [State.dispose]
+/// so dialog exit animations never touch a disposed controller.
+class _BookmarkTextDialog extends StatefulWidget {
+  const _BookmarkTextDialog({
+    required this.title,
+    required this.positionMs,
+    required this.initialName,
+    required this.hintText,
+    required this.cancelLabel,
+    required this.saveLabel,
+    required this.accent,
+  });
+
+  final String title;
+  final int positionMs;
+  final String initialName;
+  final String hintText;
+  final String cancelLabel;
+  final String saveLabel;
+  final Color accent;
+
+  @override
+  State<_BookmarkTextDialog> createState() => _BookmarkTextDialogState();
+}
+
+class _BookmarkTextDialogState extends State<_BookmarkTextDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: OHPalette.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: OHPalette.borderHairline),
+      ),
+      title: Text(
+        widget.title,
+        style: const TextStyle(
+          color: OHPalette.textPrimary,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            Formatters.ltrIsolate(
+              Formatters.formatDurationMs(widget.positionMs),
+            ),
+            style: TextStyle(
+              color: widget.accent,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => Navigator.of(context).pop(_ctrl.text.trim()),
+            style: const TextStyle(color: OHPalette.textPrimary),
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              hintStyle: const TextStyle(color: OHPalette.textMuted),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            widget.cancelLabel,
+            style: const TextStyle(color: OHPalette.textSecondary),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
+          child: Text(
+            widget.saveLabel,
+            style: TextStyle(
+              color: widget.accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

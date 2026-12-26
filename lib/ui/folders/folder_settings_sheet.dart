@@ -69,9 +69,10 @@ class FolderSettingsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
-    final extState = ref.watch(extendedMetadataProvider);
+    final extSlice = ref.watch(extendedLibraryMetadataProvider);
     final extNotifier = ref.read(extendedMetadataProvider.notifier);
-    final extra = extState.folderFor(folder.folderId);
+    final extra = extSlice.folders[folder.folderId] ??
+        FolderExtraConfig(folderId: folder.folderId);
     final displayName = extra.customDisplayName?.trim().isNotEmpty == true
         ? extra.customDisplayName!
         : folder.folderName;

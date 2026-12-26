@@ -10,12 +10,13 @@
     <string name="shortcut_vault_long">Private Vault</string>
 
     <!-- Continue Watching Home Widget -->
-    <string name="widget_continue_desc">Pure OLED Continue Watching media card with live thumbnail &amp; resume controls</string>
+    <string name="widget_continue_desc">Pure OLED Continue Watching media card with live video &amp; audio queue, thumbnails &amp; resume controls</string>
     <string name="widget_continue_header">OH Player</string>
     <string name="widget_continue_badge">Continue Watching</string>
     <string name="widget_continue_empty">Ready for Cinema</string>
     <string name="widget_continue_empty_sub">Tap to browse your local library</string>
     <string name="widget_continue_resume">Resume</string>
+    <string name="widget_continue_audio_resume">Listen</string>
     <string name="widget_continue_open_library">Open Library</string>
     <string name="widget_continue_preview_title">Continue your latest video</string>
     <string name="widget_continue_preview_meta">Local Library · 18m left</string>
@@ -23,6 +24,10 @@
     <string name="widget_time_left_mins">%1$dm left</string>
     <string name="widget_time_left_secs">%1$ds left</string>
     <string name="widget_almost_done">Almost done</string>
+    <string name="widget_prev_item">Previous item</string>
+    <string name="widget_next_item">Next item</string>
+    <string name="widget_audio_badge">Audio</string>
+    <string name="widget_video_badge">Video</string>
 
     <!-- Interactive Picture-in-Picture (PiP) Remote Actions -->
     <string name="pip_action_play">Play</string>
@@ -30,4 +35,25 @@
     <string name="pip_action_rewind">Rewind %1$ds</string>
     <string name="pip_action_forward">Forward %1$ds</string>
     <string name="pip_action_speed">Speed %1$s</string>
+
+    <!-- Background Media Playback & Lockscreen Controls -->
+    <string name="notif_playback_channel_name">OH Player Playback</string>
+    <string name="notif_playback_channel_desc">Background media playback and lockscreen transport controls</string>
+    <string name="notif_playback_playing">Playing in background</string>
+    <string name="notif_playback_paused">Paused</string>
+    <string name="notif_action_prev">Previous</string>
+    <string name="notif_action_play">Play</string>
+    <string name="notif_action_pause">Pause</string>
+    <string name="notif_action_next">Next</string>
+    <string name="notif_action_stop">Stop</string>
+
+    <!-- Offline Clip & Audio Export Progress Service -->
+    <string name="notif_export_channel_name">Clip Export</string>
+    <string name="notif_export_channel_desc">Progress notifications for offline MP4, GIF, and audio exports</string>
+    <string name="notif_export_mp4_title">Exporting MP4 clip</string>
+    <string name="notif_export_gif_title">Exporting GIF clip</string>
+    <string name="notif_export_audio_title">Extracting audio</string>
+    <string name="notif_export_progress">%1$d%% complete</string>
+    <string name="notif_export_preparing">Preparing export…</string>
+    <string name="notif_export_cancel">Cancel</string>
 </resources>

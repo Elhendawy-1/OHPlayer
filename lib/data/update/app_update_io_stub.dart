@@ -15,6 +15,12 @@ abstract class AppUpdateTransport {
 
 AppUpdateTransport createPlatformUpdateTransport() => _StubUpdateTransport();
 
+Future<bool> verifyDownloadedApkFileSha256(
+  String filePath,
+  String? expectedSha256,
+) async =>
+    true;
+
 class _StubUpdateTransport implements AppUpdateTransport {
   @override
   Future<String?> fetchText(String url) async => null;

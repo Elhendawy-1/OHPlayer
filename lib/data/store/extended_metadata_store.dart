@@ -10,10 +10,19 @@ export 'extended_metadata_models.dart';
 
 class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
   static const String _storageKey = 'oh_extended_metadata_v1';
+  static const Duration persistDebounceDuration = Duration(milliseconds: 1500);
+
   Future<void> _persistQueue = Future<void>.value();
+  Timer? _persistDebounceTimer;
+  bool _hasPendingPersist = false;
 
   @override
   ExtendedMetadataState build() {
+    ref.onDispose(() {
+      _persistDebounceTimer?.cancel();
+      _persistDebounceTimer = null;
+      _hasPendingPersist = false;
+    });
     Future.microtask(_load);
     return const ExtendedMetadataState();
   }
@@ -31,15 +40,42 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
     } catch (_) {}
   }
 
-  void _commit(ExtendedMetadataState next) {
-    state = next;
-    final payload = jsonEncode(next.toBackupJson());
+  void _enqueuePersist(ExtendedMetadataState snapshot) {
+    _hasPendingPersist = false;
     _persistQueue = _persistQueue.then((_) async {
       try {
+        final payload = jsonEncode(snapshot.toBackupJson());
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_storageKey, payload);
       } catch (_) {}
     });
+  }
+
+  void _commit(ExtendedMetadataState next, {bool immediate = true}) {
+    state = next;
+    if (immediate) {
+      _persistDebounceTimer?.cancel();
+      _persistDebounceTimer = null;
+      _enqueuePersist(next);
+      return;
+    }
+    _hasPendingPersist = true;
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = Timer(persistDebounceDuration, () {
+      _persistDebounceTimer = null;
+      if (!ref.mounted || !_hasPendingPersist) return;
+      _enqueuePersist(state);
+    });
+  }
+
+  /// Immediately flushes any debounced metadata/watch-stats writes to disk.
+  Future<void> flushNow() async {
+    _persistDebounceTimer?.cancel();
+    _persistDebounceTimer = null;
+    if (_hasPendingPersist && ref.mounted) {
+      _enqueuePersist(state);
+    }
+    await _persistQueue;
   }
 
   void _updateFolder(
@@ -159,7 +195,7 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
         hasSubtitles: hasSubtitles,
         audioTrackCount: audioTrackCount,
       );
-    _commit(state.copyWith(videos: nextVideos));
+    _commit(state.copyWith(videos: nextVideos), immediate: false);
   }
 
   void moveToTrash(List<TrashEntry> entries) {
@@ -226,7 +262,7 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
     if (doc.contentUri.isEmpty) return;
     final nextIndex = Map<String, SubtitleSearchDoc>.of(state.subtitleIndex)
       ..[doc.contentUri] = doc;
-    _commit(state.copyWith(subtitleIndex: nextIndex));
+    _commit(state.copyWith(subtitleIndex: nextIndex), immediate: false);
   }
 
   void clearSubtitleIndex() {
@@ -340,6 +376,7 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
         actualWatchedSec: nextWatched,
         folderActualWatchedSec: nextFolderWatched,
       ),
+      immediate: false,
     );
   }
 
@@ -347,6 +384,7 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
     if (seconds <= 0 || state.incognitoMode) return;
     _commit(
       state.copyWith(totalTimeSavedSec: state.totalTimeSavedSec + seconds),
+      immediate: false,
     );
   }
 
@@ -364,3 +402,16 @@ final extendedMetadataProvider =
     NotifierProvider<ExtendedMetadataNotifier, ExtendedMetadataState>(
   ExtendedMetadataNotifier.new,
 );
+
+/// Selector-scoped provider exposing only library-relevant metadata (folders,
+/// video aliases/badges, trash, incognito) so frequent watch-time ticks never
+/// trigger full library recomputation.
+final extendedLibraryMetadataProvider =
+    Provider<ExtendedLibraryMetadataSlice>((ref) {
+  return ref.watch(extendedMetadataProvider.select((s) => s.librarySlice));
+});
+
+/// Selector-scoped provider exposing watch-time & time-saved stats only.
+final watchStatsMetadataProvider = Provider<WatchStatsMetadataSlice>((ref) {
+  return ref.watch(extendedMetadataProvider.select((s) => s.watchStatsSlice));
+});

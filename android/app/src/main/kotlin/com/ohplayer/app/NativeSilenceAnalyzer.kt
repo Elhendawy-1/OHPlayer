@@ -6,8 +6,10 @@ import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
+import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.log10
@@ -21,8 +23,19 @@ import kotlin.math.sqrt
  */
 class NativeSilenceAnalyzer(private val context: Context) {
 
-    private val executor = Executors.newSingleThreadExecutor()
+    private val executorLock = Any()
+    @Volatile
+    private var executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val activeAnalysisId = AtomicReference<String?>(null)
+
+    private fun ensureExecutor(): ExecutorService {
+        synchronized(executorLock) {
+            if (executor.isShutdown || executor.isTerminated) {
+                executor = Executors.newSingleThreadExecutor()
+            }
+            return executor
+        }
+    }
 
     fun startAnalysis(
         analysisId: String,
@@ -32,25 +45,37 @@ class NativeSilenceAnalyzer(private val context: Context) {
         onBatch: (String, List<List<Int>>) -> Unit,
         onDone: (String, Boolean) -> Unit
     ) {
+        val normalizedUri = normalizeUri(uriString)
+        if (!UriSafetyGuard.isPlayableOrReadableUri(context, normalizedUri)) {
+            onDone(analysisId, false)
+            return
+        }
         activeAnalysisId.set(analysisId)
-        executor.execute {
-            var supported = false
-            try {
-                if (isCancelled(analysisId)) return@execute
-                supported = analyzeUri(
-                    analysisId = analysisId,
-                    uriString = uriString,
-                    startFromMs = startFromMs.coerceAtLeast(0L),
-                    audioTrackIndex = audioTrackIndex.coerceAtLeast(1),
-                    onBatch = onBatch
-                )
-            } catch (_: Throwable) {
-                supported = false
-            } finally {
-                if (activeAnalysisId.get() == analysisId) {
-                    onDone(analysisId, supported)
-                    activeAnalysisId.compareAndSet(analysisId, null)
+        val exec = ensureExecutor()
+        runCatching {
+            exec.execute {
+                var supported = false
+                try {
+                    if (isCancelled(analysisId)) return@execute
+                    supported = analyzeUri(
+                        analysisId = analysisId,
+                        uriString = normalizedUri,
+                        startFromMs = startFromMs.coerceAtLeast(0L),
+                        audioTrackIndex = audioTrackIndex.coerceAtLeast(1),
+                        onBatch = onBatch
+                    )
+                } catch (_: Throwable) {
+                    supported = false
+                } finally {
+                    if (activeAnalysisId.get() == analysisId) {
+                        onDone(analysisId, supported)
+                        activeAnalysisId.compareAndSet(analysisId, null)
+                    }
                 }
+            }
+        }.onFailure {
+            if (activeAnalysisId.compareAndSet(analysisId, null)) {
+                onDone(analysisId, false)
             }
         }
     }
@@ -65,7 +90,14 @@ class NativeSilenceAnalyzer(private val context: Context) {
 
     fun cancelAll() {
         activeAnalysisId.set(null)
-        executor.shutdownNow()
+        synchronized(executorLock) {
+            runCatching { executor.shutdownNow() }
+        }
+    }
+
+    private fun normalizeUri(raw: String): String {
+        val trimmed = raw.trim()
+        return if (trimmed.startsWith("/")) Uri.fromFile(File(trimmed)).toString() else trimmed
     }
 
     private fun isCancelled(analysisId: String): Boolean {
@@ -79,6 +111,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
         audioTrackIndex: Int,
         onBatch: (String, List<List<Int>>) -> Unit
     ): Boolean {
+        if (!UriSafetyGuard.isPlayableOrReadableUri(context, uriString)) return false
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {

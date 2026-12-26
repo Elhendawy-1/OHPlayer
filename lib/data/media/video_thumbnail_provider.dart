@@ -6,19 +6,57 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../../core/platform/oh_platform_bridge.dart';
 
+/// Byte-budgeted LRU thumbnail cache with memory-pressure eviction support.
 class VideoThumbnailProvider {
-  VideoThumbnailProvider(this._bridge);
+  VideoThumbnailProvider(
+    this._bridge, {
+    int maxBytes = defaultMaxBytes,
+    int maxEntries = defaultMaxEntries,
+  })  : _maxBytes = maxBytes,
+        _maxEntries = maxEntries;
 
   final OHPlatformBridge _bridge;
-  static const int _maxEntries = 80;
+
+  static const int defaultMaxBytes = 24 * 1024 * 1024; // 24 MB cap
+  static const int defaultMaxEntries = 140;
   static const int _maxFailedEntries = 500;
   static const Duration _failureTtl = Duration(seconds: 30);
+
+  final int _maxBytes;
+  final int _maxEntries;
 
   final LinkedHashMap<String, Uint8List> _memoryCache =
       LinkedHashMap<String, Uint8List>();
   final Map<String, DateTime> _failedKeys = <String, DateTime>{};
   final Map<String, Future<Uint8List?>> _inFlight = {};
+  int _currentBytes = 0;
   int _generation = 0;
+
+  int get cachedBytes => _currentBytes;
+  int get cachedCount => _memoryCache.length;
+
+  /// Quantizes thumbnail request dimensions into clean buckets so list rows
+  /// (e.g., 60×38) never waste RAM decoding 480×270 frames while maximizing
+  /// cache hit rates across slightly varying layout widths.
+  static ({int width, int height}) bucketDimensions(
+    double logicalWidth,
+    double logicalHeight,
+    double devicePixelRatio,
+  ) {
+    final safeDpr = devicePixelRatio.clamp(1.0, 3.0);
+    final pxW = (logicalWidth * safeDpr).round();
+    final pxH = (logicalHeight * safeDpr).round();
+    if (pxW <= 0 || pxH <= 0) {
+      return (width: 480, height: 270);
+    }
+    if (pxW <= 160 && pxH <= 120) {
+      return (width: 160, height: 96);
+    }
+    if (pxW <= 320 && pxH <= 200) {
+      return (width: 320, height: 180);
+    }
+    return (width: 480, height: 270);
+  }
 
   static String _cacheKey(
     String contentUri, {
@@ -40,6 +78,31 @@ class VideoThumbnailProvider {
         width: width,
         height: height,
       )];
+
+  void _evictIfNeeded() {
+    while (_memoryCache.isNotEmpty &&
+        (_memoryCache.length > _maxEntries || _currentBytes > _maxBytes)) {
+      final oldestKey = _memoryCache.keys.first;
+      final removed = _memoryCache.remove(oldestKey);
+      if (removed != null) {
+        _currentBytes -= removed.lengthInBytes;
+      }
+    }
+    if (_currentBytes < 0) _currentBytes = 0;
+  }
+
+  void _putCache(String key, Uint8List bytes) {
+    final prev = _memoryCache.remove(key);
+    if (prev != null) {
+      _currentBytes -= prev.lengthInBytes;
+    }
+    if (bytes.lengthInBytes > _maxBytes) {
+      return;
+    }
+    _memoryCache[key] = bytes;
+    _currentBytes += bytes.lengthInBytes;
+    _evictIfNeeded();
+  }
 
   Future<Uint8List?> load(
     String contentUri, {
@@ -90,10 +153,7 @@ class VideoThumbnailProvider {
         }
         if (gen != _generation) return null;
         if (bytes != null && bytes.isNotEmpty) {
-          if (_memoryCache.length >= _maxEntries) {
-            _memoryCache.remove(_memoryCache.keys.first);
-          }
-          _memoryCache[key] = bytes;
+          _putCache(key, bytes);
         } else {
           if (_failedKeys.length >= _maxFailedEntries) {
             _failedKeys.clear();
@@ -111,9 +171,14 @@ class VideoThumbnailProvider {
     });
   }
 
-  void clear() {
+  void clear() => clearAll();
+
+  /// Evicts all cached thumbnails and resets failure/in-flight maps (used on
+  /// OS memory pressure or library rescans).
+  void clearAll() {
     _generation++;
     _memoryCache.clear();
+    _currentBytes = 0;
     _failedKeys.clear();
     _inFlight.clear();
   }

@@ -22,6 +22,36 @@ mixin _OHDatabaseHistoryMixin on _$OHDatabase implements OHDataStore {
   }
 
   @override
+  Stream<List<VideoHistory>> watchRecentMediaHistory({
+    int limit = 20,
+    String? mediaType,
+  }) {
+    final safeLimit = limit < 1 ? 1 : limit;
+    final query = select(videoHistories)
+      ..orderBy([(t) => OrderingTerm.desc(t.lastPlayedAt)])
+      ..limit(safeLimit);
+    if (mediaType != null && mediaType.isNotEmpty) {
+      query.where((t) => t.mediaType.equals(mediaType));
+    }
+    return query.watch();
+  }
+
+  @override
+  Future<List<VideoHistory>> getRecentMediaHistory({
+    int limit = 20,
+    String? mediaType,
+  }) {
+    final safeLimit = limit < 1 ? 1 : limit;
+    final query = select(videoHistories)
+      ..orderBy([(t) => OrderingTerm.desc(t.lastPlayedAt)])
+      ..limit(safeLimit);
+    if (mediaType != null && mediaType.isNotEmpty) {
+      query.where((t) => t.mediaType.equals(mediaType));
+    }
+    return query.get();
+  }
+
+  @override
   Future<int> deleteHistoryByUri(String contentUri) {
     return (delete(videoHistories)
           ..where((t) => t.contentUri.equals(contentUri)))

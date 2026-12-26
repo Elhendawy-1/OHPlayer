@@ -10,12 +10,13 @@
     <string name="shortcut_vault_long">الخزنة الخاصة</string>
 
     <!-- Continue Watching Home Widget -->
-    <string name="widget_continue_desc">ويدجت متابعة المشاهدة بتصميم OLED مع صورة مصغّرة واستئناف فوري</string>
+    <string name="widget_continue_desc">ويدجت متابعة المشاهدة والاستماع بتصميم OLED مع تصفح متعدد وصور مصغّرة واستئناف فوري</string>
     <string name="widget_continue_header">OH Player</string>
     <string name="widget_continue_badge">متابعة المشاهدة</string>
     <string name="widget_continue_empty">جاهز للمشاهدة</string>
     <string name="widget_continue_empty_sub">اضغط لفتح مكتبتك المحلية</string>
     <string name="widget_continue_resume">استئناف</string>
+    <string name="widget_continue_audio_resume">استماع</string>
     <string name="widget_continue_open_library">المكتبة</string>
     <string name="widget_continue_preview_title">أكمل مشاهدة آخر فيديو</string>
     <string name="widget_continue_preview_meta">المكتبة المحلية · متبقي 18 د</string>
@@ -23,6 +24,10 @@
     <string name="widget_time_left_mins">متبقي %1$d د</string>
     <string name="widget_time_left_secs">متبقي %1$d ث</string>
     <string name="widget_almost_done">شارف على الانتهاء</string>
+    <string name="widget_prev_item">العنصر السابق</string>
+    <string name="widget_next_item">العنصر التالي</string>
+    <string name="widget_audio_badge">صوت</string>
+    <string name="widget_video_badge">فيديو</string>
 
     <!-- Interactive Picture-in-Picture (PiP) Remote Actions -->
     <string name="pip_action_play">تشغيل</string>
@@ -30,4 +35,25 @@
     <string name="pip_action_rewind">رجوع %1$d ث</string>
     <string name="pip_action_forward">تقديم %1$d ث</string>
     <string name="pip_action_speed">السرعة %1$s</string>
+
+    <!-- Background Media Playback & Lockscreen Controls -->
+    <string name="notif_playback_channel_name">تشغيل OH Player</string>
+    <string name="notif_playback_channel_desc">التحكم في التشغيل بالخلفية وشاشة القفل</string>
+    <string name="notif_playback_playing">يعمل في الخلفية</string>
+    <string name="notif_playback_paused">متوقف مؤقتاً</string>
+    <string name="notif_action_prev">السابق</string>
+    <string name="notif_action_play">تشغيل</string>
+    <string name="notif_action_pause">إيقاف مؤقت</string>
+    <string name="notif_action_next">التالي</string>
+    <string name="notif_action_stop">إيقاف</string>
+
+    <!-- Offline Clip & Audio Export Progress Service -->
+    <string name="notif_export_channel_name">تصدير المقاطع</string>
+    <string name="notif_export_channel_desc">إشعارات تقدم تصدير مقاطع MP4 و GIF واستخراج الصوت</string>
+    <string name="notif_export_mp4_title">جاري تصدير مقطع MP4</string>
+    <string name="notif_export_gif_title">جاري تصدير صورة GIF</string>
+    <string name="notif_export_audio_title">جاري استخراج الصوت</string>
+    <string name="notif_export_progress">اكتمل %1$d%%</string>
+    <string name="notif_export_preparing">جاري التجهيز…</string>
+    <string name="notif_export_cancel">إلغاء</string>
 </resources>

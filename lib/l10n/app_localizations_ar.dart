@@ -219,7 +219,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String nextPhaseCta(String version) {
-    return 'OH Player Version $version';
+    return 'مشغّل OH الإصدار $version';
   }
 
   @override
@@ -1584,7 +1584,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 2.5.2';
+  String get whatsNewVersionBadge => 'الإصدار 3.0.0';
 
   @override
   String get whatsNewBtn => 'ما الجديد';
@@ -1841,4 +1841,559 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get audioCloseTooltip => 'إغلاق مشغّل الصوت';
+
+  @override
+  String get recycleBinTitle => 'سلة المحذوفات';
+
+  @override
+  String get recycleBinSubtitle =>
+      'تبقى العناصر هنا لمدة 30 يومًا قبل الحذف النهائي التلقائي';
+
+  @override
+  String get recycleBinEmptyTitle => 'سلة المحذوفات فارغة';
+
+  @override
+  String get recycleBinEmptySubtitle =>
+      'تُحفظ الفيديوهات والصوتيات والمجلدات المحذوفة هنا بأمان لمدة 30 يومًا.';
+
+  @override
+  String recycleBinRetentionDaysLeft(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'متبقي $days يوم',
+      many: 'متبقي $days يومًا',
+      few: 'متبقي $days أيام',
+      two: 'متبقي يومان',
+      one: 'متبقي يوم واحد',
+      zero: 'ينتهي اليوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recycleBinRestore => 'استعادة';
+
+  @override
+  String get recycleBinRestoreSelected => 'استعادة المحدد';
+
+  @override
+  String get recycleBinRestoreAll => 'استعادة الكل';
+
+  @override
+  String get recycleBinDeleteForever => 'حذف نهائي';
+
+  @override
+  String get recycleBinEmptyAction => 'إفراغ السلة';
+
+  @override
+  String get recycleBinDeleteConfirmTitle => 'حذف نهائي؟';
+
+  @override
+  String recycleBinDeleteConfirmBody(int count) {
+    return 'هل تريد حذف $count عنصر نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.';
+  }
+
+  @override
+  String get recycleBinEmptyConfirmTitle => 'إفراغ سلة المحذوفات؟';
+
+  @override
+  String recycleBinEmptyConfirmBody(int count, String size) {
+    return 'هل تريد مسح كل $count عنصر ($size) نهائيًا؟ لا يمكن التراجع عن هذا الإجراء.';
+  }
+
+  @override
+  String recycleBinMovedNotice(int count) {
+    return 'تم نقل $count عنصر إلى سلة المحذوفات';
+  }
+
+  @override
+  String recycleBinRestoredNotice(int count) {
+    return 'تمت استعادة $count عنصر';
+  }
+
+  @override
+  String recycleBinDeletedNotice(int count) {
+    return 'تم الحذف النهائي لـ $count عنصر';
+  }
+
+  @override
+  String recycleBinOriginalLocation(String path) {
+    return 'الموقع الأصلي: $path';
+  }
+
+  @override
+  String get recycleBinTypeVideo => 'فيديو';
+
+  @override
+  String get recycleBinTypeAudio => 'صوت';
+
+  @override
+  String get recycleBinTypeFolder => 'مجلد';
+
+  @override
+  String get recycleBinParentRecreated => 'تمت إعادة إنشاء المجلد الأصلي';
+
+  @override
+  String get recycleBinExternalDisconnected =>
+      'وحدة التخزين الخارجية الأصلية غير متصلة. أعد توصيلها أو اختر موقعًا آخر.';
+
+  @override
+  String get recycleBinPermissionExpired =>
+      'انتهت صلاحية الوصول للمجلد. أعد منح الإذن للاستعادة هنا.';
+
+  @override
+  String get recycleBinRestoreToFallback => 'اختيار مجلد آخر';
+
+  @override
+  String recycleBinItemsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عنصر',
+      many: '$count عنصرًا',
+      few: '$count عناصر',
+      two: 'عنصران',
+      one: 'عنصر واحد',
+      zero: 'فارغة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get extStorageTypeUsbFlash => 'فلاشة USB';
+
+  @override
+  String get extStorageTypeUsbOtg => 'USB OTG';
+
+  @override
+  String get extStorageTypeSdCard => 'بطاقة الذاكرة SD';
+
+  @override
+  String get extStorageTypeExternalDrive => 'قرص خارجي';
+
+  @override
+  String get extStorageTypeMtpPhone => 'هاتف متصل (MTP)';
+
+  @override
+  String extStorageSpaceSummary(String free, String total) {
+    return '$free متاح من $total';
+  }
+
+  @override
+  String get extStorageConnectBtn => 'توصيل وحدة تخزين / منح إذن مجلد';
+
+  @override
+  String get extStorageGrantedFolders => 'المجلدات المتصلة';
+
+  @override
+  String get extStorageRemoveGrant => 'فصل المجلد';
+
+  @override
+  String get extStorageMtpBannerTitle => 'تم اكتشاف جهاز MTP';
+
+  @override
+  String get extStorageMtpBannerBody =>
+      'استخدم منتقي ملفات النظام لمنح صلاحية الوصول لمجلدات الهاتف المتصل أو تشغيل الملفات مباشرة.';
+
+  @override
+  String get extStorageDisconnectedBanner => 'تم فصل وحدة التخزين الخارجية';
+
+  @override
+  String get extStorageReconnectedBanner => 'تم توصيل وحدة التخزين الخارجية';
+
+  @override
+  String get extStoragePlaybackInterrupted =>
+      'تم إيقاف التشغيل — فُصلت وحدة التخزين الخارجية.';
+
+  @override
+  String get extStorageRefresh => 'تحديث الوحدات';
+
+  @override
+  String get extStorageStreamingHint => 'تشغيل مباشر متدفق بدون نسخ للذاكرة';
+
+  @override
+  String get fileOpCopy => 'نسخ';
+
+  @override
+  String get fileOpCopyToFolderTitle => 'نسخ إلى مجلد';
+
+  @override
+  String fileOpCopiedSuccess(int count) {
+    return 'تم نسخ $count عنصر';
+  }
+
+  @override
+  String get fileOpCreateHere => 'مجلد جديد هنا';
+
+  @override
+  String get fileOpDeselectAll => 'إلغاء تحديد الكل';
+
+  @override
+  String get fileOpDoneSelection => 'تم';
+
+  @override
+  String get conflictDialogTitle => 'تعارض في الاسم';
+
+  @override
+  String conflictDialogBody(String name) {
+    return 'الملف \"$name\" موجود بالفعل في المجلد الوجهة.';
+  }
+
+  @override
+  String conflictDialogBatchBody(int count) {
+    return 'يوجد $count عنصر بنفس الاسم بالفعل في المجلد الوجهة.';
+  }
+
+  @override
+  String get conflictActionReplace => 'استبدال';
+
+  @override
+  String get conflictActionKeepBoth => 'الاحتفاظ بالاثنين';
+
+  @override
+  String get conflictActionSkip => 'تخطي';
+
+  @override
+  String get conflictApplyToAll => 'تطبيق على جميع التعارضات';
+
+  @override
+  String get sortFieldName => 'الاسم';
+
+  @override
+  String get sortFieldDateCreated => 'تاريخ الإنشاء';
+
+  @override
+  String get sortFieldDateModified => 'تاريخ التعديل';
+
+  @override
+  String get sortFieldDateAdded => 'تاريخ الإضافة';
+
+  @override
+  String get sortFieldSize => 'الحجم';
+
+  @override
+  String get sortFieldMediaType => 'نوع الملف';
+
+  @override
+  String get sortFieldDuration => 'المدة';
+
+  @override
+  String get sortFieldRecentlyPlayed => 'شوهد مؤخرًا';
+
+  @override
+  String get sortDirectionAsc => 'تصاعدي';
+
+  @override
+  String get sortDirectionDesc => 'تنازلي';
+
+  @override
+  String folderInfoMediaSummary(int videos, int audios, String size) {
+    return '$videos فيديو · $audios صوت · $size';
+  }
+
+  @override
+  String get folderInfoTitle => 'معلومات المجلد';
+
+  @override
+  String get foldersRecycleBinTile => 'سلة المحذوفات';
+
+  @override
+  String get actionShare => 'مشاركة';
+
+  @override
+  String actionShareSelected(int count) {
+    return 'مشاركة ($count)';
+  }
+
+  @override
+  String get shareFolderTitle => 'مشاركة المجلد';
+
+  @override
+  String get shareFolderMediaFiles => 'مشاركة ملفات الوسائط';
+
+  @override
+  String get shareFolderAsZip => 'مشاركة كملف مضغوط ZIP';
+
+  @override
+  String get shareCreatingZip => 'جارٍ إنشاء الملف المضغوط...';
+
+  @override
+  String get shareZipFailed => 'تعذّر إنشاء الملف المضغوط';
+
+  @override
+  String get shareEmptyFolderNotice =>
+      'لا توجد ملفات وسائط في هذا المجلد لمشاركتها';
+
+  @override
+  String get shareFailedNotice => 'تعذّرت مشاركة العناصر المحددة';
+
+  @override
+  String incomingSharedMediaNotice(int count) {
+    return 'تم فتح $count ملف مُشارك';
+  }
+
+  @override
+  String get audioTabTracks => 'المقاطع';
+
+  @override
+  String get audioTabFolders => 'مجلدات الصوت';
+
+  @override
+  String get audioTabPlaylists => 'قوائم الصوت';
+
+  @override
+  String get audioManageFolders => 'إدارة مجلدات الصوت';
+
+  @override
+  String get audioFolderInclude => 'تضمين المجلد';
+
+  @override
+  String get audioFolderExclude => 'استبعاد المجلد';
+
+  @override
+  String get audioFolderIncludedBadge => 'مُضمّن';
+
+  @override
+  String get audioFolderExcludedBadge => 'مُستبعد';
+
+  @override
+  String get audioPlaylistCreate => 'قائمة صوتية جديدة';
+
+  @override
+  String get audioPlaylistRename => 'إعادة تسمية القائمة الصوتية';
+
+  @override
+  String get audioPlaylistDelete => 'حذف القائمة الصوتية';
+
+  @override
+  String get audioPlaylistAddBtn => 'إضافة لقائمة صوتية';
+
+  @override
+  String get audioPlaylistEmpty => 'لا توجد قوائم صوتية بعد';
+
+  @override
+  String get audioMinDurationTitle => 'إخفاء المقاطع الصوتية القصيرة';
+
+  @override
+  String audioMinDurationValue(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'أقل من $seconds ثانية',
+      zero: 'إيقاف (عرض الكل)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioLocalAlbumDefault => 'صوتيات محلية';
+
+  @override
+  String get audioVideoSourceLabel => 'صوت من فيديو';
+
+  @override
+  String get audioOpenContainingFolder => 'فتح المجلد المحتوي';
+
+  @override
+  String audioTracksCountPlural(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مقطع',
+      many: '$count مقطعًا',
+      few: '$count مقاطع',
+      two: 'مقطعان',
+      one: 'مقطع واحد',
+      zero: '0 مقاطع',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get collectionsTabFolders => 'المجلدات';
+
+  @override
+  String get collectionsTabPlaylists => 'قوائم التشغيل';
+
+  @override
+  String get collectionsTabSmart => 'القوائم الذكية';
+
+  @override
+  String get smartPlaylistRecentlyAdded => 'أُضيف مؤخرًا';
+
+  @override
+  String get smartPlaylistUnwatched => 'لم يُشاهد بعد';
+
+  @override
+  String get smartPlaylistContinueWatching => 'متابعة المشاهدة';
+
+  @override
+  String get smartPlaylistUltraHd4k => 'فائق الدقة 4K';
+
+  @override
+  String get smartPlaylistLongVideos => 'فيديوهات طويلة (+30 د)';
+
+  @override
+  String get playlistShuffleAll => 'تشغيل عشوائي';
+
+  @override
+  String get playlistDeleteConfirmTitle => 'حذف قائمة التشغيل؟';
+
+  @override
+  String playlistDeleteConfirmBody(String name) {
+    return 'هل تريد حذف \"$name\"؟ لن يتم حذف ملفاتك الأصلية.';
+  }
+
+  @override
+  String get playlistItemRemovedNotice => 'تمت الإزالة من القائمة';
+
+  @override
+  String get actionUndo => 'تراجع';
+
+  @override
+  String get clipExportSettingsTitle => 'إعدادات التصدير';
+
+  @override
+  String get clipExportFormatLabel => 'الصيغة';
+
+  @override
+  String get clipExportResolutionLabel => 'الدقة';
+
+  @override
+  String get clipExportResolutionOriginal => 'الأصلية';
+
+  @override
+  String get clipExportFpsLabel => 'معدل الإطارات';
+
+  @override
+  String get clipExportQualityLabel => 'الجودة';
+
+  @override
+  String get clipExportQualityLow => 'منخفضة';
+
+  @override
+  String get clipExportQualityMedium => 'متوسطة';
+
+  @override
+  String get clipExportQualityHigh => 'عالية';
+
+  @override
+  String get clipExportBitrateLabel => 'معدل البت';
+
+  @override
+  String get clipExportModeFastRemux => 'قص سريع (بدون إعادة ترميز)';
+
+  @override
+  String get clipExportModeTranscode => 'إعادة ترميز للتوافق الكامل';
+
+  @override
+  String clipExportProgressPercent(int percent) {
+    return 'جارٍ التصدير $percent%';
+  }
+
+  @override
+  String clipExportEtaRemaining(String time) {
+    return 'متبقي ~$time';
+  }
+
+  @override
+  String get clipExportCancelBtn => 'إلغاء التصدير';
+
+  @override
+  String get clipExportCancelledNotice => 'تم إلغاء التصدير';
+
+  @override
+  String get clipExportBackgroundNotice => 'يستمر التصدير بأمان في الخلفية';
+
+  @override
+  String get clipExportShareOutput => 'مشاركة المقطع';
+
+  @override
+  String get widgetMaxItemsTitle => 'عدد عناصر الويدجت';
+
+  @override
+  String widgetMaxItemsHint(int count) {
+    return 'عرض حتى $count من أحدث الفيديوهات والصوتيات';
+  }
+
+  @override
+  String get widgetMediaHistorySubtitle =>
+      'تصفّح أحدث الفيديوهات والصوتيات مباشرة من الشاشة الرئيسية';
+
+  @override
+  String get widgetPrevItemTooltip => 'العنصر السابق';
+
+  @override
+  String get widgetNextItemTooltip => 'العنصر التالي';
+
+  @override
+  String get widgetAudioBadge => 'صوت';
+
+  @override
+  String get widgetVideoBadge => 'فيديو';
+
+  @override
+  String get autoCheckUpdatesTitle => 'فحص التحديثات تلقائيًا عند البدء';
+
+  @override
+  String get autoCheckUpdatesHint =>
+      'أوقفه لتشغيل أوفلاين صارم 100% (يبقى الفحص اليدوي متاحًا)';
+
+  @override
+  String watchStatsUnitHours(int hours) {
+    return '$hours س';
+  }
+
+  @override
+  String watchStatsUnitMins(int mins) {
+    return '$mins د';
+  }
+
+  @override
+  String watchStatsUnitSecs(int secs) {
+    return '$secs ث';
+  }
+
+  @override
+  String get quickProfilesTitle => 'ملفات الإعداد السريع';
+
+  @override
+  String get quickProfilesSubtitle => 'طبّق إعدادات تشغيل جاهزة بلمسة واحدة';
+
+  @override
+  String get quickProfileDefault => 'افتراضي';
+
+  @override
+  String get quickProfileStudy => 'دراسة';
+
+  @override
+  String get quickProfileNight => 'ليلي';
+
+  @override
+  String quickProfileAppliedNotice(String profile) {
+    return 'تم تطبيق وضع $profile';
+  }
+
+  @override
+  String get courseProgressTitle => 'تقدّم الكورس';
+
+  @override
+  String courseProgressRemainingAtSpeed(String time, String speed) {
+    return 'متبقي $time بسرعة $speed';
+  }
+
+  @override
+  String get universalSearchHint =>
+      'ابحث في الفيديوهات، الصوتيات، المجلدات، القوائم، الترجمة...';
+
+  @override
+  String get universalSearchPrompt =>
+      'بحث فوري أوفلاين في كامل مكتبتك بما في ذلك الصوتيات والعلامات ونصوص الترجمة';
+
+  @override
+  String get universalSearchNoResults => 'لا توجد نتائج مطابقة';
+
+  @override
+  String get universalSearchAudioBadge => 'صوت';
 }

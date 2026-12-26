@@ -207,7 +207,8 @@ class TrashEntry {
     this.filePath,
   });
 
-  static const int retentionMs = 7 * 24 * 60 * 60 * 1000;
+  static const int retentionDays = 30;
+  static const int retentionMs = retentionDays * 24 * 60 * 60 * 1000;
 
   final String contentUri;
   final String title;
@@ -320,6 +321,70 @@ class SubtitleSearchDoc {
 }
 
 @immutable
+class ExtendedLibraryMetadataSlice {
+  const ExtendedLibraryMetadataSlice({
+    required this.folders,
+    required this.videos,
+    required this.trash,
+    required this.incognitoMode,
+  });
+
+  final Map<String, FolderExtraConfig> folders;
+  final Map<String, VideoExtraMeta> videos;
+  final Map<String, TrashEntry> trash;
+  final bool incognitoMode;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is ExtendedLibraryMetadataSlice &&
+            other.incognitoMode == incognitoMode &&
+            identical(other.folders, folders) &&
+            identical(other.videos, videos) &&
+            identical(other.trash, trash));
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        incognitoMode,
+        identityHashCode(folders),
+        identityHashCode(videos),
+        identityHashCode(trash),
+      );
+}
+
+@immutable
+class WatchStatsMetadataSlice {
+  const WatchStatsMetadataSlice({
+    required this.totalTimeSavedSec,
+    required this.actualWatchedSec,
+    required this.folderActualWatchedSec,
+  });
+
+  final int totalTimeSavedSec;
+  final int actualWatchedSec;
+  final Map<String, int> folderActualWatchedSec;
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is WatchStatsMetadataSlice &&
+            other.totalTimeSavedSec == totalTimeSavedSec &&
+            other.actualWatchedSec == actualWatchedSec &&
+            mapEquals(other.folderActualWatchedSec, folderActualWatchedSec));
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        totalTimeSavedSec,
+        actualWatchedSec,
+        Object.hashAllUnordered(
+          folderActualWatchedSec.entries.map((e) => Object.hash(e.key, e.value)),
+        ),
+      );
+}
+
+@immutable
 class ExtendedMetadataState {
   const ExtendedMetadataState({
     this.folders = const {},
@@ -347,6 +412,23 @@ class ExtendedMetadataState {
       folders[folderId] ?? FolderExtraConfig(folderId: folderId);
 
   VideoExtraMeta? videoFor(String contentUri) => videos[contentUri];
+
+  /// Lightweight slice containing ONLY fields that affect library rendering.
+  /// Watch-time ticks do NOT change these references, preventing full library
+  /// recomputation cascades during active video playback.
+  ExtendedLibraryMetadataSlice get librarySlice => ExtendedLibraryMetadataSlice(
+        folders: folders,
+        videos: videos,
+        trash: trash,
+        incognitoMode: incognitoMode,
+      );
+
+  /// Focused watch-stats slice for Watch Stats UI & analytics.
+  WatchStatsMetadataSlice get watchStatsSlice => WatchStatsMetadataSlice(
+        totalTimeSavedSec: totalTimeSavedSec,
+        actualWatchedSec: actualWatchedSec,
+        folderActualWatchedSec: folderActualWatchedSec,
+      );
 
   ExtendedMetadataState copyWith({
     Map<String, FolderExtraConfig>? folders,

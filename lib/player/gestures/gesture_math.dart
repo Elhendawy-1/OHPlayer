@@ -8,7 +8,7 @@ class GestureMath {
 
   static const double minBrightness = -0.5; // Extra-dim dark veil below system min
   static const double maxBrightness = 1.0;
-  static const double minZoom = 0.5;
+  static const double minZoom = 1.0;
   static const double maxZoom = 4.0;
 
   static VerticalDragZone resolveVerticalDragZone({

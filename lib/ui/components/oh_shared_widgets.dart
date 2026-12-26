@@ -47,68 +47,90 @@ class VideoThumbnailBox extends ConsumerStatefulWidget {
 class _VideoThumbnailBoxState extends ConsumerState<VideoThumbnailBox> {
   Uint8List? _bytes;
   String? _loadedUri;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  int _loadedWidth = 480;
+  int _loadedHeight = 270;
 
   @override
   void didUpdateWidget(covariant VideoThumbnailBox oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.contentUri != widget.contentUri) {
-      _load();
+      _bytes = null;
+      _loadedUri = null;
     }
   }
 
-  void _load() {
+  void _ensureLoaded(int width, int height) {
     final uri = widget.contentUri;
     if (uri == null || uri.isEmpty) {
       _bytes = null;
       _loadedUri = null;
       return;
     }
+    if (_loadedUri == uri &&
+        _loadedWidth == width &&
+        _loadedHeight == height) {
+      return;
+    }
     final provider = ref.read(videoThumbnailProvider);
-    final cached = provider.getCached(uri);
+    final cached = provider.getCached(uri, width: width, height: height);
     if (cached != null) {
       _bytes = cached;
       _loadedUri = uri;
+      _loadedWidth = width;
+      _loadedHeight = height;
       return;
     }
     _bytes = null;
     _loadedUri = uri;
-    provider.load(uri).then((data) {
-      if (!mounted || _loadedUri != uri || data == null) return;
+    _loadedWidth = width;
+    _loadedHeight = height;
+    provider.load(uri, width: width, height: height).then((data) {
+      if (!mounted ||
+          _loadedUri != uri ||
+          _loadedWidth != width ||
+          _loadedHeight != height ||
+          data == null) {
+        return;
+      }
       setState(() => _bytes = data);
     }).catchError((Object _) {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final bytes = _bytes;
-    if (bytes != null) {
-      return RepaintBoundary(
-        child: Image.memory(
-          bytes,
-          fit: widget.fit,
-          cacheWidth: 480,
-          gaplessPlayback: true,
-          width: double.infinity,
-          height: double.infinity,
-        ),
-      );
-    }
-    return Container(
-      decoration: BoxDecoration(
-        gradient: _gradientForUri(widget.contentUri),
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.movie_rounded,
-        color: OHPalette.textMuted.withValues(alpha: 0.7),
-        size: widget.iconSize,
-      ),
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.hasBoundedWidth ? constraints.maxWidth : 160.0;
+        final h = constraints.hasBoundedHeight ? constraints.maxHeight : 90.0;
+        final bucket = VideoThumbnailProvider.bucketDimensions(w, h, dpr);
+        _ensureLoaded(bucket.width, bucket.height);
+
+        final bytes = _bytes;
+        if (bytes != null) {
+          return RepaintBoundary(
+            child: Image.memory(
+              bytes,
+              fit: widget.fit,
+              cacheWidth: bucket.width,
+              gaplessPlayback: true,
+              width: double.infinity,
+              height: double.infinity,
+            ),
+          );
+        }
+        return Container(
+          decoration: BoxDecoration(
+            gradient: _gradientForUri(widget.contentUri),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            Icons.movie_rounded,
+            color: OHPalette.textMuted.withValues(alpha: 0.7),
+            size: widget.iconSize,
+          ),
+        );
+      },
     );
   }
 

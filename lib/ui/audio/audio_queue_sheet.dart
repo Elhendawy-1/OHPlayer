@@ -162,7 +162,7 @@ class AudioQueueSheet extends ConsumerWidget {
                   final track = queue[index];
                   final isCurrent = index == audioState.currentIndex;
                   return Padding(
-                    key: ValueKey('${track.contentUri}_$index'),
+                    key: ValueKey(track.contentUri),
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Material(
                       color: isCurrent

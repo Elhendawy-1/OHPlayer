@@ -106,6 +106,7 @@ class PlayerLaunchArgs {
     this.displayName,
     this.initialDurationMs = 0,
     this.folderId,
+    this.folderName,
     this.isVaultPlayback = false,
     this.playlistVideos = const [],
     this.isSequentialQueue = false,
@@ -117,6 +118,7 @@ class PlayerLaunchArgs {
   final String? displayName;
   final int initialDurationMs;
   final String? folderId;
+  final String? folderName;
   final bool isVaultPlayback;
   final List<VideoItem> playlistVideos;
   final bool isSequentialQueue;
@@ -190,6 +192,11 @@ class PlayerUiState {
     this.telemetry = const PlaybackTelemetry(),
     this.lastScreenshotFeedback,
     this.isExportingClip = false,
+    this.activeClipExportId,
+    this.clipExportProgressPercent = 0,
+    this.clipExportEtaMs = 0,
+    this.clipExportStatusText = '',
+    this.lastClipExportOutputPath,
     this.lastClipExportStatus,
     this.lastClipExportFormat,
     this.effectiveSkipIntroSec = 0,
@@ -206,6 +213,7 @@ class PlayerUiState {
     this.hasVideoDimensions = false,
     this.batteryPercent,
     this.errorMessage,
+    this.isStorageDisconnected = false,
     this.transientNotice,
     this.isVaultPlayback = false,
     this.leftVerticalSwipe = PlayerGestureDefaults.leftVertical,
@@ -281,6 +289,11 @@ class PlayerUiState {
   final PlaybackTelemetry telemetry;
   final ScreenshotFeedback? lastScreenshotFeedback;
   final bool isExportingClip;
+  final String? activeClipExportId;
+  final int clipExportProgressPercent;
+  final int clipExportEtaMs;
+  final String clipExportStatusText;
+  final String? lastClipExportOutputPath;
   final ClipExportStatus? lastClipExportStatus;
   final ClipExportFormat? lastClipExportFormat;
   final int effectiveSkipIntroSec;
@@ -297,6 +310,7 @@ class PlayerUiState {
   final bool hasVideoDimensions;
   final int? batteryPercent;
   final String? errorMessage;
+  final bool isStorageDisconnected;
   final String? transientNotice;
   final bool isVaultPlayback;
   final VerticalSwipeAction leftVerticalSwipe;
@@ -386,6 +400,13 @@ class PlayerUiState {
     ScreenshotFeedback? lastScreenshotFeedback,
     bool clearLastScreenshotFeedback = false,
     bool? isExportingClip,
+    String? activeClipExportId,
+    bool clearActiveClipExportId = false,
+    int? clipExportProgressPercent,
+    int? clipExportEtaMs,
+    String? clipExportStatusText,
+    String? lastClipExportOutputPath,
+    bool clearLastClipExportOutputPath = false,
     ClipExportStatus? lastClipExportStatus,
     ClipExportFormat? lastClipExportFormat,
     bool clearLastClipExport = false,
@@ -404,6 +425,7 @@ class PlayerUiState {
     bool? hasVideoDimensions,
     int? batteryPercent,
     String? errorMessage,
+    bool? isStorageDisconnected,
     bool clearError = false,
     String? transientNotice,
     bool clearTransientNotice = false,
@@ -508,6 +530,22 @@ class PlayerUiState {
           ? null
           : (lastScreenshotFeedback ?? this.lastScreenshotFeedback),
       isExportingClip: isExportingClip ?? this.isExportingClip,
+      activeClipExportId: (clearActiveClipExportId || clearLastClipExport)
+          ? null
+          : (activeClipExportId ?? this.activeClipExportId),
+      clipExportProgressPercent: clearLastClipExport
+          ? 0
+          : (clipExportProgressPercent ?? this.clipExportProgressPercent),
+      clipExportEtaMs: clearLastClipExport
+          ? 0
+          : (clipExportEtaMs ?? this.clipExportEtaMs),
+      clipExportStatusText: clearLastClipExport
+          ? ''
+          : (clipExportStatusText ?? this.clipExportStatusText),
+      lastClipExportOutputPath:
+          (clearLastClipExportOutputPath || clearLastClipExport)
+              ? null
+              : (lastClipExportOutputPath ?? this.lastClipExportOutputPath),
       lastClipExportStatus: clearLastClipExport
           ? null
           : (lastClipExportStatus ?? this.lastClipExportStatus),
@@ -533,6 +571,9 @@ class PlayerUiState {
       hasVideoDimensions: hasVideoDimensions ?? this.hasVideoDimensions,
       batteryPercent: batteryPercent ?? this.batteryPercent,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      isStorageDisconnected: clearError
+          ? false
+          : (isStorageDisconnected ?? this.isStorageDisconnected),
       transientNotice: clearTransientNotice
           ? null
           : (transientNotice ?? this.transientNotice),

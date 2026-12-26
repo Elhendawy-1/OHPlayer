@@ -16,6 +16,8 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     DecoderMode initialDecoder = DecoderMode.autoHwPlus,
     bool useMediaCodecEmbed = false,
     bool audioOnly = false,
+    this.lowRamDevice = false,
+    this.stallTimeout = const Duration(seconds: 12),
   })  : _useMediaCodecEmbed = useMediaCodecEmbed,
         _audioOnly = audioOnly,
         _player = Player(),
@@ -24,7 +26,8 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
         _audioTracksCtrl =
             StreamController<List<MediaTrackOption>>.broadcast(),
         _subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast(),
-        _embeddedSubCtrl = StreamController<String?>.broadcast() {
+        _embeddedSubCtrl = StreamController<String?>.broadcast(),
+        _errorCtrl = StreamController<String>.broadcast() {
     if (!_audioOnly) {
       _controller = VideoController(
         _player,
@@ -100,22 +103,123 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
           .join('\n');
       _embeddedSubCtrl.add(cleaned.isEmpty ? null : cleaned);
     });
+    _errorSub = _player.stream.error.listen((err) {
+      if (_disposed || err.trim().isEmpty) return;
+      _errorCtrl.add(err);
+    });
+    _bufferingWatchSub = _player.stream.buffering.listen((buffering) {
+      if (_disposed) return;
+      _isBuffering = buffering;
+      _syncStallWatchdog();
+    });
+    _playingWatchSub = _player.stream.playing.listen((playing) {
+      if (_disposed) return;
+      _isPlaying = playing;
+      _syncStallWatchdog();
+    });
+    _positionWatchSub = _player.stream.position.listen((pos) {
+      if (_disposed) return;
+      if (pos != _lastObservedPosition) {
+        _lastObservedPosition = pos;
+        _stallWatchdog?.cancel();
+        _stallWatchdog = null;
+      }
+    });
   }
 
   final bool _useMediaCodecEmbed;
   final bool _audioOnly;
+  final bool lowRamDevice;
+  final Duration stallTimeout;
   final Player _player;
   VideoController? _controller;
   final StreamController<({int width, int height})> _videoSizeCtrl;
   final StreamController<List<MediaTrackOption>> _audioTracksCtrl;
   final StreamController<List<MediaTrackOption>> _subTracksCtrl;
   final StreamController<String?> _embeddedSubCtrl;
+  final StreamController<String> _errorCtrl;
 
   StreamSubscription<int?>? _widthSub;
   StreamSubscription<int?>? _heightSub;
   StreamSubscription<Tracks>? _tracksSub;
   StreamSubscription<Track>? _trackSub;
   StreamSubscription<List<String>>? _subtitleSub;
+  StreamSubscription<String>? _errorSub;
+  StreamSubscription<bool>? _bufferingWatchSub;
+  StreamSubscription<bool>? _playingWatchSub;
+  StreamSubscription<Duration>? _positionWatchSub;
+
+  Timer? _stallWatchdog;
+  bool _isBuffering = false;
+  bool _isPlaying = false;
+  bool _currentUriIsExternal = false;
+  Duration _lastObservedPosition = Duration.zero;
+
+  static bool isRemovableOrSafUri(String uri) {
+    final lower = uri.trim().toLowerCase();
+    if (lower.startsWith('content://com.android.externalstorage.documents')) {
+      return true;
+    }
+    if (lower.startsWith('content://com.android.mtp.documents')) {
+      return true;
+    }
+    if (RegExp(r'^(file://)?/storage/[0-9a-f]{4}-[0-9a-f]{4}(/|$)')
+        .hasMatch(lower)) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Computes adaptive libmpv streaming cache properties so USB/SD/SAF streams
+  /// seek smoothly without loading whole files into RAM.
+  static Map<String, String> computeStreamingCacheProperties({
+    required String uri,
+    required bool audioOnly,
+    bool lowRamDevice = false,
+  }) {
+    final isExternal = isRemovableOrSafUri(uri);
+    if (audioOnly) {
+      return {
+        'cache': 'yes',
+        'cache-secs': isExternal ? '20' : '12',
+        'demuxer-readahead-secs': isExternal ? '15' : '8',
+        'demuxer-max-bytes': lowRamDevice ? '8MiB' : '16MiB',
+        'demuxer-max-back-bytes': lowRamDevice ? '4MiB' : '8MiB',
+      };
+    }
+    if (lowRamDevice) {
+      return {
+        'cache': 'yes',
+        'cache-secs': isExternal ? '12' : '8',
+        'demuxer-readahead-secs': isExternal ? '10' : '6',
+        'demuxer-max-bytes': isExternal ? '32MiB' : '24MiB',
+        'demuxer-max-back-bytes': '12MiB',
+      };
+    }
+    return {
+      'cache': 'yes',
+      'cache-secs': isExternal ? '20' : '12',
+      'demuxer-readahead-secs': isExternal ? '16' : '10',
+      'demuxer-max-bytes': isExternal ? '64MiB' : '48MiB',
+      'demuxer-max-back-bytes': isExternal ? '24MiB' : '16MiB',
+    };
+  }
+
+  void _syncStallWatchdog() {
+    if (_disposed || !_currentUriIsExternal || !_isBuffering || !_isPlaying) {
+      _stallWatchdog?.cancel();
+      _stallWatchdog = null;
+      return;
+    }
+    if (_stallWatchdog != null) return;
+    _stallWatchdog = Timer(stallTimeout, () {
+      _stallWatchdog = null;
+      if (_disposed || !_isBuffering || !_isPlaying || !_currentUriIsExternal) {
+        return;
+      }
+      _errorCtrl.add('storage_disconnected: External storage read stalled');
+    });
+  }
 
   Tracks _latestTracks = const Tracks();
   Track _selectedTrack = const Track();
@@ -219,7 +323,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   Stream<bool> get completedStream => _player.stream.completed;
 
   @override
-  Stream<String> get errorStream => _player.stream.error;
+  Stream<String> get errorStream => _errorCtrl.stream;
 
   @override
   Stream<List<MediaTrackOption>> get audioTracksStream =>
@@ -263,14 +367,23 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
       await setMpvProperty('framedrop', 'vo');
       await setMpvProperty('video-sync', 'audio');
     }
+    _currentUriIsExternal = isRemovableOrSafUri(uri);
+    _stallWatchdog?.cancel();
+    _stallWatchdog = null;
     await setMpvProperty('volume-max', '200');
     await setMpvProperty('keep-open', 'yes');
     await setMpvProperty('sub-auto', 'no');
     await setMpvProperty('hr-seek', 'yes');
     await setMpvProperty('hr-seek-framedrop', 'yes');
     await setMpvProperty('audio-pitch-correction', 'yes');
-    await setMpvProperty('demuxer-max-bytes', '64MiB');
-    await setMpvProperty('demuxer-max-back-bytes', '32MiB');
+    final cacheProps = computeStreamingCacheProperties(
+      uri: uri,
+      audioOnly: _audioOnly,
+      lowRamDevice: lowRamDevice,
+    );
+    for (final entry in cacheProps.entries) {
+      await setMpvProperty(entry.key, entry.value);
+    }
     if (!_observedTracksProps && !kIsWeb && !_disposed) {
       final platform = _player.platform;
       if (platform is NativePlayer) {
@@ -433,15 +546,22 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
       }
       _observedTracksProps = false;
     }
+    _stallWatchdog?.cancel();
+    _stallWatchdog = null;
     await _widthSub?.cancel();
     await _heightSub?.cancel();
     await _tracksSub?.cancel();
     await _trackSub?.cancel();
     await _subtitleSub?.cancel();
+    await _errorSub?.cancel();
+    await _bufferingWatchSub?.cancel();
+    await _playingWatchSub?.cancel();
+    await _positionWatchSub?.cancel();
     await _videoSizeCtrl.close();
     await _audioTracksCtrl.close();
     await _subTracksCtrl.close();
     await _embeddedSubCtrl.close();
+    await _errorCtrl.close();
     await _player.dispose();
   }
 }

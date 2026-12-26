@@ -38,6 +38,8 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
   Offset? _position;
   bool _isAutoAdvancing = false;
   bool _controlsVisible = true;
+  bool? _lastWakelockPlaying;
+  bool _isExpandingToFullscreen = false;
   Timer? _hideTimer;
 
   @override
@@ -85,9 +87,15 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
     }
   }
 
+  void _handleExpand() {
+    _isExpandingToFullscreen = true;
+    widget.onExpand();
+  }
+
   void _onControllerUpdated() {
     final st = widget.controller.state;
-    if (!kIsWeb) {
+    if (!kIsWeb && _lastWakelockPlaying != st.isPlaying) {
+      _lastWakelockPlaying = st.isPlaying;
       WakelockPlus.toggle(enable: st.isPlaying).catchError((_) {});
     }
     if (!st.isPlaying && !_controlsVisible && mounted) {
@@ -121,7 +129,8 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
   void dispose() {
     _hideTimer?.cancel();
     widget.controller.removeListener(_onControllerUpdated);
-    if (!kIsWeb) {
+    // Avoid disabling wakelock when handing playback directly to fullscreen PlayerScreen.
+    if (!kIsWeb && !_isExpandingToFullscreen && _lastWakelockPlaying == true) {
       WakelockPlus.toggle(enable: false).catchError((_) {});
     }
     WidgetsBinding.instance.removeObserver(this);
@@ -181,9 +190,6 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
               builder: (context, _) {
                 final st = widget.controller.state;
                 final videoController = widget.controller.engine?.videoController;
-                final progress = st.durationMs > 0
-                    ? (st.positionMs / st.durationMs).clamp(0.0, 1.0)
-                    : 0.0;
                 final showOverlay = _controlsVisible || !st.isPlaying;
                 final speedLabel = _formatSpeedLabel(st.playbackSpeed);
                 final isFastSpeed = (st.playbackSpeed - 1.0).abs() >= 0.05;
@@ -203,7 +209,7 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                     GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _toggleControls,
-                      onDoubleTap: widget.onExpand,
+                      onDoubleTap: _handleExpand,
                       child: ColoredBox(
                         color: OHPalette.trueBlack,
                         child: Center(
@@ -268,7 +274,7 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                             GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onTap: _toggleControls,
-                              onDoubleTap: widget.onExpand,
+                              onDoubleTap: _handleExpand,
                               child: const DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
@@ -338,7 +344,7 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                                     iconSize: 14,
                                     tooltip:
                                         l10n?.pipExpandTooltip ?? 'Full screen',
-                                    onTap: widget.onExpand,
+                                    onTap: _handleExpand,
                                   ),
                                   const SizedBox(width: 5),
                                   _MiniIconCircle(
@@ -439,16 +445,20 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                                   ),
                                   if (st.durationMs > 0) ...[
                                     const SizedBox(width: 6),
-                                    Text(
-                                      Formatters.ltrIsolate(
-                                        Formatters.formatDurationMs(
-                                          st.positionMs,
+                                    ValueListenableBuilder<int>(
+                                      valueListenable:
+                                          widget.controller.positionNotifier,
+                                      builder: (_, livePosMs, _) => Text(
+                                        Formatters.ltrIsolate(
+                                          Formatters.formatDurationMs(
+                                            livePosMs,
+                                          ),
                                         ),
-                                      ),
-                                      style: const TextStyle(
-                                        color: OHPalette.textSecondary,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
+                                        style: const TextStyle(
+                                          color: OHPalette.textSecondary,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -460,16 +470,25 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                       ),
                     ),
 
-                    // Bottom Accent Progress Strip
+                    // Bottom Accent Progress Strip (position-scoped)
                     Positioned(
                       left: 0,
                       right: 0,
                       bottom: 0,
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 2.5,
-                        color: accent,
-                        backgroundColor: Colors.white.withValues(alpha: 0.22),
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: widget.controller.positionNotifier,
+                        builder: (_, livePosMs, _) {
+                          final liveProgress = st.durationMs > 0
+                              ? (livePosMs / st.durationMs).clamp(0.0, 1.0)
+                              : 0.0;
+                          return LinearProgressIndicator(
+                            value: liveProgress,
+                            minHeight: 2.5,
+                            color: accent,
+                            backgroundColor:
+                                Colors.white.withValues(alpha: 0.22),
+                          );
+                        },
                       ),
                     ),
                   ],

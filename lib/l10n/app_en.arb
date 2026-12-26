@@ -672,7 +672,7 @@
   "smartHintOpenCleaner": "Open Cleaner",
   "smartHintConfigure": "Configure",
   "whatsNewTitle": "What's New in OH Player",
-  "whatsNewVersionBadge": "Version 2.5.2",
+  "whatsNewVersionBadge": "Version 3.0.0",
   "whatsNewBtn": "What's New",
   "whatsNewClose": "Awesome",
   "folderActionAddToPlaylist": "Add to Playlist",
@@ -797,5 +797,292 @@
   "updatePrivacyNote": "Downloads directly from GitHub (Elhendawy-1/OHPlayer). No personal data or media is ever shared.",
   "audioPreviousTooltip": "Previous track",
   "audioNextTooltip": "Next track",
-  "audioCloseTooltip": "Close audio player"
+  "audioCloseTooltip": "Close audio player",
+  "recycleBinTitle": "Recycle Bin",
+  "recycleBinSubtitle": "Items stay here for 30 days before automatic permanent deletion",
+  "recycleBinEmptyTitle": "Recycle Bin is empty",
+  "recycleBinEmptySubtitle": "Deleted videos, audio files, and folders are kept safely for 30 days.",
+  "recycleBinRetentionDaysLeft": "{days, plural, =0{Expires today} =1{1 day left} other{{days} days left}}",
+  "@recycleBinRetentionDaysLeft": {
+    "placeholders": {
+      "days": { "type": "int" }
+    }
+  },
+  "recycleBinRestore": "Restore",
+  "recycleBinRestoreSelected": "Restore Selected",
+  "recycleBinRestoreAll": "Restore All",
+  "recycleBinDeleteForever": "Delete Forever",
+  "recycleBinEmptyAction": "Empty Bin",
+  "recycleBinDeleteConfirmTitle": "Delete Forever?",
+  "recycleBinDeleteConfirmBody": "Permanently delete {count} item(s)? This cannot be undone.",
+  "@recycleBinDeleteConfirmBody": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "recycleBinEmptyConfirmTitle": "Empty Recycle Bin?",
+  "recycleBinEmptyConfirmBody": "Permanently erase all {count} item(s) ({size})? This cannot be undone.",
+  "@recycleBinEmptyConfirmBody": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "size": { "type": "String" }
+    }
+  },
+  "recycleBinMovedNotice": "Moved {count} item(s) to Recycle Bin",
+  "@recycleBinMovedNotice": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "recycleBinRestoredNotice": "Restored {count} item(s)",
+  "@recycleBinRestoredNotice": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "recycleBinDeletedNotice": "Permanently deleted {count} item(s)",
+  "@recycleBinDeletedNotice": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "recycleBinOriginalLocation": "Original: {path}",
+  "@recycleBinOriginalLocation": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "recycleBinTypeVideo": "Video",
+  "recycleBinTypeAudio": "Audio",
+  "recycleBinTypeFolder": "Folder",
+  "recycleBinParentRecreated": "Original folder was recreated",
+  "recycleBinExternalDisconnected": "Original external storage is disconnected. Reconnect it or choose another location.",
+  "recycleBinPermissionExpired": "Folder access permission expired. Re-grant access to restore here.",
+  "recycleBinRestoreToFallback": "Choose Another Folder",
+  "recycleBinItemsCount": "{count, plural, =0{Empty} =1{1 item} other{{count} items}}",
+  "@recycleBinItemsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "extStorageTypeUsbFlash": "USB Flash Drive",
+  "extStorageTypeUsbOtg": "USB OTG",
+  "extStorageTypeSdCard": "SD Card",
+  "extStorageTypeExternalDrive": "External Drive",
+  "extStorageTypeMtpPhone": "Connected Phone (MTP)",
+  "extStorageSpaceSummary": "{free} free of {total}",
+  "@extStorageSpaceSummary": {
+    "placeholders": {
+      "free": { "type": "String" },
+      "total": { "type": "String" }
+    }
+  },
+  "extStorageConnectBtn": "Connect Storage / Grant Folder Access",
+  "extStorageGrantedFolders": "Connected Folders",
+  "extStorageRemoveGrant": "Disconnect Folder",
+  "extStorageMtpBannerTitle": "MTP Device Detected",
+  "extStorageMtpBannerBody": "Use Android's system file picker to grant folder access or stream files directly from this connected phone.",
+  "extStorageDisconnectedBanner": "External storage disconnected",
+  "extStorageReconnectedBanner": "External storage connected",
+  "extStoragePlaybackInterrupted": "Playback paused — external storage was disconnected.",
+  "extStorageRefresh": "Refresh Drives",
+  "extStorageStreamingHint": "Direct zero-copy streaming playback",
+  "fileOpCopy": "Copy",
+  "fileOpCopyToFolderTitle": "Copy to Folder",
+  "fileOpCopiedSuccess": "Copied {count} item(s)",
+  "@fileOpCopiedSuccess": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "fileOpCreateHere": "New Folder Here",
+  "fileOpDeselectAll": "Deselect All",
+  "fileOpDoneSelection": "Done",
+  "conflictDialogTitle": "Name Conflict",
+  "conflictDialogBody": "\"{name}\" already exists in the destination folder.",
+  "@conflictDialogBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "conflictDialogBatchBody": "{count} item(s) already exist in the destination folder.",
+  "@conflictDialogBatchBody": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "conflictActionReplace": "Replace",
+  "conflictActionKeepBoth": "Keep Both",
+  "conflictActionSkip": "Skip",
+  "conflictApplyToAll": "Apply to all conflicts",
+  "sortFieldName": "Name",
+  "sortFieldDateCreated": "Date Created",
+  "sortFieldDateModified": "Date Modified",
+  "sortFieldDateAdded": "Date Added",
+  "sortFieldSize": "Size",
+  "sortFieldMediaType": "File Type",
+  "sortFieldDuration": "Duration",
+  "sortFieldRecentlyPlayed": "Recently Played",
+  "sortDirectionAsc": "Ascending",
+  "sortDirectionDesc": "Descending",
+  "folderInfoMediaSummary": "{videos} videos · {audios} audio · {size}",
+  "@folderInfoMediaSummary": {
+    "placeholders": {
+      "videos": { "type": "int" },
+      "audios": { "type": "int" },
+      "size": { "type": "String" }
+    }
+  },
+  "folderInfoTitle": "Folder Info",
+  "foldersRecycleBinTile": "Recycle Bin",
+  "actionShare": "Share",
+  "actionShareSelected": "Share ({count})",
+  "@actionShareSelected": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "shareFolderTitle": "Share Folder",
+  "shareFolderMediaFiles": "Share Media Files",
+  "shareFolderAsZip": "Share as ZIP Archive",
+  "shareCreatingZip": "Creating ZIP archive...",
+  "shareZipFailed": "Could not create ZIP archive",
+  "shareEmptyFolderNotice": "No media files in this folder to share",
+  "shareFailedNotice": "Could not share selected item(s)",
+  "incomingSharedMediaNotice": "Opened {count} shared item(s)",
+  "@incomingSharedMediaNotice": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioTabTracks": "Tracks",
+  "audioTabFolders": "Audio Folders",
+  "audioTabPlaylists": "Audio Playlists",
+  "audioManageFolders": "Manage Audio Folders",
+  "audioFolderInclude": "Include Folder",
+  "audioFolderExclude": "Exclude Folder",
+  "audioFolderIncludedBadge": "Included",
+  "audioFolderExcludedBadge": "Excluded",
+  "audioPlaylistCreate": "New Audio Playlist",
+  "audioPlaylistRename": "Rename Audio Playlist",
+  "audioPlaylistDelete": "Delete Audio Playlist",
+  "audioPlaylistAddBtn": "Add to Audio Playlist",
+  "audioPlaylistEmpty": "No audio playlists yet",
+  "audioMinDurationTitle": "Hide short audio clips",
+  "audioMinDurationValue": "{seconds, plural, =0{Off (show all)} other{Under {seconds}s}}",
+  "@audioMinDurationValue": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "audioLocalAlbumDefault": "Local Audio",
+  "audioVideoSourceLabel": "Video Audio",
+  "audioOpenContainingFolder": "Open Containing Folder",
+  "audioTracksCountPlural": "{count, plural, =0{0 tracks} =1{1 track} other{{count} tracks}}",
+  "@audioTracksCountPlural": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "collectionsTabFolders": "Folders",
+  "collectionsTabPlaylists": "Playlists",
+  "collectionsTabSmart": "Smart Playlists",
+  "smartPlaylistRecentlyAdded": "Recently Added",
+  "smartPlaylistUnwatched": "Unwatched",
+  "smartPlaylistContinueWatching": "Continue Watching",
+  "smartPlaylistUltraHd4k": "4K Ultra HD",
+  "smartPlaylistLongVideos": "Long Videos (30m+)",
+  "playlistShuffleAll": "Shuffle All",
+  "playlistDeleteConfirmTitle": "Delete Playlist?",
+  "playlistDeleteConfirmBody": "Delete \"{name}\"? Your video and audio files stay untouched.",
+  "@playlistDeleteConfirmBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "playlistItemRemovedNotice": "Removed from playlist",
+  "actionUndo": "Undo",
+  "clipExportSettingsTitle": "Export Settings",
+  "clipExportFormatLabel": "Format",
+  "clipExportResolutionLabel": "Resolution",
+  "clipExportResolutionOriginal": "Original",
+  "clipExportFpsLabel": "Frame Rate",
+  "clipExportQualityLabel": "Quality",
+  "clipExportQualityLow": "Low",
+  "clipExportQualityMedium": "Medium",
+  "clipExportQualityHigh": "High",
+  "clipExportBitrateLabel": "Bitrate",
+  "clipExportModeFastRemux": "Fast Remux (Lossless)",
+  "clipExportModeTranscode": "Compatibility Transcode",
+  "clipExportProgressPercent": "Exporting {percent}%",
+  "@clipExportProgressPercent": {
+    "placeholders": {
+      "percent": { "type": "int" }
+    }
+  },
+  "clipExportEtaRemaining": "~{time} remaining",
+  "@clipExportEtaRemaining": {
+    "placeholders": {
+      "time": { "type": "String" }
+    }
+  },
+  "clipExportCancelBtn": "Cancel Export",
+  "clipExportCancelledNotice": "Export cancelled",
+  "clipExportBackgroundNotice": "Export continues safely in the background",
+  "clipExportShareOutput": "Share Output",
+  "widgetMaxItemsTitle": "Widget History Items",
+  "widgetMaxItemsHint": "Show up to {count} recent videos & audio tracks",
+  "@widgetMaxItemsHint": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "widgetMediaHistorySubtitle": "Browse recent video & audio history from your home screen",
+  "widgetPrevItemTooltip": "Previous item",
+  "widgetNextItemTooltip": "Next item",
+  "widgetAudioBadge": "Audio",
+  "widgetVideoBadge": "Video",
+  "autoCheckUpdatesTitle": "Auto-Check Updates on Startup",
+  "autoCheckUpdatesHint": "Turn off for strict 100% offline startup (manual check stays available)",
+  "watchStatsUnitHours": "{hours}h",
+  "@watchStatsUnitHours": {
+    "placeholders": {
+      "hours": { "type": "int" }
+    }
+  },
+  "watchStatsUnitMins": "{mins}m",
+  "@watchStatsUnitMins": {
+    "placeholders": {
+      "mins": { "type": "int" }
+    }
+  },
+  "watchStatsUnitSecs": "{secs}s",
+  "@watchStatsUnitSecs": {
+    "placeholders": {
+      "secs": { "type": "int" }
+    }
+  },
+  "quickProfilesTitle": "Quick Profiles",
+  "quickProfilesSubtitle": "Apply curated playback presets in one tap",
+  "quickProfileDefault": "Default",
+  "quickProfileStudy": "Study",
+  "quickProfileNight": "Night",
+  "quickProfileAppliedNotice": "Applied {profile} profile",
+  "@quickProfileAppliedNotice": {
+    "placeholders": {
+      "profile": { "type": "String" }
+    }
+  },
+  "courseProgressTitle": "Course Progress",
+  "courseProgressRemainingAtSpeed": "{time} left at {speed}",
+  "@courseProgressRemainingAtSpeed": {
+    "placeholders": {
+      "time": { "type": "String" },
+      "speed": { "type": "String" }
+    }
+  },
+  "universalSearchHint": "Search videos, audio, folders, playlists, subtitles...",
+  "universalSearchPrompt": "Instant offline search across your library, including audio, bookmarks & subtitle text",
+  "universalSearchNoResults": "No matching results",
+  "universalSearchAudioBadge": "Audio"
 }

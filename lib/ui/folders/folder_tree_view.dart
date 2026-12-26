@@ -8,21 +8,35 @@ import '../../data/media/video_models.dart';
 import '../../l10n/app_localizations.dart';
 import '../components/oh_shared_widgets.dart';
 
-/// Nested folder hierarchy explorer with interactive Breadcrumb navigation.
+/// Nested folder hierarchy explorer with interactive Breadcrumb navigation,
+/// memoized tree building, RTL-mirrored chevrons, video context menus,
+/// multi-selection, and nested subfolder creation.
 class FolderTreeView extends StatefulWidget {
   const FolderTreeView({
     super.key,
     required this.videos,
     required this.folders,
     required this.onPlayVideo,
+    this.audioTracks = const [],
     this.onFolderLongPress,
+    this.onVideoLongPress,
+    this.onVideoMenu,
+    this.onCreateSubfolderInPath,
+    this.isSelectionMode = false,
+    this.selectedUris = const {},
     this.segmentsNotifier,
   });
 
   final List<VideoItem> videos;
   final List<FolderSummary> folders;
+  final List<AudioItem> audioTracks;
   final ValueChanged<VideoItem> onPlayVideo;
   final ValueChanged<FolderTreeNode>? onFolderLongPress;
+  final ValueChanged<VideoItem>? onVideoLongPress;
+  final ValueChanged<VideoItem>? onVideoMenu;
+  final ValueChanged<String>? onCreateSubfolderInPath;
+  final bool isSelectionMode;
+  final Set<String> selectedUris;
   final ValueNotifier<List<String>>? segmentsNotifier;
 
   @override
@@ -31,6 +45,7 @@ class FolderTreeView extends StatefulWidget {
 
 class _FolderTreeViewState extends State<FolderTreeView> {
   ValueNotifier<List<String>>? _ownedNotifier;
+  late FolderTreeNode _cachedRoot;
 
   ValueNotifier<List<String>> get _notifier =>
       widget.segmentsNotifier ??
@@ -46,9 +61,18 @@ class _FolderTreeViewState extends State<FolderTreeView> {
     _notifier.value = List<String>.unmodifiable(next);
   }
 
+  void _rebuildTree() {
+    _cachedRoot = FolderTreeBuilder.build(
+      widget.videos,
+      folders: widget.folders,
+      audioTracks: widget.audioTracks,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _rebuildTree();
     _notifier.addListener(_onSegmentsChanged);
   }
 
@@ -59,6 +83,11 @@ class _FolderTreeViewState extends State<FolderTreeView> {
       (oldWidget.segmentsNotifier ?? _ownedNotifier)
           ?.removeListener(_onSegmentsChanged);
       _notifier.addListener(_onSegmentsChanged);
+    }
+    if (!identical(oldWidget.videos, widget.videos) ||
+        !identical(oldWidget.folders, widget.folders) ||
+        !identical(oldWidget.audioTracks, widget.audioTracks)) {
+      _rebuildTree();
     }
   }
 
@@ -73,46 +102,65 @@ class _FolderTreeViewState extends State<FolderTreeView> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
-    final root = FolderTreeBuilder.build(
-      widget.videos,
-      folders: widget.folders,
-    );
-    final current = FolderTreeBuilder.findNodeByPath(root, _segments);
+    final isRtl = Directionality.of(context) == TextDirection.rtl;
+    final chevronIcon =
+        isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
+
+    final current = FolderTreeBuilder.findNodeByPath(_cachedRoot, _segments);
     final children = current.children;
     final directVideos = current.directVideos;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Breadcrumb bar
+        // Breadcrumb bar + optional nested New Folder button
         SizedBox(
           height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
             children: [
-              _BreadcrumbChip(
-                label: l10n.folderTreeAll,
-                active: _segments.isEmpty,
-                accent: accent,
-                onTap: () => _setSegments(const []),
+              Expanded(
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    _BreadcrumbChip(
+                      label: l10n.folderTreeAll,
+                      active: _segments.isEmpty,
+                      accent: accent,
+                      onTap: () => _setSegments(const []),
+                    ),
+                    for (var i = 0; i < current.segments.length; i++) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(
+                          chevronIcon,
+                          size: 16,
+                          color: OHPalette.textMuted,
+                        ),
+                      ),
+                      _BreadcrumbChip(
+                        label: current.segments[i],
+                        active: i == current.segments.length - 1,
+                        accent: accent,
+                        onTap: () =>
+                            _setSegments(current.segments.sublist(0, i + 1)),
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              for (var i = 0; i < current.segments.length; i++) ...[
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Icon(
-                    Icons.chevron_right_rounded,
-                    size: 16,
-                    color: OHPalette.textMuted,
+              if (widget.onCreateSubfolderInPath != null &&
+                  current.fullPath.isNotEmpty)
+                IconButton(
+                  tooltip: l10n.fileOpCreateHere,
+                  onPressed: () =>
+                      widget.onCreateSubfolderInPath!(current.fullPath),
+                  icon: Icon(
+                    Icons.create_new_folder_outlined,
+                    color: accent,
+                    size: 20,
                   ),
                 ),
-                _BreadcrumbChip(
-                  label: current.segments[i],
-                  active: i == current.segments.length - 1,
-                  accent: accent,
-                  onTap: () => _setSegments(current.segments.sublist(0, i + 1)),
-                ),
-              ],
             ],
           ),
         ),
@@ -180,7 +228,7 @@ class _FolderTreeViewState extends State<FolderTreeView> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${child.totalVideoCount} · ${Formatters.formatFileSize(child.totalSizeBytes)}',
+                              '${child.totalVideoCount + child.totalAudioCount} · ${Formatters.formatFileSize(child.totalSizeBytes)}',
                               style: const TextStyle(
                                 color: OHPalette.textSecondary,
                                 fontSize: 12,
@@ -200,8 +248,8 @@ class _FolderTreeViewState extends State<FolderTreeView> {
                           ),
                         )
                       else
-                        const Icon(
-                          Icons.chevron_right_rounded,
+                        Icon(
+                          chevronIcon,
                           color: OHPalette.textMuted,
                         ),
                     ],
@@ -212,62 +260,129 @@ class _FolderTreeViewState extends State<FolderTreeView> {
           for (final video in directVideos)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+              child: _TreeVideoRow(
+                video: video,
+                accent: accent,
+                isSelectionMode: widget.isSelectionMode,
+                isSelected: widget.selectedUris.contains(video.contentUri),
                 onTap: () => widget.onPlayVideo(video),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: OHPalette.surfaceCard,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: OHPalette.borderHairline),
-                  ),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 72,
-                        height: 44,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: VideoThumbnailBox(
-                            contentUri: video.contentUri,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              video.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: OHPalette.textPrimary,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${Formatters.formatDurationMs(video.durationMs)} · ${Formatters.formatFileSize(video.sizeBytes)}',
-                              style: const TextStyle(
-                                color: OHPalette.textSecondary,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.play_arrow_rounded, color: accent),
-                    ],
-                  ),
-                ),
+                onLongPress: widget.onVideoLongPress == null
+                    ? null
+                    : () {
+                        HapticFeedback.mediumImpact();
+                        widget.onVideoLongPress!(video);
+                      },
+                onMenu: widget.onVideoMenu == null
+                    ? null
+                    : () => widget.onVideoMenu!(video),
               ),
             ),
         ],
       ],
+    );
+  }
+}
+
+class _TreeVideoRow extends StatelessWidget {
+  const _TreeVideoRow({
+    required this.video,
+    required this.accent,
+    required this.isSelectionMode,
+    required this.isSelected,
+    required this.onTap,
+    this.onLongPress,
+    this.onMenu,
+  });
+
+  final VideoItem video;
+  final Color accent;
+  final bool isSelectionMode;
+  final bool isSelected;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? accent.withValues(alpha: 0.12)
+              : OHPalette.surfaceCard,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isSelected
+                ? accent.withValues(alpha: 0.6)
+                : OHPalette.borderHairline,
+          ),
+        ),
+        child: Row(
+          children: [
+            if (isSelectionMode) ...[
+              Icon(
+                isSelected
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                color: isSelected ? accent : OHPalette.textSecondary,
+                size: 22,
+              ),
+              const SizedBox(width: 8),
+            ],
+            SizedBox(
+              width: 72,
+              height: 44,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: VideoThumbnailBox(
+                  contentUri: video.contentUri,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    video.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: OHPalette.textPrimary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${Formatters.formatDurationMs(video.durationMs)} · ${Formatters.formatFileSize(video.sizeBytes)}',
+                    style: const TextStyle(
+                      color: OHPalette.textSecondary,
+                      fontSize: 11.5,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (!isSelectionMode && onMenu != null)
+              IconButton(
+                onPressed: onMenu,
+                icon: const Icon(
+                  Icons.more_vert_rounded,
+                  color: OHPalette.textSecondary,
+                  size: 20,
+                ),
+              )
+            else if (!isSelectionMode)
+              Icon(Icons.play_arrow_rounded, color: accent),
+          ],
+        ),
+      ),
     );
   }
 }

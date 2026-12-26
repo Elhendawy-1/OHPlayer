@@ -1,9 +1,199 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
 enum VideoSortOption {
   dateDesc,
   nameAsc,
   durationDesc,
   sizeDesc,
   recentlyPlayed,
+}
+
+enum MediaSortField {
+  name('name'),
+  dateCreated('dateCreated'),
+  dateModified('dateModified'),
+  dateAdded('dateAdded'),
+  size('size'),
+  mediaType('mediaType'),
+  duration('duration'),
+  recentlyPlayed('recentlyPlayed');
+
+  const MediaSortField(this.key);
+  final String key;
+
+  static MediaSortField fromKey(
+    String? key, {
+    MediaSortField fallback = MediaSortField.dateAdded,
+  }) {
+    if (key == null || key.isEmpty) return fallback;
+    return MediaSortField.values.firstWhere(
+      (f) => f.key == key,
+      orElse: () => fallback,
+    );
+  }
+}
+
+enum SortDirection {
+  asc('asc'),
+  desc('desc');
+
+  const SortDirection(this.key);
+  final String key;
+
+  SortDirection get toggled =>
+      this == SortDirection.asc ? SortDirection.desc : SortDirection.asc;
+
+  static SortDirection fromKey(
+    String? key, {
+    SortDirection fallback = SortDirection.desc,
+  }) {
+    if (key == null || key.isEmpty) return fallback;
+    return SortDirection.values.firstWhere(
+      (d) => d.key == key,
+      orElse: () => fallback,
+    );
+  }
+}
+
+@immutable
+class MediaSortConfig {
+  const MediaSortConfig({
+    this.field = MediaSortField.dateAdded,
+    this.direction = SortDirection.desc,
+  });
+
+  static const MediaSortConfig defaultVideo = MediaSortConfig(
+    field: MediaSortField.dateAdded,
+    direction: SortDirection.desc,
+  );
+
+  static const MediaSortConfig defaultFolder = MediaSortConfig(
+    field: MediaSortField.name,
+    direction: SortDirection.asc,
+  );
+
+  static const MediaSortConfig defaultAudio = MediaSortConfig(
+    field: MediaSortField.dateAdded,
+    direction: SortDirection.desc,
+  );
+
+  final MediaSortField field;
+  final SortDirection direction;
+
+  MediaSortConfig copyWith({
+    MediaSortField? field,
+    SortDirection? direction,
+  }) {
+    return MediaSortConfig(
+      field: field ?? this.field,
+      direction: direction ?? this.direction,
+    );
+  }
+
+  MediaSortConfig toggleDirection() => copyWith(direction: direction.toggled);
+
+  Map<String, dynamic> toJson() => {
+        'field': field.key,
+        'direction': direction.key,
+      };
+
+  String serialize() => jsonEncode(toJson());
+
+  factory MediaSortConfig.fromJson(
+    Map<String, dynamic> json, {
+    MediaSortConfig fallback = defaultVideo,
+  }) {
+    return MediaSortConfig(
+      field: MediaSortField.fromKey(
+        json['field']?.toString(),
+        fallback: fallback.field,
+      ),
+      direction: SortDirection.fromKey(
+        json['direction']?.toString(),
+        fallback: fallback.direction,
+      ),
+    );
+  }
+
+  static MediaSortConfig deserialize(
+    String? raw, {
+    MediaSortConfig fallback = defaultVideo,
+  }) {
+    if (raw == null || raw.trim().isEmpty) return fallback;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        return MediaSortConfig.fromJson(decoded, fallback: fallback);
+      }
+    } catch (_) {
+      final parts = raw.split(':');
+      if (parts.length == 2) {
+        return MediaSortConfig(
+          field: MediaSortField.fromKey(parts[0], fallback: fallback.field),
+          direction: SortDirection.fromKey(
+            parts[1],
+            fallback: fallback.direction,
+          ),
+        );
+      }
+    }
+    return fallback;
+  }
+
+  factory MediaSortConfig.fromLegacy(VideoSortOption option) {
+    return switch (option) {
+      VideoSortOption.dateDesc => const MediaSortConfig(
+          field: MediaSortField.dateAdded,
+          direction: SortDirection.desc,
+        ),
+      VideoSortOption.nameAsc => const MediaSortConfig(
+          field: MediaSortField.name,
+          direction: SortDirection.asc,
+        ),
+      VideoSortOption.durationDesc => const MediaSortConfig(
+          field: MediaSortField.duration,
+          direction: SortDirection.desc,
+        ),
+      VideoSortOption.sizeDesc => const MediaSortConfig(
+          field: MediaSortField.size,
+          direction: SortDirection.desc,
+        ),
+      VideoSortOption.recentlyPlayed => const MediaSortConfig(
+          field: MediaSortField.recentlyPlayed,
+          direction: SortDirection.desc,
+        ),
+    };
+  }
+
+  VideoSortOption toLegacy() {
+    return switch (field) {
+      MediaSortField.name => VideoSortOption.nameAsc,
+      MediaSortField.duration => VideoSortOption.durationDesc,
+      MediaSortField.size => VideoSortOption.sizeDesc,
+      MediaSortField.recentlyPlayed => VideoSortOption.recentlyPlayed,
+      MediaSortField.dateAdded ||
+      MediaSortField.dateCreated ||
+      MediaSortField.dateModified ||
+      MediaSortField.mediaType =>
+        VideoSortOption.dateDesc,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is MediaSortConfig &&
+            other.field == field &&
+            other.direction == direction);
+  }
+
+  @override
+  int get hashCode => Object.hash(field, direction);
+
+  @override
+  String toString() => 'MediaSortConfig(${field.key}, ${direction.key})';
 }
 
 enum VideoFilterChip {
@@ -33,8 +223,11 @@ class VideoItem {
     required this.sizeBytes,
     required this.width,
     required this.height,
-    required this.mimeType,
+    this.mimeType = '',
     required this.dateAddedSec,
+    this.dateModifiedSec = 0,
+    this.dateCreatedSec = 0,
+    this.storageVolumeId = '',
     this.lastPositionMs = 0,
     this.lastPlayedAt = 0,
     this.savedSpeed = 1.0,
@@ -54,6 +247,9 @@ class VideoItem {
   final int height;
   final String mimeType;
   final int dateAddedSec;
+  final int dateModifiedSec;
+  final int dateCreatedSec;
+  final String storageVolumeId;
   final int lastPositionMs;
   final int lastPlayedAt;
   final double savedSpeed;
@@ -114,6 +310,9 @@ class VideoItem {
     int? height,
     String? mimeType,
     int? dateAddedSec,
+    int? dateModifiedSec,
+    int? dateCreatedSec,
+    String? storageVolumeId,
     int? lastPositionMs,
     int? lastPlayedAt,
     double? savedSpeed,
@@ -133,6 +332,9 @@ class VideoItem {
       height: height ?? this.height,
       mimeType: mimeType ?? this.mimeType,
       dateAddedSec: dateAddedSec ?? this.dateAddedSec,
+      dateModifiedSec: dateModifiedSec ?? this.dateModifiedSec,
+      dateCreatedSec: dateCreatedSec ?? this.dateCreatedSec,
+      storageVolumeId: storageVolumeId ?? this.storageVolumeId,
       lastPositionMs: lastPositionMs ?? this.lastPositionMs,
       lastPlayedAt: lastPlayedAt ?? this.lastPlayedAt,
       savedSpeed: savedSpeed ?? this.savedSpeed,
@@ -153,8 +355,11 @@ class VideoItem {
       sizeBytes: (map['sizeBytes'] as num?)?.toInt() ?? 0,
       width: (map['width'] as num?)?.toInt() ?? 0,
       height: (map['height'] as num?)?.toInt() ?? 0,
-      mimeType: map['mimeType'] as String? ?? 'video/mp4',
+      mimeType: map['mimeType'] as String? ?? '',
       dateAddedSec: (map['dateAddedSec'] as num?)?.toInt() ?? 0,
+      dateModifiedSec: (map['dateModifiedSec'] as num?)?.toInt() ?? 0,
+      dateCreatedSec: (map['dateCreatedSec'] as num?)?.toInt() ?? 0,
+      storageVolumeId: map['storageVolumeId'] as String? ?? '',
       filePath: map['filePath'] as String? ?? '',
     );
   }
@@ -170,6 +375,13 @@ class AudioItem {
     required this.durationMs,
     required this.sizeBytes,
     required this.formatBadge,
+    this.filePath = '',
+    this.folderId = '',
+    this.folderName = '',
+    this.dateAddedSec = 0,
+    this.dateModifiedSec = 0,
+    this.albumId = 0,
+    this.mimeType = '',
   });
 
   final int id;
@@ -180,6 +392,49 @@ class AudioItem {
   final int durationMs;
   final int sizeBytes;
   final String formatBadge;
+  final String filePath;
+  final String folderId;
+  final String folderName;
+  final int dateAddedSec;
+  final int dateModifiedSec;
+  final int albumId;
+  final String mimeType;
+
+  AudioItem copyWith({
+    int? id,
+    String? contentUri,
+    String? title,
+    String? artist,
+    String? album,
+    int? durationMs,
+    int? sizeBytes,
+    String? formatBadge,
+    String? filePath,
+    String? folderId,
+    String? folderName,
+    int? dateAddedSec,
+    int? dateModifiedSec,
+    int? albumId,
+    String? mimeType,
+  }) {
+    return AudioItem(
+      id: id ?? this.id,
+      contentUri: contentUri ?? this.contentUri,
+      title: title ?? this.title,
+      artist: artist ?? this.artist,
+      album: album ?? this.album,
+      durationMs: durationMs ?? this.durationMs,
+      sizeBytes: sizeBytes ?? this.sizeBytes,
+      formatBadge: formatBadge ?? this.formatBadge,
+      filePath: filePath ?? this.filePath,
+      folderId: folderId ?? this.folderId,
+      folderName: folderName ?? this.folderName,
+      dateAddedSec: dateAddedSec ?? this.dateAddedSec,
+      dateModifiedSec: dateModifiedSec ?? this.dateModifiedSec,
+      albumId: albumId ?? this.albumId,
+      mimeType: mimeType ?? this.mimeType,
+    );
+  }
 
   factory AudioItem.fromMap(Map<String, dynamic> map) {
     return AudioItem(
@@ -191,6 +446,13 @@ class AudioItem {
       durationMs: (map['durationMs'] as num?)?.toInt() ?? 0,
       sizeBytes: (map['sizeBytes'] as num?)?.toInt() ?? 0,
       formatBadge: map['formatBadge'] as String? ?? 'MP3',
+      filePath: map['filePath'] as String? ?? '',
+      folderId: map['folderId'] as String? ?? '',
+      folderName: map['folderName'] as String? ?? '',
+      dateAddedSec: (map['dateAddedSec'] as num?)?.toInt() ?? 0,
+      dateModifiedSec: (map['dateModifiedSec'] as num?)?.toInt() ?? 0,
+      albumId: (map['albumId'] as num?)?.toInt() ?? 0,
+      mimeType: map['mimeType'] as String? ?? '',
     );
   }
 }
@@ -205,6 +467,10 @@ class FolderSummary {
     required this.coverUri,
     required this.isExcluded,
     this.customSkipIntroSec = 0,
+    this.dirPath = '',
+    this.dateModifiedSec = 0,
+    this.audioCount = 0,
+    this.subfolderCount = 0,
   });
 
   final String folderId;
@@ -215,6 +481,40 @@ class FolderSummary {
   final String? coverUri;
   final bool isExcluded;
   final int customSkipIntroSec;
+  final String dirPath;
+  final int dateModifiedSec;
+  final int audioCount;
+  final int subfolderCount;
+
+  FolderSummary copyWith({
+    String? folderId,
+    String? folderName,
+    int? videoCount,
+    int? totalDurationMs,
+    int? totalSizeBytes,
+    String? coverUri,
+    bool? isExcluded,
+    int? customSkipIntroSec,
+    String? dirPath,
+    int? dateModifiedSec,
+    int? audioCount,
+    int? subfolderCount,
+  }) {
+    return FolderSummary(
+      folderId: folderId ?? this.folderId,
+      folderName: folderName ?? this.folderName,
+      videoCount: videoCount ?? this.videoCount,
+      totalDurationMs: totalDurationMs ?? this.totalDurationMs,
+      totalSizeBytes: totalSizeBytes ?? this.totalSizeBytes,
+      coverUri: coverUri ?? this.coverUri,
+      isExcluded: isExcluded ?? this.isExcluded,
+      customSkipIntroSec: customSkipIntroSec ?? this.customSkipIntroSec,
+      dirPath: dirPath ?? this.dirPath,
+      dateModifiedSec: dateModifiedSec ?? this.dateModifiedSec,
+      audioCount: audioCount ?? this.audioCount,
+      subfolderCount: subfolderCount ?? this.subfolderCount,
+    );
+  }
 }
 
 class SeriesGroup {
@@ -243,6 +543,7 @@ class PlaylistSummary {
     required this.coverUri,
     required this.totalDurationMs,
     required this.updatedAt,
+    this.mediaType = 'video',
   });
 
   final int id;
@@ -251,6 +552,7 @@ class PlaylistSummary {
   final String? coverUri;
   final int totalDurationMs;
   final int updatedAt;
+  final String mediaType;
 
   int get videoCount => videos.length;
 }

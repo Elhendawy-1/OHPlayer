@@ -144,6 +144,7 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
     );
 
     final transport = ref.read(appUpdateTransportProvider);
+    final expectedSha256 = info.pickApkSha256(abis);
     try {
       final filePath = await transport.downloadApk(
         url: url,
@@ -158,6 +159,20 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         },
         isCancelled: () => _cancelRequested,
       );
+      if (expectedSha256 != null && expectedSha256.isNotEmpty) {
+        final verified = await verifyDownloadedApkFileSha256(
+          filePath,
+          expectedSha256,
+        );
+        if (!verified) {
+          state = state.copyWith(
+            phase: AppUpdatePhase.error,
+            errorMessage: 'download_failed',
+            clearDownloadedApkPath: true,
+          );
+          return;
+        }
+      }
       state = state.copyWith(
         phase: AppUpdatePhase.readyToInstall,
         downloadProgress: 1.0,

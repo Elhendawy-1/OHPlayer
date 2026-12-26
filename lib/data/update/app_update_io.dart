@@ -23,6 +23,29 @@ abstract class AppUpdateTransport {
 
 AppUpdateTransport createPlatformUpdateTransport() => _IoUpdateTransport();
 
+/// Verifies a downloaded APK file on disk against an optional expected SHA-256
+/// hex digest using streaming SHA-256. When [expectedSha256] is absent/empty,
+/// returns `true` (backward-compatible optional verification). When present and
+/// mismatched, deletes the unverified file and returns `false`.
+Future<bool> verifyDownloadedApkFileSha256(
+  String filePath,
+  String? expectedSha256,
+) async {
+  final trimmed = expectedSha256?.trim() ?? '';
+  if (trimmed.isEmpty) return true;
+  final file = File(filePath);
+  if (!await file.exists()) return false;
+  final ok = await AppUpdateSecurity.verifyStreamSha256(
+    byteStream: file.openRead(),
+    expectedSha256Hex: trimmed,
+    allowMissingExpected: false,
+  );
+  if (!ok) {
+    await file.delete().catchError((_) => file);
+  }
+  return ok;
+}
+
 class _IoUpdateTransport implements AppUpdateTransport {
   static const int _maxMetadataBytes = 512 * 1024;
   static const int _maxRedirects = 5;

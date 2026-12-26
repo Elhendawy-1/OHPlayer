@@ -74,6 +74,8 @@ void main() {
         subtitleDelayMs: 0,
         lastPlayedAt: 5000,
         isCompleted: false,
+        mediaType: 'video',
+        folderName: 'Movies',
       ),
       sampleVideos[1].contentUri: VideoHistory(
         contentUri: sampleVideos[1].contentUri,
@@ -84,6 +86,8 @@ void main() {
         subtitleDelayMs: 0,
         lastPlayedAt: 9000,
         isCompleted: false,
+        mediaType: 'video',
+        folderName: 'Series',
       ),
       sampleVideos[2].contentUri: VideoHistory(
         contentUri: sampleVideos[2].contentUri,
@@ -94,6 +98,8 @@ void main() {
         subtitleDelayMs: 0,
         lastPlayedAt: 12000,
         isCompleted: true,
+        mediaType: 'video',
+        folderName: 'Series',
       ),
     };
 

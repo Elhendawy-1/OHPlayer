@@ -1,4 +1,5 @@
 import '../db/oh_database.dart';
+import 'video_file_operation_math.dart';
 import 'video_models.dart';
 
 class LibraryQueryProcessor {
@@ -37,6 +38,147 @@ class LibraryQueryProcessor {
     return list.take(12).toList();
   }
 
+  static int _effectiveVideoCreatedSec(VideoItem v) {
+    if (v.dateCreatedSec > 0) return v.dateCreatedSec;
+    if (v.dateModifiedSec > 0) return v.dateModifiedSec;
+    return v.dateAddedSec;
+  }
+
+  static int _effectiveVideoModifiedSec(VideoItem v) {
+    if (v.dateModifiedSec > 0) return v.dateModifiedSec;
+    return v.dateAddedSec;
+  }
+
+  static int _effectiveAudioCreatedSec(AudioItem a) {
+    if (a.dateAddedSec > 0) return a.dateAddedSec;
+    return a.dateModifiedSec;
+  }
+
+  static int _effectiveAudioModifiedSec(AudioItem a) {
+    if (a.dateModifiedSec > 0) return a.dateModifiedSec;
+    return a.dateAddedSec;
+  }
+
+  static int _applyDirection(int ascCmp, SortDirection direction) =>
+      direction == SortDirection.asc ? ascCmp : -ascCmp;
+
+  static List<VideoItem> sortVideos(
+    List<VideoItem> videos,
+    MediaSortConfig config,
+  ) {
+    final sorted = List<VideoItem>.of(videos);
+    sorted.sort((a, b) {
+      final primary = switch (config.field) {
+        MediaSortField.name =>
+          a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        MediaSortField.dateCreated =>
+          _effectiveVideoCreatedSec(a).compareTo(_effectiveVideoCreatedSec(b)),
+        MediaSortField.dateModified => _effectiveVideoModifiedSec(a)
+            .compareTo(_effectiveVideoModifiedSec(b)),
+        MediaSortField.dateAdded => a.dateAddedSec.compareTo(b.dateAddedSec),
+        MediaSortField.size => a.sizeBytes.compareTo(b.sizeBytes),
+        MediaSortField.mediaType => () {
+            final extCmp = a.containerBadge
+                .toLowerCase()
+                .compareTo(b.containerBadge.toLowerCase());
+            if (extCmp != 0) return extCmp;
+            return a.mimeType
+                .toLowerCase()
+                .compareTo(b.mimeType.toLowerCase());
+          }(),
+        MediaSortField.duration => a.durationMs.compareTo(b.durationMs),
+        MediaSortField.recentlyPlayed => () {
+            final cmp = a.lastPlayedAt.compareTo(b.lastPlayedAt);
+            return cmp != 0 ? cmp : a.dateAddedSec.compareTo(b.dateAddedSec);
+          }(),
+      };
+      final directed = _applyDirection(primary, config.direction);
+      if (directed != 0) return directed;
+      final nameTie = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      if (nameTie != 0) return nameTie;
+      return a.id.compareTo(b.id);
+    });
+    return sorted;
+  }
+
+  static List<AudioItem> sortAudio(
+    List<AudioItem> items,
+    MediaSortConfig config, {
+    Map<String, VideoHistory> historyMap = const {},
+  }) {
+    final sorted = List<AudioItem>.of(items);
+    sorted.sort((a, b) {
+      final primary = switch (config.field) {
+        MediaSortField.name =>
+          a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        MediaSortField.dateCreated =>
+          _effectiveAudioCreatedSec(a).compareTo(_effectiveAudioCreatedSec(b)),
+        MediaSortField.dateModified => _effectiveAudioModifiedSec(a)
+            .compareTo(_effectiveAudioModifiedSec(b)),
+        MediaSortField.dateAdded => a.dateAddedSec.compareTo(b.dateAddedSec),
+        MediaSortField.size => a.sizeBytes.compareTo(b.sizeBytes),
+        MediaSortField.mediaType => () {
+            final fmtCmp = a.formatBadge
+                .toLowerCase()
+                .compareTo(b.formatBadge.toLowerCase());
+            if (fmtCmp != 0) return fmtCmp;
+            return a.mimeType
+                .toLowerCase()
+                .compareTo(b.mimeType.toLowerCase());
+          }(),
+        MediaSortField.duration => a.durationMs.compareTo(b.durationMs),
+        MediaSortField.recentlyPlayed => () {
+            final aPlayed = historyMap[a.contentUri]?.lastPlayedAt ?? 0;
+            final bPlayed = historyMap[b.contentUri]?.lastPlayedAt ?? 0;
+            final cmp = aPlayed.compareTo(bPlayed);
+            return cmp != 0 ? cmp : a.dateAddedSec.compareTo(b.dateAddedSec);
+          }(),
+      };
+      final directed = _applyDirection(primary, config.direction);
+      if (directed != 0) return directed;
+      final nameTie = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      if (nameTie != 0) return nameTie;
+      return a.id.compareTo(b.id);
+    });
+    return sorted;
+  }
+
+  static String _folderMediaTypeKey(FolderSummary folder) {
+    if (folder.videoCount > 0 && folder.audioCount > 0) return 'mixed';
+    if (folder.audioCount > 0 && folder.videoCount == 0) return 'audio';
+    return 'video';
+  }
+
+  static List<FolderSummary> sortFolders(
+    List<FolderSummary> folders,
+    MediaSortConfig config,
+  ) {
+    final sorted = List<FolderSummary>.of(folders);
+    sorted.sort((a, b) {
+      final primary = switch (config.field) {
+        MediaSortField.name =>
+          a.folderName.toLowerCase().compareTo(b.folderName.toLowerCase()),
+        MediaSortField.dateCreated ||
+        MediaSortField.dateModified ||
+        MediaSortField.dateAdded ||
+        MediaSortField.recentlyPlayed =>
+          a.dateModifiedSec.compareTo(b.dateModifiedSec),
+        MediaSortField.size => a.totalSizeBytes.compareTo(b.totalSizeBytes),
+        MediaSortField.mediaType =>
+          _folderMediaTypeKey(a).compareTo(_folderMediaTypeKey(b)),
+        MediaSortField.duration =>
+          a.totalDurationMs.compareTo(b.totalDurationMs),
+      };
+      final directed = _applyDirection(primary, config.direction);
+      if (directed != 0) return directed;
+      final nameTie =
+          a.folderName.toLowerCase().compareTo(b.folderName.toLowerCase());
+      if (nameTie != 0) return nameTie;
+      return a.folderId.compareTo(b.folderId);
+    });
+    return sorted;
+  }
+
   static List<VideoItem> filterAndSort({
     required List<VideoItem> videos,
     required String query,
@@ -46,6 +188,7 @@ class LibraryQueryProcessor {
     String? selectedFolderId,
     int hideShortClipsUnderMs = shortClipThresholdMs,
     Set<String> favoriteUris = const {},
+    MediaSortConfig? sortConfig,
   }) {
     final normalizedQuery = query.trim().toLowerCase();
     final filtered = videos.where((video) {
@@ -76,24 +219,8 @@ class LibraryQueryProcessor {
       };
     }).toList();
 
-    switch (sort) {
-      case VideoSortOption.dateDesc:
-        filtered.sort((a, b) => b.dateAddedSec.compareTo(a.dateAddedSec));
-      case VideoSortOption.nameAsc:
-        filtered.sort(
-          (a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()),
-        );
-      case VideoSortOption.durationDesc:
-        filtered.sort((a, b) => b.durationMs.compareTo(a.durationMs));
-      case VideoSortOption.sizeDesc:
-        filtered.sort((a, b) => b.sizeBytes.compareTo(a.sizeBytes));
-      case VideoSortOption.recentlyPlayed:
-        filtered.sort((a, b) {
-          final cmp = b.lastPlayedAt.compareTo(a.lastPlayedAt);
-          return cmp != 0 ? cmp : b.dateAddedSec.compareTo(a.dateAddedSec);
-        });
-    }
-    return filtered;
+    final effectiveSort = sortConfig ?? MediaSortConfig.fromLegacy(sort);
+    return sortVideos(filtered, effectiveSort);
   }
 
   static ({List<FolderSummary> visible, List<FolderSummary> excluded})
@@ -101,6 +228,7 @@ class LibraryQueryProcessor {
     required List<VideoItem> videos,
     required Map<String, FolderConfig> folderConfigs,
     int hideShortClipsUnderMs = shortClipThresholdMs,
+    MediaSortConfig? sortConfig,
   }) {
     final eligible = videos.where((v) {
       return hideShortClipsUnderMs <= 0 ||
@@ -119,6 +247,15 @@ class LibraryQueryProcessor {
       final cfg = folderConfigs[entry.key];
       final totalDuration = items.fold<int>(0, (sum, i) => sum + i.durationMs);
       final totalSize = items.fold<int>(0, (sum, i) => sum + i.sizeBytes);
+      var latestMod = 0;
+      var dirPath = '';
+      for (final item in items) {
+        final ts = _effectiveVideoModifiedSec(item);
+        if (ts > latestMod) latestMod = ts;
+        if (dirPath.isEmpty && item.filePath.isNotEmpty) {
+          dirPath = VideoFileOperationMath.parentDirectoryPath(item.filePath);
+        }
+      }
       return FolderSummary(
         folderId: entry.key,
         folderName: items.isNotEmpty
@@ -130,15 +267,15 @@ class LibraryQueryProcessor {
         coverUri: items.isNotEmpty ? items.first.contentUri : null,
         isExcluded: cfg?.isExcluded == true,
         customSkipIntroSec: cfg?.customSkipIntroSec ?? 0,
+        dirPath: dirPath,
+        dateModifiedSec: latestMod,
       );
-    }).toList()
-      ..sort(
-        (a, b) =>
-            a.folderName.toLowerCase().compareTo(b.folderName.toLowerCase()),
-      );
+    }).toList();
 
-    final visible = grouped.where((f) => !f.isExcluded).toList();
-    final excluded = grouped.where((f) => f.isExcluded).toList();
+    final sorted =
+        sortFolders(grouped, sortConfig ?? MediaSortConfig.defaultFolder);
+    final visible = sorted.where((f) => !f.isExcluded).toList();
+    final excluded = sorted.where((f) => f.isExcluded).toList();
     return (visible: visible, excluded: excluded);
   }
 }

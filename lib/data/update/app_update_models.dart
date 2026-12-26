@@ -12,6 +12,9 @@ class AppUpdateInfo {
     required this.notesAr,
     this.arm64Url,
     this.universalUrl,
+    this.arm64Sha256,
+    this.universalSha256,
+    this.sha256,
     this.releasePageUrl,
     this.publishedAt,
   });
@@ -24,6 +27,9 @@ class AppUpdateInfo {
   final String notesAr;
   final String? arm64Url;
   final String? universalUrl;
+  final String? arm64Sha256;
+  final String? universalSha256;
+  final String? sha256;
   final String? releasePageUrl;
   final String? publishedAt;
 
@@ -57,6 +63,23 @@ class AppUpdateInfo {
       return universalUrl;
     }
     return arm64Url;
+  }
+
+  /// Returns the optional expected SHA-256 hex digest for the APK variant
+  /// chosen by [pickApkUrl], or `null` if the manifest did not include one.
+  String? pickApkSha256(List<String> supportedAbis) {
+    final hasArm64 = supportedAbis.any(
+      (a) => a.toLowerCase().contains('arm64'),
+    );
+    if (hasArm64 && arm64Url != null && arm64Url!.isNotEmpty) {
+      final v = arm64Sha256?.trim();
+      if (v != null && v.isNotEmpty) return v;
+    } else if (universalUrl != null && universalUrl!.isNotEmpty) {
+      final v = universalSha256?.trim();
+      if (v != null && v.isNotEmpty) return v;
+    }
+    final fallback = sha256?.trim();
+    return (fallback != null && fallback.isNotEmpty) ? fallback : null;
   }
 
   static String _normalizeVersion(String raw) {
@@ -104,6 +127,9 @@ class AppUpdateInfo {
       notesAr: json['notesAr']?.toString().trim() ?? '',
       arm64Url: arm64,
       universalUrl: universal,
+      arm64Sha256: json['arm64Sha256']?.toString().trim(),
+      universalSha256: json['universalSha256']?.toString().trim(),
+      sha256: json['sha256']?.toString().trim(),
       releasePageUrl: json['releasePageUrl']?.toString().trim(),
       publishedAt: json['publishedAt']?.toString().trim(),
     );

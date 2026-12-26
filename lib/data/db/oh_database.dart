@@ -19,6 +19,8 @@ class VideoHistories extends Table {
   IntColumn get subtitleDelayMs => integer().withDefault(const Constant(0))();
   IntColumn get lastPlayedAt => integer()();
   BoolColumn get isCompleted => boolean().withDefault(const Constant(false))();
+  TextColumn get mediaType => text().withDefault(const Constant('video'))();
+  TextColumn get folderName => text().withDefault(const Constant(''))();
 
   @override
   Set<Column<Object>> get primaryKey => {contentUri};
@@ -73,6 +75,7 @@ class Playlists extends Table {
   TextColumn get name => text()();
   IntColumn get createdAt => integer()();
   IntColumn get updatedAt => integer()();
+  TextColumn get mediaType => text().withDefault(const Constant('video'))();
 }
 
 class PlaylistItems extends Table {
@@ -81,6 +84,57 @@ class PlaylistItems extends Table {
   TextColumn get contentUri => text()();
   IntColumn get position => integer()();
   IntColumn get addedAt => integer()();
+}
+
+class RecycleBinItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get originalUri => text()();
+  TextColumn get originalPath => text()();
+  TextColumn get originalParentPath => text()();
+  TextColumn get originalFolderName => text()();
+  TextColumn get displayName => text()();
+  TextColumn get itemType => text()();
+  TextColumn get mimeType => text().withDefault(const Constant(''))();
+  IntColumn get sizeBytes => integer().withDefault(const Constant(0))();
+  IntColumn get durationMs => integer().withDefault(const Constant(0))();
+  TextColumn get storageVolumeId => text().withDefault(const Constant(''))();
+  TextColumn get storageTreeUri => text().nullable()();
+  TextColumn get stagedPath => text()();
+  TextColumn get childManifestJson =>
+      text().withDefault(const Constant('[]'))();
+  TextColumn get metadataSnapshotJson =>
+      text().withDefault(const Constant('{}'))();
+  IntColumn get deletedAt => integer()();
+  IntColumn get expiresAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+}
+
+class ExternalStorageGrants extends Table {
+  TextColumn get treeUri => text()();
+  TextColumn get volumeUuid => text().withDefault(const Constant(''))();
+  TextColumn get displayName => text()();
+  TextColumn get storageType => text().withDefault(const Constant('external'))();
+  IntColumn get totalBytes => integer().withDefault(const Constant(0))();
+  IntColumn get availableBytes => integer().withDefault(const Constant(0))();
+  IntColumn get lastConnectedAt => integer()();
+  IntColumn get createdAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {treeUri};
+}
+
+class AudioFolderConfigs extends Table {
+  TextColumn get folderId => text()();
+  TextColumn get folderName => text()();
+  TextColumn get folderPath => text().withDefault(const Constant(''))();
+  BoolColumn get isIncluded => boolean().withDefault(const Constant(true))();
+  BoolColumn get isExcluded => boolean().withDefault(const Constant(false))();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {folderId};
 }
 
 @DriftDatabase(
@@ -93,6 +147,9 @@ class PlaylistItems extends Table {
     FavoriteVideos,
     Playlists,
     PlaylistItems,
+    RecycleBinItems,
+    ExternalStorageGrants,
+    AudioFolderConfigs,
   ],
 )
 class OHDatabase extends _$OHDatabase
@@ -104,7 +161,31 @@ class OHDatabase extends _$OHDatabase
   OHDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
+
+  Future<bool> _hasColumn(String tableName, String columnName) async {
+    final rows = await customSelect('PRAGMA table_info("$tableName")').get();
+    return rows.any((row) => row.read<String>('name') == columnName);
+  }
+
+  Future<void> _addColumnIfMissing(
+    Migrator m,
+    TableInfo<Table, dynamic> table,
+    GeneratedColumn<Object> column,
+  ) async {
+    if (!await _hasColumn(table.actualTableName, column.name)) {
+      await m.addColumn(table, column);
+    }
+  }
+
+  Future<void> _deduplicatePlaylistItems() async {
+    await customStatement(
+      'DELETE FROM playlist_items '
+      'WHERE id NOT IN ('
+      '  SELECT MIN(id) FROM playlist_items GROUP BY playlist_id, content_uri'
+      ')',
+    );
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -115,8 +196,37 @@ class OHDatabase extends _$OHDatabase
             await m.createTable(playlists);
             await m.createTable(playlistItems);
           }
+          if (from < 3) {
+            await m.createTable(recycleBinItems);
+            await m.createTable(externalStorageGrants);
+            await m.createTable(audioFolderConfigs);
+            await _addColumnIfMissing(m, playlists, playlists.mediaType);
+            await _addColumnIfMissing(
+              m,
+              videoHistories,
+              videoHistories.mediaType,
+            );
+            await _addColumnIfMissing(
+              m,
+              videoHistories,
+              videoHistories.folderName,
+            );
+            await _deduplicatePlaylistItems();
+            await customStatement(
+              'CREATE UNIQUE INDEX IF NOT EXISTS idx_playlist_items_unique '
+              'ON playlist_items (playlist_id, content_uri)',
+            );
+          }
         },
         beforeOpen: (details) async {
+          await customStatement('PRAGMA foreign_keys = ON;');
+          await customStatement('PRAGMA busy_timeout = 5000;');
+          try {
+            await customStatement('PRAGMA journal_mode = WAL;');
+          } catch (_) {
+            // In-memory or restricted SQLite environments may reject WAL.
+          }
+
           await customStatement(
             'CREATE INDEX IF NOT EXISTS idx_video_bookmarks_uri '
             'ON video_bookmarks (content_uri)',
@@ -130,8 +240,24 @@ class OHDatabase extends _$OHDatabase
             'ON playlist_items (content_uri)',
           );
           await customStatement(
+            'CREATE UNIQUE INDEX IF NOT EXISTS idx_playlist_items_unique '
+            'ON playlist_items (playlist_id, content_uri)',
+          );
+          await customStatement(
             'CREATE INDEX IF NOT EXISTS idx_video_histories_last_played '
             'ON video_histories (last_played_at)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_recycle_bin_expires_at '
+            'ON recycle_bin_items (expires_at)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_recycle_bin_deleted_at '
+            'ON recycle_bin_items (deleted_at)',
+          );
+          await customStatement(
+            'CREATE INDEX IF NOT EXISTS idx_recycle_bin_item_type '
+            'ON recycle_bin_items (item_type)',
           );
         },
       );

@@ -4,24 +4,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/config/app_config.dart';
-import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
-import '../../data/media/audio_extractor_service.dart';
 import '../../data/media/episode_grouper.dart';
-import '../../data/media/media_source_service.dart';
 import '../../data/media/video_models.dart';
-import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
-import '../audio/audio_section_screen.dart';
 import '../components/app_update_banner.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
-import '../playlists/playlists_screen.dart';
 import '../search/universal_search_screen.dart';
 import 'file_operations_sheets.dart';
 import 'library_notifier.dart';
-import 'media_info_sheet.dart';
+import 'media_action_coordinator.dart';
 import 'video_actions_sheet.dart';
 
 class HomeLibraryScreen extends ConsumerStatefulWidget {
@@ -121,6 +115,12 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
             : (state.videos.isNotEmpty ? state.videos.first : null))
         : null;
 
+    final shelfContinueWatching = heroVideo == null
+        ? state.continueWatching
+        : state.continueWatching
+            .where((v) => v.contentUri != heroVideo.contentUri)
+            .toList(growable: false);
+
     return ColoredBox(
       color: OHPalette.trueBlack,
       child: RefreshIndicator(
@@ -138,8 +138,10 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                 bottom: false,
                 child: SelectionTopBar(
                   selectedCount: state.selectedUris.length,
-                  onClose: notifier.clearSelection,
+                  totalVisibleCount: state.videos.length,
+                  onClose: notifier.exitSelectionMode,
                   onSelectAll: notifier.selectAllVisible,
+                  onDeselectAll: notifier.deselectAll,
                 ),
               )
             else if (heroVideo != null)
@@ -150,6 +152,12 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                 isIos: isIos,
                 onImportIosFiles: notifier.importIosFiles,
                 onPlay: () => notifier.openVideoPreview(heroVideo),
+                onLongPress: () => _openVideoActionsFor(
+                  context,
+                  state,
+                  notifier,
+                  heroVideo,
+                ),
                 onToggleSearch: () =>
                     notifier.toggleSearch(!state.isSearchActive),
                 onToggleGrid: notifier.toggleGridView,
@@ -205,9 +213,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton(
-                          tooltip: Localizations.localeOf(context).languageCode == 'ar'
-                              ? 'بحث شامل في المكتبة والترجمة'
-                              : 'Universal Search (folders, playlists, subtitles)',
+                          tooltip: l10n.universalSearchHint,
                           onPressed: () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -401,8 +407,8 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               ),
             ),
 
-            // Continue Watching shelf
-            if (!state.isSearchActive && state.continueWatching.length > 1) ...[
+            // Continue Watching shelf (deduplicated against Hero Banner)
+            if (!state.isSearchActive && shelfContinueWatching.isNotEmpty) ...[
               const SizedBox(height: 18),
               SectionHeader(title: l10n.continueWatching),
               const SizedBox(height: 10),
@@ -411,13 +417,19 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  itemCount: state.continueWatching.length,
+                  itemCount: shelfContinueWatching.length,
                   separatorBuilder: (_, _) => const SizedBox(width: 12),
                   itemBuilder: (context, idx) {
-                    final video = state.continueWatching[idx];
+                    final video = shelfContinueWatching[idx];
                     return _ContinueWatchingCard(
                       video: video,
                       onTap: () => notifier.openVideoPreview(video),
+                      onLongPress: () => _openVideoActionsFor(
+                        context,
+                        state,
+                        notifier,
+                        video,
+                      ),
                     );
                   },
                 ),
@@ -487,6 +499,38 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                       ],
                     ),
                   ),
+                  Tooltip(
+                    message: l10n.librarySortTitle,
+                    child: Material(
+                      color: OHPalette.surfaceCard,
+                      borderRadius: BorderRadius.circular(50),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(50),
+                        onTap: () async {
+                          final next = await showMediaSortSheet(
+                            context,
+                            current: state.videoSortConfig,
+                          );
+                          if (next != null) {
+                            notifier.setVideoSortConfig(next);
+                          }
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(7),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(50),
+                            border: Border.all(color: OHPalette.borderHairline),
+                          ),
+                          child: const Icon(
+                            Icons.sort_rounded,
+                            size: 16,
+                            color: OHPalette.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   _FilterSortPill(
                     activeFilter: state.activeFilter,
                     onTap: () =>
@@ -608,23 +652,68 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                         ),
                         onToggleFavorite: () =>
                             notifier.toggleFavorite(video.contentUri),
-                        onAddToPlaylist: () => _openAddToPlaylistSheet(
+                        onAddToPlaylist: () =>
+                            MediaActionCoordinator.openAddToPlaylistSheet(
                           context,
                           [video.contentUri],
                         ),
-                        onPlayAsAudio: () => _playVideoAsAudio(context, ref, video),
-                        onExtractAudio: () => _extractAudio(context, ref, video),
+                        onPlayAsAudio: () =>
+                            MediaActionCoordinator.playVideoAsAudio(
+                          context,
+                          ref,
+                          video,
+                        ),
+                        onExtractAudio: () =>
+                            MediaActionCoordinator.extractAudio(
+                          context,
+                          ref,
+                          video,
+                        ),
                         onShowMediaInfo: () =>
-                            MediaInfoSheet.show(context, video: video),
-                        onRename: () => _renameVideo(context, video, notifier),
+                            MediaActionCoordinator.showMediaInfo(
+                          context,
+                          video,
+                        ),
+                        onRename: () => MediaActionCoordinator.renameVideo(
+                          context,
+                          ref,
+                          video,
+                        ),
+                        onShare: () => MediaActionCoordinator.shareVideos(
+                          context,
+                          ref,
+                          [video],
+                        ),
                         onMoveToVault: () =>
-                            _moveToVaultGuarded(context, ref, notifier, video),
+                            MediaActionCoordinator.moveToVaultGuarded(
+                          context,
+                          ref,
+                          video,
+                        ),
+                        onCopyToFolder: video.contentUri.startsWith('ph://')
+                            ? null
+                            : () =>
+                                MediaActionCoordinator.openTransferVideosSheet(
+                                  context,
+                                  ref,
+                                  [video],
+                                  isCopyMode: true,
+                                ),
                         onMoveToFolder: video.contentUri.startsWith('ph://')
                             ? null
                             : () =>
-                                _openSingleMoveSheet(context, video, notifier),
-                        onDelete: () =>
-                            _openSingleDeleteDialog(context, video, notifier),
+                                MediaActionCoordinator.openTransferVideosSheet(
+                                  context,
+                                  ref,
+                                  [video],
+                                  isCopyMode: false,
+                                ),
+                        onDelete: () => MediaActionCoordinator
+                            .confirmDeleteVideosToRecycleBin(
+                          context,
+                          ref,
+                          [video],
+                        ),
                       );
                     },
                     childCount: state.videos.length,
@@ -667,23 +756,68 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                         ),
                         onToggleFavorite: () =>
                             notifier.toggleFavorite(video.contentUri),
-                        onAddToPlaylist: () => _openAddToPlaylistSheet(
+                        onAddToPlaylist: () =>
+                            MediaActionCoordinator.openAddToPlaylistSheet(
                           context,
                           [video.contentUri],
                         ),
-                        onPlayAsAudio: () => _playVideoAsAudio(context, ref, video),
-                        onExtractAudio: () => _extractAudio(context, ref, video),
+                        onPlayAsAudio: () =>
+                            MediaActionCoordinator.playVideoAsAudio(
+                          context,
+                          ref,
+                          video,
+                        ),
+                        onExtractAudio: () =>
+                            MediaActionCoordinator.extractAudio(
+                          context,
+                          ref,
+                          video,
+                        ),
                         onShowMediaInfo: () =>
-                            MediaInfoSheet.show(context, video: video),
-                        onRename: () => _renameVideo(context, video, notifier),
+                            MediaActionCoordinator.showMediaInfo(
+                          context,
+                          video,
+                        ),
+                        onRename: () => MediaActionCoordinator.renameVideo(
+                          context,
+                          ref,
+                          video,
+                        ),
+                        onShare: () => MediaActionCoordinator.shareVideos(
+                          context,
+                          ref,
+                          [video],
+                        ),
                         onMoveToVault: () =>
-                            _moveToVaultGuarded(context, ref, notifier, video),
+                            MediaActionCoordinator.moveToVaultGuarded(
+                          context,
+                          ref,
+                          video,
+                        ),
+                        onCopyToFolder: video.contentUri.startsWith('ph://')
+                            ? null
+                            : () =>
+                                MediaActionCoordinator.openTransferVideosSheet(
+                                  context,
+                                  ref,
+                                  [video],
+                                  isCopyMode: true,
+                                ),
                         onMoveToFolder: video.contentUri.startsWith('ph://')
                             ? null
                             : () =>
-                                _openSingleMoveSheet(context, video, notifier),
-                        onDelete: () =>
-                            _openSingleDeleteDialog(context, video, notifier),
+                                MediaActionCoordinator.openTransferVideosSheet(
+                                  context,
+                                  ref,
+                                  [video],
+                                  isCopyMode: false,
+                                ),
+                        onDelete: () => MediaActionCoordinator
+                            .confirmDeleteVideosToRecycleBin(
+                          context,
+                          ref,
+                          [video],
+                        ),
                       );
                     },
                     childCount:
@@ -697,116 +831,59 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
     );
   }
 
-  Future<void> _playVideoAsAudio(
+  void _openVideoActionsFor(
     BuildContext context,
-    WidgetRef ref,
-    VideoItem video,
-  ) async {
-    final l10n = AppLocalizations.of(context)!;
-    final prefs = ref.read(userPreferencesProvider).value;
-    if (prefs != null && !prefs.audioSectionEnabled) {
-      await ref.read(userPreferencesProvider.notifier).setAudioSectionEnabled(true);
-    }
-    await ref.read(audioPlaybackProvider.notifier).playVideoAsAudio(video);
-    ref.read(openAudioTabSignalProvider.notifier).trigger();
-    if (context.mounted) {
-      showOhSnackBar(context, l10n.audioPlayingVideoNotice);
-    }
-  }
-
-  Future<void> _extractAudio(
-    BuildContext context,
-    WidgetRef ref,
-    VideoItem video,
-  ) async {
-    final l10n = AppLocalizations.of(context)!;
-    showOhSnackBar(context, l10n.audioExtractingNotice);
-    final out = await AudioExtractorService.extractFromVideo(
-      video: video,
-      bridge: ref.read(platformBridgeProvider),
-      mediaService: ref.read(mediaSourceServiceProvider),
-    );
-    if (out != null) {
-      ref.read(audioLibraryRefreshSignalProvider.notifier).trigger();
-      if (context.mounted) {
-        showOhSnackBar(context, l10n.audioExtractedSuccess);
-      }
-    } else if (context.mounted) {
-      showOhSnackBar(context, l10n.audioExtractFailed);
-    }
-  }
-
-  Future<void> _renameVideo(
-    BuildContext context,
-    VideoItem video,
+    LibraryState state,
     LibraryNotifier notifier,
-  ) async {
-    final l10n = AppLocalizations.of(context)!;
-    final nextName = await OhTextInputDialog.show(
+    VideoItem video,
+  ) {
+    VideoActionsBottomSheet.show(
       context,
-      title: l10n.videoRenameTitle,
-      initialValue: video.title,
-      confirmLabel: l10n.applyBtn,
-      cancelLabel: l10n.cancelBtn,
-    );
-    if (nextName == null || nextName.trim().isEmpty) return;
-    final res = await notifier.renameVideo(video, nextName);
-    if (context.mounted && res.ok) {
-      showOhSnackBar(
+      video: video,
+      onPlay: () => notifier.openVideoPreview(video),
+      isFavorite: state.favoriteUris.contains(video.contentUri),
+      onToggleFavorite: () => notifier.toggleFavorite(video.contentUri),
+      onAddToPlaylist: () => MediaActionCoordinator.openAddToPlaylistSheet(
         context,
-        res.usedAlias ? l10n.videoRenamedAlias : l10n.videoRenamedSuccess,
-      );
-    }
-  }
-
-  void _moveToVaultGuarded(
-    BuildContext context,
-    WidgetRef ref,
-    LibraryNotifier notifier,
-    VideoItem video,
-  ) {
-    final l10n = AppLocalizations.of(context)!;
-    final pinHash = ref.read(userPreferencesProvider).value?.vaultPinHash;
-    if (pinHash == null || pinHash.isEmpty) {
-      showOhSnackBar(context, l10n.folderVaultPinRequired);
-      return;
-    }
-    notifier.addToVault(video);
-  }
-
-  Future<void> _openSingleMoveSheet(
-    BuildContext context,
-    VideoItem video,
-    LibraryNotifier notifier,
-  ) async {
-    final folders = await notifier.loadTargetFolders();
-    if (!context.mounted) return;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: OHPalette.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        [video.contentUri],
       ),
-      builder: (_) => MoveToFolderBottomSheet(
-        folders: folders,
-        onSelectFolder: (f) => notifier.moveVideosToFolder([video], f.path),
-        onCreateFolderAndMove: (parent, name) =>
-            notifier.createFolderAndMove([video], parent, name),
+      onStartOver: () => notifier.recordProgress(video, 0),
+      onMarkWatched: () => notifier.recordProgress(
+        video,
+        video.durationMs,
+        isCompleted: true,
       ),
-    );
-  }
-
-  void _openSingleDeleteDialog(
-    BuildContext context,
-    VideoItem video,
-    LibraryNotifier notifier,
-  ) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => DeleteVideosConfirmDialog(
-        count: 1,
-        onConfirm: () => notifier.deleteVideos([video]),
+      onPlayAsAudio: () =>
+          MediaActionCoordinator.playVideoAsAudio(context, ref, video),
+      onExtractAudio: () =>
+          MediaActionCoordinator.extractAudio(context, ref, video),
+      onShowMediaInfo: () =>
+          MediaActionCoordinator.showMediaInfo(context, video),
+      onRename: () => MediaActionCoordinator.renameVideo(context, ref, video),
+      onShare: () =>
+          MediaActionCoordinator.shareVideos(context, ref, [video]),
+      onMoveToVault: () =>
+          MediaActionCoordinator.moveToVaultGuarded(context, ref, video),
+      onCopyToFolder: video.contentUri.startsWith('ph://')
+          ? null
+          : () => MediaActionCoordinator.openTransferVideosSheet(
+                context,
+                ref,
+                [video],
+                isCopyMode: true,
+              ),
+      onMoveToFolder: video.contentUri.startsWith('ph://')
+          ? null
+          : () => MediaActionCoordinator.openTransferVideosSheet(
+                context,
+                ref,
+                [video],
+                isCopyMode: false,
+              ),
+      onDelete: () => MediaActionCoordinator.confirmDeleteVideosToRecycleBin(
+        context,
+        ref,
+        [video],
       ),
     );
   }
@@ -833,21 +910,6 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
           );
         }
       },
-    );
-  }
-
-  void _openAddToPlaylistSheet(
-    BuildContext context,
-    List<String> contentUris,
-  ) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: OHPalette.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (_) => AddToPlaylistBottomSheet(contentUris: contentUris),
     );
   }
 
@@ -968,6 +1030,7 @@ class _ImmersiveHeroBanner extends StatelessWidget {
     required this.onToggleGrid,
     required this.onOpenFilterSort,
     required this.onToggleLanguage,
+    this.onLongPress,
     this.isIos = false,
     this.onImportIosFiles,
   });
@@ -980,6 +1043,7 @@ class _ImmersiveHeroBanner extends StatelessWidget {
   final VoidCallback onToggleGrid;
   final VoidCallback onOpenFilterSort;
   final VoidCallback onToggleLanguage;
+  final VoidCallback? onLongPress;
   final bool isIos;
   final VoidCallback? onImportIosFiles;
 
@@ -991,6 +1055,7 @@ class _ImmersiveHeroBanner extends StatelessWidget {
 
     return GestureDetector(
       onTap: onPlay,
+      onLongPress: onLongPress,
       child: SizedBox(
         height: 296,
         width: double.infinity,
@@ -1051,7 +1116,7 @@ class _ImmersiveHeroBanner extends StatelessWidget {
             ),
             // Hero details
             Align(
-              alignment: Alignment.bottomLeft,
+              alignment: AlignmentDirectional.bottomStart,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
                 child: Column(
@@ -1452,16 +1517,19 @@ class _ContinueWatchingCard extends StatelessWidget {
   const _ContinueWatchingCard({
     required this.video,
     required this.onTap,
+    this.onLongPress,
   });
 
   final VideoItem video;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: SizedBox(
         width: 176,
         child: Column(
@@ -1551,8 +1619,8 @@ class _SeriesGroupCard extends StatelessWidget {
                   fit: StackFit.expand,
                   children: [
                     VideoThumbnailBox(contentUri: group.coverUri),
-                    Positioned(
-                      right: 6,
+                    PositionedDirectional(
+                      end: 6,
                       bottom: 6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -1606,12 +1674,14 @@ class _VideoGridCard extends StatelessWidget {
     this.onExtractAudio,
     this.onShowMediaInfo,
     this.onRename,
+    this.onShare,
     this.isSelectionMode = false,
     this.isSelected = false,
     this.isFavorite = false,
     this.onLongPress,
     this.onToggleFavorite,
     this.onAddToPlaylist,
+    this.onCopyToFolder,
     this.onMoveToFolder,
     this.onDelete,
   });
@@ -1625,12 +1695,14 @@ class _VideoGridCard extends StatelessWidget {
   final VoidCallback? onExtractAudio;
   final VoidCallback? onShowMediaInfo;
   final VoidCallback? onRename;
+  final VoidCallback? onShare;
   final bool isSelectionMode;
   final bool isSelected;
   final bool isFavorite;
   final VoidCallback? onLongPress;
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onAddToPlaylist;
+  final VoidCallback? onCopyToFolder;
   final VoidCallback? onMoveToFolder;
   final VoidCallback? onDelete;
 
@@ -1652,8 +1724,8 @@ class _VideoGridCard extends StatelessWidget {
                 children: [
                   VideoThumbnailBox(contentUri: video.contentUri),
                   if (isSelectionMode)
-                    Positioned(
-                      right: 6,
+                    PositionedDirectional(
+                      end: 6,
                       top: 6,
                       child: Icon(
                         isSelected
@@ -1664,8 +1736,8 @@ class _VideoGridCard extends StatelessWidget {
                       ),
                     ),
                   if (badge != null)
-                    Positioned(
-                      left: 6,
+                    PositionedDirectional(
+                      start: 6,
                       top: 6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -1691,8 +1763,8 @@ class _VideoGridCard extends StatelessWidget {
                       ),
                     ),
                   if (video.durationMs > 0)
-                    Positioned(
-                      right: 6,
+                    PositionedDirectional(
+                      end: 6,
                       bottom: 6,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -1759,7 +1831,9 @@ class _VideoGridCard extends StatelessWidget {
                   onExtractAudio: onExtractAudio,
                   onShowMediaInfo: onShowMediaInfo,
                   onRename: onRename,
+                  onShare: onShare,
                   onMoveToVault: onMoveToVault,
+                  onCopyToFolder: onCopyToFolder,
                   onMoveToFolder: onMoveToFolder,
                   onDelete: onDelete,
                 ),
@@ -1788,7 +1862,9 @@ class VideoListRowCard extends StatelessWidget {
     this.onExtractAudio,
     this.onShowMediaInfo,
     this.onRename,
+    this.onShare,
     this.onMoveToVault,
+    this.onCopyToFolder,
     this.onMoveToFolder,
     this.onDelete,
   });
@@ -1807,7 +1883,9 @@ class VideoListRowCard extends StatelessWidget {
   final VoidCallback? onExtractAudio;
   final VoidCallback? onShowMediaInfo;
   final VoidCallback? onRename;
+  final VoidCallback? onShare;
   final VoidCallback? onMoveToVault;
+  final VoidCallback? onCopyToFolder;
   final VoidCallback? onMoveToFolder;
   final VoidCallback? onDelete;
 
@@ -1842,8 +1920,8 @@ class VideoListRowCard extends StatelessWidget {
                 children: [
                   VideoThumbnailBox(contentUri: video.contentUri),
                   if (video.durationMs > 0)
-                    Positioned(
-                      right: 5,
+                    PositionedDirectional(
+                      end: 5,
                       bottom: 5,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -1942,7 +2020,9 @@ class VideoListRowCard extends StatelessWidget {
                   onAddToPlaylist != null ||
                   onStartOver != null ||
                   onMarkWatched != null ||
+                  onShare != null ||
                   onMoveToVault != null ||
+                  onCopyToFolder != null ||
                   onMoveToFolder != null ||
                   onDelete != null))
             _VideoOverflowMenu(
@@ -1957,7 +2037,9 @@ class VideoListRowCard extends StatelessWidget {
               onExtractAudio: onExtractAudio,
               onShowMediaInfo: onShowMediaInfo,
               onRename: onRename,
+              onShare: onShare,
               onMoveToVault: onMoveToVault,
+              onCopyToFolder: onCopyToFolder,
               onMoveToFolder: onMoveToFolder,
               onDelete: onDelete,
             ),
@@ -1980,7 +2062,9 @@ class _VideoOverflowMenu extends StatelessWidget {
     this.onExtractAudio,
     this.onShowMediaInfo,
     this.onRename,
+    this.onShare,
     this.onMoveToVault,
+    this.onCopyToFolder,
     this.onMoveToFolder,
     this.onDelete,
   });
@@ -1996,7 +2080,9 @@ class _VideoOverflowMenu extends StatelessWidget {
   final VoidCallback? onExtractAudio;
   final VoidCallback? onShowMediaInfo;
   final VoidCallback? onRename;
+  final VoidCallback? onShare;
   final VoidCallback? onMoveToVault;
+  final VoidCallback? onCopyToFolder;
   final VoidCallback? onMoveToFolder;
   final VoidCallback? onDelete;
 
@@ -2021,7 +2107,9 @@ class _VideoOverflowMenu extends StatelessWidget {
         onExtractAudio: onExtractAudio,
         onShowMediaInfo: onShowMediaInfo,
         onRename: onRename,
+        onShare: onShare,
         onMoveToVault: onMoveToVault,
+        onCopyToFolder: onCopyToFolder,
         onMoveToFolder: onMoveToFolder,
         onDelete: onDelete,
       ),

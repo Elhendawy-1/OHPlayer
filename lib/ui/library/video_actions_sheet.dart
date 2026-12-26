@@ -6,11 +6,8 @@ import '../../data/media/video_models.dart';
 import '../../l10n/app_localizations.dart';
 import '../components/oh_shared_widgets.dart';
 
-const Color _sheetSurface = Color(0xFF0E1016);
-const Color _dangerSoft = Color(0xFFFF5C6C);
-
 /// Minimalist OLED bottom sheet using progressive disclosure:
-/// shows only the 3 essential actions upfront, with a smooth expandable
+/// shows only the essential actions upfront, with a smooth expandable
 /// "More options" section for secondary & destructive actions.
 class VideoActionsBottomSheet extends StatefulWidget {
   const VideoActionsBottomSheet({
@@ -20,6 +17,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
     this.isFavorite = false,
     this.onToggleFavorite,
     this.onAddToPlaylist,
+    this.onShare,
     this.onStartOver,
     this.onMarkWatched,
     this.onPlayAsAudio,
@@ -27,6 +25,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
     this.onShowMediaInfo,
     this.onRename,
     this.onMoveToVault,
+    this.onCopyToFolder,
     this.onMoveToFolder,
     this.onDelete,
   });
@@ -36,6 +35,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
   final bool isFavorite;
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onAddToPlaylist;
+  final VoidCallback? onShare;
   final VoidCallback? onStartOver;
   final VoidCallback? onMarkWatched;
   final VoidCallback? onPlayAsAudio;
@@ -43,6 +43,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
   final VoidCallback? onShowMediaInfo;
   final VoidCallback? onRename;
   final VoidCallback? onMoveToVault;
+  final VoidCallback? onCopyToFolder;
   final VoidCallback? onMoveToFolder;
   final VoidCallback? onDelete;
 
@@ -53,6 +54,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
     bool isFavorite = false,
     VoidCallback? onToggleFavorite,
     VoidCallback? onAddToPlaylist,
+    VoidCallback? onShare,
     VoidCallback? onStartOver,
     VoidCallback? onMarkWatched,
     VoidCallback? onPlayAsAudio,
@@ -60,6 +62,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
     VoidCallback? onShowMediaInfo,
     VoidCallback? onRename,
     VoidCallback? onMoveToVault,
+    VoidCallback? onCopyToFolder,
     VoidCallback? onMoveToFolder,
     VoidCallback? onDelete,
   }) {
@@ -74,6 +77,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
         isFavorite: isFavorite,
         onToggleFavorite: onToggleFavorite,
         onAddToPlaylist: onAddToPlaylist,
+        onShare: onShare,
         onStartOver: onStartOver,
         onMarkWatched: onMarkWatched,
         onPlayAsAudio: onPlayAsAudio,
@@ -81,6 +85,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
         onShowMediaInfo: onShowMediaInfo,
         onRename: onRename,
         onMoveToVault: onMoveToVault,
+        onCopyToFolder: onCopyToFolder,
         onMoveToFolder: onMoveToFolder,
         onDelete: onDelete,
       ),
@@ -96,6 +101,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
   bool _expanded = false;
 
   bool get _hasSecondary =>
+      widget.onShare != null ||
       widget.onStartOver != null ||
       widget.onMarkWatched != null ||
       widget.onPlayAsAudio != null ||
@@ -103,6 +109,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
       widget.onShowMediaInfo != null ||
       widget.onRename != null ||
       widget.onMoveToVault != null ||
+      widget.onCopyToFolder != null ||
       widget.onMoveToFolder != null ||
       widget.onDelete != null;
 
@@ -128,7 +135,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Container(
         decoration: const BoxDecoration(
-          color: _sheetSurface,
+          color: OHPalette.surfaceCard,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
             top: BorderSide(color: OHPalette.borderHairline),
@@ -322,6 +329,12 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          if (widget.onShare != null)
+                            _SecondarySheetRow(
+                              icon: Icons.share_rounded,
+                              label: l10n.actionShare,
+                              onTap: () => _run(widget.onShare),
+                            ),
                           if (widget.onStartOver != null)
                             _SecondarySheetRow(
                               icon: Icons.replay_rounded,
@@ -364,6 +377,12 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                               label: l10n.moveToVault,
                               onTap: () => _run(widget.onMoveToVault),
                             ),
+                          if (widget.onCopyToFolder != null)
+                            _SecondarySheetRow(
+                              icon: Icons.file_copy_outlined,
+                              label: l10n.fileOpCopy,
+                              onTap: () => _run(widget.onCopyToFolder),
+                            ),
                           if (widget.onMoveToFolder != null)
                             _SecondarySheetRow(
                               icon: Icons.drive_file_move_outlined,
@@ -384,7 +403,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                             _SecondarySheetRow(
                               icon: Icons.delete_outline_rounded,
                               label: l10n.fileOpDelete,
-                              color: _dangerSoft,
+                              color: OHPalette.cinemaRed,
                               onTap: () => _run(widget.onDelete),
                             ),
                           ],
@@ -565,7 +584,7 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Container(
         decoration: const BoxDecoration(
-          color: _sheetSurface,
+          color: OHPalette.surfaceCard,
           borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
             top: BorderSide(color: OHPalette.borderHairline),

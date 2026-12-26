@@ -1,4 +1,11 @@
-/// Strict read-only HTTPS allowlist and SemVer helpers for GitHub updates.
+import 'dart:convert';
+
+import 'package:cryptography/cryptography.dart';
+
+import 'vault_pin_crypto.dart';
+
+/// Strict read-only HTTPS allowlist, SemVer, and optional SHA-256 verification
+/// helpers for GitHub updates.
 ///
 /// Media playback stays 100% offline/local. Only these exact GitHub hosts are
 /// permitted when checking for or downloading signed OH Player APK updates.
@@ -18,6 +25,8 @@ abstract final class AppUpdateSecurity {
     'release-assets.githubusercontent.com',
     'github-releases.githubusercontent.com',
   };
+
+  static final RegExp _sha256HexPattern = RegExp(r'^[0-9a-fA-F]{64}$');
 
   static bool isAllowedMetadataUrl(String rawUrl) {
     final trimmed = rawUrl.trim();
@@ -43,6 +52,74 @@ abstract final class AppUpdateSecurity {
           path.toLowerCase().endsWith('.apk');
     }
     return _allowedAssetCdnHosts.contains(host);
+  }
+
+  /// Returns `true` if [raw] is a valid 64-character hexadecimal SHA-256 hash.
+  static bool isValidSha256Hex(String? raw) {
+    if (raw == null) return false;
+    return _sha256HexPattern.hasMatch(raw.trim());
+  }
+
+  /// Computes lowercase hexadecimal SHA-256 digest for [bytes].
+  static Future<String> computeSha256Hex(List<int> bytes) async {
+    final digest = await Sha256().hash(bytes);
+    return _bytesToLowerHex(digest.bytes);
+  }
+
+  /// Computes lowercase hexadecimal SHA-256 digest from a streamed source
+  /// (suitable for large APK files without buffering everything into RAM).
+  static Future<String> computeSha256HexStream(
+    Stream<List<int>> byteStream,
+  ) async {
+    final sink = Sha256().newHashSink();
+    await for (final chunk in byteStream) {
+      sink.add(chunk);
+    }
+    sink.close();
+    final digest = await sink.hash();
+    return _bytesToLowerHex(digest.bytes);
+  }
+
+  /// Verifies [bytes] against optional [expectedSha256Hex] using constant-time
+  /// comparison. When [expectedSha256Hex] is absent/empty, returns
+  /// [allowMissingExpected] (defaults to `true` for optional verification).
+  static Future<bool> verifyBytesSha256({
+    required List<int> bytes,
+    required String? expectedSha256Hex,
+    bool allowMissingExpected = true,
+  }) async {
+    final normalizedExpected = expectedSha256Hex?.trim().toLowerCase() ?? '';
+    if (normalizedExpected.isEmpty) return allowMissingExpected;
+    if (!isValidSha256Hex(normalizedExpected)) return false;
+    final actualHex = await computeSha256Hex(bytes);
+    return VaultPinCrypto.constantTimeEquals(
+      utf8.encode(actualHex),
+      utf8.encode(normalizedExpected),
+    );
+  }
+
+  /// Streamed variant of [verifyBytesSha256] for downloaded APK files on disk.
+  static Future<bool> verifyStreamSha256({
+    required Stream<List<int>> byteStream,
+    required String? expectedSha256Hex,
+    bool allowMissingExpected = true,
+  }) async {
+    final normalizedExpected = expectedSha256Hex?.trim().toLowerCase() ?? '';
+    if (normalizedExpected.isEmpty) return allowMissingExpected;
+    if (!isValidSha256Hex(normalizedExpected)) return false;
+    final actualHex = await computeSha256HexStream(byteStream);
+    return VaultPinCrypto.constantTimeEquals(
+      utf8.encode(actualHex),
+      utf8.encode(normalizedExpected),
+    );
+  }
+
+  static String _bytesToLowerHex(List<int> bytes) {
+    final buf = StringBuffer();
+    for (final b in bytes) {
+      buf.write(b.toRadixString(16).padLeft(2, '0'));
+    }
+    return buf.toString();
   }
 
   /// Compares two semantic version strings (e.g. `2.5.0` vs `v2.4.0+6`).

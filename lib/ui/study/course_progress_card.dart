@@ -4,6 +4,7 @@ import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/media/video_models.dart';
 import '../../data/study/study_progress_analyzer.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Displays Course / Series completion progress and remaining time at 1.0x & 1.5x.
 class CourseProgressCard extends StatelessWidget {
@@ -18,7 +19,7 @@ class CourseProgressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final progress = StudyProgressAnalyzer.computeProgress(videos);
     final left1x = Formatters.formatDurationMs(progress.remainingDurationMs);
@@ -41,9 +42,7 @@ class CourseProgressCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  isAr
-                      ? 'تقدمك: ${progress.completedCount} من ${progress.totalCount} (${progress.completionPercent}%)'
-                      : 'Progress: ${progress.completedCount}/${progress.totalCount} (${progress.completionPercent}%)',
+                  '${l10n.courseProgressTitle}: ${Formatters.ltrIsolate('${progress.completedCount}/${progress.totalCount} (${progress.completionPercent}%)')}',
                   style: const TextStyle(
                     color: OHPalette.textPrimary,
                     fontSize: 13.5,
@@ -65,9 +64,7 @@ class CourseProgressCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            isAr
-                ? 'المتبقي: $left1x · على سرعة ${speed}x: $leftFast'
-                : 'Remaining: $left1x · at ${speed}x: $leftFast',
+            '${l10n.courseProgressRemainingAtSpeed(left1x, '1.0x')} · ${l10n.courseProgressRemainingAtSpeed(leftFast, '${speed}x')}',
             style: const TextStyle(
               color: OHPalette.textSecondary,
               fontSize: 12,

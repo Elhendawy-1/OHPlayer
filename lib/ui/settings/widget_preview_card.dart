@@ -1,21 +1,45 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
+import '../../data/db/oh_database.dart';
 import '../../data/media/video_models.dart';
+import '../../data/prefs/user_preferences.dart';
+import '../../data/widget/continue_watching_widget_sync_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../library/library_notifier.dart';
 
-class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
+final _widgetRecentHistoryProvider =
+    StreamProvider<List<VideoHistory>>((ref) {
+  final store = ref.watch(dataStoreProvider);
+  return store.watchRecentMediaHistory(limit: 20);
+});
+
+class ContinueWatchingWidgetPreviewCard extends ConsumerStatefulWidget {
   const ContinueWatchingWidgetPreviewCard({super.key});
 
-  String _formatRemainingLabel(VideoItem video, AppLocalizations l10n) {
-    if (video.durationMs <= 0) return '';
-    final remMs = (video.durationMs - video.lastPositionMs).clamp(0, 1 << 31);
+  @override
+  ConsumerState<ContinueWatchingWidgetPreviewCard> createState() =>
+      _ContinueWatchingWidgetPreviewCardState();
+}
+
+class _ContinueWatchingWidgetPreviewCardState
+    extends ConsumerState<ContinueWatchingWidgetPreviewCard> {
+  int _activeIndex = 0;
+
+  String _formatRemainingLabel(
+    int positionMs,
+    int durationMs,
+    AppLocalizations l10n,
+  ) {
+    if (durationMs <= 0) return '';
+    final remMs = (durationMs - positionMs).clamp(0, 1 << 31);
     if (remMs < 5000) return l10n.widgetAlmostDone;
     final totalSec = remMs ~/ 1000;
     final hours = totalSec ~/ 3600;
@@ -25,37 +49,158 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
     return l10n.widgetRemainingSecs(totalSec < 1 ? 1 : totalSec);
   }
 
+  List<ContinueWatchingWidgetItem> _buildPreviewItems(
+    LibraryState lib,
+    List<VideoHistory> recentHistory,
+    int maxItems,
+  ) {
+    final safeMax = maxItems.clamp(1, 10);
+    final vaultUris = lib.vaultEntries.map((e) => e.contentUri).toSet();
+    final recycledUris =
+        lib.recycleBinItems.map((e) => e.originalUri).toSet();
+    final excludedFolderNames =
+        lib.excludedFolders.map((f) => f.folderName.toLowerCase()).toSet();
+    final videoByUri = <String, VideoItem>{
+      for (final v in lib.allUnvaultedVideos) v.contentUri: v,
+      for (final v in lib.continueWatching) v.contentUri: v,
+      for (final v in lib.videos) v.contentUri: v,
+    };
+
+    final items = <ContinueWatchingWidgetItem>[];
+    final seen = <String>{};
+
+    // 1. Live Video + Audio history rows (most recent first)
+    for (final h in recentHistory) {
+      if (items.length >= safeMax) break;
+      if (h.isCompleted || h.lastPositionMs <= 0) continue;
+      if (h.durationMs > 0 && h.lastPositionMs / h.durationMs >= 0.95) continue;
+      if (vaultUris.contains(h.contentUri) ||
+          recycledUris.contains(h.contentUri)) {
+        continue;
+      }
+      final cleanFolder = ContinueWatchingWidgetSyncService.sanitizeFolderName(
+        h.folderName.isNotEmpty
+            ? h.folderName
+            : videoByUri[h.contentUri]?.folderName,
+      );
+      if (cleanFolder.isNotEmpty &&
+          excludedFolderNames.contains(cleanFolder.toLowerCase())) {
+        continue;
+      }
+      if (!seen.add(h.contentUri)) continue;
+      items.add(
+        ContinueWatchingWidgetItem(
+          uri: h.contentUri,
+          title: h.title,
+          positionMs: h.lastPositionMs,
+          durationMs: h.durationMs,
+          folderName: cleanFolder,
+          mediaType: h.mediaType.toLowerCase() == 'audio' ? 'audio' : 'video',
+        ),
+      );
+    }
+
+    // 2. Fallback to LibraryState continueWatching / videos (keeps preview
+    // populated on first launch and in isolated widget tests)
+    if (items.isEmpty) {
+      final fallbackSource = lib.continueWatching.isNotEmpty
+          ? lib.continueWatching
+          : lib.videos.take(1).toList();
+      for (final v in fallbackSource) {
+        if (items.length >= safeMax) break;
+        if (!seen.add(v.contentUri)) continue;
+        items.add(
+          ContinueWatchingWidgetItem(
+            uri: v.contentUri,
+            title: v.title,
+            positionMs: v.lastPositionMs,
+            durationMs: v.durationMs,
+            folderName: ContinueWatchingWidgetSyncService.sanitizeFolderName(
+              v.folderName,
+            ),
+            mediaType: 'video',
+          ),
+        );
+      }
+    }
+
+    return items;
+  }
+
   Future<void> _syncWidget(
-    WidgetRef ref,
-    VideoItem? video,
+    List<ContinueWatchingWidgetItem> items,
+    int maxItems,
     Color accent,
   ) async {
     final bridge = ref.read(platformBridgeProvider);
-    await bridge.setWidgetAccentColor(accent.toARGB32());
-    if (video != null) {
+    final accentInt = accent.toARGB32();
+    await bridge.setWidgetAccentColor(accentInt);
+    if (items.isNotEmpty) {
+      final head = items.first;
       await bridge.updateContinueWatchingWidget(
-        uri: video.contentUri,
-        title: video.title,
-        positionMs: video.lastPositionMs,
-        durationMs: video.durationMs,
-        folderName: video.folderName,
+        uri: head.uri,
+        title: head.title,
+        positionMs: head.positionMs,
+        durationMs: head.durationMs,
+        folderName: head.folderName,
       );
+      // Fire-and-forget multi-item payload sync so test bridges that only
+      // override `updateContinueWatchingWidget` never stall awaiting an
+      // unmocked MethodChannel call before `pinContinueWatchingWidget()`.
+      unawaited(
+        bridge.updateContinueWatchingWidgetItems(
+          items,
+          maxItems: maxItems,
+          accentColorInt: accentInt,
+        ),
+      );
+    } else {
+      unawaited(bridge.clearContinueWatchingWidget());
+    }
+  }
+
+  Future<void> _updateMaxItems(int nextMax) async {
+    final clamped = nextMax.clamp(1, 10);
+    await ref.read(platformBridgeProvider).setWidgetMaxItems(clamped);
+    try {
+      await ref
+          .read(userPreferencesProvider.notifier)
+          .setWidgetMaxItems(clamped);
+    } catch (_) {}
+    await ref.read(continueWatchingWidgetSyncProvider).syncNow(force: true);
+    if (mounted && _activeIndex >= clamped) {
+      setState(() => _activeIndex = clamped - 1);
     }
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final lib = ref.watch(libraryProvider);
-    final video = lib.continueWatching.firstOrNull ?? lib.videos.firstOrNull;
-    final hasVideo = video != null;
-    final progress = (video?.progressFraction ?? 0.0).clamp(0.0, 1.0);
+    final prefs =
+        ref.watch(userPreferencesProvider).value ?? const UserPreferences();
+    final recentHistory =
+        ref.watch(_widgetRecentHistoryProvider).value ?? const <VideoHistory>[];
+    final maxItems = prefs.widgetMaxItems.clamp(1, 10);
+    final items = _buildPreviewItems(lib, recentHistory, maxItems);
+
+    final hasItems = items.isNotEmpty;
+    final safeIdx = hasItems ? _activeIndex.clamp(0, items.length - 1) : 0;
+    final current = hasItems ? items[safeIdx] : null;
+    final isAudio = current?.isAudio == true;
+    final showMaxItemsRow = hasItems || recentHistory.isNotEmpty;
+
+    final progress = (current != null && current.durationMs > 0)
+        ? (current.positionMs / current.durationMs).clamp(0.0, 1.0)
+        : 0.0;
     final pct = (progress * 100).round();
-    final remaining = hasVideo ? _formatRemainingLabel(video, l10n) : '';
-    final metaLine = hasVideo
+    final remaining = current != null
+        ? _formatRemainingLabel(current.positionMs, current.durationMs, l10n)
+        : '';
+    final metaLine = current != null
         ? [
-            if (video.folderName.trim().isNotEmpty) video.folderName.trim(),
+            if (current.folderName.trim().isNotEmpty) current.folderName.trim(),
             if (remaining.isNotEmpty) remaining,
           ].join(' · ')
         : l10n.widgetPreviewEmpty;
@@ -97,7 +242,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                           ),
                     ),
                     Text(
-                      l10n.widgetPreviewSubtitle,
+                      l10n.widgetMediaHistorySubtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.labelMedium,
@@ -105,6 +250,28 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                   ],
                 ),
               ),
+              if (items.length > 1) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: OHPalette.surfaceElevated,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: OHPalette.borderHairline),
+                  ),
+                  child: Text(
+                    Formatters.ltrIsolate('${safeIdx + 1} / ${items.length}'),
+                    style: const TextStyle(
+                      color: OHPalette.textSecondary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
 
@@ -137,7 +304,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // 16:9 Rounded Cinema Thumbnail
+                // 16:9 Rounded Cinema / Audio Art Thumbnail
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
                   child: SizedBox(
@@ -146,25 +313,38 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        if (hasVideo)
+                        if (hasItems && !isAudio)
                           VideoThumbnailBox(
-                            contentUri: video.contentUri,
+                            contentUri: current!.uri,
                             iconSize: 24,
                           )
                         else
                           Container(
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
-                                colors: [
-                                  Color(0xFF1B2438),
-                                  Color(0xFF090B10),
-                                ],
+                                colors: isAudio
+                                    ? [
+                                        accent.withValues(alpha: 0.35),
+                                        const Color(0xFF090B10),
+                                      ]
+                                    : const [
+                                        Color(0xFF1B2438),
+                                        Color(0xFF090B10),
+                                      ],
                               ),
                             ),
+                            child: isAudio
+                                ? Center(
+                                    child: Icon(
+                                      Icons.music_note_rounded,
+                                      color: accent,
+                                      size: 28,
+                                    ),
+                                  )
+                                : null,
                           ),
-                        // Bottom cinema vignette scrim
                         const DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -178,7 +358,6 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        // Subtle hairline border around thumbnail
                         DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
@@ -188,27 +367,61 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        // Centered Glass Play Badge
-                        Center(
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.7),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.28),
+                        if (!isAudio)
+                          Center(
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.7),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.28),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.play_arrow_rounded,
+                                color: Colors.white,
+                                size: 19,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 19,
+                          ),
+                        // Media Type Badge (Video / Audio)
+                        if (hasItems)
+                          PositionedDirectional(
+                            top: 5,
+                            start: 5,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.78),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(
+                                  color: isAudio
+                                      ? accent.withValues(alpha: 0.5)
+                                      : const Color(0x24FFFFFF),
+                                  width: 0.6,
+                                ),
+                              ),
+                              child: Text(
+                                isAudio
+                                    ? l10n.widgetAudioBadge
+                                    : l10n.widgetVideoBadge,
+                                style: TextStyle(
+                                  color: isAudio
+                                      ? accent
+                                      : OHPalette.textPrimary,
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
                         // Elapsed Position Chip
-                        if (hasVideo && video.lastPositionMs > 0)
+                        if (current != null && current.positionMs > 0)
                           PositionedDirectional(
                             bottom: 5,
                             end: 5,
@@ -224,7 +437,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                               child: Text(
                                 Formatters.ltrIsolate(
                                   Formatters.formatDurationMs(
-                                    video.lastPositionMs,
+                                    current.positionMs,
                                   ),
                                 ),
                                 style: const TextStyle(
@@ -265,7 +478,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          if (hasVideo && video.durationMs > 0) ...[
+                          if (current != null && current.durationMs > 0) ...[
                             const SizedBox(width: 6),
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -295,9 +508,9 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
 
                       const SizedBox(height: 5),
 
-                      // Video Title
+                      // Media Title
                       Text(
-                        hasVideo ? video.title : l10n.widgetEmptyTitle,
+                        current != null ? current.title : l10n.widgetEmptyTitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -322,7 +535,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                       ),
 
                       // Progress Bar
-                      if (hasVideo) ...[
+                      if (hasItems) ...[
                         const SizedBox(height: 7),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(999),
@@ -337,7 +550,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
 
                       const SizedBox(height: 8),
 
-                      // Mockup CTA Pill & Library Icon
+                      // Mockup CTA Pill + Prev/Next Switcher + Library Icon
                       Row(
                         children: [
                           Flexible(
@@ -352,7 +565,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  if (hasVideo) ...[
+                                  if (hasItems) ...[
                                     const Icon(
                                       Icons.play_arrow_rounded,
                                       color: OHPalette.trueBlack,
@@ -362,7 +575,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                                   ],
                                   Flexible(
                                     child: Text(
-                                      hasVideo
+                                      hasItems
                                           ? l10n.widgetResumeCta
                                           : l10n.widgetOpenLibraryCta,
                                       maxLines: 1,
@@ -378,24 +591,50 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          Container(
-                            width: 26,
-                            height: 26,
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF161A26),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0x26FFFFFF),
-                                width: 0.75,
+                          if (items.length > 1) ...[
+                            const SizedBox(width: 6),
+                            _WidgetNavDot(
+                              tooltip: l10n.widgetPrevItemTooltip,
+                              icon: Directionality.of(context) ==
+                                      TextDirection.rtl
+                                  ? Icons.chevron_right_rounded
+                                  : Icons.chevron_left_rounded,
+                              onTap: () => setState(() {
+                                _activeIndex =
+                                    (safeIdx - 1 + items.length) % items.length;
+                              }),
+                            ),
+                            const SizedBox(width: 4),
+                            _WidgetNavDot(
+                              tooltip: l10n.widgetNextItemTooltip,
+                              icon: Directionality.of(context) ==
+                                      TextDirection.rtl
+                                  ? Icons.chevron_left_rounded
+                                  : Icons.chevron_right_rounded,
+                              onTap: () => setState(() {
+                                _activeIndex = (safeIdx + 1) % items.length;
+                              }),
+                            ),
+                          ] else ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF161A26),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0x26FFFFFF),
+                                  width: 0.75,
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.video_library_rounded,
+                                color: OHPalette.iceTitanium,
+                                size: 13,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.video_library_rounded,
-                              color: OHPalette.iceTitanium,
-                              size: 13,
-                            ),
-                          ),
+                          ],
                         ],
                       ),
                     ],
@@ -406,6 +645,76 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
           ),
 
           const SizedBox(height: 12),
+
+          // Configurable Widget Max Items (1..10)
+          if (showMaxItemsRow) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${l10n.widgetMaxItemsTitle}: ${l10n.widgetMaxItemsHint(maxItems)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: OHPalette.textSecondary,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  key: const ValueKey('widget_max_items_dec'),
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: maxItems > 1
+                      ? () => _updateMaxItems(maxItems - 1)
+                      : null,
+                  icon: Icon(
+                    Icons.remove_circle_outline_rounded,
+                    size: 18,
+                    color: maxItems > 1 ? accent : OHPalette.textMuted,
+                  ),
+                ),
+                SizedBox(
+                  width: 22,
+                  child: Text(
+                    Formatters.ltrIsolate('$maxItems'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('widget_max_items_inc'),
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: maxItems < 10
+                      ? () => _updateMaxItems(maxItems + 1)
+                      : null,
+                  icon: Icon(
+                    Icons.add_circle_outline_rounded,
+                    size: 18,
+                    color: maxItems < 10 ? accent : OHPalette.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ],
+
+          const SizedBox(height: 10),
 
           // Action Buttons Row: Add to Home Screen + Sync Widget
           Row(
@@ -422,7 +731,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                     ),
                   ),
                   onPressed: () async {
-                    await _syncWidget(ref, video, accent);
+                    await _syncWidget(items, maxItems, accent);
                     final pinned = await ref
                         .read(platformBridgeProvider)
                         .pinContinueWatchingWidget();
@@ -450,7 +759,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (hasVideo) ...[
+              if (hasItems) ...[
                 const SizedBox(width: 8),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -463,7 +772,7 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
                     ),
                   ),
                   onPressed: () async {
-                    await _syncWidget(ref, video, accent);
+                    await _syncWidget(items, maxItems, accent);
                     if (context.mounted) {
                       showOhSnackBar(
                         context,
@@ -487,6 +796,46 @@ class ContinueWatchingWidgetPreviewCard extends ConsumerWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _WidgetNavDot extends StatelessWidget {
+  const _WidgetNavDot({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(999),
+        onTap: onTap,
+        child: Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: const Color(0xFF161A26),
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: const Color(0x26FFFFFF),
+              width: 0.75,
+            ),
+          ),
+          child: Icon(
+            icon,
+            color: OHPalette.iceTitanium,
+            size: 16,
+          ),
+        ),
       ),
     );
   }

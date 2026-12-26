@@ -22,6 +22,7 @@ import '../folders/folders_screen.dart';
 import '../library/file_operations_sheets.dart';
 import '../library/home_library_screen.dart';
 import '../library/library_notifier.dart';
+import '../library/media_action_coordinator.dart';
 import '../player/floating_mini_player.dart';
 import '../player/mini_player_controller.dart';
 import '../player/player_controller.dart';
@@ -49,6 +50,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   bool _showQuickTipsManual = false;
   bool _tipsDialogScheduled = false;
   bool _whatsNewScheduled = false;
+  bool _startupUpdateChecked = false;
   int _activePlayerRoutes = 0;
   StreamSubscription<Map<String, dynamic>>? _externalUriSub;
   final ValueNotifier<List<String>> _folderTreeSegments =
@@ -60,16 +62,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final bridge = ref.read(platformBridgeProvider);
-    bridge.getInitialExternalUri().then((uri) {
-      if (mounted && uri != null && uri.trim().isNotEmpty) {
-        _openExternalUri(uri);
-      }
-    });
-    bridge.getInitialExternalUriQueue().then((uris) {
-      if (mounted && uris.isNotEmpty) {
-        _openExternalUriQueue(uris);
-      }
-    });
+    unawaited(_consumeColdStartIntent(bridge));
     bridge.getInitialQuickAction().then((action) {
       if (mounted && action != null && action.trim().isNotEmpty) {
         _handleQuickAction(action);
@@ -77,21 +70,10 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
     });
     _externalUriSub = bridge.events.listen((event) {
       final type = event['type'];
-      if (type == 'externalUri') {
-        final uri = event['uri'] as String?;
-        if (mounted && uri != null && uri.trim().isNotEmpty) {
-          _openExternalUri(uri);
-        }
-      } else if (type == 'externalUriQueue') {
-        final raw = event['uris'];
-        if (mounted && raw is List) {
-          final uris = raw
-              .whereType<String>()
-              .where((s) => s.trim().isNotEmpty)
-              .toList();
-          if (uris.isNotEmpty) {
-            _openExternalUriQueue(uris);
-          }
+      if (type == 'externalUri' || type == 'externalUriQueue') {
+        final payload = IncomingMediaPayload.fromMap(event);
+        if (mounted && !payload.isEmpty) {
+          unawaited(_handleIncomingPayload(payload));
         }
       } else if (type == 'quickAction') {
         final action = event['action'] as String?;
@@ -100,14 +82,33 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         }
       }
     });
-    if (!kIsWeb) {
-      Future.microtask(() {
-        if (mounted) {
-          unawaited(
-            ref.read(appUpdateProvider.notifier).checkForUpdate(manual: false),
-          );
-        }
-      });
+    // Non-blocking startup Recycle Bin 30-day expiry purge after first frame
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        ref
+            .read(libraryProvider.notifier)
+            .purgeExpiredRecycleBin(sweepOrphans: true),
+      );
+    });
+  }
+
+  Future<void> _consumeColdStartIntent(OHPlatformBridge bridge) async {
+    final payload = await bridge.getInitialExternalPayload();
+    if (!mounted) return;
+    if (payload != null && !payload.isEmpty) {
+      await _handleIncomingPayload(payload);
+      return;
+    }
+    // Backward-compatible fallback for older test mocks
+    final uri = await bridge.getInitialExternalUri();
+    if (mounted && uri != null && uri.trim().isNotEmpty) {
+      await _openExternalUri(uri);
+      return;
+    }
+    final uris = await bridge.getInitialExternalUriQueue();
+    if (mounted && uris.isNotEmpty) {
+      await _openExternalUriQueue(uris);
     }
   }
 
@@ -117,6 +118,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
       unawaited(ref.read(audioPlaybackProvider.notifier).onAppPaused());
     } else if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(audioPlaybackProvider.notifier).onAppResumed());
+      unawaited(ref.read(libraryProvider.notifier).purgeExpiredRecycleBin());
     }
   }
 
@@ -139,14 +141,121 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
     });
   }
 
-  Future<void> _openExternalUri(String uri) async {
+  Future<void> _handleIncomingPayload(IncomingMediaPayload payload) async {
+    if (payload.isEmpty || !mounted) return;
+
+    final isAudioPayload = payload.mediaType.toLowerCase() == 'audio' ||
+        (payload.items.isNotEmpty && payload.items.every((i) => i.isAudio));
+    final isShareAction = payload.action == 'android.intent.action.SEND' ||
+        payload.action == 'android.intent.action.SEND_MULTIPLE';
+
+    if (isAudioPayload) {
+      ref.read(miniPlayerProvider.notifier).close();
+      final prefs = ref.read(userPreferencesProvider).value;
+      if (prefs != null && !prefs.audioSectionEnabled) {
+        await ref
+            .read(userPreferencesProvider.notifier)
+            .setAudioSectionEnabled(true);
+      }
+      final tracks = payload.items.isNotEmpty
+          ? payload.items
+              .map(
+                (i) => AudioItem(
+                  id: i.uri.hashCode,
+                  contentUri: i.uri,
+                  title: Formatters.cleanDisplayTitle(
+                    i.displayName.isNotEmpty ? i.displayName : 'Audio',
+                  ),
+                  artist: '',
+                  album: '',
+                  durationMs: 0,
+                  sizeBytes: i.sizeBytes,
+                  formatBadge: _guessAudioBadge(i.displayName, i.mimeType),
+                  mimeType: i.mimeType,
+                ),
+              )
+              .toList()
+          : payload.uris
+              .map(
+                (u) => AudioItem(
+                  id: u.hashCode,
+                  contentUri: u,
+                  title: Formatters.cleanDisplayTitle(
+                    payload.title.isNotEmpty
+                        ? payload.title
+                        : (Uri.tryParse(u)?.pathSegments.lastOrNull ?? 'Audio'),
+                  ),
+                  artist: '',
+                  album: '',
+                  durationMs: 0,
+                  sizeBytes: 0,
+                  formatBadge: 'AUDIO',
+                ),
+              )
+              .toList();
+      if (tracks.isEmpty || !mounted) return;
+      final audioNotifier = ref.read(audioPlaybackProvider.notifier);
+      await audioNotifier.playTrack(
+        tracks.first,
+        queue: tracks,
+        startIndex: 0,
+      );
+      if (payload.positionMs > 0) {
+        audioNotifier.seekTo(payload.positionMs);
+      }
+      if (!mounted) return;
+      _selectTab(MainTab.audio);
+      if (isShareAction && !payload.isWidgetLaunch) {
+        final l10n = AppLocalizations.of(context);
+        if (l10n != null) {
+          showOhSnackBar(context, l10n.incomingSharedMediaNotice(tracks.length));
+        }
+      }
+      return;
+    }
+
+    // Video payload (single or queue) — stream directly without copying
+    if (payload.isQueue && payload.uris.length > 1) {
+      await _openExternalUriQueue(payload.uris);
+    } else if (payload.uris.isNotEmpty) {
+      await _openExternalUri(
+        payload.uris.first,
+        titleOverride: payload.title,
+      );
+    }
+    if (mounted && isShareAction && !payload.isWidgetLaunch) {
+      final l10n = AppLocalizations.of(context);
+      if (l10n != null) {
+        showOhSnackBar(
+          context,
+          l10n.incomingSharedMediaNotice(payload.uris.length),
+        );
+      }
+    }
+  }
+
+  static String _guessAudioBadge(String name, String mime) {
+    final dot = name.lastIndexOf('.');
+    if (dot >= 0 && dot < name.length - 1) {
+      return name.substring(dot + 1).toUpperCase();
+    }
+    if (mime.contains('flac')) return 'FLAC';
+    if (mime.contains('ogg')) return 'OGG';
+    if (mime.contains('wav')) return 'WAV';
+    if (mime.contains('aac') || mime.contains('mp4')) return 'M4A';
+    return 'MP3';
+  }
+
+  Future<void> _openExternalUri(String uri, {String? titleOverride}) async {
     ref.read(audioStopSignalProvider.notifier).trigger();
     ref.read(miniPlayerProvider.notifier).close();
     final resolved =
         await ref.read(platformBridgeProvider).resolveUriDisplayName(uri);
-    final rawName = (resolved != null && resolved.trim().isNotEmpty)
-        ? resolved
-        : (Uri.tryParse(uri)?.pathSegments.lastOrNull ?? 'Video');
+    final rawName = (titleOverride != null && titleOverride.trim().isNotEmpty)
+        ? titleOverride.trim()
+        : ((resolved != null && resolved.trim().isNotEmpty)
+            ? resolved
+            : (Uri.tryParse(uri)?.pathSegments.lastOrNull ?? 'Video'));
     final title = Formatters.cleanDisplayTitle(rawName);
     if (!mounted) return;
     if (_activePlayerRoutes > 0 && Navigator.of(context).canPop()) {
@@ -313,11 +422,41 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final prefsAsync = ref.watch(userPreferencesProvider);
-    final prefs = prefsAsync.value ?? const UserPreferences();
+    final shellPrefs = ref.watch(
+      userPreferencesProvider.select((asyncVal) {
+        final p = asyncVal.value ?? const UserPreferences();
+        return (
+          hasValue: asyncVal.hasValue,
+          language: p.language,
+          audioSectionEnabled: p.audioSectionEnabled,
+          skipBackwardSeconds: p.skipBackwardSeconds,
+          skipForwardSeconds: p.skipForwardSeconds,
+          hasSeenOnboardingTips: p.hasSeenOnboardingTips,
+          lastSeenAppVersion: p.lastSeenAppVersion,
+          autoCheckUpdatesOnStartup: p.autoCheckUpdatesOnStartup,
+          vaultPinHash: p.vaultPinHash,
+        );
+      }),
+    );
     final libraryState = ref.watch(libraryProvider);
     final libraryNotifier = ref.read(libraryProvider.notifier);
     final miniController = ref.watch(miniPlayerProvider);
+
+    // Respect autoCheckUpdatesOnStartup preference (strict offline-only when false)
+    if (!kIsWeb && shellPrefs.hasValue && !_startupUpdateChecked) {
+      _startupUpdateChecked = true;
+      if (shellPrefs.autoCheckUpdatesOnStartup) {
+        Future.microtask(() {
+          if (mounted) {
+            unawaited(
+              ref
+                  .read(appUpdateProvider.notifier)
+                  .checkForUpdate(manual: false),
+            );
+          }
+        });
+      }
+    }
 
     ref.listen<bool>(
       userPreferencesProvider.select(
@@ -371,49 +510,22 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
       final feedback = next.fileOpFeedback;
       if (feedback != null && feedback != prev?.fileOpFeedback) {
         libraryNotifier.clearFileOpFeedback();
-        final msg = switch (feedback.type) {
-          FileOpFeedbackType.folderCreated => l10n.folderCreatedSuccess,
-          FileOpFeedbackType.createFolderFailed => l10n.fileOpCreateFolderFailed,
-          FileOpFeedbackType.moved => feedback.succeeded == 0 &&
-                  feedback.failed > 0
-              ? l10n.fileOpFailed
-              : (feedback.failed > 0
-                  ? l10n.fileOpPartialFailure(feedback.failed)
-                  : l10n.fileOpMovedSuccess(feedback.succeeded)),
-          FileOpFeedbackType.deleted => feedback.succeeded == 0 &&
-                  feedback.failed > 0
-              ? l10n.fileOpFailed
-              : (feedback.failed > 0
-                  ? l10n.fileOpPartialFailure(feedback.failed)
-                  : l10n.fileOpDeletedSuccess(feedback.succeeded)),
-          FileOpFeedbackType.folderMoved => feedback.succeeded == 0 &&
-                  feedback.failed > 0
-              ? l10n.fileOpFailed
-              : (feedback.failed > 0
-                  ? l10n.fileOpPartialFailure(feedback.failed)
-                  : l10n.folderMovedSuccess),
-          FileOpFeedbackType.folderDeleted => feedback.succeeded == 0 &&
-                  feedback.failed > 0
-              ? l10n.fileOpFailed
-              : (feedback.failed > 0
-                  ? l10n.fileOpPartialFailure(feedback.failed)
-                  : l10n.folderDeletedSuccess),
-        };
+        final msg = MediaActionCoordinator.formatFileOpFeedback(l10n, feedback);
         showOhSnackBar(context, msg);
       }
     });
 
-    if (prefsAsync.hasValue &&
-        !prefs.hasSeenOnboardingTips &&
+    if (shellPrefs.hasValue &&
+        !shellPrefs.hasSeenOnboardingTips &&
         !_tipsDialogScheduled) {
       _tipsDialogScheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _showQuickTipsDialog();
       });
-    } else if (prefsAsync.hasValue &&
-        prefs.hasSeenOnboardingTips &&
-        prefs.lastSeenAppVersion.isNotEmpty &&
-        prefs.lastSeenAppVersion != AppConstants.currentAppVersion &&
+    } else if (shellPrefs.hasValue &&
+        shellPrefs.hasSeenOnboardingTips &&
+        shellPrefs.lastSeenAppVersion.isNotEmpty &&
+        shellPrefs.lastSeenAppVersion != AppConstants.currentAppVersion &&
         !_whatsNewScheduled) {
       _whatsNewScheduled = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -485,7 +597,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
             Positioned.fill(
               child: switch (_activeTab) {
                 MainTab.home => HomeLibraryScreen(
-                    language: prefs.language,
+                    language: shellPrefs.language,
                     onToggleLanguage: (lang) =>
                         ref.read(userPreferencesProvider.notifier).setLanguage(lang),
                     onOpenFolderFromSearch: (folder) {
@@ -539,8 +651,8 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                                 setState(() => _showPlaylistsScreen = true),
                           ),
                 MainTab.audio => AudioSectionScreen(
-                    skipBackwardSeconds: prefs.skipBackwardSeconds,
-                    skipForwardSeconds: prefs.skipForwardSeconds,
+                    skipBackwardSeconds: shellPrefs.skipBackwardSeconds,
+                    skipForwardSeconds: shellPrefs.skipForwardSeconds,
                   ),
                 MainTab.settings => _showActionBarCustomizer
                     ? ActionBarCustomizerScreen(
@@ -566,40 +678,47 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                 top: false,
                 child: libraryState.isSelectionMode
                     ? SelectionBottomActionBar(
+                        selectedCount: libraryState.selectedUris.length,
                         isBusy: libraryState.isFileOperationInProgress,
+                        onShare: () => MediaActionCoordinator.shareVideos(
+                          context,
+                          ref,
+                          libraryNotifier.getSelectedVideos(),
+                        ),
+                        onCopy: () =>
+                            MediaActionCoordinator.openTransferVideosSheet(
+                          context,
+                          ref,
+                          libraryNotifier.getSelectedVideos(),
+                          isCopyMode: true,
+                        ),
                         onAddToPlaylist: () {
                           final uris = libraryNotifier
                               .getSelectedVideos()
                               .map((v) => v.contentUri)
                               .toList();
-                          if (uris.isEmpty) return;
-                          showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: OHPalette.surfaceCard,
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(22),
-                              ),
-                            ),
-                            builder: (_) =>
-                                AddToPlaylistBottomSheet(contentUris: uris),
+                          MediaActionCoordinator.openAddToPlaylistSheet(
+                            context,
+                            uris,
                           );
                         },
-                        onMove: () => _openBatchMoveSheet(libraryNotifier),
-                        onVault: () {
-                          if ((prefs.vaultPinHash ?? '').isEmpty) {
-                            showOhSnackBar(
-                              context,
-                              l10n.folderVaultPinRequired,
-                            );
-                            return;
-                          }
-                          libraryNotifier.moveSelectedToVault();
-                        },
-                        onDelete: () => _openBatchDeleteDialog(
-                          libraryState.selectedUris.length,
-                          libraryNotifier,
+                        onMove: () =>
+                            MediaActionCoordinator.openTransferVideosSheet(
+                          context,
+                          ref,
+                          libraryNotifier.getSelectedVideos(),
+                          isCopyMode: false,
+                        ),
+                        onVault: () =>
+                            MediaActionCoordinator.moveSelectedToVaultGuarded(
+                          context,
+                          ref,
+                        ),
+                        onDelete: () => MediaActionCoordinator
+                            .confirmDeleteVideosToRecycleBin(
+                          context,
+                          ref,
+                          libraryNotifier.getSelectedVideos(),
                         ),
                       )
                     : Container(
@@ -637,7 +756,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                           onTap: () => _selectTab(MainTab.folders),
                         ),
                       ),
-                      if (prefs.audioSectionEnabled)
+                      if (shellPrefs.audioSectionEnabled)
                         Expanded(
                           child: _DockTabItem(
                             selected: _activeTab == MainTab.audio,
@@ -671,37 +790,6 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
               ),
           ],
         ),
-      ),
-    );
-  }
-
-  Future<void> _openBatchMoveSheet(LibraryNotifier notifier) async {
-    final folders = await notifier.loadTargetFolders();
-    if (!mounted) return;
-    final selected = notifier.getSelectedVideos();
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: OHPalette.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (_) => MoveToFolderBottomSheet(
-        folders: folders,
-        onSelectFolder: (f) => notifier.moveVideosToFolder(selected, f.path),
-        onCreateFolderAndMove: (parent, name) =>
-            notifier.createFolderAndMove(selected, parent, name),
-      ),
-    );
-  }
-
-  void _openBatchDeleteDialog(int count, LibraryNotifier notifier) {
-    final selected = notifier.getSelectedVideos();
-    showDialog<void>(
-      context: context,
-      builder: (_) => DeleteVideosConfirmDialog(
-        count: count,
-        onConfirm: () => notifier.deleteVideos(selected),
       ),
     );
   }

@@ -11,7 +11,7 @@
     android:paddingEnd="12dp"
     android:paddingBottom="12dp">
 
-    <!-- 16:9 Cinema Thumbnail Frame -->
+    <!-- 16:9 Cinema / Audio Thumbnail Frame -->
     <FrameLayout
         android:id="@+id/widget_thumb_container"
         android:layout_width="134dp"
@@ -25,7 +25,25 @@
             android:contentDescription="@string/widget_continue_badge"
             android:scaleType="fitXY" />
 
-        <!-- Centered Glass Play Badge -->
+        <!-- Top-Start Media Type Badge (Audio) -->
+        <TextView
+            android:id="@+id/widget_media_type_chip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|start"
+            android:layout_margin="6dp"
+            android:background="@drawable/widget_time_chip_bg"
+            android:paddingStart="6dp"
+            android:paddingTop="2dp"
+            android:paddingEnd="6dp"
+            android:paddingBottom="2dp"
+            android:text="@string/widget_audio_badge"
+            android:textColor="#FF4C9AFF"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <!-- Centered Glass Play / Audio Badge -->
         <FrameLayout
             android:id="@+id/widget_thumb_play_badge"
             android:layout_width="34dp"
@@ -69,7 +87,7 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- Brand & Progress Percentage Row -->
+        <!-- Brand, Queue Counter & Progress Percentage Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -98,10 +116,27 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/widget_counter_chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/widget_percent_chip_bg"
+                android:paddingStart="6dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="6dp"
+                android:paddingBottom="2dp"
+                android:text="1/5"
+                android:textColor="#FFA0AAC0"
+                android:textDirection="ltr"
+                android:textSize="9.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
                 android:id="@+id/widget_percent_chip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
                 android:background="@drawable/widget_percent_chip_bg"
                 android:paddingStart="7dp"
                 android:paddingTop="2dp"
@@ -114,7 +149,7 @@
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Video Title -->
+        <!-- Media Title -->
         <TextView
             android:id="@+id/widget_title"
             android:layout_width="match_parent"
@@ -153,7 +188,7 @@
             android:progress="42"
             android:progressDrawable="@drawable/widget_progress_drawable" />
 
-        <!-- Action Pills Row -->
+        <!-- Action Pills Row (Resume + Prev/Next + Library) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -195,6 +230,40 @@
                 android:layout_height="1dp"
                 android:layout_weight="1"
                 android:importantForAccessibility="no" />
+
+            <FrameLayout
+                android:id="@+id/widget_prev_button"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/widget_secondary_circle_bg"
+                android:contentDescription="@string/widget_prev_item"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_prev" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/widget_next_button"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/widget_secondary_circle_bg"
+                android:contentDescription="@string/widget_next_item"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_next" />
+            </FrameLayout>
 
             <FrameLayout
                 android:id="@+id/widget_library_button"

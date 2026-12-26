@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -21,6 +23,21 @@ class StorageCleanerScreen extends ConsumerStatefulWidget {
 class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
   int _tab = 0; // 0: Duplicates, 1: Largest, 2: Watched
   final Set<String> _selectedUris = {};
+  StorageCleanerReport? _report;
+  List<VideoItem>? _analyzedVideosRef;
+  int _analysisGen = 0;
+
+  void _scheduleAnalysisIfNeeded(List<VideoItem> allVideos) {
+    if (identical(_analyzedVideosRef, allVideos) && _report != null) return;
+    _analyzedVideosRef = allVideos;
+    final gen = ++_analysisGen;
+    unawaited(
+      analyzeStorageCleanerInIsolate(allVideos).then((computed) {
+        if (!mounted || gen != _analysisGen) return;
+        setState(() => _report = computed);
+      }),
+    );
+  }
 
   int _selectedBytes(List<VideoItem> allVideos) {
     var total = 0;
@@ -71,7 +88,23 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     final libState = ref.watch(libraryProvider);
     final allVideos = libState.allUnvaultedVideos;
-    final report = StorageCleanerAnalyzer.analyze(allVideos);
+    _scheduleAnalysisIfNeeded(allVideos);
+    final report = _report;
+    if (report == null) {
+      return Scaffold(
+        backgroundColor: OHPalette.trueBlack,
+        appBar: AppBar(
+          backgroundColor: OHPalette.trueBlack,
+          title: Text(
+            l10n.storageCleanerTitle,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ),
+        body: Center(
+          child: CircularProgressIndicator(color: accent),
+        ),
+      );
+    }
     final selBytes = _selectedBytes(allVideos);
     final maxSize = report.largestVideos.isNotEmpty
         ? report.largestVideos.first.sizeBytes

@@ -62,6 +62,79 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
         .go();
   }
 
+  // --- Audio Folder Config ---
+  @override
+  Future<void> upsertAudioFolderConfig(AudioFolderConfigsCompanion entry) {
+    return into(audioFolderConfigs).insertOnConflictUpdate(entry);
+  }
+
+  @override
+  Future<AudioFolderConfig?> getAudioFolderConfig(String folderId) {
+    return (select(audioFolderConfigs)
+          ..where((t) => t.folderId.equals(folderId)))
+        .getSingleOrNull();
+  }
+
+  @override
+  Future<List<AudioFolderConfig>> getAllAudioFolderConfigs() {
+    return (select(audioFolderConfigs)
+          ..orderBy([(t) => OrderingTerm.asc(t.folderName)]))
+        .get();
+  }
+
+  @override
+  Stream<List<AudioFolderConfig>> watchAudioFolderConfigs() {
+    return (select(audioFolderConfigs)
+          ..orderBy([(t) => OrderingTerm.asc(t.folderName)]))
+        .watch();
+  }
+
+  @override
+  Future<int> setAudioFolderFilter(
+    String folderId, {
+    required String folderName,
+    String folderPath = '',
+    required bool isIncluded,
+    required bool isExcluded,
+  }) {
+    if (folderId.isEmpty) return Future.value(0);
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return transaction(() async {
+      final updated = await (update(audioFolderConfigs)
+            ..where((t) => t.folderId.equals(folderId)))
+          .write(
+        AudioFolderConfigsCompanion(
+          folderName: Value(folderName.isEmpty ? folderId : folderName),
+          folderPath: folderPath.isNotEmpty
+              ? Value(folderPath)
+              : const Value.absent(),
+          isIncluded: Value(isIncluded),
+          isExcluded: Value(isExcluded),
+          updatedAt: Value(now),
+        ),
+      );
+      if (updated > 0) return updated;
+      await upsertAudioFolderConfig(
+        AudioFolderConfigsCompanion.insert(
+          folderId: folderId,
+          folderName: folderName.isEmpty ? folderId : folderName,
+          folderPath: Value(folderPath),
+          isIncluded: Value(isIncluded),
+          isExcluded: Value(isExcluded),
+          updatedAt: now,
+        ),
+      );
+      return 1;
+    });
+  }
+
+  @override
+  Future<int> deleteAudioFolderConfig(String folderId) {
+    return (delete(audioFolderConfigs)
+          ..where((t) => t.folderId.equals(folderId)))
+        .go();
+  }
+
   // --- Favorites ---
   @override
   Future<bool> toggleFavorite(String contentUri) async {
@@ -95,14 +168,16 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
 
   // --- Playlists ---
   @override
-  Future<int> createPlaylist(String name) {
+  Future<int> createPlaylist(String name, {String mediaType = 'video'}) {
     final clean = name.trim();
+    final safeType = mediaType == 'audio' ? 'audio' : 'video';
     final now = DateTime.now().millisecondsSinceEpoch;
     return into(playlists).insert(
       PlaylistsCompanion.insert(
         name: clean.isEmpty ? 'Playlist' : clean,
         createdAt: now,
         updatedAt: now,
+        mediaType: Value(safeType),
       ),
     );
   }
@@ -132,6 +207,24 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
   @override
   Stream<List<Playlist>> watchPlaylists() {
     return (select(playlists)
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+        .watch();
+  }
+
+  @override
+  Future<List<Playlist>> getPlaylistsByMediaType(String mediaType) {
+    final safeType = mediaType == 'audio' ? 'audio' : 'video';
+    return (select(playlists)
+          ..where((t) => t.mediaType.equals(safeType))
+          ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
+        .get();
+  }
+
+  @override
+  Stream<List<Playlist>> watchPlaylistsByMediaType(String mediaType) {
+    final safeType = mediaType == 'audio' ? 'audio' : 'video';
+    return (select(playlists)
+          ..where((t) => t.mediaType.equals(safeType))
           ..orderBy([(t) => OrderingTerm.desc(t.updatedAt)]))
         .watch();
   }
@@ -178,6 +271,7 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
             position: nextPos++,
             addedAt: now,
           ),
+          mode: InsertMode.insertOrIgnore,
         );
         added++;
       }
@@ -253,87 +347,332 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
     });
   }
 
-  // --- File Operations Metadata Maintenance ---
+  // --- Recycle Bin ---
   @override
-  Future<void> migrateVideoUri(String oldUri, String newUri) async {
-    if (oldUri == newUri || oldUri.isEmpty || newUri.isEmpty) return;
-    await transaction(() async {
+  Future<void> upsertRecycleBinItem(RecycleBinItemsCompanion entry) {
+    return into(recycleBinItems).insertOnConflictUpdate(entry);
+  }
+
+  @override
+  Future<void> upsertRecycleBinItems(List<RecycleBinItemsCompanion> entries) {
+    if (entries.isEmpty) return Future.value();
+    return transaction(() async {
+      for (final entry in entries) {
+        await into(recycleBinItems).insertOnConflictUpdate(entry);
+      }
+    });
+  }
+
+  @override
+  Future<RecycleBinItem?> getRecycleBinItem(String id) {
+    return (select(recycleBinItems)..where((t) => t.id.equals(id)))
+        .getSingleOrNull();
+  }
+
+  @override
+  Future<List<RecycleBinItem>> getAllRecycleBinItems() {
+    return (select(recycleBinItems)
+          ..orderBy([(t) => OrderingTerm.desc(t.deletedAt)]))
+        .get();
+  }
+
+  @override
+  Stream<List<RecycleBinItem>> watchRecycleBinItems() {
+    return (select(recycleBinItems)
+          ..orderBy([(t) => OrderingTerm.desc(t.deletedAt)]))
+        .watch();
+  }
+
+  @override
+  Future<List<RecycleBinItem>> getExpiredRecycleBinItems(int nowMs) {
+    return (select(recycleBinItems)
+          ..where((t) => t.expiresAt.isSmallerOrEqualValue(nowMs))
+          ..orderBy([(t) => OrderingTerm.asc(t.expiresAt)]))
+        .get();
+  }
+
+  @override
+  Future<int> deleteRecycleBinItem(String id) {
+    return (delete(recycleBinItems)..where((t) => t.id.equals(id))).go();
+  }
+
+  @override
+  Future<int> deleteRecycleBinItems(List<String> ids) {
+    if (ids.isEmpty) return Future.value(0);
+    return (delete(recycleBinItems)..where((t) => t.id.isIn(ids))).go();
+  }
+
+  @override
+  Future<int> clearRecycleBin() => delete(recycleBinItems).go();
+
+  // --- External Storage Grants (SAF) ---
+  @override
+  Future<void> upsertExternalStorageGrant(
+    ExternalStorageGrantsCompanion entry,
+  ) {
+    return into(externalStorageGrants).insertOnConflictUpdate(entry);
+  }
+
+  @override
+  Future<ExternalStorageGrant?> getExternalStorageGrant(String treeUri) {
+    return (select(externalStorageGrants)
+          ..where((t) => t.treeUri.equals(treeUri)))
+        .getSingleOrNull();
+  }
+
+  @override
+  Future<List<ExternalStorageGrant>> getAllExternalStorageGrants() {
+    return (select(externalStorageGrants)
+          ..orderBy([(t) => OrderingTerm.desc(t.lastConnectedAt)]))
+        .get();
+  }
+
+  @override
+  Stream<List<ExternalStorageGrant>> watchExternalStorageGrants() {
+    return (select(externalStorageGrants)
+          ..orderBy([(t) => OrderingTerm.desc(t.lastConnectedAt)]))
+        .watch();
+  }
+
+  @override
+  Future<int> updateExternalStorageGrantStats(
+    String treeUri, {
+    required int totalBytes,
+    required int availableBytes,
+    required int lastConnectedAt,
+  }) {
+    return (update(externalStorageGrants)
+          ..where((t) => t.treeUri.equals(treeUri)))
+        .write(
+      ExternalStorageGrantsCompanion(
+        totalBytes: Value(totalBytes),
+        availableBytes: Value(availableBytes),
+        lastConnectedAt: Value(lastConnectedAt),
+      ),
+    );
+  }
+
+  @override
+  Future<int> deleteExternalStorageGrant(String treeUri) {
+    return (delete(externalStorageGrants)
+          ..where((t) => t.treeUri.equals(treeUri)))
+        .go();
+  }
+
+  // --- File Operations Metadata Maintenance ---
+  Future<void> _migrateSingleVideoUriInTx({
+    required String oldUri,
+    required String newUri,
+    String? newTitle,
+    String? newFolderName,
+  }) async {
+    if (oldUri.isEmpty || newUri.isEmpty) return;
+    final cleanTitle = newTitle?.trim();
+    final hasNewTitle = cleanTitle != null && cleanTitle.isNotEmpty;
+
+    // Handle in-place rename/metadata update where MediaStore URI stays unchanged.
+    if (oldUri == newUri) {
+      if (!hasNewTitle && newFolderName == null) return;
       final hist = await getHistory(oldUri);
       if (hist != null) {
-        await into(videoHistories).insertOnConflictUpdate(
-          VideoHistoriesCompanion.insert(
-            contentUri: newUri,
-            title: hist.title,
-            lastPositionMs: hist.lastPositionMs,
-            durationMs: hist.durationMs,
-            savedSpeed: Value(hist.savedSpeed),
-            audioTrackId: Value(hist.audioTrackId),
-            subtitleTrackId: Value(hist.subtitleTrackId),
-            subtitleDelayMs: Value(hist.subtitleDelayMs),
-            lastPlayedAt: hist.lastPlayedAt,
-            isCompleted: Value(hist.isCompleted),
-          ),
-        );
-        await deleteHistoryByUri(oldUri);
-      }
-
-      await (update(videoBookmarks)..where((t) => t.contentUri.equals(oldUri)))
-          .write(VideoBookmarksCompanion(contentUri: Value(newUri)));
-
-      final vault = await (select(vaultEntries)
-            ..where((t) => t.contentUri.equals(oldUri)))
-          .getSingleOrNull();
-      if (vault != null) {
-        await into(vaultEntries).insertOnConflictUpdate(
-          VaultEntriesCompanion.insert(
-            contentUri: newUri,
-            title: vault.title,
-            durationMs: vault.durationMs,
-            addedAt: vault.addedAt,
-          ),
-        );
-        await removeVaultEntry(oldUri);
-      }
-
-      final fav = await (select(favoriteVideos)
-            ..where((t) => t.contentUri.equals(oldUri)))
-          .getSingleOrNull();
-      if (fav != null) {
-        await into(favoriteVideos).insertOnConflictUpdate(
-          FavoriteVideosCompanion.insert(
-            contentUri: newUri,
-            addedAt: fav.addedAt,
-          ),
-        );
-        await (delete(favoriteVideos)
+        await (update(videoHistories)
               ..where((t) => t.contentUri.equals(oldUri)))
-            .go();
+            .write(
+          VideoHistoriesCompanion(
+            title: hasNewTitle ? Value(cleanTitle) : const Value.absent(),
+            folderName: newFolderName != null
+                ? Value(newFolderName)
+                : const Value.absent(),
+          ),
+        );
       }
-
-      final oldPlaylistRows = await (select(playlistItems)
-            ..where((t) => t.contentUri.equals(oldUri)))
-          .get();
-      final affectedPlaylists = <int>{};
-      final now = DateTime.now().millisecondsSinceEpoch;
-      for (final row in oldPlaylistRows) {
-        affectedPlaylists.add(row.playlistId);
-        final alreadyHasNew = await (select(playlistItems)
-              ..where(
-                (t) =>
-                    t.playlistId.equals(row.playlistId) &
-                    t.contentUri.equals(newUri),
-              ))
+      if (hasNewTitle) {
+        final vault = await (select(vaultEntries)
+              ..where((t) => t.contentUri.equals(oldUri)))
             .getSingleOrNull();
-        if (alreadyHasNew != null) {
-          await (delete(playlistItems)..where((t) => t.id.equals(row.id))).go();
-        } else {
-          await (update(playlistItems)..where((t) => t.id.equals(row.id)))
-              .write(PlaylistItemsCompanion(contentUri: Value(newUri)));
+        if (vault != null) {
+          await (update(vaultEntries)
+                ..where((t) => t.contentUri.equals(oldUri)))
+              .write(VaultEntriesCompanion(title: Value(cleanTitle)));
         }
       }
-      for (final pid in affectedPlaylists) {
-        await (update(playlists)..where((t) => t.id.equals(pid))).write(
-          PlaylistsCompanion(updatedAt: Value(now)),
+      return;
+    }
+
+    final hist = await getHistory(oldUri);
+    if (hist != null) {
+      await into(videoHistories).insertOnConflictUpdate(
+        VideoHistoriesCompanion.insert(
+          contentUri: newUri,
+          title: hasNewTitle ? cleanTitle : hist.title,
+          lastPositionMs: hist.lastPositionMs,
+          durationMs: hist.durationMs,
+          savedSpeed: Value(hist.savedSpeed),
+          audioTrackId: Value(hist.audioTrackId),
+          subtitleTrackId: Value(hist.subtitleTrackId),
+          subtitleDelayMs: Value(hist.subtitleDelayMs),
+          lastPlayedAt: hist.lastPlayedAt,
+          isCompleted: Value(hist.isCompleted),
+          mediaType: Value(hist.mediaType),
+          folderName: Value(newFolderName ?? hist.folderName),
+        ),
+      );
+      await deleteHistoryByUri(oldUri);
+    }
+
+    await (update(videoBookmarks)..where((t) => t.contentUri.equals(oldUri)))
+        .write(VideoBookmarksCompanion(contentUri: Value(newUri)));
+
+    final vault = await (select(vaultEntries)
+          ..where((t) => t.contentUri.equals(oldUri)))
+        .getSingleOrNull();
+    if (vault != null) {
+      await into(vaultEntries).insertOnConflictUpdate(
+        VaultEntriesCompanion.insert(
+          contentUri: newUri,
+          title: hasNewTitle ? cleanTitle : vault.title,
+          durationMs: vault.durationMs,
+          addedAt: vault.addedAt,
+        ),
+      );
+      await removeVaultEntry(oldUri);
+    }
+
+    final fav = await (select(favoriteVideos)
+          ..where((t) => t.contentUri.equals(oldUri)))
+        .getSingleOrNull();
+    if (fav != null) {
+      await into(favoriteVideos).insertOnConflictUpdate(
+        FavoriteVideosCompanion.insert(
+          contentUri: newUri,
+          addedAt: fav.addedAt,
+        ),
+      );
+      await (delete(favoriteVideos)..where((t) => t.contentUri.equals(oldUri)))
+          .go();
+    }
+
+    final oldPlaylistRows = await (select(playlistItems)
+          ..where((t) => t.contentUri.equals(oldUri)))
+        .get();
+    final affectedPlaylists = <int>{};
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final row in oldPlaylistRows) {
+      affectedPlaylists.add(row.playlistId);
+      final alreadyHasNew = await (select(playlistItems)
+            ..where(
+              (t) =>
+                  t.playlistId.equals(row.playlistId) &
+                  t.contentUri.equals(newUri),
+            ))
+          .getSingleOrNull();
+      if (alreadyHasNew != null) {
+        await (delete(playlistItems)..where((t) => t.id.equals(row.id))).go();
+      } else {
+        await (update(playlistItems)..where((t) => t.id.equals(row.id)))
+            .write(PlaylistItemsCompanion(contentUri: Value(newUri)));
+      }
+    }
+    for (final pid in affectedPlaylists) {
+      await (update(playlists)..where((t) => t.id.equals(pid))).write(
+        PlaylistsCompanion(updatedAt: Value(now)),
+      );
+    }
+  }
+
+  @override
+  Future<void> migrateVideoUri(
+    String oldUri,
+    String newUri, {
+    String? newTitle,
+    String? newFolderName,
+  }) async {
+    await transaction(
+      () => _migrateSingleVideoUriInTx(
+        oldUri: oldUri,
+        newUri: newUri,
+        newTitle: newTitle,
+        newFolderName: newFolderName,
+      ),
+    );
+  }
+
+  @override
+  Future<void> migrateVideoUrisBatch(
+    List<
+        ({
+          String oldUri,
+          String newUri,
+          String? newTitle,
+          String? newFolderName,
+        })> migrations,
+  ) async {
+    if (migrations.isEmpty) return;
+    await transaction(() async {
+      for (final item in migrations) {
+        await _migrateSingleVideoUriInTx(
+          oldUri: item.oldUri,
+          newUri: item.newUri,
+          newTitle: item.newTitle,
+          newFolderName: item.newFolderName,
+        );
+      }
+    });
+  }
+
+  @override
+  Future<void> migrateFolderPath({
+    required String oldFolderId,
+    required String newFolderId,
+    required String newFolderName,
+    String? oldFolderPath,
+    String? newFolderPath,
+    Map<String, String> movedUriMap = const {},
+    Map<String, String> renamedTitles = const {},
+  }) async {
+    if (oldFolderId.isEmpty || newFolderId.isEmpty) return;
+    final cleanFolderName =
+        newFolderName.trim().isEmpty ? newFolderId : newFolderName.trim();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await transaction(() async {
+      final oldCfg = await getFolderConfig(oldFolderId);
+      if (oldCfg != null) {
+        await upsertFolderConfig(
+          FolderConfigsCompanion.insert(
+            folderId: newFolderId,
+            folderName: cleanFolderName,
+            isExcluded: Value(oldCfg.isExcluded),
+            customSkipIntroSec: Value(oldCfg.customSkipIntroSec),
+          ),
+        );
+        if (oldFolderId != newFolderId) {
+          await deleteFolderConfig(oldFolderId);
+        }
+      }
+
+      final oldAudioCfg = await getAudioFolderConfig(oldFolderId);
+      if (oldAudioCfg != null) {
+        await upsertAudioFolderConfig(
+          AudioFolderConfigsCompanion.insert(
+            folderId: newFolderId,
+            folderName: cleanFolderName,
+            folderPath: Value(newFolderPath ?? oldAudioCfg.folderPath),
+            isIncluded: Value(oldAudioCfg.isIncluded),
+            isExcluded: Value(oldAudioCfg.isExcluded),
+            updatedAt: now,
+          ),
+        );
+        if (oldFolderId != newFolderId) {
+          await deleteAudioFolderConfig(oldFolderId);
+        }
+      }
+
+      for (final entry in movedUriMap.entries) {
+        await _migrateSingleVideoUriInTx(
+          oldUri: entry.key,
+          newUri: entry.value,
+          newTitle: renamedTitles[entry.key],
+          newFolderName: cleanFolderName,
         );
       }
     });

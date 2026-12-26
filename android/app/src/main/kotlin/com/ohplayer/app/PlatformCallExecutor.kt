@@ -6,11 +6,12 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Manages separate background executors for general I/O vs thumbnail decoding
- * and guarantees every MethodChannel.Result is resolved on the UI thread even
- * when a background task throws an unexpected Throwable.
+ * and guarantees every MethodChannel.Result is resolved at most once on the UI
+ * thread even when a background task throws or finishes after Activity destroy.
  */
 class PlatformCallExecutor(
     private val mainHandler: Handler = Handler(Looper.getMainLooper()),
@@ -23,25 +24,29 @@ class PlatformCallExecutor(
         executor: ExecutorService = ioExecutor,
         block: () -> Any?,
     ) {
+        val replied = AtomicBoolean(false)
+        fun replySuccess(value: Any?) {
+            if (replied.compareAndSet(false, true)) {
+                mainHandler.post { runCatching { result.success(value) } }
+            }
+        }
+        fun replyError(code: String, message: String?) {
+            if (replied.compareAndSet(false, true)) {
+                mainHandler.post { runCatching { result.error(code, message, null) } }
+            }
+        }
+
         try {
             executor.execute {
                 try {
                     val value = block()
-                    mainHandler.post { result.success(value) }
+                    replySuccess(value)
                 } catch (t: Throwable) {
-                    mainHandler.post {
-                        result.error(
-                            "NATIVE_ERROR",
-                            t.message ?: t.javaClass.simpleName,
-                            null,
-                        )
-                    }
+                    replyError("NATIVE_ERROR", t.message ?: t.javaClass.simpleName)
                 }
             }
         } catch (rejected: RejectedExecutionException) {
-            mainHandler.post {
-                result.error("EXECUTOR_SHUTDOWN", rejected.message ?: "Activity destroyed", null)
-            }
+            replyError("EXECUTOR_SHUTDOWN", rejected.message ?: "Activity destroyed")
         }
     }
 

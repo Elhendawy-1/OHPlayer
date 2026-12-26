@@ -11,16 +11,20 @@ import '../library/library_notifier.dart';
 class WatchStatsScreen extends ConsumerWidget {
   const WatchStatsScreen({super.key});
 
-  String _formatHoursMinutes(int totalSeconds) {
-    if (totalSeconds <= 0) return '0s';
+  String _formatHoursMinutes(int totalSeconds, AppLocalizations l10n) {
+    if (totalSeconds <= 0) return l10n.watchStatsUnitSecs(0);
     final hours = totalSeconds ~/ 3600;
     final mins = (totalSeconds % 3600) ~/ 60;
     final secs = totalSeconds % 60;
-    if (hours > 0) return '${hours}h ${mins}m';
-    if (mins > 0) {
-      return secs > 0 ? '${mins}m ${secs}s' : '${mins}m';
+    if (hours > 0) {
+      return '${l10n.watchStatsUnitHours(hours)} ${l10n.watchStatsUnitMins(mins)}';
     }
-    return '${secs}s';
+    if (mins > 0) {
+      return secs > 0
+          ? '${l10n.watchStatsUnitMins(mins)} ${l10n.watchStatsUnitSecs(secs)}'
+          : l10n.watchStatsUnitMins(mins);
+    }
+    return l10n.watchStatsUnitSecs(secs);
   }
 
   @override
@@ -28,7 +32,7 @@ class WatchStatsScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final lib = ref.watch(libraryProvider);
-    final ext = ref.watch(extendedMetadataProvider);
+    final ext = ref.watch(watchStatsMetadataProvider);
     final stats = WatchStatsAnalyzer.analyze(
       lib.allUnvaultedVideos,
       actualWatchedSec: ext.actualWatchedSec,
@@ -71,7 +75,9 @@ class WatchStatsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  Formatters.ltrIsolate(_formatHoursMinutes(totalWatchedSec)),
+                  Formatters.ltrIsolate(
+                    _formatHoursMinutes(totalWatchedSec, l10n),
+                  ),
                   style: TextStyle(
                     color: accent,
                     fontSize: 34,
@@ -107,7 +113,7 @@ class WatchStatsScreen extends ConsumerWidget {
                   icon: Icons.bolt_rounded,
                   label: l10n.watchStatsTimeSaved,
                   value: Formatters.ltrIsolate(
-                    _formatHoursMinutes(stats.timeSavedSec),
+                    _formatHoursMinutes(stats.timeSavedSec, l10n),
                   ),
                   color: OHPalette.warmGold,
                 ),
@@ -267,7 +273,7 @@ class WatchStatsScreen extends ConsumerWidget {
                     ),
                     trailing: Text(
                       Formatters.ltrIsolate(
-                        _formatHoursMinutes(folder.watchedMs ~/ 1000),
+                        _formatHoursMinutes(folder.watchedMs ~/ 1000, l10n),
                       ),
                       style: TextStyle(
                         color: accent,

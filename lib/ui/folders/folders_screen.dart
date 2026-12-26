@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -6,23 +8,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
-import '../../data/media/audio_extractor_service.dart';
 import '../../data/media/episode_grouper.dart';
-import '../../data/media/media_source_service.dart';
 import '../../data/media/storage_cleaner_analyzer.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
-import '../audio/audio_section_screen.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../library/file_operations_sheets.dart';
 import '../library/home_library_screen.dart';
 import '../library/library_notifier.dart';
-import '../library/media_info_sheet.dart';
+import '../library/media_action_coordinator.dart';
 import '../library/recycle_bin_screen.dart';
-import '../playlists/playlists_screen.dart';
+import '../library/video_actions_sheet.dart';
 import '../study/course_progress_card.dart';
 import 'external_storage_browser_screen.dart';
 import 'folder_actions_sheet.dart';
@@ -49,16 +48,54 @@ class FoldersScreen extends ConsumerStatefulWidget {
 class _FoldersScreenState extends ConsumerState<FoldersScreen> {
   bool _showHidden = false;
   bool _isTreeView = false;
+  int _cachedReclaimableBytes = 0;
+  List<VideoItem>? _lastAnalyzedVideosRef;
+  int _cleanerGen = 0;
+
+  void _scheduleCleanerReclaimableCompute(List<VideoItem> allVideos) {
+    if (identical(_lastAnalyzedVideosRef, allVideos)) return;
+    _lastAnalyzedVideosRef = allVideos;
+    final gen = ++_cleanerGen;
+    unawaited(
+      analyzeStorageCleanerInIsolate(allVideos).then((report) {
+        if (!mounted || gen != _cleanerGen) return;
+        if (_cachedReclaimableBytes != report.totalReclaimableBytes) {
+          setState(() => _cachedReclaimableBytes = report.totalReclaimableBytes);
+        }
+      }),
+    );
+  }
+
+  FolderSummary _resolveActiveFolderSummary(LibraryState state) {
+    final fid = state.selectedFolderId!;
+    return state.visibleFolders.where((f) => f.folderId == fid).firstOrNull ??
+        state.excludedFolders.where((f) => f.folderId == fid).firstOrNull ??
+        FolderSummary(
+          folderId: fid,
+          folderName: state.selectedFolderName ?? '',
+          videoCount: state.folderVideos.length,
+          totalDurationMs:
+              state.folderVideos.fold<int>(0, (s, v) => s + v.durationMs),
+          totalSizeBytes:
+              state.folderVideos.fold<int>(0, (s, v) => s + v.sizeBytes),
+          coverUri: state.folderVideos.firstOrNull?.contentUri,
+          isExcluded: false,
+          customSkipIntroSec: state.selectedFolderSkipIntroSec,
+        );
+  }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(libraryProvider);
     final notifier = ref.read(libraryProvider.notifier);
+    final extSlice = ref.watch(extendedLibraryMetadataProvider);
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    _scheduleCleanerReclaimableCompute(state.allUnvaultedVideos);
 
     if (state.selectedFolderId != null) {
+      final activeFolder = _resolveActiveFolderSummary(state);
       return ColoredBox(
         color: OHPalette.trueBlack,
         child: SafeArea(
@@ -68,8 +105,10 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               if (state.isSelectionMode)
                 SelectionTopBar(
                   selectedCount: state.selectedUris.length,
-                  onClose: notifier.clearSelection,
+                  totalVisibleCount: state.folderVideos.length,
+                  onClose: notifier.exitSelectionMode,
                   onSelectAll: notifier.selectAllVisible,
+                  onDeselectAll: notifier.deselectAll,
                 )
               else
                 Padding(
@@ -77,6 +116,12 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   child: Row(
                   children: [
                     IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
                       onPressed: () => notifier.selectFolder(null),
                       icon: const Icon(
                         Icons.arrow_back_rounded,
@@ -103,8 +148,50 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                         ],
                       ),
                     ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      tooltip: l10n.librarySortTitle,
+                      onPressed: () async {
+                        final picked = await showMediaSortSheet(
+                          context,
+                          current: state.videoSortConfig,
+                        );
+                        if (picked != null) {
+                          notifier.setVideoSortConfig(picked);
+                        }
+                      },
+                      icon: const Icon(
+                        Icons.swap_vert_rounded,
+                        color: OHPalette.textPrimary,
+                        size: 20,
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 34,
+                        minHeight: 34,
+                      ),
+                      tooltip: l10n.folderInfoTitle,
+                      onPressed: () => MediaActionCoordinator.showFolderInfo(
+                        context,
+                        ref,
+                        activeFolder,
+                      ),
+                      icon: const Icon(
+                        Icons.info_outline_rounded,
+                        color: OHPalette.textPrimary,
+                        size: 20,
+                      ),
+                    ),
                     Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 8),
+                      padding: const EdgeInsetsDirectional.only(end: 4),
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           backgroundColor: OHPalette.surfaceCard,
@@ -115,10 +202,11 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                             borderRadius: BorderRadius.circular(50),
                           ),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 7,
+                            horizontal: 8,
+                            vertical: 6,
                           ),
-                          minimumSize: const Size(0, 36),
+                          minimumSize: const Size(0, 34),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         onPressed: () => _openAddVideosSheet(
                           context,
@@ -142,59 +230,18 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                       ),
                     ),
                     IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
                       tooltip: l10n.folderSettingsTitle,
                       onPressed: () {
-                        final fid = state.selectedFolderId!;
-                        final activeFolder = state.visibleFolders
-                                .where((f) => f.folderId == fid)
-                                .firstOrNull ??
-                            state.excludedFolders
-                                .where((f) => f.folderId == fid)
-                                .firstOrNull ??
-                            FolderSummary(
-                              folderId: fid,
-                              folderName: state.selectedFolderName ?? '',
-                              videoCount: state.folderVideos.length,
-                              totalDurationMs: state.folderVideos
-                                  .fold<int>(0, (s, v) => s + v.durationMs),
-                              totalSizeBytes: state.folderVideos
-                                  .fold<int>(0, (s, v) => s + v.sizeBytes),
-                              coverUri: state.folderVideos.firstOrNull?.contentUri,
-                              isExcluded: false,
-                              customSkipIntroSec:
-                                  state.selectedFolderSkipIntroSec,
-                            );
-                        FolderSettingsSheet.show(
+                        _openFolderSettingsSheet(
                           context,
-                          folder: activeFolder,
-                          onToggleExcluded: () =>
-                              notifier.toggleFolderExcluded(activeFolder),
-                          onSkipIntroChanged: (sec) =>
-                              notifier.updateFolderSkipIntro(
-                            activeFolder.folderId,
-                            activeFolder.folderName,
-                            sec ?? 0,
-                          ),
-                          onRenameFolder: (newName) async {
-                            final res = await notifier.renameFolder(
-                              activeFolder,
-                              newName,
-                            );
-                            if (context.mounted && res.ok) {
-                              showOhSnackBar(
-                                context,
-                                res.usedAlias
-                                    ? l10n.folderRenamedAlias
-                                    : l10n.folderRenamedSuccess,
-                              );
-                            }
-                          },
-                          onDeleteFolder: (deleteDir) async {
-                            await notifier.deleteFolderWithData(
-                              activeFolder,
-                              deleteDirectory: deleteDir,
-                            );
-                          },
+                          notifier,
+                          activeFolder,
                         );
                       },
                       icon: const Icon(
@@ -265,10 +312,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                   child: CourseProgressCard(
                     videos: state.folderVideos,
-                    speed: ref
-                            .watch(extendedMetadataProvider)
-                            .folderFor(state.selectedFolderId!)
-                            .defaultSpeed ??
+                    speed: extSlice.folders[state.selectedFolderId!]
+                            ?.defaultSpeed ??
                         1.5,
                   ),
                 ),
@@ -394,18 +439,15 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                           onLongPress: () => notifier.enterSelectionWith(video),
                           onToggleFavorite: () =>
                               notifier.toggleFavorite(video.contentUri),
-                          onAddToPlaylist: () => showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: OHPalette.surfaceCard,
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(22),
-                              ),
-                            ),
-                            builder: (_) => AddToPlaylistBottomSheet(
-                              contentUris: [video.contentUri],
-                            ),
+                          onAddToPlaylist: () =>
+                              MediaActionCoordinator.openAddToPlaylistSheet(
+                            context,
+                            [video.contentUri],
+                          ),
+                          onShare: () => MediaActionCoordinator.shareVideos(
+                            context,
+                            ref,
+                            [video],
                           ),
                           onStartOver: () => notifier.recordProgress(video, 0),
                           onMarkWatched: () => notifier.recordProgress(
@@ -414,104 +456,58 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                             isCompleted: true,
                           ),
                           onShowMediaInfo: () =>
-                              MediaInfoSheet.show(context, video: video),
-                          onRename: () async {
-                            final nextName = await OhTextInputDialog.show(
-                              context,
-                              title: l10n.videoRenameTitle,
-                              initialValue: video.title,
-                              confirmLabel: l10n.applyBtn,
-                              cancelLabel: l10n.cancelBtn,
-                            );
-                            if (nextName == null || nextName.trim().isEmpty) {
-                              return;
-                            }
-                            final res =
-                                await notifier.renameVideo(video, nextName);
-                            if (context.mounted && res.ok) {
-                              showOhSnackBar(
-                                context,
-                                res.usedAlias
-                                    ? l10n.videoRenamedAlias
-                                    : l10n.videoRenamedSuccess,
-                              );
-                            }
-                          },
-                          onPlayAsAudio: () async {
-                            final prefs =
-                                ref.read(userPreferencesProvider).value;
-                            if (prefs != null && !prefs.audioSectionEnabled) {
-                              await ref
-                                  .read(userPreferencesProvider.notifier)
-                                  .setAudioSectionEnabled(true);
-                            }
-                            await ref
-                                .read(audioPlaybackProvider.notifier)
-                                .playVideoAsAudio(video);
-                            ref
-                                .read(openAudioTabSignalProvider.notifier)
-                                .trigger();
-                            if (context.mounted) {
-                              showOhSnackBar(
-                                context,
-                                l10n.audioPlayingVideoNotice,
-                              );
-                            }
-                          },
-                          onExtractAudio: () async {
-                            showOhSnackBar(
-                              context,
-                              l10n.audioExtractingNotice,
-                            );
-                            final out =
-                                await AudioExtractorService.extractFromVideo(
-                              video: video,
-                              bridge: ref.read(platformBridgeProvider),
-                              mediaService:
-                                  ref.read(mediaSourceServiceProvider),
-                            );
-                            if (out != null) {
-                              ref
-                                  .read(
-                                    audioLibraryRefreshSignalProvider.notifier,
-                                  )
-                                  .trigger();
-                              if (context.mounted) {
-                                showOhSnackBar(
-                                  context,
-                                  l10n.audioExtractedSuccess,
-                                );
-                              }
-                            } else if (context.mounted) {
-                              showOhSnackBar(
-                                context,
-                                l10n.audioExtractFailed,
-                              );
-                            }
-                          },
-                          onMoveToVault: () {
-                            final pinHash = ref
-                                .read(userPreferencesProvider)
-                                .value
-                                ?.vaultPinHash;
-                            if (pinHash == null || pinHash.isEmpty) {
-                              showOhSnackBar(
-                                context,
-                                l10n.folderVaultPinRequired,
-                              );
-                              return;
-                            }
-                            notifier.addToVault(video);
-                          },
+                              MediaActionCoordinator.showMediaInfo(
+                            context,
+                            video,
+                          ),
+                          onRename: () => MediaActionCoordinator.renameVideo(
+                            context,
+                            ref,
+                            video,
+                          ),
+                          onPlayAsAudio: () =>
+                              MediaActionCoordinator.playVideoAsAudio(
+                            context,
+                            ref,
+                            video,
+                          ),
+                          onExtractAudio: () =>
+                              MediaActionCoordinator.extractAudio(
+                            context,
+                            ref,
+                            video,
+                          ),
+                          onMoveToVault: () =>
+                              MediaActionCoordinator.moveToVaultGuarded(
+                            context,
+                            ref,
+                            video,
+                            onOpenVault: widget.onOpenVault,
+                          ),
+                          onCopyToFolder: video.contentUri.startsWith('ph://')
+                              ? null
+                              : () => MediaActionCoordinator
+                                  .openTransferVideosSheet(
+                                    context,
+                                    ref,
+                                    [video],
+                                    isCopyMode: true,
+                                  ),
                           onMoveToFolder: video.contentUri.startsWith('ph://')
                               ? null
-                              : () => _openSingleMoveSheet(
+                              : () => MediaActionCoordinator
+                                  .openTransferVideosSheet(
                                     context,
-                                    video,
-                                    notifier,
+                                    ref,
+                                    [video],
+                                    isCopyMode: false,
                                   ),
-                          onDelete: () =>
-                              _openSingleDeleteDialog(context, video, notifier),
+                          onDelete: () => MediaActionCoordinator
+                              .confirmDeleteVideosToRecycleBin(
+                            context,
+                            ref,
+                            [video],
+                          ),
                         ),
                       ],
                     );
@@ -581,6 +577,25 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                         ),
                   ),
                 ),
+                IconButton(
+                  tooltip: l10n.librarySortTitle,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    final picked = await showMediaSortSheet(
+                      context,
+                      current: state.folderSortConfig,
+                    );
+                    if (picked != null) {
+                      notifier.setFolderSortConfig(picked);
+                    }
+                  },
+                  icon: const Icon(
+                    Icons.swap_vert_rounded,
+                    color: OHPalette.textSecondary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 4),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     backgroundColor: OHPalette.surfaceCard,
@@ -686,7 +701,74 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                   videos: state.allUnvaultedVideos,
                   folders: state.visibleFolders,
                   segmentsNotifier: widget.folderTreeSegments,
-                  onPlayVideo: (v) => notifier.openVideoPreview(v),
+                  isSelectionMode: state.isSelectionMode,
+                  selectedUris: state.selectedUris,
+                  onPlayVideo: (v) => state.isSelectionMode
+                      ? notifier.toggleSelectVideo(v.contentUri)
+                      : notifier.openVideoPreview(v),
+                  onVideoLongPress: (v) => notifier.enterSelectionWith(v),
+                  onVideoMenu: (v) => VideoActionsBottomSheet.show(
+                    context,
+                    video: v,
+                    onPlay: () => notifier.openVideoPreview(v),
+                    isFavorite: state.favoriteUris.contains(v.contentUri),
+                    onToggleFavorite: () =>
+                        notifier.toggleFavorite(v.contentUri),
+                    onAddToPlaylist: () =>
+                        MediaActionCoordinator.openAddToPlaylistSheet(
+                      context,
+                      [v.contentUri],
+                    ),
+                    onShare: () =>
+                        MediaActionCoordinator.shareVideos(context, ref, [v]),
+                    onPlayAsAudio: () =>
+                        MediaActionCoordinator.playVideoAsAudio(
+                      context,
+                      ref,
+                      v,
+                    ),
+                    onExtractAudio: () =>
+                        MediaActionCoordinator.extractAudio(context, ref, v),
+                    onShowMediaInfo: () =>
+                        MediaActionCoordinator.showMediaInfo(context, v),
+                    onRename: () =>
+                        MediaActionCoordinator.renameVideo(context, ref, v),
+                    onMoveToVault: () =>
+                        MediaActionCoordinator.moveToVaultGuarded(
+                      context,
+                      ref,
+                      v,
+                      onOpenVault: widget.onOpenVault,
+                    ),
+                    onCopyToFolder: v.contentUri.startsWith('ph://')
+                        ? null
+                        : () => MediaActionCoordinator.openTransferVideosSheet(
+                              context,
+                              ref,
+                              [v],
+                              isCopyMode: true,
+                            ),
+                    onMoveToFolder: v.contentUri.startsWith('ph://')
+                        ? null
+                        : () => MediaActionCoordinator.openTransferVideosSheet(
+                              context,
+                              ref,
+                              [v],
+                              isCopyMode: false,
+                            ),
+                    onDelete: () => MediaActionCoordinator
+                        .confirmDeleteVideosToRecycleBin(
+                      context,
+                      ref,
+                      [v],
+                    ),
+                  ),
+                  onCreateSubfolderInPath: (parentPath) =>
+                      _showCreateFolderDialog(
+                    context,
+                    notifier,
+                    parentPath: parentPath,
+                  ),
                   onFolderLongPress: (node) {
                     final vids = node.allVideosRecursive;
                     final summary = node.folderSummary ??
@@ -714,8 +796,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               else
                 ...state.visibleFolders.map(
                   (folder) {
-                    final extra =
-                        ref.watch(extendedMetadataProvider).folderFor(folder.folderId);
+                    final extra = extSlice.folders[folder.folderId] ??
+                        FolderExtraConfig(folderId: folder.folderId);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _FolderRowCard(
@@ -766,8 +848,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               if (_showHidden)
                 ...state.excludedFolders.map(
                   (folder) {
-                    final extra =
-                        ref.watch(extendedMetadataProvider).folderFor(folder.folderId);
+                    final extra = extSlice.folders[folder.folderId] ??
+                        FolderExtraConfig(folderId: folder.folderId);
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _FolderRowCard(
@@ -822,10 +904,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               iconBorder: OHPalette.emeraldMint.withValues(alpha: 0.30),
               title: l10n.storageCleanerTitle,
               badges: [
-                Formatters.formatFileSize(
-                  StorageCleanerAnalyzer.analyze(state.allUnvaultedVideos)
-                      .totalReclaimableBytes,
-                ),
+                Formatters.formatFileSize(_cachedReclaimableBytes),
               ],
               accent: accent,
               onTap: () => Navigator.of(context).push(
@@ -840,9 +919,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
               iconColor: OHPalette.warmGold,
               iconBg: OHPalette.warmGold.withValues(alpha: 0.14),
               iconBorder: OHPalette.warmGold.withValues(alpha: 0.30),
-              title: Localizations.localeOf(context).languageCode == 'ar'
-                  ? 'سلة المحذوفات'
-                  : 'Recycle Bin',
+              title: l10n.foldersRecycleBinTile,
               badges: ['${state.trashCount}'],
               accent: accent,
               onTap: () => Navigator.of(context).push(
@@ -885,68 +962,18 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
 
   Future<void> _showCreateFolderDialog(
     BuildContext context,
-    LibraryNotifier notifier,
-  ) async {
-    final l10n = AppLocalizations.of(context)!;
-    final ctrl = TextEditingController();
+    LibraryNotifier notifier, {
+    String parentPath = '',
+  }) async {
     final name = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: OHPalette.surfaceCard,
-        title: Text(
-          l10n.folderCreateNew,
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          style: const TextStyle(color: OHPalette.textPrimary),
-          decoration: InputDecoration(
-            hintText: l10n.fileOpFolderNameHint,
-            hintStyle: const TextStyle(color: OHPalette.textMuted),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(color: OHPalette.borderHairline),
-            ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(
-                color: Theme.of(ctx).colorScheme.primary,
-              ),
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              l10n.cancelBtn,
-              style: const TextStyle(color: OHPalette.textSecondary),
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: OHPalette.pureWhite,
-              foregroundColor: Colors.black,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
-            child: Text(
-              l10n.folderCreateNew,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
+      builder: (_) => const _CreateFolderDialog(),
     );
-    if (name == null || name.isEmpty) return;
-    final created = await notifier.createEmptyFolder(name);
-    if (created != null && context.mounted) {
+    if (name == null || name.trim().isEmpty) return;
+    final created = parentPath.isNotEmpty
+        ? await notifier.createFolderInParent(parentPath, name.trim())
+        : await notifier.createEmptyFolder(name.trim());
+    if (created != null && context.mounted && parentPath.isEmpty) {
       notifier.selectFolder(created);
     }
   }
@@ -979,29 +1006,6 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
         onAddSelected: targetDirPath == null
             ? null
             : (chosen) => notifier.moveVideosToFolder(chosen, targetDirPath),
-      ),
-    );
-  }
-
-  Future<void> _openSingleMoveSheet(
-    BuildContext context,
-    VideoItem video,
-    LibraryNotifier notifier,
-  ) async {
-    final folders = await notifier.loadTargetFolders();
-    if (!context.mounted) return;
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: OHPalette.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      builder: (_) => MoveToFolderBottomSheet(
-        folders: folders,
-        onSelectFolder: (f) => notifier.moveVideosToFolder([video], f.path),
-        onCreateFolderAndMove: (parent, name) =>
-            notifier.createFolderAndMove([video], parent, name),
       ),
     );
   }
@@ -1058,18 +1062,64 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
             overrideVideos ?? notifier.folderPlaylistFor(folder.folderId);
         final uris = videos.map((v) => v.contentUri).toList();
         if (uris.isEmpty) return;
-        showModalBottomSheet<void>(
+        MediaActionCoordinator.openAddToPlaylistSheet(
+          context,
+          uris,
+          suggestedNewName: folder.folderName,
+          headerSubtitle:
+              '${folder.folderName} · ${l10n.videosCountPlural(uris.length)}',
+        );
+      },
+      onShareFolder: (choice) => MediaActionCoordinator.shareFolder(
+        context,
+        ref,
+        folder,
+        choice: choice,
+      ),
+      onCopyFolder: () async {
+        final sourceDirPath = await notifier.resolveFolderDirectoryPath(
+          folder.folderId,
+          folder.folderName,
+        );
+        final targetFolders = await notifier.loadTargetFolders();
+        final volumes =
+            await ref.read(platformBridgeProvider).getExternalStorageVolumesTyped();
+        if (!context.mounted) return;
+        await showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
           backgroundColor: OHPalette.surfaceCard,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
           ),
-          builder: (_) => AddToPlaylistBottomSheet(
-            contentUris: uris,
-            suggestedNewName: folder.folderName,
-            headerSubtitle:
-                '${folder.folderName} · ${l10n.videosCountPlural(uris.length)}',
+          builder: (_) => MoveToFolderBottomSheet(
+            title: l10n.fileOpCopyToFolderTitle,
+            subtitle: folder.folderName,
+            folders: targetFolders,
+            isCopyMode: true,
+            storageVolumes: volumes,
+            excludeSubtreePath: sourceDirPath,
+            onConfirm: (dest) => notifier.copyFolder(
+              folder,
+              dest.path,
+              targetTreeUri: dest.treeUri,
+            ),
+            onSelectFolder: (dest) => notifier.copyFolder(
+              folder,
+              dest.path,
+              targetTreeUri: dest.treeUri,
+            ),
+            onCreateFolderAndMove: (parent, name) async {
+              final created = await notifier.createFolderInParent(parent, name);
+              if (created != null) {
+                await notifier.copyFolder(
+                  folder,
+                  created.dirPath.isNotEmpty
+                      ? created.dirPath
+                      : created.folderId,
+                );
+              }
+            },
           ),
         );
       },
@@ -1205,18 +1255,79 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
       },
     );
   }
+}
 
-  void _openSingleDeleteDialog(
-    BuildContext context,
-    VideoItem video,
-    LibraryNotifier notifier,
-  ) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => DeleteVideosConfirmDialog(
-        count: 1,
-        onConfirm: () => notifier.deleteVideos([video]),
+class _CreateFolderDialog extends StatefulWidget {
+  const _CreateFolderDialog();
+
+  @override
+  State<_CreateFolderDialog> createState() => _CreateFolderDialogState();
+}
+
+class _CreateFolderDialogState extends State<_CreateFolderDialog> {
+  final TextEditingController _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final name = _ctrl.text.trim();
+    if (name.isEmpty) return;
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    return AlertDialog(
+      backgroundColor: OHPalette.surfaceCard,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      title: Text(
+        l10n.folderCreateNew,
+        style: const TextStyle(color: OHPalette.textPrimary),
       ),
+      content: TextField(
+        controller: _ctrl,
+        autofocus: true,
+        style: const TextStyle(color: OHPalette.textPrimary),
+        decoration: InputDecoration(
+          hintText: l10n.fileOpFolderNameHint,
+          hintStyle: const TextStyle(color: OHPalette.textMuted),
+          filled: true,
+          fillColor: OHPalette.surfaceElevated,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: OHPalette.borderHairline),
+          ),
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            l10n.cancelBtn,
+            style: const TextStyle(color: OHPalette.textSecondary),
+          ),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: OHPalette.pureWhite,
+            foregroundColor: Colors.black,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed: _submit,
+          child: Text(
+            l10n.folderCreateNew,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1331,8 +1442,10 @@ class _CollectionListCard extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: OHPalette.borderHairline),
                 ),
-                child: const Icon(
-                  Icons.chevron_right_rounded,
+                child: Icon(
+                  Directionality.of(context) == TextDirection.rtl
+                      ? Icons.chevron_left_rounded
+                      : Icons.chevron_right_rounded,
                   size: 18,
                   color: OHPalette.textSecondary,
                 ),

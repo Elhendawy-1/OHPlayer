@@ -11,10 +11,18 @@ final dataStoreProvider = Provider<OHDataStore>((ref) {
 });
 
 abstract class OHDataStore {
-  // Video History
+  // Video & Audio Media History
   Future<void> upsertHistory(VideoHistoriesCompanion entry);
   Future<VideoHistory?> getHistory(String contentUri);
   Stream<List<VideoHistory>> watchAllHistory();
+  Stream<List<VideoHistory>> watchRecentMediaHistory({
+    int limit = 20,
+    String? mediaType,
+  });
+  Future<List<VideoHistory>> getRecentMediaHistory({
+    int limit = 20,
+    String? mediaType,
+  });
   Future<int> deleteHistoryByUri(String contentUri);
   Future<int> clearHistory();
 
@@ -25,6 +33,20 @@ abstract class OHDataStore {
   Future<int> setFolderExcluded(String folderId, bool excluded);
   Future<int> updateFolderSkipIntro(String folderId, int? skipIntroSec);
   Future<int> deleteFolderConfig(String folderId);
+
+  // Audio Folder Config
+  Future<void> upsertAudioFolderConfig(AudioFolderConfigsCompanion entry);
+  Future<AudioFolderConfig?> getAudioFolderConfig(String folderId);
+  Future<List<AudioFolderConfig>> getAllAudioFolderConfigs();
+  Stream<List<AudioFolderConfig>> watchAudioFolderConfigs();
+  Future<int> setAudioFolderFilter(
+    String folderId, {
+    required String folderName,
+    String folderPath = '',
+    required bool isIncluded,
+    required bool isExcluded,
+  });
+  Future<int> deleteAudioFolderConfig(String folderId);
 
   // Bluetooth A/V Delay
   Future<int> getBluetoothDelay(String deviceName);
@@ -53,11 +75,13 @@ abstract class OHDataStore {
   Future<bool> toggleFavorite(String contentUri);
   Stream<Set<String>> watchFavoriteUris();
 
-  // Playlists
-  Future<int> createPlaylist(String name);
+  // Playlists (Video & Audio)
+  Future<int> createPlaylist(String name, {String mediaType = 'video'});
   Future<int> renamePlaylist(int playlistId, String newName);
   Future<int> deletePlaylist(int playlistId);
   Stream<List<Playlist>> watchPlaylists();
+  Future<List<Playlist>> getPlaylistsByMediaType(String mediaType);
+  Stream<List<Playlist>> watchPlaylistsByMediaType(String mediaType);
   Stream<List<PlaylistItem>> watchAllPlaylistItems();
   Future<int> addVideosToPlaylist(int playlistId, List<String> contentUris);
   Future<int> removeVideoFromPlaylist(int playlistId, String contentUri);
@@ -67,8 +91,55 @@ abstract class OHDataStore {
     int newIndex,
   );
 
+  // Recycle Bin
+  Future<void> upsertRecycleBinItem(RecycleBinItemsCompanion entry);
+  Future<void> upsertRecycleBinItems(List<RecycleBinItemsCompanion> entries);
+  Future<RecycleBinItem?> getRecycleBinItem(String id);
+  Future<List<RecycleBinItem>> getAllRecycleBinItems();
+  Stream<List<RecycleBinItem>> watchRecycleBinItems();
+  Future<List<RecycleBinItem>> getExpiredRecycleBinItems(int nowMs);
+  Future<int> deleteRecycleBinItem(String id);
+  Future<int> deleteRecycleBinItems(List<String> ids);
+  Future<int> clearRecycleBin();
+
+  // External Storage Grants (SAF)
+  Future<void> upsertExternalStorageGrant(ExternalStorageGrantsCompanion entry);
+  Future<ExternalStorageGrant?> getExternalStorageGrant(String treeUri);
+  Future<List<ExternalStorageGrant>> getAllExternalStorageGrants();
+  Stream<List<ExternalStorageGrant>> watchExternalStorageGrants();
+  Future<int> updateExternalStorageGrantStats(
+    String treeUri, {
+    required int totalBytes,
+    required int availableBytes,
+    required int lastConnectedAt,
+  });
+  Future<int> deleteExternalStorageGrant(String treeUri);
+
   // File Operations Metadata Maintenance
-  Future<void> migrateVideoUri(String oldUri, String newUri);
+  Future<void> migrateVideoUri(
+    String oldUri,
+    String newUri, {
+    String? newTitle,
+    String? newFolderName,
+  });
+  Future<void> migrateVideoUrisBatch(
+    List<
+        ({
+          String oldUri,
+          String newUri,
+          String? newTitle,
+          String? newFolderName,
+        })> migrations,
+  );
+  Future<void> migrateFolderPath({
+    required String oldFolderId,
+    required String newFolderId,
+    required String newFolderName,
+    String? oldFolderPath,
+    String? newFolderPath,
+    Map<String, String> movedUriMap = const {},
+    Map<String, String> renamedTitles = const {},
+  });
   Future<void> deleteVideoMetadata(String contentUri);
 
   Future<void> close();

@@ -34,6 +34,9 @@ class PowerToolsSheet extends StatelessWidget {
     required this.onSetFlipMode,
     required this.onCaptureScreenshot,
     required this.onExportClip,
+    this.onExportClipV2,
+    this.onCancelClipExport,
+    this.onShareClipExport,
     required this.onOpenStats,
     required this.onAddBookmark,
     required this.onRenameBookmark,
@@ -63,6 +66,9 @@ class PowerToolsSheet extends StatelessWidget {
   final ValueChanged<FlipMode> onSetFlipMode;
   final VoidCallback onCaptureScreenshot;
   final void Function(ClipExportFormat format, int durationSec) onExportClip;
+  final ValueChanged<ClipExportOptions>? onExportClipV2;
+  final VoidCallback? onCancelClipExport;
+  final VoidCallback? onShareClipExport;
   final VoidCallback onOpenStats;
   final void Function(int posMs, String? label) onAddBookmark;
   final void Function(int id, String label) onRenameBookmark;
@@ -563,109 +569,16 @@ class PowerToolsSheet extends StatelessWidget {
         ),
         const SizedBox(height: 10),
 
-        // 4. Offline Clip / GIF Export Card (hidden in Private Vault)
+        // 4. Offline Clip / GIF Export V2 Card (hidden in Private Vault)
         if (!state.isVaultPlayback) ...[
-          _Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _ToolSectionHeader(
-                  icon: Icons.movie_creation_outlined,
-                  title: l10n.clipExportTitle,
-                  description: l10n.toolsDescClipExport,
-                  accent: accent,
-                  trailing: _ToolStatusBadge(
-                    text: Formatters.ltrIsolate(
-                      state.abRepeat.isActive
-                          ? 'A–B'
-                          : l10n.clipDurationSecLabel(5),
-                    ),
-                    accent: accent,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: const Color(0xFF101218),
-                          side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                        ),
-                        onPressed: state.isExportingClip
-                            ? null
-                            : () => onExportClip(ClipExportFormat.mp4, 5),
-                        icon: Icon(
-                          Icons.videocam_rounded,
-                          size: 16,
-                          color: accent,
-                        ),
-                        label: Text(
-                          l10n.clipExportMp4Btn,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: const Color(0xFF101218),
-                          side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                        ),
-                        onPressed: state.isExportingClip
-                            ? null
-                            : () => onExportClip(ClipExportFormat.gif, 5),
-                        icon: Icon(
-                          Icons.gif_box_rounded,
-                          size: 16,
-                          color: accent,
-                        ),
-                        label: Text(
-                          l10n.clipExportGifBtn,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (state.lastClipExportStatus != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    switch (state.lastClipExportStatus!) {
-                      ClipExportStatus.exporting => l10n.clipExporting,
-                      ClipExportStatus.saved => l10n.clipExportSaved,
-                      ClipExportStatus.permissionDenied =>
-                        l10n.clipExportDenied,
-                      ClipExportStatus.unsupported =>
-                        l10n.clipExportUnsupported,
-                      ClipExportStatus.failed => l10n.clipExportFailed,
-                    },
-                    style: TextStyle(color: accent, fontSize: 11.5),
-                  ),
-                ],
-              ],
-            ),
+          _ClipExportV2Card(
+            state: state,
+            accent: accent,
+            l10n: l10n,
+            onQuickExport: onExportClip,
+            onExportV2: onExportClipV2,
+            onCancelExport: onCancelClipExport,
+            onShareOutput: onShareClipExport,
           ),
           const SizedBox(height: 10),
         ],
@@ -1021,7 +934,7 @@ class PowerToolsSheet extends StatelessWidget {
     );
   }
 
-  void _showBookmarkDialog({
+  Future<void> _showBookmarkDialog({
     required BuildContext context,
     required String title,
     required int positionMs,
@@ -1029,65 +942,770 @@ class PowerToolsSheet extends StatelessWidget {
     required AppLocalizations l10n,
     required Color accent,
     required ValueChanged<String> onSave,
-  }) {
-    final textCtrl = TextEditingController(text: initialName);
-    showDialog<void>(
+  }) async {
+    final result = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: OHPalette.surfaceCard,
-        title: Text(
-          title,
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
+      builder: (_) => _PowerToolsBookmarkDialog(
+        title: title,
+        positionMs: positionMs,
+        initialName: initialName,
+        hintText: l10n.bookmarkNameHint,
+        cancelLabel: l10n.cancelBtn,
+        saveLabel: l10n.bookmarkSaveBtn,
+        accent: accent,
+      ),
+    );
+    if (result != null) {
+      onSave(result);
+    }
+  }
+}
+
+class _PowerToolsBookmarkDialog extends StatefulWidget {
+  const _PowerToolsBookmarkDialog({
+    required this.title,
+    required this.positionMs,
+    required this.initialName,
+    required this.hintText,
+    required this.cancelLabel,
+    required this.saveLabel,
+    required this.accent,
+  });
+
+  final String title;
+  final int positionMs;
+  final String initialName;
+  final String hintText;
+  final String cancelLabel;
+  final String saveLabel;
+  final Color accent;
+
+  @override
+  State<_PowerToolsBookmarkDialog> createState() =>
+      _PowerToolsBookmarkDialogState();
+}
+
+class _PowerToolsBookmarkDialogState extends State<_PowerToolsBookmarkDialog> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: OHPalette.surfaceCard,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: OHPalette.borderHairline),
+      ),
+      title: Text(
+        widget.title,
+        style: const TextStyle(
+          color: OHPalette.textPrimary,
+          fontWeight: FontWeight.w700,
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              Formatters.ltrIsolate(Formatters.formatDurationMs(positionMs)),
-              style: TextStyle(
-                color: accent,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            Formatters.ltrIsolate(
+              Formatters.formatDurationMs(widget.positionMs),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: textCtrl,
-              autofocus: true,
-              style: const TextStyle(color: OHPalette.textPrimary),
-              decoration: InputDecoration(
-                hintText: l10n.bookmarkNameHint,
-                hintStyle: const TextStyle(color: OHPalette.textMuted),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(
-              l10n.cancelBtn,
-              style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(
+              color: widget.accent,
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          TextButton(
-            onPressed: () {
-              final value = textCtrl.text.trim();
-              Navigator.pop(ctx);
-              onSave(value);
-            },
-            child: Text(
-              l10n.bookmarkSaveBtn,
-              style: TextStyle(color: accent, fontWeight: FontWeight.w700),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ctrl,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => Navigator.of(context).pop(_ctrl.text.trim()),
+            style: const TextStyle(color: OHPalette.textPrimary),
+            decoration: InputDecoration(
+              hintText: widget.hintText,
+              hintStyle: const TextStyle(color: OHPalette.textMuted),
             ),
           ),
         ],
       ),
-    ).whenComplete(textCtrl.dispose);
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
+            widget.cancelLabel,
+            style: const TextStyle(color: OHPalette.textSecondary),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
+          child: Text(
+            widget.saveLabel,
+            style: TextStyle(
+              color: widget.accent,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ClipExportV2Card extends StatefulWidget {
+  const _ClipExportV2Card({
+    required this.state,
+    required this.accent,
+    required this.l10n,
+    required this.onQuickExport,
+    this.onExportV2,
+    this.onCancelExport,
+    this.onShareOutput,
+  });
+
+  final PlayerUiState state;
+  final Color accent;
+  final AppLocalizations l10n;
+  final void Function(ClipExportFormat format, int durationSec) onQuickExport;
+  final ValueChanged<ClipExportOptions>? onExportV2;
+  final VoidCallback? onCancelExport;
+  final VoidCallback? onShareOutput;
+
+  @override
+  State<_ClipExportV2Card> createState() => _ClipExportV2CardState();
+}
+
+class _ClipExportV2CardState extends State<_ClipExportV2Card> {
+  bool _showSettings = false;
+  ClipExportFormat _selectedFormat = ClipExportFormat.mp4;
+  ClipExportMode _mp4Mode = ClipExportMode.fastRemux;
+  int _mp4MaxHeight = 0;
+  double _mp4BitrateMbps = 0.0;
+  int _mp4Fps = 0;
+  int _gifMaxWidth = 480;
+  int _gifFps = 12;
+  ClipExportQuality _gifQuality = ClipExportQuality.medium;
+  int _durationSec = 5;
+  int? _customStartMs;
+  int? _customEndMs;
+
+  void _triggerExport(ClipExportFormat format) {
+    if (widget.onExportV2 != null) {
+      widget.onExportV2!(
+        ClipExportOptions(
+          format: format,
+          durationSec: _durationSec,
+          customStartMs: _customStartMs,
+          customEndMs: _customEndMs,
+          mode: _mp4Mode,
+          maxHeight: _mp4MaxHeight,
+          videoBitrateMbps: _mp4BitrateMbps,
+          fps: _mp4Fps,
+          gifMaxWidth: _gifMaxWidth,
+          gifFps: _gifFps,
+          gifQuality: _gifQuality,
+        ),
+      );
+    } else {
+      widget.onQuickExport(format, _durationSec);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = widget.state;
+    final l10n = widget.l10n;
+    final accent = widget.accent;
+    final hasCustomRange = _customStartMs != null &&
+        _customEndMs != null &&
+        _customEndMs! > _customStartMs!;
+    final badgeText = hasCustomRange
+        ? '${Formatters.formatDurationMs(_customStartMs!)}–${Formatters.formatDurationMs(_customEndMs!)}'
+        : (st.abRepeat.isActive
+            ? 'A–B'
+            : l10n.clipDurationSecLabel(_durationSec));
+    final etaFormatted = ClipExportService.formatEta(st.clipExportEtaMs);
+
+    return _Card(
+      borderColor: st.isExportingClip
+          ? accent.withValues(alpha: 0.65)
+          : OHPalette.borderHairline,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _ToolSectionHeader(
+            icon: Icons.movie_creation_outlined,
+            title: l10n.clipExportTitle,
+            description: l10n.toolsDescClipExport,
+            accent: accent,
+            trailing: _ToolStatusBadge(
+              text: Formatters.ltrIsolate(badgeText),
+              accent: accent,
+            ),
+          ),
+          const SizedBox(height: 10),
+          // Primary MP4 & GIF Export Buttons
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: const Color(0xFF101218),
+                    side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  onPressed: st.isExportingClip
+                      ? null
+                      : () => _triggerExport(ClipExportFormat.mp4),
+                  icon: Icon(
+                    Icons.videocam_rounded,
+                    size: 16,
+                    color: accent,
+                  ),
+                  label: Text(
+                    l10n.clipExportMp4Btn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: const Color(0xFF101218),
+                    side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  onPressed: st.isExportingClip
+                      ? null
+                      : () => _triggerExport(ClipExportFormat.gif),
+                  icon: Icon(
+                    Icons.gif_box_rounded,
+                    size: 16,
+                    color: accent,
+                  ),
+                  label: Text(
+                    l10n.clipExportGifBtn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          // Collapsible Export Settings Toggle
+          if (!st.isExportingClip) ...[
+            const SizedBox(height: 6),
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() => _showSettings = !_showSettings),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.tune_rounded,
+                      size: 15,
+                      color: _showSettings ? accent : OHPalette.textSecondary,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        l10n.clipExportSettingsTitle,
+                        style: TextStyle(
+                          color: _showSettings
+                              ? accent
+                              : OHPalette.textSecondary,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      _showSettings
+                          ? Icons.expand_less_rounded
+                          : Icons.expand_more_rounded,
+                      size: 18,
+                      color: OHPalette.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+
+          // Expanded Settings Panel (MP4 + GIF + Range)
+          if (_showSettings && !st.isExportingClip) ...[
+            const Divider(height: 14, color: OHPalette.borderHairline),
+            // Format Tab Toggle
+            Text(
+              l10n.clipExportFormatLabel,
+              style: const TextStyle(
+                color: OHPalette.textSecondary,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: _SegmentedToolButton(
+                    label: 'MP4',
+                    selected: _selectedFormat == ClipExportFormat.mp4,
+                    accent: accent,
+                    onTap: () =>
+                        setState(() => _selectedFormat = ClipExportFormat.mp4),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _SegmentedToolButton(
+                    label: 'GIF',
+                    selected: _selectedFormat == ClipExportFormat.gif,
+                    accent: accent,
+                    onTap: () =>
+                        setState(() => _selectedFormat = ClipExportFormat.gif),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            // Quick Duration / Custom Range Buttons
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final sec in const [5, 10, 15, 30])
+                  _ExportOptionChip(
+                    label: l10n.clipDurationSecLabel(sec),
+                    selected: !hasCustomRange && _durationSec == sec,
+                    accent: accent,
+                    onTap: () => setState(() {
+                      _durationSec = sec;
+                      _customStartMs = null;
+                      _customEndMs = null;
+                    }),
+                  ),
+                _ExportOptionChip(
+                  label: _customStartMs != null
+                      ? 'A ${Formatters.formatDurationMs(_customStartMs!)}'
+                      : l10n.abSetA,
+                  selected: _customStartMs != null,
+                  accent: accent,
+                  onTap: () => setState(() => _customStartMs = st.positionMs),
+                ),
+                _ExportOptionChip(
+                  label: _customEndMs != null
+                      ? 'B ${Formatters.formatDurationMs(_customEndMs!)}'
+                      : l10n.abSetB,
+                  selected: _customEndMs != null,
+                  accent: accent,
+                  onTap: () => setState(() => _customEndMs = st.positionMs),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+
+            if (_selectedFormat == ClipExportFormat.mp4) ...[
+              // MP4 Mode: Fast Remux vs Transcode
+              Row(
+                children: [
+                  Expanded(
+                    child: _SegmentedToolButton(
+                      label: l10n.clipExportModeFastRemux,
+                      selected: _mp4Mode == ClipExportMode.fastRemux,
+                      accent: accent,
+                      onTap: () => setState(() {
+                        _mp4Mode = ClipExportMode.fastRemux;
+                        _mp4MaxHeight = 0;
+                        _mp4BitrateMbps = 0.0;
+                        _mp4Fps = 0;
+                      }),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _SegmentedToolButton(
+                      label: l10n.clipExportModeTranscode,
+                      selected: _mp4Mode == ClipExportMode.transcode,
+                      accent: accent,
+                      onTap: () =>
+                          setState(() => _mp4Mode = ClipExportMode.transcode),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // MP4 Resolution
+              Text(
+                l10n.clipExportResolutionLabel,
+                style: const TextStyle(
+                  color: OHPalette.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final h in ClipExportService.mp4HeightPresets)
+                    _ExportOptionChip(
+                      label: h == 0
+                          ? l10n.clipExportResolutionOriginal
+                          : Formatters.ltrIsolate('${h}p'),
+                      selected: _mp4MaxHeight == h,
+                      accent: accent,
+                      onTap: () => setState(() {
+                        _mp4MaxHeight = h;
+                        if (h > 0) _mp4Mode = ClipExportMode.transcode;
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // MP4 Bitrate
+              Text(
+                l10n.clipExportBitrateLabel,
+                style: const TextStyle(
+                  color: OHPalette.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final mbps in ClipExportService.mp4BitratePresets)
+                    _ExportOptionChip(
+                      label: mbps <= 0
+                          ? l10n.clipExportResolutionOriginal
+                          : Formatters.ltrIsolate('${mbps.toInt()} Mbps'),
+                      selected: (_mp4BitrateMbps - mbps).abs() < 0.01,
+                      accent: accent,
+                      onTap: () => setState(() {
+                        _mp4BitrateMbps = mbps;
+                        if (mbps > 0) _mp4Mode = ClipExportMode.transcode;
+                      }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // MP4 Frame Rate
+              Text(
+                l10n.clipExportFpsLabel,
+                style: const TextStyle(
+                  color: OHPalette.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final fps in ClipExportService.mp4FpsPresets)
+                    _ExportOptionChip(
+                      label: fps == 0
+                          ? l10n.clipExportResolutionOriginal
+                          : Formatters.ltrIsolate('$fps fps'),
+                      selected: _mp4Fps == fps,
+                      accent: accent,
+                      onTap: () => setState(() {
+                        _mp4Fps = fps;
+                        if (fps > 0) _mp4Mode = ClipExportMode.transcode;
+                      }),
+                    ),
+                ],
+              ),
+            ] else ...[
+              // GIF Resolution (width)
+              Text(
+                l10n.clipExportResolutionLabel,
+                style: const TextStyle(
+                  color: OHPalette.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final w in ClipExportService.gifWidthPresets)
+                    _ExportOptionChip(
+                      label: Formatters.ltrIsolate('${w}px'),
+                      selected: _gifMaxWidth == w,
+                      accent: accent,
+                      onTap: () => setState(() => _gifMaxWidth = w),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // GIF Frame Rate
+              Text(
+                l10n.clipExportFpsLabel,
+                style: const TextStyle(
+                  color: OHPalette.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final fps in ClipExportService.gifFpsPresets)
+                    _ExportOptionChip(
+                      label: Formatters.ltrIsolate('$fps fps'),
+                      selected: _gifFps == fps,
+                      accent: accent,
+                      onTap: () => setState(() => _gifFps = fps),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              // GIF Quality
+              Text(
+                l10n.clipExportQualityLabel,
+                style: const TextStyle(
+                  color: OHPalette.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: _SegmentedToolButton(
+                      label: l10n.clipExportQualityLow,
+                      selected: _gifQuality == ClipExportQuality.low,
+                      accent: accent,
+                      onTap: () =>
+                          setState(() => _gifQuality = ClipExportQuality.low),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _SegmentedToolButton(
+                      label: l10n.clipExportQualityMedium,
+                      selected: _gifQuality == ClipExportQuality.medium,
+                      accent: accent,
+                      onTap: () => setState(
+                        () => _gifQuality = ClipExportQuality.medium,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _SegmentedToolButton(
+                      label: l10n.clipExportQualityHigh,
+                      selected: _gifQuality == ClipExportQuality.high,
+                      accent: accent,
+                      onTap: () =>
+                          setState(() => _gifQuality = ClipExportQuality.high),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+
+          // Live Progress + ETA + Background Notice + Cancel Export
+          if (st.isExportingClip) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.clipExportProgressPercent(
+                      st.clipExportProgressPercent.clamp(0, 100),
+                    ),
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (etaFormatted.isNotEmpty)
+                  Text(
+                    l10n.clipExportEtaRemaining(
+                      Formatters.ltrIsolate(etaFormatted),
+                    ),
+                    style: const TextStyle(
+                      color: OHPalette.textSecondary,
+                      fontSize: 11,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: st.clipExportProgressPercent > 0
+                    ? (st.clipExportProgressPercent / 100.0).clamp(0.0, 1.0)
+                    : null,
+                minHeight: 5,
+                color: accent,
+                backgroundColor: OHPalette.surfaceElevated,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.clipExportBackgroundNotice,
+                    style: const TextStyle(
+                      color: OHPalette.textMuted,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                ),
+                if (widget.onCancelExport != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: OHPalette.cinemaRed,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: widget.onCancelExport,
+                    icon: const Icon(Icons.close_rounded, size: 15),
+                    label: Text(
+                      l10n.clipExportCancelBtn,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ] else if (st.lastClipExportStatus != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    switch (st.lastClipExportStatus!) {
+                      ClipExportStatus.exporting => l10n.clipExporting,
+                      ClipExportStatus.saved => l10n.clipExportSaved,
+                      ClipExportStatus.cancelled =>
+                        l10n.clipExportCancelledNotice,
+                      ClipExportStatus.permissionDenied =>
+                        l10n.clipExportDenied,
+                      ClipExportStatus.unsupported =>
+                        l10n.clipExportUnsupported,
+                      ClipExportStatus.failed => l10n.clipExportFailed,
+                    },
+                    style: TextStyle(color: accent, fontSize: 11.5),
+                  ),
+                ),
+                if (st.lastClipExportStatus == ClipExportStatus.saved &&
+                    st.lastClipExportOutputPath != null &&
+                    widget.onShareOutput != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: accent,
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onPressed: widget.onShareOutput,
+                    icon: const Icon(Icons.share_rounded, size: 15),
+                    label: Text(
+                      l10n.clipExportShareOutput,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ExportOptionChip extends StatelessWidget {
+  const _ExportOptionChip({
+    required this.label,
+    required this.selected,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? accent : const Color(0xFF101218),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? accent : OHPalette.borderHairline,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? Colors.black : OHPalette.textPrimary,
+          ),
+        ),
+      ),
+    );
   }
 }
 

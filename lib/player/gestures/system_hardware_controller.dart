@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
 import 'package:screen_brightness/screen_brightness.dart';
@@ -9,9 +11,48 @@ abstract class SystemHardwareController {
   Future<int?> getVolumePercent();
   Future<void> setVolumePercent(int percent);
   Future<void> setShowSystemVolumeUi(bool show);
+
+  /// Emits hardware volume changes (`0..100`) triggered by physical device buttons.
+  Stream<int> get volumePercentStream => const Stream<int>.empty();
 }
 
 class DeviceSystemHardwareController implements SystemHardwareController {
+  StreamController<int>? _volumeCtrl;
+  bool _listenerAttached = false;
+
+  @override
+  Stream<int> get volumePercentStream {
+    if (kIsWeb) return const Stream<int>.empty();
+    _volumeCtrl ??= StreamController<int>.broadcast(
+      onListen: _attachVolumeListener,
+      onCancel: _detachVolumeListener,
+    );
+    return _volumeCtrl!.stream;
+  }
+
+  void _attachVolumeListener() {
+    if (kIsWeb || _listenerAttached) return;
+    _listenerAttached = true;
+    try {
+      FlutterVolumeController.addListener((volume) {
+        final pct = (volume * 100.0).round().clamp(0, 100);
+        if (_volumeCtrl != null && !_volumeCtrl!.isClosed) {
+          _volumeCtrl!.add(pct);
+        }
+      });
+    } catch (_) {
+      _listenerAttached = false;
+    }
+  }
+
+  void _detachVolumeListener() {
+    if (kIsWeb || !_listenerAttached) return;
+    _listenerAttached = false;
+    try {
+      FlutterVolumeController.removeListener();
+    } catch (_) {}
+  }
+
   @override
   Future<double?> getBrightness() async {
     if (kIsWeb) return null;
@@ -80,6 +121,19 @@ class NoopSystemHardwareController implements SystemHardwareController {
   int volumePercent;
   bool showSystemVolumeUi = true;
   bool resetCalled = false;
+
+  final StreamController<int> _volumeCtrl = StreamController<int>.broadcast();
+
+  @override
+  Stream<int> get volumePercentStream => _volumeCtrl.stream;
+
+  void emitHardwareVolume(int percent) {
+    final safe = percent.clamp(0, 100);
+    volumePercent = safe;
+    if (!_volumeCtrl.isClosed) {
+      _volumeCtrl.add(safe);
+    }
+  }
 
   @override
   Future<double?> getBrightness() async => brightness;

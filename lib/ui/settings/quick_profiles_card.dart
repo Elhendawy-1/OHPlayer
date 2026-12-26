@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../data/prefs/user_preferences.dart';
+import '../../l10n/app_localizations.dart';
 import '../components/oh_dialogs.dart';
 
 /// 1-tap Quick Profiles (Default / Study / Night Cinema) for Settings.
@@ -12,7 +13,7 @@ class QuickProfilesCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final notifier = ref.read(userPreferencesProvider.notifier);
 
@@ -27,11 +28,19 @@ class QuickProfilesCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            isAr ? 'بروفايلات سريعة بضغطة واحدة' : '1-Tap Quick Profiles',
+            l10n.quickProfilesTitle,
             style: const TextStyle(
               color: OHPalette.textPrimary,
               fontSize: 14,
               fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            l10n.quickProfilesSubtitle,
+            style: const TextStyle(
+              color: OHPalette.textSecondary,
+              fontSize: 11.5,
             ),
           ),
           const SizedBox(height: 10),
@@ -39,7 +48,7 @@ class QuickProfilesCard extends ConsumerWidget {
             children: [
               _ProfileTile(
                 icon: Icons.tune_rounded,
-                label: isAr ? 'الافتراضي' : 'Default',
+                label: l10n.quickProfileDefault,
                 color: accent,
                 onTap: () async {
                   await notifier.setAudioSoundMode(AudioSoundMode.standard);
@@ -49,7 +58,7 @@ class QuickProfilesCard extends ConsumerWidget {
                   if (context.mounted) {
                     showOhSnackBar(
                       context,
-                      isAr ? 'تم تفعيل الوضع الافتراضي' : 'Default profile applied',
+                      l10n.quickProfileAppliedNotice(l10n.quickProfileDefault),
                     );
                   }
                 },
@@ -57,7 +66,7 @@ class QuickProfilesCard extends ConsumerWidget {
               const SizedBox(width: 8),
               _ProfileTile(
                 icon: Icons.school_rounded,
-                label: isAr ? 'دراسة' : 'Study',
+                label: l10n.quickProfileStudy,
                 color: OHPalette.emeraldMint,
                 onTap: () async {
                   await notifier.setAudioSoundMode(AudioSoundMode.dialogue);
@@ -66,9 +75,7 @@ class QuickProfilesCard extends ConsumerWidget {
                   if (context.mounted) {
                     showOhSnackBar(
                       context,
-                      isAr
-                          ? 'تم تفعيل وضع الدراسة (حوار أوضح + تخطي الصمت)'
-                          : 'Study profile applied (Dialogue + Skip Silence)',
+                      l10n.quickProfileAppliedNotice(l10n.quickProfileStudy),
                     );
                   }
                 },
@@ -76,7 +83,7 @@ class QuickProfilesCard extends ConsumerWidget {
               const SizedBox(width: 8),
               _ProfileTile(
                 icon: Icons.nights_stay_rounded,
-                label: isAr ? 'سينما ليلية' : 'Night',
+                label: l10n.quickProfileNight,
                 color: OHPalette.warmGold,
                 onTap: () async {
                   await notifier.setAudioSoundMode(AudioSoundMode.night);
@@ -85,9 +92,7 @@ class QuickProfilesCard extends ConsumerWidget {
                   if (context.mounted) {
                     showOhSnackBar(
                       context,
-                      isAr
-                          ? 'تم تفعيل الوضع الليلي (صوت هادئ + إعتام + SDR)'
-                          : 'Night Cinema profile applied',
+                      l10n.quickProfileAppliedNotice(l10n.quickProfileNight),
                     );
                   }
                 },
@@ -120,6 +125,7 @@ class _ProfileTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 62),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
           decoration: BoxDecoration(
             color: color.withValues(alpha: 0.12),
@@ -127,6 +133,7 @@ class _ProfileTile extends StatelessWidget {
             border: Border.all(color: color.withValues(alpha: 0.35)),
           ),
           child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, color: color, size: 20),
               const SizedBox(height: 6),

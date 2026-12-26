@@ -132,8 +132,10 @@ class SettingsScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const Icon(
-                        Icons.chevron_right_rounded,
+                      Icon(
+                        Directionality.of(context) == TextDirection.rtl
+                            ? Icons.chevron_left_rounded
+                            : Icons.chevron_right_rounded,
                         color: OHPalette.textSecondary,
                       ),
                     ],
@@ -356,6 +358,14 @@ class SettingsScreen extends ConsumerWidget {
                     value: prefs.audioSectionEnabled,
                     onChanged: prefsNotifier.setAudioSectionEnabled,
                   ),
+                  _AudioMinDurationRow(
+                    title: l10n.audioMinDurationTitle,
+                    selectedSec: prefs.audioMinDurationSec,
+                    valueLabel: l10n.audioMinDurationValue(
+                      prefs.audioMinDurationSec,
+                    ),
+                    onSelect: prefsNotifier.setAudioMinDurationSec,
+                  ),
                   _SwitchRow(
                     title: l10n.smartRewindTitle,
                     subtitle: l10n.smartRewindHint,
@@ -366,6 +376,12 @@ class SettingsScreen extends ConsumerWidget {
                     title: l10n.autoPlayNextTitle,
                     value: prefs.autoPlayNext,
                     onChanged: prefsNotifier.setAutoPlayNext,
+                  ),
+                  _SwitchRow(
+                    title: l10n.autoCheckUpdatesTitle,
+                    subtitle: l10n.autoCheckUpdatesHint,
+                    value: prefs.autoCheckUpdatesOnStartup,
+                    onChanged: prefsNotifier.setAutoCheckUpdatesOnStartup,
                   ),
                 ],
               ),
@@ -785,6 +801,98 @@ class SettingsScreen extends ConsumerWidget {
             child: Text(
               l10n.clearHistoryBtn,
               style: TextStyle(color: accent, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AudioMinDurationRow extends StatelessWidget {
+  const _AudioMinDurationRow({
+    required this.title,
+    required this.selectedSec,
+    required this.valueLabel,
+    required this.onSelect,
+  });
+
+  final String title;
+  final int selectedSec;
+  final String valueLabel;
+  final ValueChanged<int> onSelect;
+
+  static const List<int> _choices = [0, 15, 30, 60];
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: OHPalette.textPrimary,
+                  ),
+                ),
+              ),
+              Text(
+                valueLabel,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Row(
+              children: [
+                for (final sec in _choices) ...[
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => onSelect(sec),
+                      child: Container(
+                        alignment: Alignment.center,
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        decoration: BoxDecoration(
+                          color: selectedSec == sec
+                              ? accent
+                              : OHPalette.surfaceElevated,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: selectedSec == sec
+                                ? accent
+                                : OHPalette.borderHairline,
+                          ),
+                        ),
+                        child: Text(
+                          sec == 0 ? 'Off' : '${sec}s',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: selectedSec == sec
+                                ? Colors.black
+                                : OHPalette.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (sec != _choices.last) const SizedBox(width: 6),
+                ],
+              ],
             ),
           ),
         ],

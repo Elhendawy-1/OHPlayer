@@ -18,6 +18,8 @@ import '../../data/db/oh_database.dart';
 import '../../data/media/episode_grouper.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
+import '../../data/store/extended_metadata_models.dart';
+import '../../data/widget/continue_watching_widget_sync_service.dart';
 import '../../player/audio/mpv_audio_pipeline.dart';
 import '../../player/audio/silence_skip_controller.dart';
 import '../../player/engine/player_engine_adapter.dart';
@@ -31,6 +33,7 @@ import '../../player/tools/ab_repeat_controller.dart';
 import '../../player/tools/clip_export_service.dart';
 import '../../player/tools/sleep_timer_controller.dart';
 import '../../player/tools/video_chapter.dart';
+import '../../player/tracks/track_label_formatter.dart';
 import 'player_ui_state.dart';
 
 export 'player_ui_state.dart';
@@ -47,12 +50,15 @@ class PlayerController extends ChangeNotifier {
     Future<bool> Function()? requestNotificationPermission,
     this.onRecordActualWatchSeconds,
     this.onRecordTimeSavedSeconds,
+    this.onRequestWidgetSync,
+    this.onIndexSubtitleDoc,
     this.hwFallbackTimeout = const Duration(seconds: 3),
   })  : _store = dataStore,
         _prefsNotifier = preferencesNotifier,
         _currentContentUri = args.contentUri,
         _currentTitle = args.title,
         _currentDisplayName = args.displayName,
+        _currentFolderName = _resolveInitialFolderName(args),
         _customEngineFactory = engineFactory,
         _requestNotificationPermission = requestNotificationPermission,
         _bridge = platformBridge ?? OHPlatformBridge(),
@@ -74,7 +80,9 @@ class PlayerController extends ChangeNotifier {
           subtitleColorHex: initialPreferences.subtitleColorHex,
           subtitleBgOpacity: initialPreferences.subtitleBgOpacity,
           audioSoundMode: initialPreferences.audioSoundMode,
-          skipSilenceEnabled: initialPreferences.skipSilenceEnabled,
+          skipSilenceEnabled:
+              args.folderPresets?.autoSkipSilence ??
+                  initialPreferences.skipSilenceEnabled,
           nightVisualFilter: initialPreferences.nightVisualFilter,
           forceSdr: initialPreferences.forceSdr,
           sleepTimerFadeOut: initialPreferences.sleepTimerFadeOut,
@@ -90,16 +98,35 @@ class PlayerController extends ChangeNotifier {
           longPressSpeedEnabled: initialPreferences.longPressSpeedEnabled,
         );
 
+  static String _resolveInitialFolderName(PlayerLaunchArgs args) {
+    final explicit = ContinueWatchingWidgetSyncService.sanitizeFolderName(
+      args.folderName,
+    );
+    if (explicit.isNotEmpty) return explicit;
+    for (final v in args.playlistVideos) {
+      if (v.contentUri == args.contentUri) {
+        final fromItem = ContinueWatchingWidgetSyncService.sanitizeFolderName(
+          v.folderName,
+        );
+        if (fromItem.isNotEmpty) return fromItem;
+      }
+    }
+    return ContinueWatchingWidgetSyncService.sanitizeFolderName(args.folderId);
+  }
+
   final PlayerLaunchArgs args;
   final Duration hwFallbackTimeout;
   final void Function(int seconds, String? folderId)?
       onRecordActualWatchSeconds;
   final void Function(int seconds)? onRecordTimeSavedSeconds;
+  final Future<void> Function({required bool force})? onRequestWidgetSync;
+  final void Function(SubtitleSearchDoc doc)? onIndexSubtitleDoc;
   final OHDataStore _store;
   final UserPreferencesNotifier _prefsNotifier;
   final PlayerEngineFactory? _customEngineFactory;
   final Future<bool> Function()? _requestNotificationPermission;
   bool _isAndroidEmulator = false;
+  bool _isLowRamDevice = false;
   bool _historyLoaded = false;
   int _displayRefreshRateHz = 60;
   final OHPlatformBridge _bridge;
@@ -113,15 +140,29 @@ class PlayerController extends ChangeNotifier {
   late final SeekbarThumbnailCache thumbnailCache =
       SeekbarThumbnailCache(bridge: _bridge);
 
+  /// Lightweight position notifier so PlayerScreen seekbar/time HUD can rebuild
+  /// at 5Hz without rebuilding the Video widget or gesture tree.
+  final ValueNotifier<int> positionNotifier = ValueNotifier<int>(0);
+
   String _currentContentUri;
   String _currentTitle;
   String? _currentDisplayName;
+  String _currentFolderName;
   bool _chaptersRetryAttempted = false;
   bool _isScrubbing = false;
   bool _isAppInBackground = false;
+  bool _appliedPreferredAudioLang = false;
+  bool _appliedPreferredSubLang = false;
+  bool _pausedByTransientFocusLoss = false;
+  double _audioFocusDuckMultiplier = 1.0;
   int _unflushedWatchSec = 0;
   int _sessionActualWatchSec = 0;
   double _unflushedSavedSecFrac = 0.0;
+  String? _lastPersistedHistorySignature;
+  int _lastPersistedHistoryAtMs = 0;
+  bool _exportCancelledLocally = false;
+  String? _pendingShareExportPath;
+  StreamSubscription<int>? _hardwareVolumeSub;
 
   @visibleForTesting
   int get sessionActualWatchSec => _sessionActualWatchSec;
@@ -180,11 +221,31 @@ class PlayerController extends ChangeNotifier {
     return MpvPlayerEngineAdapter(
       initialDecoder: mode,
       useMediaCodecEmbed: _isAndroidEmulator && mode != DecoderMode.software,
+      lowRamDevice: _isLowRamDevice,
     );
   }
 
   Future<void> init() async {
     _eventSub = _bridge.events.listen(_handlePlatformEvent);
+    _hardwareVolumeSub = _hardware.volumePercentStream.listen((pct) {
+      if (_disposed) return;
+      final clamped = pct.clamp(0, 100);
+      // Preserve boost above 100% if user is currently boosted and hardware stays at 100%.
+      if (_state.volumePercent > 100 && clamped == 100) return;
+      if (clamped == _state.volumePercent && _state.isMuted == (clamped == 0)) {
+        return;
+      }
+      if (clamped > 0) _preMuteVolumePercent = clamped;
+      final muted = clamped == 0;
+      _state = _state.copyWith(
+        volumePercent: clamped,
+        isMuted: muted,
+        activeGestureHud: VolumeHud(clamped, isMuted: muted),
+      );
+      unawaited(_engine?.setVolume(_targetEngineVolume()));
+      _scheduleHudClear();
+      notifyListeners();
+    });
     unawaited(_hardware.setShowSystemVolumeUi(false));
     if (args.isVaultPlayback) {
       unawaited(_bridge.acquireSecureScreen(_secureToken));
@@ -204,6 +265,10 @@ class PlayerController extends ChangeNotifier {
       final skipSec = cfg?.customSkipIntroSec ?? 0;
       if (skipSec > 0 && !_disposed) {
         _state = _state.copyWith(effectiveSkipIntroSec: skipSec);
+      }
+      if (_currentFolderName.isEmpty && cfg != null) {
+        _currentFolderName =
+            ContinueWatchingWidgetSyncService.sanitizeFolderName(cfg.folderName);
       }
     }
 
@@ -239,17 +304,22 @@ class PlayerController extends ChangeNotifier {
       if (caps.refreshRateHz > 0) {
         _displayRefreshRateHz = caps.refreshRateHz;
       }
+      _isLowRamDevice = !caps.isFlagship && caps.refreshRateHz <= 60;
     } catch (_) {}
 
     _resolvedUri = await _resolvePlayableUri(_currentContentUri);
     int startPosMs = 0;
-    double startSpeed = 1.0;
+    double startSpeed =
+        (args.folderPresets?.defaultSpeed ?? 1.0).clamp(0.25, 3.0);
     int startSubDelayMs = 0;
 
     if (!args.isVaultPlayback) {
       final saved = await _store.getHistory(_currentContentUri);
       if (saved != null) {
-        startSpeed = saved.savedSpeed.clamp(0.25, 3.0);
+        if ((saved.savedSpeed - 1.0).abs() > 0.01 ||
+            args.folderPresets?.defaultSpeed == null) {
+          startSpeed = saved.savedSpeed.clamp(0.25, 3.0);
+        }
         startSubDelayMs = saved.subtitleDelayMs;
         if (!saved.isCompleted && saved.lastPositionMs > 5000) {
           startPosMs = saved.lastPositionMs;
@@ -259,6 +329,7 @@ class PlayerController extends ChangeNotifier {
 
     if (_disposed) return;
     _historyLoaded = true;
+    positionNotifier.value = startPosMs;
 
     _state = _state.copyWith(
       playbackSpeed: startSpeed,
@@ -295,10 +366,10 @@ class PlayerController extends ChangeNotifier {
         _refreshBattery();
       },
     );
-    _autoSaveTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    _autoSaveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (_disposed) return;
       if (_state.isPlaying) {
-        persistHistory();
+        unawaited(persistHistory());
       }
     });
     _oneSecondTimer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -352,9 +423,41 @@ class PlayerController extends ChangeNotifier {
 
   void _handlePlatformEvent(Map<String, dynamic> event) {
     if (_disposed) return;
-    final type = event['type'];
+    final type = event['type']?.toString();
     if (type == 'pipChanged') {
       setPipMode(event['isInPip'] == true);
+    } else if (type == 'storageVolumeChanged') {
+      final evt = StorageVolumeEvent.fromMap(event);
+      if (evt.isDisconnected && _isCurrentMediaAffectedByDisconnect(evt)) {
+        _handleStorageDisconnected();
+      }
+    } else if (type == 'clipExportProgress' || type == 'clipExportCancelled') {
+      final progress = ClipExportProgressEvent.fromMap(event);
+      final activeId = _state.activeClipExportId;
+      if (activeId != null &&
+          progress.exportId.isNotEmpty &&
+          progress.exportId != activeId) {
+        return;
+      }
+      if (progress.cancelled) {
+        _exportCancelledLocally = true;
+        _state = _state.copyWith(
+          isExportingClip: false,
+          clearActiveClipExportId: true,
+          lastClipExportStatus: ClipExportStatus.cancelled,
+          clipExportProgressPercent: 0,
+          clipExportEtaMs: 0,
+          clipExportStatusText: 'cancelled',
+        );
+        notifyListeners();
+      } else if (_state.isExportingClip) {
+        _state = _state.copyWith(
+          clipExportProgressPercent: progress.percent.clamp(0, 100),
+          clipExportEtaMs: progress.etaMs > 0 ? progress.etaMs : 0,
+          clipExportStatusText: progress.status,
+        );
+        notifyListeners();
+      }
     } else if (type == 'silenceIntervals') {
       final id = event['analysisId']?.toString();
       if (id == null || id != _silenceAnalysisId) return;
@@ -377,13 +480,17 @@ class PlayerController extends ChangeNotifier {
           }
         }
       }
-    } else if (type == 'remoteCommand') {
-      switch (event['command']) {
+    } else if (type == 'remoteCommand' || type == 'media_command') {
+      switch (event['command']?.toString()) {
         case 'play':
+          _pausedByTransientFocusLoss = false;
           if (!_state.isPlaying) unawaited(togglePlayPause());
         case 'pause':
+          _pausedByTransientFocusLoss = false;
           if (_state.isPlaying) unawaited(togglePlayPause());
+        case 'toggle_play':
         case 'togglePlayPause':
+          _pausedByTransientFocusLoss = false;
           unawaited(togglePlayPause());
         case 'skipForward':
           unawaited(triggerSkip(SkipDirection.forward));
@@ -391,9 +498,14 @@ class PlayerController extends ChangeNotifier {
           unawaited(triggerSkip(SkipDirection.backward));
         case 'cycleSpeed':
           unawaited(cyclePipSpeed());
+        case 'seek':
         case 'seekTo':
           final posMs = (event['positionMs'] as num?)?.toInt() ?? 0;
           unawaited(seekTo(posMs));
+        case 'next':
+          if (_state.nextEpisodeUri != null) {
+            unawaited(playNextEpisode());
+          }
         case 'pipDismissed':
           if (!_state.isBackgroundAudioActive && _state.isPlaying) {
             unawaited(_engine?.pause());
@@ -402,8 +514,91 @@ class PlayerController extends ChangeNotifier {
         case 'stop':
           _engine?.pause();
           stopBackgroundAudio();
+        case 'audio_focus_loss':
+          _pausedByTransientFocusLoss = false;
+          if (_state.isPlaying) unawaited(_engine?.pause());
+        case 'audio_focus_transient_loss':
+          if (_state.isPlaying) {
+            _pausedByTransientFocusLoss = true;
+            unawaited(_engine?.pause());
+          }
+        case 'audio_focus_duck':
+          final mult = (event['volumeMultiplier'] as num?)?.toDouble() ?? 0.25;
+          _audioFocusDuckMultiplier = mult.clamp(0.1, 1.0);
+          unawaited(_engine?.setVolume(_targetEngineVolume()));
+        case 'audio_focus_gain':
+          final wasDucked = (_audioFocusDuckMultiplier - 1.0).abs() > 0.01;
+          _audioFocusDuckMultiplier = 1.0;
+          if (wasDucked) {
+            unawaited(_engine?.setVolume(_targetEngineVolume()));
+          }
+          if (_pausedByTransientFocusLoss && !_state.isPlaying) {
+            _pausedByTransientFocusLoss = false;
+            unawaited(_engine?.play());
+          }
+        case 'audio_becoming_noisy':
+          _pausedByTransientFocusLoss = false;
+          if (_state.isPlaying) unawaited(_engine?.pause());
       }
     }
+  }
+
+  bool _isCurrentMediaAffectedByDisconnect(StorageVolumeEvent evt) {
+    final uri = _resolvedUri.isNotEmpty ? _resolvedUri : _currentContentUri;
+    final lower = uri.toLowerCase();
+    if (!MpvPlayerEngineAdapter.isRemovableOrSafUri(uri)) {
+      // Also check direct path prefix match if event provides one.
+      final evtPath = evt.path.trim().toLowerCase();
+      if (evtPath.isEmpty || !lower.contains(evtPath)) {
+        return false;
+      }
+      return true;
+    }
+    final uuid = evt.uuid.trim().toLowerCase();
+    final path = evt.path.trim().toLowerCase();
+    if (uuid.isEmpty && path.isEmpty) return true;
+    if (uuid.isNotEmpty && lower.contains(uuid)) return true;
+    if (path.isNotEmpty && lower.contains(path)) return true;
+    // Generic removable/SAF unmount when UUID wasn't embedded in URI
+    return evt.volumes.every((v) => v.isPrimary || !v.isMounted);
+  }
+
+  bool _isStorageReadError(String error) {
+    final uri = _resolvedUri.isNotEmpty ? _resolvedUri : _currentContentUri;
+    final lowerErr = error.toLowerCase();
+    if (lowerErr.contains('storage_disconnected') ||
+        lowerErr.contains('no such device') ||
+        lowerErr.contains('i/o error') ||
+        lowerErr.contains('input/output error')) {
+      return true;
+    }
+    if (MpvPlayerEngineAdapter.isRemovableOrSafUri(uri) &&
+        (lowerErr.contains('failed to open') ||
+            lowerErr.contains('error reading') ||
+            lowerErr.contains('eof') ||
+            lowerErr.contains('permission denied') ||
+            lowerErr.contains('stalled'))) {
+      return true;
+    }
+    return false;
+  }
+
+  void _handleStorageDisconnected() {
+    if (_disposed || _state.isStorageDisconnected) return;
+    _hwFallbackWatchdog?.cancel();
+    _bufferingDebounceTimer?.cancel();
+    _exitSilenceSkip(restoreRate: false);
+    unawaited(persistHistory(force: true, forceWidgetSync: true));
+    unawaited(_engine?.pause().catchError((_) {}));
+    _state = _state.copyWith(
+      isPlaying: false,
+      isBuffering: false,
+      isStorageDisconnected: true,
+      errorMessage: 'storage_disconnected',
+      controlsVisible: true,
+    );
+    _syncAutoPipAndNowPlaying();
+    notifyListeners();
   }
 
   void syncPreferences(UserPreferences prefs) {
@@ -521,7 +716,17 @@ class PlayerController extends ChangeNotifier {
       }
     }
     _currentDisplayName = nextItem?.displayName;
+    final nextFolderName = ContinueWatchingWidgetSyncService.sanitizeFolderName(
+      nextItem?.folderName,
+    );
+    if (nextFolderName.isNotEmpty) {
+      _currentFolderName = nextFolderName;
+    }
     _historyLoaded = false;
+    _appliedPreferredAudioLang = false;
+    _appliedPreferredSubLang = false;
+    _lastPersistedHistorySignature = null;
+    positionNotifier.value = 0;
 
     _bookmarksSub = _store
         .watchBookmarksForVideo(_currentContentUri)
@@ -631,7 +836,7 @@ class PlayerController extends ChangeNotifier {
           _pausedAt = DateTime.now();
           _exitSilenceSkip(restoreRate: false);
           _flushActualWatchTime();
-          persistHistory();
+          unawaited(persistHistory(force: true, forceWidgetSync: true));
           if (!_state.isEnded) {
             _scheduleControlsAutoHide();
           } else {
@@ -645,13 +850,13 @@ class PlayerController extends ChangeNotifier {
 
     _subs.add(
       engine.bufferingStream.listen((buffering) {
-        if (_disposed) return;
+        if (_disposed || gen != _engineGen) return;
         _bufferingDebounceTimer?.cancel();
         if (buffering) {
           _bufferingDebounceTimer = Timer(
             const Duration(milliseconds: 300),
             () {
-              if (_disposed) return;
+              if (_disposed || gen != _engineGen) return;
               _state = _state.copyWith(isBuffering: true);
               notifyListeners();
             },
@@ -665,7 +870,7 @@ class PlayerController extends ChangeNotifier {
 
     _subs.add(
       engine.positionStream.listen((pos) {
-        if (_disposed) return;
+        if (_disposed || gen != _engineGen) return;
         final ms = pos.inMilliseconds < 0 ? 0 : pos.inMilliseconds;
         if (_pendingSeekTargetMs != null && _pendingSeekGuardUntil != null) {
           if (DateTime.now().isBefore(_pendingSeekGuardUntil!)) {
@@ -685,6 +890,7 @@ class PlayerController extends ChangeNotifier {
         if (loopBackMs != null) {
           _exitSilenceSkip(restoreRate: true);
           _state = _state.copyWith(positionMs: loopBackMs);
+          positionNotifier.value = loopBackMs;
           _pendingSeekTargetMs = loopBackMs;
           _pendingSeekGuardUntil = DateTime.now().add(
             const Duration(milliseconds: 650),
@@ -706,13 +912,23 @@ class PlayerController extends ChangeNotifier {
         final subtitleChanged = _state.activeSubtitleText != prevPrimary ||
             _state.secondarySubtitleText != prevSecondary;
         final sec = ms ~/ 1000;
-        final shouldNotify = subtitleChanged ||
+        final shouldEmitPosition =
             _lastPositionNotifyMs < 0 ||
             (_state.controlsVisible && (ms - _lastPositionNotifyMs).abs() >= 200) ||
             (sec != _lastNotifiedSec);
-        if (shouldNotify) {
+        if (shouldEmitPosition) {
           _lastPositionNotifyMs = ms;
           _lastNotifiedSec = sec;
+          positionNotifier.value = ms;
+        }
+        // Only notify the full controller listeners on subtitle changes or when
+        // sheets that read state.positionMs directly (PowerTools) are open, or
+        // when non-UI listeners / Skip Intro boundary transitions occur.
+        final skipIntroVisibleBefore = _state.effectiveSkipIntroSec > 0 &&
+            _lastNotifiedSec <= _state.effectiveSkipIntroSec + 1;
+        if (subtitleChanged ||
+            _state.powerToolsTab != null ||
+            skipIntroVisibleBefore) {
           notifyListeners();
         }
       }),
@@ -720,23 +936,47 @@ class PlayerController extends ChangeNotifier {
 
     _subs.add(
       engine.audioTracksStream.listen((tracks) {
-        if (_disposed) return;
+        if (_disposed || gen != _engineGen) return;
         _state = _state.copyWith(embeddedAudioTracks: tracks);
+        if (!_appliedPreferredAudioLang) {
+          final prefLang = args.folderPresets?.preferredAudioLang?.trim();
+          if (prefLang != null && prefLang.isNotEmpty && tracks.isNotEmpty) {
+            final match = _matchTrackByLanguage(tracks, prefLang);
+            if (match != null) {
+              _appliedPreferredAudioLang = true;
+              if (!match.isSelected) {
+                unawaited(selectAudioTrack(match.id));
+              }
+            }
+          }
+        }
         notifyListeners();
       }),
     );
 
     _subs.add(
       engine.subtitleTracksStream.listen((tracks) {
-        if (_disposed) return;
+        if (_disposed || gen != _engineGen) return;
         _state = _state.copyWith(embeddedSubtitleTracks: tracks);
+        if (!_appliedPreferredSubLang && _parsedExternalCues.isEmpty) {
+          final prefLang = args.folderPresets?.preferredSubLang?.trim();
+          if (prefLang != null && prefLang.isNotEmpty && tracks.isNotEmpty) {
+            final match = _matchTrackByLanguage(tracks, prefLang);
+            if (match != null) {
+              _appliedPreferredSubLang = true;
+              if (!match.isSelected) {
+                unawaited(selectEmbeddedSubtitleTrack(match.id));
+              }
+            }
+          }
+        }
         notifyListeners();
       }),
     );
 
     _subs.add(
       engine.embeddedSubtitleStream.listen((text) {
-        if (_disposed) return;
+        if (_disposed || gen != _engineGen) return;
         _state = _state.copyWith(
           embeddedSubtitleText: text,
           clearEmbeddedSubtitle: text == null,
@@ -751,7 +991,7 @@ class PlayerController extends ChangeNotifier {
 
     _subs.add(
       engine.durationStream.listen((dur) {
-        if (_disposed) return;
+        if (_disposed || gen != _engineGen) return;
         final ms = dur.inMilliseconds;
         if (ms > 0 && ms != _state.durationMs) {
           _state = _state.copyWith(durationMs: ms);
@@ -766,7 +1006,9 @@ class PlayerController extends ChangeNotifier {
 
     _subs.add(
       engine.videoSizeStream.listen((size) {
-        if (_disposed || size.width <= 0 || size.height <= 0) return;
+        if (_disposed || gen != _engineGen || size.width <= 0 || size.height <= 0) {
+          return;
+        }
         _state = _state.copyWith(
           videoWidth: size.width,
           videoHeight: size.height,
@@ -779,12 +1021,14 @@ class PlayerController extends ChangeNotifier {
 
     _subs.add(
       engine.completedStream.listen((completed) {
-        if (_disposed || !completed) return;
+        if (_disposed || gen != _engineGen || !completed) return;
+        _hwFallbackWatchdog?.cancel();
         // Loop back to A when A–B repeat is active near EOF.
         if (_state.abRepeat.isActive && _state.abRepeat.pointAMs != null) {
           final targetA = _state.abRepeat.pointAMs!;
           _exitSilenceSkip(restoreRate: true);
           _state = _state.copyWith(positionMs: targetA, isEnded: false);
+          positionNotifier.value = targetA;
           _refreshSubtitleCuesForPosition(targetA);
           unawaited(engine.seek(Duration(milliseconds: targetA)));
           unawaited(engine.play());
@@ -796,7 +1040,13 @@ class PlayerController extends ChangeNotifier {
         if (sleepEndPause) {
           _state = _state.copyWith(sleepTimerMode: const SleepTimerOff());
         }
-        persistHistory(forceCompleted: true);
+        unawaited(
+          persistHistory(
+            forceCompleted: true,
+            force: true,
+            forceWidgetSync: true,
+          ),
+        );
         _flushActualWatchTime();
         final shouldAutoAdvance = args.isSequentialQueue &&
             !sleepEndPause &&
@@ -815,9 +1065,13 @@ class PlayerController extends ChangeNotifier {
 
     _subs.add(
       engine.errorStream.listen((err) {
-        if (_disposed || err.trim().isEmpty) return;
+        if (_disposed || gen != _engineGen || err.trim().isEmpty) return;
+        if (_isStorageReadError(err)) {
+          _handleStorageDisconnected();
+          return;
+        }
         _hwFallbackWatchdog?.cancel();
-    _bufferingDebounceTimer?.cancel();
+        _bufferingDebounceTimer?.cancel();
         _state = _state.copyWith(
           errorMessage: err,
           isBuffering: false,
@@ -941,6 +1195,35 @@ class PlayerController extends ChangeNotifier {
     }
   }
 
+  MediaTrackOption? _matchTrackByLanguage(
+    List<MediaTrackOption> tracks,
+    String preferredLang,
+  ) {
+    final needle = preferredLang.trim().toLowerCase();
+    if (needle.isEmpty) return null;
+    // Pass 1: exact or prefix match on ISO language code
+    for (final t in tracks) {
+      final lang = (t.language ?? '').trim().toLowerCase();
+      if (lang.isNotEmpty &&
+          (lang == needle ||
+              lang.startsWith(needle) ||
+              (needle.startsWith(lang) && lang.length >= 2))) {
+        return t;
+      }
+    }
+    // Pass 2: word-boundary match on display label (avoid 'en' matching 'French')
+    final wordPattern = RegExp(
+      '(^|[^a-z])${RegExp.escape(needle)}(\$|[^a-z])',
+    );
+    for (final t in tracks) {
+      final label = t.label.trim().toLowerCase();
+      if (wordPattern.hasMatch(label)) {
+        return t;
+      }
+    }
+    return null;
+  }
+
   void toggleControlsVisibility() {
     final next = !_state.controlsVisible;
     _state = _state.copyWith(controlsVisible: next);
@@ -1010,6 +1293,7 @@ class PlayerController extends ChangeNotifier {
       activeSkipBurst: burst,
       isEnded: false,
     );
+    positionNotifier.value = burst.targetPositionMs;
     _pendingSeekTargetMs = burst.targetPositionMs;
     _pendingSeekGuardUntil = DateTime.now().add(
       const Duration(milliseconds: 650),
@@ -1038,6 +1322,7 @@ class PlayerController extends ChangeNotifier {
         ? positionMs.clamp(0, dur)
         : (positionMs < 0 ? 0 : positionMs);
     _state = _state.copyWith(positionMs: clamped, isEnded: false);
+    positionNotifier.value = clamped;
     _pendingSeekTargetMs = clamped;
     _pendingSeekGuardUntil = DateTime.now().add(
       const Duration(milliseconds: 650),
@@ -1336,7 +1621,7 @@ class PlayerController extends ChangeNotifier {
         _engine?.pause();
       }
     }
-    persistHistory();
+    persistHistory(force: true, forceWidgetSync: true);
   }
 
   void _flushActualWatchTime() {
@@ -1553,9 +1838,10 @@ class PlayerController extends ChangeNotifier {
 
   double _targetEngineVolume() {
     if (_state.isMuted) return 0.0;
-    return _state.volumePercent > 100
+    final base = _state.volumePercent > 100
         ? _state.volumePercent.toDouble()
         : 100.0;
+    return (base * _audioFocusDuckMultiplier).clamp(0.0, 200.0);
   }
 
   void _restoreVolumeIfFading() {
@@ -1658,76 +1944,129 @@ class PlayerController extends ChangeNotifier {
   Future<void> exportClip({
     required ClipExportFormat format,
     int durationSec = 5,
+    ClipExportOptions? options,
   }) async {
     if (args.isVaultPlayback || _state.isExportingClip || _disposed) return;
+    final effectiveOptions = options ??
+        ClipExportOptions(format: format, durationSec: durationSec);
+    final exportId = 'clip_${DateTime.now().millisecondsSinceEpoch}';
+    _exportCancelledLocally = false;
+    _pendingShareExportPath = null;
     _state = _state.copyWith(
       isExportingClip: true,
+      activeClipExportId: exportId,
+      clipExportProgressPercent: 0,
+      clipExportEtaMs: 0,
+      clipExportStatusText: 'preparing',
+      clearLastClipExportOutputPath: true,
       lastClipExportStatus: ClipExportStatus.exporting,
-      lastClipExportFormat: format,
+      lastClipExportFormat: effectiveOptions.format,
     );
     notifyListeners();
 
     if (kIsWeb) {
       _state = _state.copyWith(
         isExportingClip: false,
+        clearActiveClipExportId: true,
+        clipExportProgressPercent: 100,
         lastClipExportStatus: ClipExportStatus.saved,
-        lastClipExportFormat: format,
+        lastClipExportFormat: effectiveOptions.format,
       );
       notifyListeners();
       return;
     }
 
     File? tempFile;
+    var keepTempForShare = false;
     try {
-      var albumGranted =
-          await Gal.hasAccess(toAlbum: true) || await Gal.requestAccess(toAlbum: true);
+      var albumGranted = await Gal.hasAccess(toAlbum: true) ||
+          await Gal.requestAccess(toAlbum: true);
       var saveGranted = albumGranted;
       if (!albumGranted) {
-        saveGranted =
-            await Gal.hasAccess(toAlbum: false) || await Gal.requestAccess(toAlbum: false);
+        saveGranted = await Gal.hasAccess(toAlbum: false) ||
+            await Gal.requestAccess(toAlbum: false);
       }
       if (!saveGranted) {
         if (_disposed) return;
         _state = _state.copyWith(
           isExportingClip: false,
+          clearActiveClipExportId: true,
           lastClipExportStatus: ClipExportStatus.permissionDenied,
-          lastClipExportFormat: format,
+          lastClipExportFormat: effectiveOptions.format,
         );
         notifyListeners();
         return;
       }
 
-      final range = ClipExportService.computeRange(
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _ensureNotificationPermission();
+        if (_disposed || _exportCancelledLocally) return;
+      }
+
+      final range = ClipExportService.computeRangeForOptions(
+        options: effectiveOptions,
         positionMs: _state.positionMs,
         durationMs: _state.durationMs,
         abPointAMs: _state.abRepeat.pointAMs,
         abPointBMs: _state.abRepeat.pointBMs,
-        fallbackDurationMs: durationSec * 1000,
-        maxDurationMs: format == ClipExportFormat.gif
-            ? ClipExportService.maxGifDurationMs
-            : ClipExportService.maxMp4DurationMs,
       );
 
       final tmpDir = await getTemporaryDirectory();
+      final exportDir = Directory(p.join(tmpDir.path, 'clip_export'));
+      if (!await exportDir.exists()) {
+        await exportDir.create(recursive: true);
+      }
+      await _cleanupStaleClipExports(exportDir);
       final ts = DateTime.now().millisecondsSinceEpoch;
       final sourceUri =
           _resolvedUri.isNotEmpty ? _resolvedUri : _currentContentUri;
 
-      if (format == ClipExportFormat.mp4) {
-        final outPath = p.join(tmpDir.path, 'OHPlayer_clip_$ts.mp4');
+      if (effectiveOptions.format == ClipExportFormat.mp4) {
+        final outPath = p.join(exportDir.path, 'OHPlayer_clip_$ts.mp4');
         tempFile = File(outPath);
-        final savedPath = await _bridge.trimVideoClip(
+        final res = await _bridge.exportMp4Clip(
+          exportId: exportId,
           uri: sourceUri,
           startMs: range.startMs,
           endMs: range.endMs,
           outputPath: outPath,
+          mode: effectiveOptions.effectiveMp4Mode.nativeKey,
+          maxHeight: effectiveOptions.maxHeight,
+          videoBitrateMbps: effectiveOptions.videoBitrateMbps,
+          fps: effectiveOptions.fps,
         );
+        if (_disposed) return;
+        if (res.cancelled || _exportCancelledLocally) {
+          _state = _state.copyWith(
+            isExportingClip: false,
+            clearActiveClipExportId: true,
+            clipExportProgressPercent: 0,
+            clipExportEtaMs: 0,
+            lastClipExportStatus: ClipExportStatus.cancelled,
+            lastClipExportFormat: effectiveOptions.format,
+          );
+          notifyListeners();
+          return;
+        }
+        String? savedPath = res.success ? res.outputPath : null;
+        if (savedPath == null &&
+            effectiveOptions.effectiveMp4Mode == ClipExportMode.fastRemux) {
+          savedPath = await _bridge.trimVideoClip(
+            uri: sourceUri,
+            startMs: range.startMs,
+            endMs: range.endMs,
+            outputPath: outPath,
+          );
+        }
         if (savedPath == null || !await File(savedPath).exists()) {
           if (_disposed) return;
           _state = _state.copyWith(
             isExportingClip: false,
-            lastClipExportStatus: ClipExportStatus.unsupported,
-            lastClipExportFormat: format,
+            clearActiveClipExportId: true,
+            lastClipExportStatus: res.errorCode == 'invalid_range'
+                ? ClipExportStatus.failed
+                : ClipExportStatus.unsupported,
+            lastClipExportFormat: effectiveOptions.format,
           );
           notifyListeners();
           return;
@@ -1736,52 +2075,105 @@ class PlayerController extends ChangeNotifier {
           savedPath,
           album: albumGranted ? 'OH Player' : null,
         );
+        keepTempForShare = true;
+        _pendingShareExportPath = savedPath;
       } else {
-        final frames = await _bridge.extractClipFrames(
+        final outPath = p.join(exportDir.path, 'OHPlayer_gif_$ts.gif');
+        tempFile = File(outPath);
+        final res = await _bridge.exportGifToFile(
+          exportId: exportId,
           uri: sourceUri,
           startMs: range.startMs,
           endMs: range.endMs,
-          fps: 8,
-          maxWidth: 360,
+          outputPath: outPath,
+          fps: effectiveOptions.gifFps,
+          maxWidth: effectiveOptions.gifMaxWidth,
+          quality: effectiveOptions.gifQuality.nativeKey,
         );
-        if (frames.isEmpty) {
-          if (_disposed) return;
+        if (_disposed) return;
+        if (res.cancelled || _exportCancelledLocally) {
           _state = _state.copyWith(
             isExportingClip: false,
-            lastClipExportStatus: ClipExportStatus.unsupported,
-            lastClipExportFormat: format,
+            clearActiveClipExportId: true,
+            clipExportProgressPercent: 0,
+            clipExportEtaMs: 0,
+            lastClipExportStatus: ClipExportStatus.cancelled,
+            lastClipExportFormat: effectiveOptions.format,
           );
           notifyListeners();
           return;
         }
-        final gifBytes = await ClipExportService.encodeGifInIsolate(
-          frames,
-          fps: 8,
-        );
-        if (gifBytes == null || gifBytes.isEmpty) {
+        String? savedPath =
+            (res.success && res.outputPath != null && await File(res.outputPath!).exists())
+                ? res.outputPath
+                : null;
+        // Fallback to Dart isolate encoding only if native streaming GIF encoder is unavailable
+        if (savedPath == null && res.errorCode == 'unsupported') {
+          final frames = await _bridge.extractClipFrames(
+            uri: sourceUri,
+            startMs: range.startMs,
+            endMs: range.endMs,
+            fps: effectiveOptions.gifFps.clamp(1, 15),
+            maxWidth: effectiveOptions.gifMaxWidth.clamp(120, 640),
+          );
+          if (frames.isEmpty) {
+            if (_disposed) return;
+            _state = _state.copyWith(
+              isExportingClip: false,
+              clearActiveClipExportId: true,
+              lastClipExportStatus: ClipExportStatus.unsupported,
+              lastClipExportFormat: effectiveOptions.format,
+            );
+            notifyListeners();
+            return;
+          }
+          final gifBytes = await ClipExportService.encodeGifInIsolate(
+            frames,
+            fps: effectiveOptions.gifFps,
+          );
+          if (gifBytes == null || gifBytes.isEmpty) {
+            if (_disposed) return;
+            _state = _state.copyWith(
+              isExportingClip: false,
+              clearActiveClipExportId: true,
+              lastClipExportStatus: ClipExportStatus.failed,
+              lastClipExportFormat: effectiveOptions.format,
+            );
+            notifyListeners();
+            return;
+          }
+          await tempFile.writeAsBytes(gifBytes, flush: true);
+          savedPath = outPath;
+        }
+        if (savedPath == null || !await File(savedPath).exists()) {
           if (_disposed) return;
           _state = _state.copyWith(
             isExportingClip: false,
+            clearActiveClipExportId: true,
             lastClipExportStatus: ClipExportStatus.failed,
-            lastClipExportFormat: format,
+            lastClipExportFormat: effectiveOptions.format,
           );
           notifyListeners();
           return;
         }
-        final outPath = p.join(tmpDir.path, 'OHPlayer_gif_$ts.gif');
-        tempFile = File(outPath);
-        await tempFile.writeAsBytes(gifBytes, flush: true);
         await Gal.putImage(
-          outPath,
+          savedPath,
           album: albumGranted ? 'OH Player' : null,
         );
+        keepTempForShare = true;
+        _pendingShareExportPath = savedPath;
       }
 
       if (!_disposed) {
         _state = _state.copyWith(
           isExportingClip: false,
+          clearActiveClipExportId: true,
+          clipExportProgressPercent: 100,
+          clipExportEtaMs: 0,
+          clipExportStatusText: 'completed',
+          lastClipExportOutputPath: _pendingShareExportPath,
           lastClipExportStatus: ClipExportStatus.saved,
-          lastClipExportFormat: format,
+          lastClipExportFormat: effectiveOptions.format,
         );
         notifyListeners();
       }
@@ -1789,18 +2181,96 @@ class PlayerController extends ChangeNotifier {
       if (!_disposed) {
         _state = _state.copyWith(
           isExportingClip: false,
-          lastClipExportStatus: ClipExportStatus.failed,
-          lastClipExportFormat: format,
+          clearActiveClipExportId: true,
+          lastClipExportStatus: _exportCancelledLocally
+              ? ClipExportStatus.cancelled
+              : ClipExportStatus.failed,
+          lastClipExportFormat: effectiveOptions.format,
         );
         notifyListeners();
       }
     } finally {
+      if (!keepTempForShare) {
+        try {
+          if (tempFile != null && await tempFile.exists()) {
+            await tempFile.delete();
+          }
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> cancelActiveClipExport() async {
+    final activeId = _state.activeClipExportId;
+    if (activeId == null || !_state.isExportingClip) return;
+    _exportCancelledLocally = true;
+    await _bridge.cancelClipExport(exportId: activeId);
+    if (_disposed) return;
+    _state = _state.copyWith(
+      isExportingClip: false,
+      clearActiveClipExportId: true,
+      clipExportProgressPercent: 0,
+      clipExportEtaMs: 0,
+      clipExportStatusText: 'cancelled',
+      lastClipExportStatus: ClipExportStatus.cancelled,
+    );
+    notifyListeners();
+  }
+
+  Future<void> _cleanupStaleClipExports(Directory exportDir) async {
+    final prev = _pendingShareExportPath;
+    _pendingShareExportPath = null;
+    if (prev != null && prev.isNotEmpty) {
       try {
-        if (tempFile != null && await tempFile.exists()) {
-          await tempFile.delete();
-        }
+        final f = File(prev);
+        if (await f.exists()) await f.delete();
       } catch (_) {}
     }
+    try {
+      final cutoff = DateTime.now().subtract(const Duration(hours: 1));
+      await for (final entity in exportDir.list()) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (!name.startsWith('OHPlayer_clip_') &&
+            !name.startsWith('OHPlayer_gif_')) {
+          continue;
+        }
+        final stat = await entity.stat();
+        if (stat.modified.isBefore(cutoff)) {
+          await entity.delete();
+        }
+      }
+    } catch (_) {}
+  }
+
+  @visibleForTesting
+  void setLastClipExportForTest(
+    String path, {
+    ClipExportFormat format = ClipExportFormat.mp4,
+  }) {
+    _pendingShareExportPath = path;
+    _state = _state.copyWith(
+      lastClipExportOutputPath: path,
+      lastClipExportFormat: format,
+      lastClipExportStatus: ClipExportStatus.saved,
+    );
+  }
+
+  Future<bool> shareLastClipExport() async {
+    final outPath = _state.lastClipExportOutputPath ?? _pendingShareExportPath;
+    if (outPath == null || outPath.trim().isEmpty) return false;
+    final isGif = _state.lastClipExportFormat == ClipExportFormat.gif;
+    final res = await _bridge.shareMedia(
+      items: [
+        {
+          'contentUri': Uri.file(outPath).toString(),
+          'filePath': outPath,
+          'mimeType': isGif ? 'image/gif' : 'video/mp4',
+          'displayName': p.basename(outPath),
+        },
+      ],
+    );
+    return res.success;
   }
 
   Future<void> addBookmarkAt(int posMs, String? customLabel) async {
@@ -1926,6 +2396,18 @@ class PlayerController extends ChangeNotifier {
     _parsedExternalCues = cues;
     await _engine?.selectSubtitleTrack(null);
     if (_disposed) return;
+    if (!args.isVaultPlayback && cues.isNotEmpty) {
+      onIndexSubtitleDoc?.call(
+        SubtitleSearchDoc(
+          contentUri: _currentContentUri,
+          title: _currentTitle,
+          cues: [
+            for (final cue in cues.take(4000))
+              (startMs: cue.startMs, text: cue.text),
+          ],
+        ),
+      );
+    }
     _state = _state.copyWith(
       externalSubtitleLabel: label,
       externalSubtitleCharset: normalized.detectedCharset,
@@ -2200,32 +2682,61 @@ class PlayerController extends ChangeNotifier {
     );
   }
 
-  Future<void> persistHistory({bool forceCompleted = false}) async {
+  Future<void> persistHistory({
+    bool forceCompleted = false,
+    bool force = false,
+    bool forceWidgetSync = false,
+  }) async {
     if (args.isVaultPlayback || !_historyLoaded) return;
     final pos = _state.positionMs < 0 ? 0 : _state.positionMs;
     final dur = _state.durationMs;
     final completed = forceCompleted || (dur > 0 && pos / dur >= 0.95);
+    final effectivePos = completed && dur > 0 ? dur : pos;
+    final cleanFolderName = ContinueWatchingWidgetSyncService.sanitizeFolderName(
+      _currentFolderName,
+    );
+    final sig =
+        '$_currentContentUri|$effectivePos|$dur|${_state.playbackSpeed.toStringAsFixed(2)}|${_state.subtitleDelayMs}|$completed|$cleanFolderName';
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (!force &&
+        !forceCompleted &&
+        !forceWidgetSync &&
+        sig == _lastPersistedHistorySignature &&
+        (nowMs - _lastPersistedHistoryAtMs) < 10000) {
+      return;
+    }
+    _lastPersistedHistorySignature = sig;
+    _lastPersistedHistoryAtMs = nowMs;
+
     await _store.upsertHistory(
       VideoHistoriesCompanion.insert(
         contentUri: _currentContentUri,
         title: _currentTitle,
-        lastPositionMs: completed && dur > 0 ? dur : pos,
+        lastPositionMs: effectivePos,
         durationMs: dur,
         savedSpeed: Value(_state.playbackSpeed),
         subtitleDelayMs: Value(_state.subtitleDelayMs),
-        lastPlayedAt: DateTime.now().millisecondsSinceEpoch,
+        lastPlayedAt: nowMs,
         isCompleted: Value(completed),
+        mediaType: const Value('video'),
+        folderName: Value(cleanFolderName),
       ),
     );
-    unawaited(
-      _bridge.updateContinueWatchingWidget(
-        uri: _currentContentUri,
-        title: _currentTitle,
-        positionMs: completed && dur > 0 ? dur : pos,
-        durationMs: dur,
-        folderName: args.folderId ?? '',
-      ),
-    );
+    if (onRequestWidgetSync != null) {
+      unawaited(
+        onRequestWidgetSync!(force: forceWidgetSync || forceCompleted),
+      );
+    } else if (!completed) {
+      unawaited(
+        _bridge.updateContinueWatchingWidget(
+          uri: _currentContentUri,
+          title: _currentTitle,
+          positionMs: effectivePos,
+          durationMs: dur,
+          folderName: cleanFolderName,
+        ),
+      );
+    }
   }
 
   void _showResumePrompt(int posMs) {
@@ -2304,6 +2815,7 @@ class PlayerController extends ChangeNotifier {
     _cancelSilenceAnalysis();
     thumbnailCache.clear();
     unawaited(_eventSub?.cancel());
+    unawaited(_hardwareVolumeSub?.cancel());
     unawaited(_bookmarksSub?.cancel());
     unawaited(_bridge.setKidsLock(false));
     unawaited(_bridge.setAutoPip(enabled: false));
@@ -2317,9 +2829,17 @@ class PlayerController extends ChangeNotifier {
     if (_brightnessModified) {
       unawaited(_hardware.resetBrightness());
     }
+    final pendingSharePath = _pendingShareExportPath;
+    _pendingShareExportPath = null;
+    if (pendingSharePath != null && pendingSharePath.isNotEmpty) {
+      unawaited(
+        File(pendingSharePath).delete().catchError((_) => File(pendingSharePath)),
+      );
+    }
     _flushActualWatchTime();
-    persistHistory();
+    unawaited(persistHistory(force: true, forceWidgetSync: true));
     _disposeEngineOnly();
+    positionNotifier.dispose();
     super.dispose();
   }
 }
