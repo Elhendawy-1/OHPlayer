@@ -1,6 +1,6 @@
 # OH Player — Implementation Tracker
 
-> **Single Source of Truth** for all OH Player engineering requirements (Sections 1–32), verification gates, and screen inventory.
+> Historical snapshot of requirements, verification gates and screens. Statuses and paths describe the original work. See the [current engineering guide](../README.md).
 >
 > **Allowed Status Values (strict):** `Not Started` | `Investigating` | `In Progress` | `Implemented` | `Tested` | `Passed` | `Failed` | `Blocked`
 

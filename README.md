@@ -221,6 +221,8 @@ Direct downloads always point to the **latest release** — APK sizes, version t
 
 ## Architecture & Build
 
+[Engineering guide and source map](engineering/README.md) · [دراسة المنافسين وخطة القياس](engineering/product.md)
+
 Built with **Flutter**, **Riverpod 3**, **Drift (SQLite v4)**, **media_kit (`libmpv` + `FFmpeg`)**, **whisper.cpp v1.7.6 (JNI)**, and native Android (**Kotlin**).
 
 ```text
