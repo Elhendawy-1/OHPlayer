@@ -54,6 +54,7 @@ class PlayerController extends ChangeNotifier {
     this.onIndexSubtitleDoc,
     this.hwFallbackTimeout = const Duration(seconds: 3),
   })  : _store = dataStore,
+        _silenceOptions = initialPreferences.skipSilenceConfig,
         _prefsNotifier = preferencesNotifier,
         _currentContentUri = args.contentUri,
         _currentTitle = args.title,
@@ -67,6 +68,7 @@ class PlayerController extends ChangeNotifier {
                 ? NoopSystemHardwareController()
                 : DeviceSystemHardwareController()),
         _state = PlayerUiState(
+          controlsVisible: false,
           title: args.title,
           contentUri: args.contentUri,
           durationMs: args.initialDurationMs,
@@ -333,6 +335,8 @@ class PlayerController extends ChangeNotifier {
     }
 
     if (_disposed) return;
+    // An explicit search result takes precedence over resume history, including 0.
+    startPosMs = args.searchPositionMs ?? startPosMs;
     _historyLoaded = true;
     positionNotifier.value = startPosMs;
 
@@ -357,7 +361,7 @@ class PlayerController extends ChangeNotifier {
 
     if (_disposed) return;
 
-    if (startPosMs > 5000) {
+    if (args.searchPositionMs == null && startPosMs > 5000) {
       _showResumePrompt(startPosMs);
     }
 
@@ -606,12 +610,19 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  SkipSilenceConfig _silenceOptions;
+
   void syncPreferences(UserPreferences prefs) {
     if (_disposed) return;
     final forceSdrChanged = prefs.forceSdr != _state.forceSdr;
     final soundModeChanged = prefs.audioSoundMode != _state.audioSoundMode;
     final skipSilenceChanged =
-        prefs.skipSilenceEnabled != _state.skipSilenceEnabled;
+        prefs.skipSilenceEnabled != _state.skipSilenceEnabled || _silenceOptions != prefs.skipSilenceConfig;
+    if (_silenceOptions != prefs.skipSilenceConfig) {
+      _silenceOptions = prefs.skipSilenceConfig;
+      _analyzedSilenceKey = null;
+      _exitSilenceSkip(restoreRate: true);
+    }
     _state = _state.copyWith(
       skipBackwardSeconds: prefs.skipBackwardSeconds,
       skipForwardSeconds: prefs.skipForwardSeconds,
@@ -766,6 +777,7 @@ class PlayerController extends ChangeNotifier {
     _state = _state.copyWith(
       title: _currentTitle,
       contentUri: _currentContentUri,
+      controlsVisible: false,
       positionMs: startPosMs,
       durationMs: nextDur,
       playbackSpeed: startSpeed,
@@ -825,6 +837,7 @@ class PlayerController extends ChangeNotifier {
 
     final engine = _createEngineForMode(decoderMode);
     _engine = engine;
+    int? audioErrorAt;
 
     _subs.add(
       engine.playingStream.listen((playing) {
@@ -908,6 +921,19 @@ class PlayerController extends ChangeNotifier {
         }
         if (ms > _watchdogBaselinePosMs) {
           _hwFallbackWatchdog?.cancel();
+        }
+        // An isolated damaged audio packet can be followed by valid frames.
+        // Keep the blocking retry UI for a stall or a fatal decoder failure.
+        final failedAt = audioErrorAt;
+        if (failedAt != null &&
+            _state.isPlaying &&
+            ms >= failedAt + 500 &&
+            _state.errorMessage != null &&
+            _state.errorMessage!.trimLeft().toLowerCase().startsWith('error decoding audio')) {
+          audioErrorAt = null;
+          final warning = _state.errorMessage!;
+          _state = _state.copyWith(clearError: true);
+          showTransientNotice(warning);
         }
         _evaluateSkipSilence(ms);
         if (ms == _state.positionMs) return;
@@ -1076,6 +1102,9 @@ class PlayerController extends ChangeNotifier {
           _handleStorageDisconnected();
           return;
         }
+        audioErrorAt = err.trimLeft().toLowerCase().startsWith('error decoding audio')
+            ? _state.positionMs
+            : null;
         _hwFallbackWatchdog?.cancel();
         _bufferingDebounceTimer?.cancel();
         _state = _state.copyWith(
@@ -1176,8 +1205,8 @@ class PlayerController extends ChangeNotifier {
         aspectWidth: _state.videoWidth,
         aspectHeight: _state.videoHeight,
         playbackSpeed: _state.playbackSpeed,
-        skipBackwardSeconds: _state.skipBackwardSeconds,
-        skipForwardSeconds: _state.skipForwardSeconds,
+        skipBackwardSeconds: 10,
+        skipForwardSeconds: 10,
         title: _state.title,
       ),
     );
@@ -1280,7 +1309,10 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> triggerSkip(SkipDirection direction) async {
+  Future<void> triggerSkip(
+    SkipDirection direction, {
+    bool fromMiniPlayer = false,
+  }) async {
     if (_state.isLocked) return;
     final engine = _engine;
     if (engine == null) return;
@@ -1290,8 +1322,8 @@ class PlayerController extends ChangeNotifier {
       direction: direction,
       currentPositionMs: _state.positionMs,
       durationMs: _state.durationMs,
-      backwardSeconds: _state.skipBackwardSeconds,
-      forwardSeconds: _state.skipForwardSeconds,
+      backwardSeconds: fromMiniPlayer || _state.isInPipMode ? 10 : _state.skipBackwardSeconds,
+      forwardSeconds: fromMiniPlayer || _state.isInPipMode ? 10 : _state.skipForwardSeconds,
       nowMs: DateTime.now().millisecondsSinceEpoch,
     );
     _state = _state.copyWith(
@@ -1356,7 +1388,7 @@ class PlayerController extends ChangeNotifier {
     if (active && (_state.isLocked || !_state.isPlaying || _state.isEnded)) {
       return;
     }
-    if (!active && !_state.isHoldFastForward) return;
+    if (active == _state.isHoldFastForward) return;
     if (active) {
       _exitSilenceSkip(restoreRate: false);
     }
@@ -1524,8 +1556,8 @@ class PlayerController extends ChangeNotifier {
       aspectWidth: _state.videoWidth,
       aspectHeight: _state.videoHeight,
       playbackSpeed: _state.playbackSpeed,
-      skipBackwardSeconds: _state.skipBackwardSeconds,
-      skipForwardSeconds: _state.skipForwardSeconds,
+      skipBackwardSeconds: 10,
+      skipForwardSeconds: 10,
       title: _state.title,
     );
     final res = await _bridge.enterPip(
@@ -2583,6 +2615,7 @@ class PlayerController extends ChangeNotifier {
       _bridge.startSilenceAnalysis(
         analysisId: id,
         uri: targetUri,
+        config: _silenceOptions.toMap(),
         startFromMs: _state.positionMs,
         audioTrackIndex: _activeAudioTrackIndex,
       ),

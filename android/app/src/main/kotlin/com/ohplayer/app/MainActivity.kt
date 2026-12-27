@@ -342,6 +342,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val videoPlugin = com.alexmercerind.media_kit_video.MediaKitVideoPlugin::class.java
+        if (flutterEngine.plugins.has(videoPlugin)) {
+            flutterEngine.plugins.remove(videoPlugin)
+            flutterEngine.plugins.add(SessionVideoPlugin())
+        }
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannelName)
             .setStreamHandler(object : EventChannel.StreamHandler {
@@ -1124,166 +1129,6 @@ class MainActivity : FlutterFragmentActivity() {
                     }
                     "cancelUpdateDownload" -> {
                         UpdateDownloadService.cancelDownload(this)
-                        result.success(true)
-                    }
-
-                    // --- Offline Speech-to-Text (Whisper) ---
-                    "isTranscriptionEngineAvailable" -> {
-                        result.success(WhisperLib.isLibraryLoaded())
-                    }
-                    "listWhisperModels" -> {
-                        result.success(NativeSpeechTranscriber.listDownloadedModelIds(this))
-                    }
-                    "deleteWhisperModel" -> {
-                        val modelId = call.argument<String>("modelId").orEmpty()
-                        result.success(NativeSpeechTranscriber.deleteModel(this, modelId))
-                    }
-                    "downloadWhisperModel" -> {
-                        val modelId = call.argument<String>("modelId").orEmpty()
-                        val url = call.argument<String>("url").orEmpty()
-                        val expectedBytes = (call.argument<Number>("expectedBytes") ?: 0L).toLong()
-                        callExecutor.ioExecutor.execute {
-                            try {
-                                val ok = NativeSpeechTranscriber.downloadModel(
-                                    context = this,
-                                    modelId = modelId,
-                                    url = url,
-                                    expectedBytes = expectedBytes,
-                                    onProgress = { downloaded, total, pct ->
-                                        runOnUiThread {
-                                            eventSink?.success(
-                                                mapOf(
-                                                    "type" to "sttModelDownloadProgress",
-                                                    "modelId" to modelId,
-                                                    "bytesDownloaded" to downloaded,
-                                                    "totalBytes" to total,
-                                                    "percent" to pct
-                                                )
-                                            )
-                                        }
-                                    }
-                                )
-                                runOnUiThread { result.success(ok) }
-                            } catch (e: Throwable) {
-                                runOnUiThread { result.error("STT_DOWNLOAD_ERROR", e.message, null) }
-                            }
-                        }
-                    }
-                    "cancelWhisperModelDownload" -> {
-                        val modelId = call.argument<String>("modelId").orEmpty()
-                        NativeSpeechTranscriber.cancelDownload(modelId)
-                        result.success(true)
-                    }
-                    "startTranscription" -> {
-                        val jobId = call.argument<String>("jobId").orEmpty()
-                        val contentUri = call.argument<String>("contentUri").orEmpty()
-                        val title = call.argument<String>("title").orEmpty()
-                        val modelId = call.argument<String>("modelId").orEmpty()
-                        val language = call.argument<String>("language") ?: "en"
-                        val initialPrompt = call.argument<String>("initialPrompt").orEmpty()
-                        val translate = call.argument<Boolean>("translate") ?: false
-                        TranscriptionForegroundService.start(this, jobId, title)
-                        callExecutor.ioExecutor.execute {
-                            try {
-                                val res = NativeSpeechTranscriber.transcribe(
-                                    context = this,
-                                    jobId = jobId,
-                                    contentUri = contentUri,
-                                    modelId = modelId,
-                                    language = language,
-                                    initialPrompt = initialPrompt,
-                                    translate = translate,
-                                    onProgress = { pct, status ->
-                                        TranscriptionForegroundService.updateProgress(this, jobId, pct, status)
-                                        runOnUiThread {
-                                            eventSink?.success(
-                                                mapOf(
-                                                    "type" to "transcriptionProgress",
-                                                    "jobId" to jobId,
-                                                    "percent" to pct,
-                                                    "statusText" to status
-                                                )
-                                            )
-                                        }
-                                    },
-                                    onPartialSegments = { partial ->
-                                        runOnUiThread {
-                                            eventSink?.success(
-                                                mapOf(
-                                                    "type" to "transcriptionPartialSegments",
-                                                    "jobId" to jobId,
-                                                    "segments" to partial.map { it.toMap() }
-                                                )
-                                            )
-                                        }
-                                    }
-                                )
-                                runOnUiThread { result.success(res.toMap()) }
-                            } catch (e: Throwable) {
-                                runOnUiThread { result.error("STT_ERROR", e.message, null) }
-                            } finally {
-                                TranscriptionForegroundService.finish(this, jobId)
-                            }
-                        }
-                    }
-                    "translateTranscriptText" -> {
-                        val texts = call.argument<List<String>>("texts").orEmpty()
-                        val sourceLang = call.argument<String>("sourceLang") ?: "en"
-                        val targetLang = call.argument<String>("targetLang") ?: "ar"
-                        if (texts.isEmpty()) {
-                            result.success(emptyList<String>())
-                        } else {
-                            val src = if (sourceLang.startsWith("ar")) {
-                                com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
-                            } else {
-                                com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
-                            }
-                            val dst = if (targetLang.startsWith("ar")) {
-                                com.google.mlkit.nl.translate.TranslateLanguage.ARABIC
-                            } else {
-                                com.google.mlkit.nl.translate.TranslateLanguage.ENGLISH
-                            }
-                            val options = com.google.mlkit.nl.translate.TranslatorOptions.Builder()
-                                .setSourceLanguage(src)
-                                .setTargetLanguage(dst)
-                                .build()
-                            val translator = com.google.mlkit.nl.translate.Translation.getClient(options)
-                            val conditions = com.google.mlkit.common.model.DownloadConditions.Builder().build()
-                            translator.downloadModelIfNeeded(conditions)
-                                .addOnSuccessListener {
-                                    callExecutor.ioExecutor.execute {
-                                        try {
-                                            val out = texts.map { line ->
-                                                if (line.isBlank()) {
-                                                    ""
-                                                } else {
-                                                    com.google.android.gms.tasks.Tasks.await(
-                                                        translator.translate(line)
-                                                    )
-                                                }
-                                            }
-                                            translator.close()
-                                            runOnUiThread { result.success(out) }
-                                        } catch (e: Throwable) {
-                                            translator.close()
-                                            runOnUiThread {
-                                                result.error("TRANSLATE_ERROR", e.message, null)
-                                            }
-                                        }
-                                    }
-                                }
-                                .addOnFailureListener { e ->
-                                    translator.close()
-                                    runOnUiThread {
-                                        result.error("TRANSLATE_MODEL_ERROR", e.message, null)
-                                    }
-                                }
-                        }
-                    }
-                    "cancelTranscription" -> {
-                        val jobId = call.argument<String>("jobId").orEmpty()
-                        NativeSpeechTranscriber.cancel(jobId)
-                        TranscriptionForegroundService.finish(this, jobId)
                         result.success(true)
                     }
 

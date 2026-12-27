@@ -9,13 +9,13 @@ import 'package:oh_player/core/platform/oh_platform_bridge.dart';
 import 'package:oh_player/data/db/in_memory_oh_store.dart';
 import 'package:oh_player/data/media/video_models.dart';
 import 'package:oh_player/data/prefs/user_preferences.dart';
-import 'package:oh_player/player/audio/silence_skip_controller.dart';
 import 'package:oh_player/player/engine/player_engine_adapter.dart';
 import 'package:oh_player/player/tracks/track_label_formatter.dart';
 import 'package:oh_player/ui/audio/audio_playback_notifier.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _ControlledAudioEngine implements PlayerEngineAdapter {
+  Duration? openedAt;
   final playingCtrl = StreamController<bool>.broadcast();
   final bufferingCtrl = StreamController<bool>.broadcast();
   final positionCtrl = StreamController<Duration>.broadcast();
@@ -66,6 +66,7 @@ class _ControlledAudioEngine implements PlayerEngineAdapter {
     Duration? startPosition,
     double speed = 1.0,
   }) async {
+    openedAt = startPosition;
     rate = speed;
     isPlaying = true;
     playingCtrl.add(true);
@@ -201,12 +202,16 @@ class _FakeAudioBridge extends OHPlatformBridge {
     required String uri,
     int startFromMs = 0,
     int audioTrackIndex = 1,
+    Map<String, Object>? config,
   }) async {
     lastSilenceAnalysisId = analysisId;
+    lastOptions = config;
   }
 
   @override
   Future<void> cancelSilenceAnalysis(String analysisId) async {}
+
+  Map<String,Object>? lastOptions;
 
   @override
   Future<bool> updateContinueWatchingWidgetItems(
@@ -242,6 +247,31 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('speech results seek even on the active track, keeping playback running', () async {
+    final bridge = _FakeAudioBridge();
+    final container = ProviderContainer(overrides:[
+      dataStoreProvider.overrideWithValue(InMemoryOHStore()),
+      platformBridgeProvider.overrideWithValue(bridge),
+    ]);
+    addTearDown(bridge.eventCtrl.close);
+    addTearDown(container.dispose);
+    final notifier=container.read(audioPlaybackProvider.notifier);
+    notifier.requestNotificationPermissionOverride=()async=>true;
+    final engine = _ControlledAudioEngine();
+    await notifier.playTrack(
+      _track(1),
+      engineFactory: (_) => engine,
+      searchPositionMs: 4500,
+    );
+    expect(engine.openedAt, const Duration(milliseconds: 4500));
+    engine.positionCtrl.add(Duration.zero);
+    await Future<void>.delayed(const Duration(milliseconds:20));
+    expect(container.read(audioPlaybackProvider).positionMs,4500);
+    await notifier.playTrack(_track(1),searchPositionMs:8600);
+    expect(container.read(audioPlaybackProvider).positionMs,8600);
+    expect(container.read(audioPlaybackProvider).isPlaying,isTrue);
+  });
+
   group('AudioPlaybackNotifier Wave 2B Enhancements', () {
     test(
       'Skip Silence keeps position & completion streams alive (_silenceGen != _playGen) and handles unsupported notice',
@@ -267,19 +297,24 @@ void main() {
           engineFactory: (_) => engine = _ControlledAudioEngine(),
         );
 
+        await container.read(userPreferencesProvider.future);
+        await container.read(userPreferencesProvider.notifier).setSkipSilenceSpeechPaddingMs(270);
         // Toggle skip silence ON — previously incremented _playGen and froze all streams!
         notifier.toggleSkipSilence();
         expect(container.read(audioPlaybackProvider).skipSilenceEnabled, isTrue);
 
+        expect(bridge.lastOptions?['speechPaddingMs'], 270);
         // Position updates MUST still flow cleanly after toggling skip silence!
         engine.positionCtrl.add(const Duration(milliseconds: 12000));
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(container.read(audioPlaybackProvider).positionMs, 12000);
 
         // Ingest silence interval >= 1200ms and verify smartJump skips forward and tracks savedSilenceMs
-        notifier.ingestSilenceIntervalsForTest(const [
-          SilenceInterval(startMs: 15000, endMs: 18000),
-        ]);
+        bridge.eventCtrl.add({
+          'type':'silenceIntervals',
+          'analysisId':bridge.lastSilenceAnalysisId,
+          'intervals':[[15000,18000]],
+        });
         engine.positionCtrl.add(const Duration(milliseconds: 15200));
         await Future<void>.delayed(const Duration(milliseconds: 20));
         expect(

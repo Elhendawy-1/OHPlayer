@@ -117,6 +117,38 @@ void main() {
   });
 
   group('Settings & Customization', () {
+    testWidgets('Arabic appearance controls fit a narrow phone', (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = InMemoryOHStore();
+      final bridge = _TestBridge();
+      addTearDown(bridge.dispose);
+      addTearDown(store.close);
+      await tester.pumpWidget(
+        _wrapApp(
+          const AppearanceCustomizationScreen(),
+          store: store,
+          bridge: bridge,
+          locale: const Locale('ar'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('نمط المظهر'), findsOneWidget);
+      expect(find.text('تباين عالٍ'), findsOneWidget);
+      expect(find.text('Appearance & Layout'), findsNothing);
+      await tester.tap(find.text('فاتح'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('reset_layout_defaults_btn')),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets(
       'AppearanceCustomizationScreen switches theme mode and persists it',
       (tester) async {
@@ -260,7 +292,7 @@ void main() {
     );
 
     testWidgets(
-      'SettingsScreen renders all 7 categories in EN LTR without overflow',
+      'SettingsScreen renders all 8 categories in EN LTR without overflow',
       (tester) async {
         tester.view.physicalSize = const Size(390, 844);
         tester.view.devicePixelRatio = 1.0;
@@ -294,9 +326,10 @@ void main() {
           ValueKey('settings_cat_playback'),
           ValueKey('settings_cat_audio'),
           ValueKey('settings_cat_library'),
-          ValueKey('settings_cat_updates'),
           ValueKey('settings_cat_stats'),
+          ValueKey('settings_cat_help'),
           ValueKey('settings_cat_about'),
+          ValueKey('settings_cat_updates'),
         ]) {
           await tester.scrollUntilVisible(
             find.byKey(key),
@@ -311,7 +344,7 @@ void main() {
     );
 
     testWidgets(
-      'SettingsScreen renders all 7 categories in AR RTL without overflow',
+      'SettingsScreen renders all 8 categories in AR RTL without overflow',
       (tester) async {
         tester.view.physicalSize = const Size(360, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -345,9 +378,10 @@ void main() {
           ValueKey('settings_cat_playback'),
           ValueKey('settings_cat_audio'),
           ValueKey('settings_cat_library'),
-          ValueKey('settings_cat_updates'),
           ValueKey('settings_cat_stats'),
+          ValueKey('settings_cat_help'),
           ValueKey('settings_cat_about'),
+          ValueKey('settings_cat_updates'),
         ]) {
           await tester.scrollUntilVisible(
             find.byKey(key),

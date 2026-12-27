@@ -266,9 +266,18 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     _eventSub?.cancel();
     _eventSub = bridge.events.listen(_handlePlatformEvent);
 
-    ref.listen<AsyncValue<UserPreferences>>(userPreferencesProvider, (_, next) {
+    ref.listen<AsyncValue<UserPreferences>>(userPreferencesProvider, (previous, next) {
       final p = next.asData?.value;
       if (p == null || _disposed) return;
+      final old = previous?.value?.skipSilenceConfig;
+      if (old != p.skipSilenceConfig && (old != null || !state.skipSilenceEnabled)) {
+        final enabled = old?.enabled != p.skipSilenceEnabled ? p.skipSilenceEnabled : state.skipSilenceEnabled;
+        _exitSilenceSkip(restoreRate: true);
+        _cancelSilenceAnalysis();
+        state = state.copyWith(skipSilenceEnabled: enabled);
+        final track = state.activeTrack;
+        if (enabled && track != null) _startSilenceAnalysisIfNeeded(track);
+      }
       syncSkipSeconds(p.skipBackwardSeconds, p.skipForwardSeconds);
       if (p.audioSoundMode != state.audioSoundMode) {
         unawaited(setAudioSoundMode(p.audioSoundMode, persistPref: false));
@@ -311,6 +320,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       skipBackwardSeconds: initialBackSec,
       skipForwardSeconds: initialFwdSec,
       audioSoundMode: initialSoundMode,
+      skipSilenceEnabled: prefs?.skipSilenceEnabled ?? false,
     );
   }
 
@@ -712,12 +722,15 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final track = state.activeTrack;
+      if (ref.read(extendedMetadataProvider).incognitoMode) return;
       if (track == null && state.queue.isEmpty) {
         await prefs.remove(_persistedSessionKey);
         return;
       }
-      final cappedQueue = state.queue.take(_maxPersistedQueueItems).toList();
-      final idx = state.currentIndex.clamp(-1, cappedQueue.length - 1);
+      final offset = (state.currentIndex - _maxPersistedQueueItems ~/ 2)
+          .clamp(0, state.queue.length > _maxPersistedQueueItems ? state.queue.length - _maxPersistedQueueItems : 0);
+      final cappedQueue = state.queue.skip(offset).take(_maxPersistedQueueItems).toList();
+      final idx = (state.currentIndex - offset).clamp(-1, cappedQueue.length - 1);
       final payload = jsonEncode({
         'version': 1,
         'currentIndex': idx,
@@ -855,6 +868,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       _bridge.startSilenceAnalysis(
         analysisId: id,
         uri: track.contentUri,
+        config: ref.read(userPreferencesProvider).value?.skipSilenceConfig.toMap(),
         startFromMs: state.positionMs,
       ),
     );
@@ -977,6 +991,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     List<AudioItem>? queue,
     int? startIndex,
     bool recordShuffleHistory = false,
+    int? searchPositionMs,
   }) async {
     ref.read(miniPlayerProvider.notifier).close();
     if (engineFactory != null) {
@@ -1033,7 +1048,12 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
         currentIndex: nextIndex,
         hasShuffleHistory: _shuffleHistory.isNotEmpty,
       );
-      await togglePlayPause();
+      if (searchPositionMs != null) {
+        seekTo(searchPositionMs);
+        if (!state.isPlaying) await togglePlayPause();
+      } else {
+        await togglePlayPause();
+      }
       return;
     }
 
@@ -1045,9 +1065,19 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     await _disposeEngine();
     if (_disposed || gen != _playGen) return;
 
+    // Start at the spoken word even when the media session starts before
+    // mpv reports its first position. Ignore initial zero ticks during open.
+    final initialMs = (searchPositionMs ?? 0).clamp(
+      0,
+      track.durationMs > 0 ? track.durationMs : 1 << 31,
+    );
+    if (initialMs > 0) {
+      _pendingSeekTargetMs = initialMs;
+      _pendingSeekUntil = DateTime.now().add(const Duration(seconds: 2));
+    }
     state = state.copyWith(
       activeTrack: track,
-      positionMs: 0,
+      positionMs: initialMs,
       durationMs: track.durationMs,
       isPlaying: false,
       isCompleted: false,
@@ -1057,7 +1087,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       currentIndex: nextIndex,
       hasShuffleHistory: _shuffleHistory.isNotEmpty,
     );
-    positionNotifier.value = 0;
+    positionNotifier.value = initialMs;
     _syncNowPlaying();
     _scheduleSessionPersist();
 
@@ -1141,6 +1171,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       await engine.open(
         track.contentUri,
         decoderMode: DecoderMode.autoHwPlus,
+        startPosition: initialMs > 0 ? Duration(milliseconds: initialMs) : null,
         speed: state.speed,
       );
       if (_disposed || gen != _playGen) {
@@ -1155,7 +1186,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       final hist = await ref.read(dataStoreProvider).getHistory(track.contentUri);
       if (!_disposed && gen == _playGen && hist != null && !hist.isCompleted) {
         final dur = state.durationMs > 0 ? state.durationMs : track.durationMs;
-        if (hist.lastPositionMs > 5000 &&
+        if (searchPositionMs == null && hist.lastPositionMs > 5000 &&
             (dur <= 0 || hist.lastPositionMs < dur - 5000)) {
           state = state.copyWith(positionMs: hist.lastPositionMs);
           await engine.seek(Duration(milliseconds: hist.lastPositionMs));
@@ -1621,6 +1652,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
 
   void toggleSkipSilence() {
     final next = !state.skipSilenceEnabled;
+    if (!next) _exitSilenceSkip(restoreRate: true);
     state = state.copyWith(
       skipSilenceEnabled: next,
       skipSilenceUnsupported: false,

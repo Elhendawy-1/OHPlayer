@@ -19,6 +19,46 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
+  test('A spoken video result wins over history without a resume prompt',
+      () async {
+    final store = InMemoryOHStore();
+    await store.upsertHistory(
+      VideoHistoriesCompanion.insert(
+        contentUri: 'qa://movie.mkv',
+        title: 'Test Movie',
+        lastPositionMs: 12000,
+        durationMs: 120000,
+        savedSpeed: const Value(1.5),
+        lastPlayedAt: 1000,
+      ),
+    );
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final prefs = await container.read(userPreferencesProvider.future);
+    final prefsNotifier = container.read(userPreferencesProvider.notifier);
+
+    final ctrl = PlayerController(
+      args: const PlayerLaunchArgs(
+        contentUri: 'qa://movie.mkv',
+        title: 'Test Movie',
+        initialDurationMs: 120000,
+        searchPositionMs: 8100,
+      ),
+      dataStore: store,
+      preferencesNotifier: prefsNotifier,
+      initialPreferences: prefs,
+      engineFactory: (_) => QaPreviewPlayerEngineAdapter(
+        initialDuration: const Duration(milliseconds: 120000),
+      ),
+    );
+    addTearDown(ctrl.dispose);
+
+    await ctrl.init();
+    expect(ctrl.state.resumePromptPositionMs, isNull);
+    expect(ctrl.state.positionMs, 8100);
+  });
+
   test('PlayerController resumes saved history, skips, speeds, and cycles decoder/resize',
       () async {
     final store = InMemoryOHStore();

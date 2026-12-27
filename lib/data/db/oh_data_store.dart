@@ -62,6 +62,7 @@ abstract class OHDataStore {
   });
   Future<int> renameBookmark(int id, String newLabel);
   Future<int> deleteBookmark(int id);
+  Stream<List<VideoBookmark>> watchAllBookmarks();
   Future<List<VideoBookmark>> getBookmarksByUri(String contentUri);
   Stream<List<VideoBookmark>> watchBookmarksForVideo(String contentUri);
 
@@ -122,14 +123,6 @@ abstract class OHDataStore {
   Stream<List<BackgroundTask>> watchBackgroundTasks();
   Future<int> deleteBackgroundTask(String id);
   Future<int> deleteTerminalBackgroundTasks();
-
-  // Media Transcripts
-  Future<void> upsertMediaTranscript(MediaTranscriptsCompanion entry);
-  Future<MediaTranscript?> getMediaTranscript(String id);
-  Future<List<MediaTranscript>> getTranscriptsByUri(String contentUri);
-  Stream<List<MediaTranscript>> watchAllTranscripts();
-  Stream<List<MediaTranscript>> watchTranscriptsForUri(String contentUri);
-  Future<int> deleteMediaTranscript(String id);
 
   // File Operations Metadata Maintenance
   Future<void> migrateVideoUri(

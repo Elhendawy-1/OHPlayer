@@ -568,6 +568,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'إظهار تبويب مخصص للملفات الصوتية (MP3, FLAC, M4A) والبودكاست';
 
   @override
+  String get audioPermissionGrantBtn => 'السماح بالوصول للصوتيات';
+
+  @override
   String get audioPermissionTitle => 'الوصول للملفات الصوتية';
 
   @override
@@ -1584,7 +1587,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 4.0.0';
+  String whatsNewVersionBadge(Object version) {
+    return 'الإصدار $version';
+  }
+
+  @override
+  String get layoutTwoColumns => 'عمودان';
+
+  @override
+  String get layoutThreeColumns => '٣ أعمدة';
+
+  @override
+  String get layoutLibrary => 'المكتبة';
 
   @override
   String get whatsNewBtn => 'ما الجديد';
@@ -2429,52 +2443,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get skipSilenceResetBtn => 'استعادة افتراضيات تخطي الصمت';
 
   @override
-  String get sttTitle => 'تحويل الكلام إلى نص';
-
-  @override
-  String get sttSubtitle => 'تحويل صوتي أوفلاين 100% على الجهاز';
-
-  @override
-  String get sttLangEnglish => 'الإنجليزية';
-
-  @override
-  String get sttLangMsa => 'العربية الفصحى';
-
-  @override
-  String get sttLangEgyptian => 'العربية المصرية';
-
-  @override
-  String get sttModelManagerTitle => 'نماذج الصوت';
-
-  @override
-  String get sttModelDownload => 'تنزيل النموذج';
-
-  @override
-  String get sttModelDelete => 'حذف النموذج';
-
-  @override
-  String get sttModelActive => 'نشط';
-
-  @override
-  String get sttConsentTitle => 'تنزيل نموذج أوفلاين';
-
-  @override
-  String get sttConsentBody =>
-      'يعمل هذا النموذج أوفلاين 100% بعد تنزيله مرة واحدة. لا يتم رفع أي صوت إطلاقًا.';
-
-  @override
-  String get sttStartBtn => 'تحويل إلى نص';
-
-  @override
-  String get sttExportTxt => 'تصدير TXT';
-
-  @override
-  String get sttExportSrt => 'تصدير SRT';
-
-  @override
-  String get sttNoTranscripts => 'لا توجد نصوص محفوظة بعد';
-
-  @override
   String get tasksCenterTitle => 'المهام في الخلفية';
 
   @override
@@ -2710,37 +2678,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get skipSilenceSettingsTitle => 'إعدادات تخطي الصمت';
 
   @override
-  String get sttModelsAndLanguageTitle => 'نماذج تحويل الكلام واللغة';
-
-  @override
-  String get sttTranscribeAudioTitle => 'تحويل الصوت إلى نص';
-
-  @override
-  String get sttCancelBtn => 'إلغاء';
-
-  @override
-  String get sttCopyBtn => 'نسخ';
-
-  @override
-  String get sttShareBtn => 'مشاركة';
-
-  @override
-  String get sttExportBtn => 'تصدير';
-
-  @override
-  String get sttDeleteBtn => 'حذف';
-
-  @override
-  String get sttOfflineModelsTitle => 'النماذج المحلية (أوفلاين)';
-
-  @override
-  String get sttModelInstalled => 'مثبّت';
-
-  @override
-  String get sttOfflinePrivacyNotice =>
-      'تحويل أوفلاين 100% على الجهاز. لا يتم رفع أي صوت إطلاقًا.';
-
-  @override
   String get tasksRecentTab => 'الأخيرة';
 
   @override
@@ -2815,4 +2752,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get skipSilenceRestoreDefaultsBtn => 'استعادة الافتراضيات';
+
+  @override
+  String get settingsHelp => 'المساعدة والاختصارات';
+
+  @override
+  String get settingsGuideHint => 'تعرّف على أدوات التشغيل';
+
+  @override
+  String get settingsGestureHint => 'التقديم والصوت والسطوع';
+
+  @override
+  String get settingsTasks => 'المهام في الخلفية';
+
+  @override
+  String get settingsTasksHint => 'التصدير والتحديثات';
+
+  @override
+  String get settingsAppearanceTitle => 'المظهر واللون والتخطيط';
 }

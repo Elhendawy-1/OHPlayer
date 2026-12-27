@@ -25,18 +25,20 @@ android {
 
     defaultConfig {
         applicationId = "com.ohplayer.app"
+        // Local trials can coexist with the signed public installation.
+        val trial = providers.environmentVariable("OH_PLAYER_TRIAL").orNull
+        manifestPlaceholders["ohLabel"] = when (trial) {
+            "preview" -> "OH Player Preview"
+            "medialab" -> "OH Media Lab"
+            else -> "OH Player"
+        }
+        if (trial == "preview" || trial == "medialab") {
+            applicationIdSuffix = ".$trial"
+        }
         minSdk = 26
         targetSdk = 35
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-    }
-
-    if (file("src/main/cpp/CMakeLists.txt").exists() && file("src/main/cpp/whisper_jni.cpp").exists()) {
-        externalNativeBuild {
-            cmake {
-                path = file("src/main/cpp/CMakeLists.txt")
-            }
-        }
     }
 
     signingConfigs {
@@ -71,7 +73,6 @@ android {
 dependencies {
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("androidx.media:media:1.7.0")
-    implementation("com.google.mlkit:translate:17.0.3")
 }
 
 kotlin {

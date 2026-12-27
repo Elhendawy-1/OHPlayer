@@ -979,7 +979,8 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                       ),
 
                     // Active Skip Silence Indicator Pill
-                    if (st.isSkippingSilenceActive &&
+                    if (st.controlsVisible &&
+                        st.isSkippingSilenceActive &&
                         !st.isHoldFastForward &&
                         !st.isLocked)
                       Align(

@@ -39,7 +39,7 @@ class DeviceSystemHardwareController implements SystemHardwareController {
         if (_volumeCtrl != null && !_volumeCtrl!.isClosed) {
           _volumeCtrl!.add(pct);
         }
-      });
+      }, emitOnStart: false);
     } catch (_) {
       _listenerAttached = false;
     }

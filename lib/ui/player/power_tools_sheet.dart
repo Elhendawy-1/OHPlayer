@@ -10,7 +10,6 @@ import '../../player/tools/clip_export_service.dart';
 import '../../player/tools/sleep_timer_controller.dart';
 import '../../player/tools/video_chapter.dart';
 import '../components/visual_gesture_map_sheet.dart';
-import '../transcription/transcription_sheet.dart';
 import 'player_controller.dart';
 import 'player_overlays.dart';
 
@@ -687,21 +686,6 @@ class PowerToolsSheet extends StatelessWidget {
           accent: accent,
           highlighted: false,
           onTap: () => VisualGestureMapSheet.show(context),
-        ),
-        const SizedBox(height: 10),
-        _ToolActionCard(
-          icon: Icons.transcribe_rounded,
-          title: l10n.sttTranscribeAudioTitle,
-          description: l10n.sttOfflinePrivacyNotice,
-          accent: accent,
-          highlighted: false,
-          onTap: () => TranscriptionSheet.show(
-            context,
-            contentUri: state.contentUri,
-            title: state.title,
-            durationMs: state.durationMs,
-            onSeekToMs: onSeekTo,
-          ),
         ),
         if (state.lastScreenshotFeedback != null) ...[
           const SizedBox(height: 8),

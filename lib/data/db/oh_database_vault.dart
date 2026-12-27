@@ -33,6 +33,9 @@ mixin _OHDatabaseVaultMixin on _$OHDatabase implements OHDataStore {
   }
 
   @override
+  Stream<List<VideoBookmark>> watchAllBookmarks() => select(videoBookmarks).watch();
+
+  @override
   Future<List<VideoBookmark>> getBookmarksByUri(String contentUri) {
     return (select(videoBookmarks)
           ..where((t) => t.contentUri.equals(contentUri))

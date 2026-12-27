@@ -23,12 +23,14 @@ class HomeLibraryScreen extends ConsumerStatefulWidget {
     super.key,
     required this.language,
     required this.onToggleLanguage,
+    this.onPlayAt,
     this.onOpenFolderFromSearch,
     this.onOpenPlaylistFromSearch,
   });
 
   final AppLanguage language;
   final ValueChanged<AppLanguage> onToggleLanguage;
+  final void Function(VideoItem, int)? onPlayAt;
   final ValueChanged<FolderSummary>? onOpenFolderFromSearch;
   final ValueChanged<PlaylistSummary>? onOpenPlaylistFromSearch;
 
@@ -220,6 +222,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                               MaterialPageRoute<void>(
                                 builder: (_) => UniversalSearchScreen(
                                   onPlayVideo: notifier.openVideoPreview,
+                                  onPlayAt: widget.onPlayAt,
                                   onSelectFolder: widget.onOpenFolderFromSearch,
                                   onSelectPlaylist:
                                       widget.onOpenPlaylistFromSearch,

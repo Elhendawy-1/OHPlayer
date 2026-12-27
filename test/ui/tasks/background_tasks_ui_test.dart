@@ -89,7 +89,7 @@ void main() {
       ),
       const BackgroundTaskRecord(
         id: 't2',
-        type: BackgroundTaskType.transcription,
+        type: BackgroundTaskType.mediaExport,
         title: 'Lecture Audio',
         inputUri: 'content://media/2',
         status: BackgroundTaskStatus.failed,

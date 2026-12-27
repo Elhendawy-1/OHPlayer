@@ -279,6 +279,18 @@ void main() {
       expect(iconButton.constraints?.minHeight, greaterThanOrEqualTo(44));
     });
 
+    testWidgets('Universal search has no transcript actions', (tester) async {
+      final store = InMemoryOHStore();
+      final bridge = _TrackingWidgetBridge();
+      addTearDown(() async {bridge.dispose();await store.close();});
+      await tester.pumpWidget(_wrap(UniversalSearchScreen(onPlayVideo: (_) {}),store:store,bridge:bridge,locale:const Locale('ar')));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.transcribe),findsNothing);
+      expect(find.byIcon(Icons.playlist_add_rounded),findsNothing);
+      expect(find.byType(TextField), findsOneWidget);
+      expect(tester.takeException(),isNull);
+    });
+
     testWidgets('UniversalSearchScreen searches real SQLite bookmarks (jumping to timestampMs) and local audio tracks', (tester) async {
       final store = InMemoryOHStore();
       final bridge = _TrackingWidgetBridge();

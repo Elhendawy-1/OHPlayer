@@ -87,8 +87,6 @@ class UserPreferencesRepository {
   static const _kWidgetMaxItems = 'widget_max_items';
   static const _kAudioMinDurationSec = 'audio_min_duration_sec';
   static const _kAutoCheckUpdatesOnStartup = 'auto_check_updates_on_startup';
-  static const _kDefaultTranscriptionLang = 'default_transcription_lang';
-  static const _kSelectedWhisperModelId = 'selected_whisper_model_id';
 
   Future<SharedPreferences> get _prefs async =>
       _injectedPrefs ?? await SharedPreferences.getInstance();
@@ -304,10 +302,6 @@ class UserPreferencesRepository {
           (_readInt(p, _kAudioMinDurationSec) ?? 0).clamp(0, 3600),
       autoCheckUpdatesOnStartup:
           _readBool(p, _kAutoCheckUpdatesOnStartup) ?? true,
-      defaultTranscriptionLang:
-          _readString(p, _kDefaultTranscriptionLang) ?? 'en',
-      selectedWhisperModelId:
-          _readString(p, _kSelectedWhisperModelId) ?? 'base-q5_1',
     );
   }
 
@@ -436,16 +430,6 @@ class UserPreferencesRepository {
   Future<void> setSkipSilenceMusicAware(bool enabled) async {
     final p = await _prefs;
     await p.setBool(_kSkipSilenceMusicAware, enabled);
-  }
-
-  Future<void> setDefaultTranscriptionLang(String lang) async {
-    final p = await _prefs;
-    await p.setString(_kDefaultTranscriptionLang, lang);
-  }
-
-  Future<void> setSelectedWhisperModelId(String modelId) async {
-    final p = await _prefs;
-    await p.setString(_kSelectedWhisperModelId, modelId);
   }
 
   Future<void> resetSkipSilenceDefaults() async {
@@ -870,16 +854,6 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
   Future<void> setSkipSilenceMusicAware(bool enabled) => _update(
         (r) => r.setSkipSilenceMusicAware(enabled),
         (c) => c.copyWith(skipSilenceMusicAware: enabled),
-      );
-
-  Future<void> setDefaultTranscriptionLang(String lang) => _update(
-        (r) => r.setDefaultTranscriptionLang(lang),
-        (c) => c.copyWith(defaultTranscriptionLang: lang),
-      );
-
-  Future<void> setSelectedWhisperModelId(String modelId) => _update(
-        (r) => r.setSelectedWhisperModelId(modelId),
-        (c) => c.copyWith(selectedWhisperModelId: modelId),
       );
 
   Future<void> resetSkipSilenceDefaults() => _update(

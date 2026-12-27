@@ -482,6 +482,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
 
         var runStartMs = -1L
         var runEndMs = -1L
+        var publishedEndMs = -1L
         val pendingBatch = ArrayList<List<Int>>(16)
         var lastFlushWallMs = System.currentTimeMillis()
 
@@ -496,6 +497,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
             }
             runStartMs = -1L
             runEndMs = -1L
+            publishedEndMs = -1L
         }
 
         fun maybeFlushBatch(force: Boolean) {
@@ -525,7 +527,7 @@ class NativeSilenceAnalyzer(private val context: Context) {
                 }
                 java.util.Arrays.sort(sortScratch, 0, floorCount)
                 val p15Idx = ((floorCount - 1) * 0.15).toInt()
-                val targetFloor = sortScratch[p15Idx].coerceIn(-75.0, -22.0)
+                val targetFloor = sortScratch[p15Idx].coerceIn(-75.0, -42.0)
                 if (!floorInitialized) {
                     noiseFloorDb = targetFloor
                     floorInitialized = true
@@ -596,7 +598,11 @@ class NativeSilenceAnalyzer(private val context: Context) {
             val fricativeActive = zcr >= 0.14 && fullDb >= exitThreshold - 2.5
 
             if (!isSpeech) {
-                if (fullDb >= enterThreshold || voiceBoosted) {
+                // Protect quiet consonants after a loud passage, even before
+                // the rolling noise floor has settled.
+                val onset = voiceRatio >= 0.60 && voiceDb >= -52.0 &&
+                    voiceDb >= noiseFloorDb + 3.0
+                if (fullDb >= enterThreshold || voiceBoosted || fricativeActive || onset) {
                     isSpeech = true
                     lastSpeechActiveMs = frameStartMs
                 }
@@ -611,6 +617,14 @@ class NativeSilenceAnalyzer(private val context: Context) {
             if (!isSpeech) {
                 if (runStartMs < 0L) runStartMs = frameStartMs
                 runEndMs = frameStartMs + hopMs
+                // Publish a confirmed prefix during long pauses. Waiting for
+                // speech to resume can leave slow decoders behind playback.
+                if (runEndMs - runStartMs >= max(config.minSilenceMs, 1800L) &&
+                    runEndMs - publishedEndMs >= 1500L) {
+                    pendingBatch.add(listOf((runStartMs + padMs).toInt(), (runEndMs - padMs).toInt()))
+                    publishedEndMs = runEndMs
+                    maybeFlushBatch(true)
+                }
             } else {
                 flushRun()
                 maybeFlushBatch(false)

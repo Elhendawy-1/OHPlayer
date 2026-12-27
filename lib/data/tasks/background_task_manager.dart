@@ -37,7 +37,7 @@ class BackgroundTaskManager extends Notifier<BackgroundTasksState> {
     _sub = store.watchBackgroundTasks().listen((rows) {
       if (!ref.mounted) return;
       state = BackgroundTasksState(
-        tasks: rows.map(_fromRow).toList(growable: false),
+        tasks: rows.where((row)=>row.type != 'transcription' && row.type != 'model_download').map(_fromRow).toList(growable: false),
       );
     });
     ref.onDispose(() {

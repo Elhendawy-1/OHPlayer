@@ -34,9 +34,6 @@ import 'audio_favorite_categories_sheet.dart';
 import 'audio_playback_notifier.dart';
 import 'audio_queue_sheet.dart';
 import 'full_audio_player_sheet.dart';
-import '../transcription/saved_transcripts_sheet.dart';
-import '../transcription/transcription_sheet.dart';
-import '../../data/transcription/transcription_service.dart';
 
 export 'audio_playback_notifier.dart';
 
@@ -1458,7 +1455,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
             selectedTracks.map((t) => t.contentUri).toList(),
           ),
           onFavorite: () => _showFavoriteCategoriesForSelection(selectedTracks),
-          onTranscribe: () => _transcribeSelectedTracks(selectedTracks),
           onVault: () {},
           onDelete: () => _moveTracksToRecycleBin(selectedTracks),
         ),
@@ -1592,7 +1588,7 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
                                           setState(() => _query = '');
                                         },
                                       )
-                                    : null,
+                                        : null,
                                 filled: true,
                                 fillColor: OHPalette.surfaceCard,
                                 contentPadding:
@@ -1748,20 +1744,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
               padding: EdgeInsets.zero,
-              tooltip: Directionality.of(context) == TextDirection.rtl
-                  ? 'مكتبة التفريغات النصية'
-                  : 'Saved Transcripts',
-              onPressed: () => SavedTranscriptsSheet.show(context),
-              icon: const Icon(
-                Icons.description_outlined,
-                color: OHPalette.textSecondary,
-                size: 21,
-              ),
-            ),
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-              padding: EdgeInsets.zero,
               tooltip: l10n.sortFieldName,
               onPressed: () async {
                 final next = await showMediaSortSheet(
@@ -1894,14 +1876,14 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: accent,
-                foregroundColor: Colors.black,
+                foregroundColor: OHTheme.contrastSafeOnColor(accent),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
               onPressed: _requestPermission,
               child: Text(
-                l10n.permissionGrantBtn,
+                l10n.audioPermissionGrantBtn,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -2624,55 +2606,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     AudioFavoriteCategoriesSheet.show(
       context,
       contentUris: selectedTracks.map((t) => t.contentUri).toList(),
-    );
-  }
-
-  Future<void> _transcribeSelectedTracks(List<AudioItem> selectedTracks) async {
-    if (selectedTracks.isEmpty) return;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
-    if (selectedTracks.length == 1) {
-      final t = selectedTracks.first;
-      await TranscriptionSheet.show(
-        context,
-        contentUri: t.contentUri,
-        title: t.title,
-        durationMs: t.durationMs,
-      );
-      return;
-    }
-    final stt = ref.read(transcriptionServiceProvider);
-    final downloaded = stt.downloadedModelIds;
-    final modelId = downloaded.isNotEmpty
-        ? downloaded.first
-        : WhisperModelSpec.baseQ51.id;
-    final langMode = isRtl
-        ? TranscriptionLanguageMode.modernStandardArabic
-        : TranscriptionLanguageMode.english;
-    unawaited(
-      ref.read(transcriptionServiceProvider.notifier).enqueueBatchTranscription(
-            selectedTracks
-                .map(
-                  (t) => (
-                    contentUri: t.contentUri,
-                    title: t.title,
-                    durationMs: t.durationMs,
-                  ),
-                )
-                .toList(),
-            languageMode: langMode,
-            modelId: modelId,
-          ),
-    );
-    _selectionCtrl.exit();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          isRtl
-              ? 'تمت إضافة ${selectedTracks.length} مقاطع لطابور التفريغ في الخلفية'
-              : 'Added ${selectedTracks.length} tracks to background transcription queue',
-        ),
-      ),
     );
   }
 

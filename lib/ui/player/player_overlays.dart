@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,7 +13,7 @@ import '../../player/tools/video_chapter.dart';
 import 'custom_skip_controls.dart';
 import 'player_controller.dart';
 
-class HoldSpeedBanner extends StatelessWidget {
+class HoldSpeedBanner extends StatefulWidget {
   const HoldSpeedBanner({
     super.key,
     required this.holdSpeed,
@@ -22,7 +24,33 @@ class HoldSpeedBanner extends StatelessWidget {
   final Color accent;
 
   @override
+  State<HoldSpeedBanner> createState() => _HoldSpeedBannerState();
+}
+
+class _HoldSpeedBannerState extends State<HoldSpeedBanner> {
+  late final Timer _dismiss;
+  bool _visible = true;
+
+  @override
+  void initState() {
+    super.initState();
+    // The player owns the speed. Only dismiss the hint for this hold.
+    _dismiss = Timer(const Duration(milliseconds: 1500), () {
+      setState(() => _visible = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _dismiss.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (!_visible) return const SizedBox.shrink();
+    final accent = widget.accent;
+    final holdSpeed = widget.holdSpeed;
     final l10n = AppLocalizations.of(context)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
