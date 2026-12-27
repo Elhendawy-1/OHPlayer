@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 460" width="1200" height="460" role="img" aria-labelledby="heroTitle heroDesc">
   <title id="heroTitle">OH Player — Pure AMOLED Cinema and Audio Player for Android</title>
-  <desc id="heroDesc">Animated showcase of OH Player v4.2.0 featuring 4K HDR10+ offline playback, Skip Silence V2, Hold 2x speed, and one universal Android APK.</desc>
+  <desc id="heroDesc">Animated showcase of OH Player v4.3.0 featuring 4K HDR10+ offline playback, Skip Silence V2, Hold 2x speed, and one universal Android APK.</desc>
   <defs>
     <linearGradient id="bgBase" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0%" stop-color="#040509"/>
@@ -208,7 +208,7 @@
       <!-- Live Status Pill -->
       <rect width="340" height="32" rx="16" fill="#10131D" stroke="#FFFFFF" stroke-opacity="0.14"/>
       <circle class="live-dot" cx="20" cy="16" r="4.5" fill="#22C55E"/>
-      <text x="35" y="20.5" class="mono" font-size="11.5" font-weight="700" fill="#E2E8F0" letter-spacing="1.1">v4.2.0  ·  100% OFFLINE  ·  ZERO ADS</text>
+      <text x="35" y="20.5" class="mono" font-size="11.5" font-weight="700" fill="#E2E8F0" letter-spacing="1.1">v4.3.0  ·  100% OFFLINE  ·  ZERO ADS</text>
 
       <!-- Authentic OH Player Brand Lockup -->
       <g transform="translate(0, 56)">

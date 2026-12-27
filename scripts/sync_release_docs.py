@@ -57,7 +57,10 @@ def update_json_feed(path: Path, version: str, tag: str, digest: str | None) -> 
     if data.get("version") != version:
         data["notesEn"] = "Playback and interface improvements."
         data["notesAr"] = "تحسينات في التشغيل والواجهة."
-    if version == "4.2.0":
+    if version == "4.3.0":
+        data["notesEn"] = "Instant Continue Watching on exit, a persistent Global Audio Mini-Player across all main tabs, and a faster multi-connection Range update downloader with a Download in Browser option."
+        data["notesAr"] = "ظهور فوري للفيديو في متابعة المشاهدة عند الخروج، شريط صوتيات مصغّر دائم فوق شريط التنقل في كل التبويبات الرئيسية، وتنزيل تحديثات أسرع متعدد المسارات مع خيار التنزيل عبر المتصفح."
+    elif version == "4.2.0":
         data["notesEn"] = "A cleaner video screen, smarter silence skipping, reorganized settings and 10-second mini-player controls. Transcription and speech search have been removed. One APK for all supported devices."
         data["notesAr"] = "شاشة فيديو أوضح، وتخطي صمت أذكى، وإعدادات مرتبة، وتقديم وترجيع ١٠ ثوانٍ في المشغّل المصغر. أزلنا التفريغ والبحث داخل الكلام. ملف تثبيت واحد لكل الأجهزة المدعومة."
     if digest and re.fullmatch(r"sha256:[a-fA-F0-9]{64}", digest):
@@ -121,6 +124,13 @@ def main() -> int:
             "AUTO-RELEASE-META",
             build_readme_meta(tag, universal_size, published_date),
         )
+        if digest and re.fullmatch(r"sha256:[a-fA-F0-9]{64}", digest):
+            sha_hex = digest.split(":")[1].lower()
+            dst = replace_inline_block(
+                dst,
+                "AUTO-RELEASE-SHA256",
+                f"<code>{sha_hex}</code> ({tag})",
+            )
         if dst != src:
             readme_path.write_text(dst, encoding="utf-8")
             changed.append("README.md")

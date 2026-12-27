@@ -160,9 +160,9 @@ jobs:
 
             [**Download for Android · تحميل للأندرويد**](https://github.com/${{ github.repository }}/releases/download/${{ needs.build-android.outputs.release_tag }}/OH-Player-Universal.apk)
 
-            One installer for ARMv7, ARM64 and x86_64. Open videos without overlays, hold for 2× speed and skip quiet gaps. Settings are grouped by purpose. Transcription and speech search have been removed.
+            One universal installer for ARMv7, ARM64 and x86_64. Instant Continue Watching on video exit, a persistent Global Audio Mini-Player above the bottom bar across all main tabs, and a faster multi-connection Range update downloader with a Download in Browser fallback.
 
-            ملف تثبيت واحد لكل الأجهزة المدعومة. يبدأ الفيديو بدون مؤشرات فوق الصورة، وتقدر تضغط مطولًا للتسريع وتتخطى فترات الصمت. رتّبنا الإعدادات وأزلنا التفريغ والبحث داخل الكلام.
+            ملف تثبيت واحد شامل لكل الأجهزة المدعومة. ظهور فوري للفيديو في «متابعة المشاهدة» عند الخروج، وشريط صوتيات مصغّر دائم فوق شريط التنقل في كل التبويبات الرئيسية، ومحرك تنزيل تحديثات أسرع متعدد المسارات مع خيار التنزيل عبر المتصفح.
 
             **Android 8.0+ · Direct GitHub Updates · 100% Offline Local Playback · Zero Ads**
           fail_on_unmatched_files: true

@@ -101,12 +101,10 @@
 > [!NOTE]
 > Keep the official version installed when updating so Android preserves your watch history, named bookmarks, playlists, themes, and Private Vault data.
 
-### Verify File Integrity (`v4.2.0`)
+### Verify File Integrity
 
-```text
-File:    OH-Player-Universal.apk
-SHA-256: 9f357878f48e3095331f2926d635e9c9df309fd58c60da5b20e3d7589b5c5a77
-```
+- **File:** `OH-Player-Universal.apk`
+- **Official SHA-256:** <!-- AUTO-RELEASE-SHA256:START --><code>pending CI release sync</code> (v4.3.0)<!-- AUTO-RELEASE-SHA256:END -->
 
 ```bash
 # macOS / Linux
@@ -144,20 +142,19 @@ Get-FileHash .\OH-Player-Universal.apk -Algorithm SHA256
 
 <a id="whats-new"></a>
 
-## What's New in v4.2.0
+## What's New in v4.3.0
 
 > [!TIP]
-> **OH Player v4.2.0** sharpens the entire playback experience around speed, clarity, and simplicity — delivering a **leaner single universal APK (113.0 MB)** with an **overlay-free cinema start**, **smarter Skip Silence V2**, **centered 10-second mini-player controls**, and **purpose-grouped settings**.
+> **OH Player v4.3.0** upgrades everyday playback flow and update speed — introducing **instant Continue Watching on exit**, a **persistent Global Audio Mini-Player across all main tabs**, and a **high-speed parallel multi-connection HTTP Range update downloader** with a one-tap **Download in Browser** fallback.
 
-- **Overlay-Free Cinema Start:** Videos open directly into pure picture with zero UI clutter covering the first frame — tap anytime to reveal controls.
-- **Refined Hold-to-2× Gesture:** Long-press to glide through familiar segments at `2×` speed; the indicator fades smoothly after a moment while fast-forward stays active until you lift your finger.
-- **Centered 10-Second Mini-Player (PiP):** Instant `-10s` / `Play` / `+10s` controls inside the floating mini-player so you can take notes or browse while watching.
-- **Smarter Skip Silence V2 &amp; Clean Settings:** Tuned voice-band VAD (`300–3400 Hz`), adaptive noise floor, music-aware protection, and reorganized settings grouped by purpose.
-- **Focused, Lighter Universal Installer:** Speech transcription and spoken-word indexing were intentionally removed in `v4.2.0`, cutting unnecessary native runtime bloat while keeping one universal APK for all Android ABIs.
+- **Instant Continue Watching on Exit:** The video you just watched now appears immediately as **#1** in the **Continue Watching** shelf upon exiting the player (via Back button, system gesture, or Mini-Player), with synchronous exit persistence, startup `0ms` overwrite protection, and strict **Incognito &amp; Private Vault** isolation.
+- **Persistent Global Audio Mini-Player Banner:** Anchored cleanly above the bottom navigation bar across **Home, Folders, Audio, and Settings** (supporting both `floatingPill` and `dockedBar` styles), staying visible when paused and disappearing only when you tap **Close (`X`)**, swipe it away, or start a video — with zero collision against Selection Mode or the Background Tasks pill.
+- **High-Speed Parallel Update Downloader &amp; Browser Fallback:** Upgraded both Android (`UpdateDownloadService.kt`) and Dart update engines to **4–6 parallel HTTP Range streams** directly from GitHub Releases with `256 KB` buffers, per-chunk `.chunks.json` Pause/Resume, constant-time streaming **SHA-256** verification, and a dedicated **Download in Browser** (`تنزيل عبر المتصفح`) option in `AppUpdateSheet`.
 
 <details>
-<summary><strong>Explore Earlier Milestones (v4.0.0 &amp; v3.0.0)</strong></summary>
+<summary><strong>Explore Earlier Milestones (v4.2.0, v4.0.0 &amp; v3.0.0)</strong></summary>
 
+- **v4.2.0:** Overlay-free cinema start, refined Hold-to-2× gesture timing, centered 10-second mini-player controls (`-10s` / `Play` / `+10s`), improved Skip Silence V2 speech-onset accuracy &amp; progressive streaming, reorganized settings, and a leaner single universal APK (removed speech transcription/indexing).
 - **v4.0.0:** Intelligent Skip Silence V2 (VAD + music protection), Global Background Tasks Center with floating progress pill, resumable HTTP Range updates with SHA-256 verification, background 2-pass adaptive-palette GIF &amp; MP4 exports to `MediaStore`, full Light / Dark / `#000000` AMOLED &amp; WCAG 2.1 Custom Accent redesign, default Audio Library &amp; Full-Screen Audio Player, Folders 2×2 + full-width USB OTG redesign, and complete EN/AR localization.
 - **v3.0.0:** 30-Day Real Recycle Bin synced with Android 11+ MediaStore Trash, SAF USB OTG / SD Card zero-copy streaming with live connect/disconnect recovery, Unified File Operations, native Android Sharesheet multi-file intake, Smart Playlists, and OLED Continue Watching Home Widget.
 

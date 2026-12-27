@@ -27,36 +27,36 @@ class WhatsNewSheet extends StatelessWidget {
     final items = isAr
         ? const [
             (
-              Icons.graphic_eq_rounded,
-              'تخطي الصمت الذكي V2 للفيديو والصوت',
-              'تحليل صوتي ذكي بفلترة ترددات الكلام وتتبع الضوضاء وحماية الموسيقى وإعدادات مخصصة.',
+              Icons.play_circle_filled_rounded,
+              'متابعة المشاهدة الفورية عند الخروج',
+              'يظهر آخر فيديو شاهدته فوراً في صف «متابعة المشاهدة» بمجرد الخروج من المشغّل، مع حفظ لحظي وحماية كاملة للوضع المتخفي والخزنة الخاصة.',
             ),
             (
-              Icons.downloading_rounded,
-              'مركز مهام الخلفية والتحديثات والتصدير',
-              'تحديثات قابلة للاستئناف مع تحقق SHA-256، وتصدير GIF/MP4 مباشر إلى MediaStore دون البقاء في الشاشة.',
+              Icons.headphones_rounded,
+              'شريط الصوتيات المصغّر الدائم في كل التبويبات',
+              'يتحرك شريط الصوتيات معك فوق شريط التنقل السفلي في الرئيسية والمجلدات والصوتيات والإعدادات، ويظل متاحاً عند الإيقاف المؤقت حتى تغلقه بنفسك.',
             ),
             (
-              Icons.palette_rounded,
-              'ثيمات Light / Dark / AMOLED وتخصيص شامل',
-              'ألوان مخصصة بمعيار WCAG 2.1، تفعيل مكتبة الصوتيات افتراضياً مع المشغّل الكامل، وتوطين كامل عربي/إنجليزي.',
+              Icons.rocket_launch_rounded,
+              'تنزيل تحديثات فائق السرعة + خيار المتصفح',
+              'محرك تنزيل متعدد المسارات (HTTP Range) مباشرة من GitHub مع إيقاف واستئناف وتحقق SHA-256، وزر بديل للتنزيل عبر المتصفح.',
             ),
           ]
         : const [
             (
-              Icons.graphic_eq_rounded,
-              'Intelligent Skip Silence V2',
-              'Voice-band VAD with adaptive noise floor, music-aware protection, and dedicated Video/Audio settings.',
+              Icons.play_circle_filled_rounded,
+              'Instant Continue Watching on Exit',
+              'Your latest watched video appears immediately as #1 in Continue Watching on exit, with instant persistence and strict Incognito & Vault isolation.',
             ),
             (
-              Icons.downloading_rounded,
-              'Global Background Tasks, Updates & Exports',
-              'Resumable HTTP Range updates with SHA-256 verification and background MediaStore GIF/MP4 exports.',
+              Icons.headphones_rounded,
+              'Persistent Global Audio Mini-Player',
+              'Stays anchored above the bottom bar across Home, Folders, Audio & Settings—even while paused—until you close, swipe away, or play a video.',
             ),
             (
-              Icons.palette_rounded,
-              'Light / Dark / AMOLED Redesign & Audio Suite',
-              'Custom accent picker with true WCAG 2.1 contrast, default Audio Library & Full Player, and full EN/AR localization.',
+              Icons.rocket_launch_rounded,
+              'High-Speed Parallel Updates & Browser Fallback',
+              'Multi-connection HTTP Range downloader directly from GitHub with pause/resume, SHA-256 verification, and a one-tap Download in Browser option.',
             ),
           ];
 
