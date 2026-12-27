@@ -52,6 +52,10 @@ Use a timestamped screen recording to compare transitions. Start at normal speed
 
 A cold launch immediately after reinstall produced an Android ImageReader callback after FlutterJNI detach. SessionVideoPlugin tracks create/dispose calls and releases outstanding media_kit_video producers before engine detach. Three subsequent open/back cycles and a PiP dismissal did not produce another crash. A separate test encountered an audio decoding message while the video continued. The player now keeps the error visible until the timeline advances and retains fatal errors. Review this adapter when upgrading media_kit_video from 2.0.1. Re-test a cold launch with ACTION_VIEW, repeated player dismissal and PiP close on hardware after upgrades.
 
+### Final phone check
+
+Installed the locally signed preview and verified that the device APK and local file both have SHA-256 768d2a3a46ffa091cf27c610f4ce9157abd522457af3421f7aedd59b410935c9. Reopened the Arabic silence settings after changing sensitivity and music protection. Confirmed the prior settings were restored. On a final 3.3-second hold the banner disappeared as intended, with 01:47.767 to 01:48.767 covering half a second of recording after the banner disappeared. The 130 ms freeze detector measured 225 ms on acceleration and no qualifying stall on release.
+
 ## Remaining release checks
 
 Verify a production-signed upgrade over the existing public package on a dedicated test device. Repeat on low-memory ARMv7 hardware. Measure long, noisy, mixed-language lectures against human transcripts before drawing accuracy conclusions. The repeated five-minute sample contains long silences and provides no estimate of worst-case continuous speech performance. Verify fast and accurate profiles on-device, interruption by calls, Bluetooth route changes, thermal throttling, large libraries and background restrictions. The UI review covers selected flows. A complete manual pass over every control, permission state and device size remains open.
