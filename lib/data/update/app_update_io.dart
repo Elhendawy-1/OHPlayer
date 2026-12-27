@@ -267,17 +267,26 @@ class IoUpdateTransport implements AppUpdateTransport {
         } on _RangeUnsupportedException {
           await _deleteIfExists(partFile);
           await _deleteIfExists(chunksFile);
-          await _downloadSingleStream(
-            client: client,
-            url: url,
-            openResponse: null,
-            partFile: partFile,
-            chunksFile: chunksFile,
-            resumeFromBytes: 0,
-            onProgress: onProgress,
-            isCancelled: isCancelled,
-            isPaused: isPaused,
-          );
+          final fallbackClient = HttpClient()
+            ..connectionTimeout = const Duration(seconds: 15)
+            ..idleTimeout = const Duration(seconds: 30)
+            ..autoUncompress = false
+            ..userAgent = 'OHPlayer-Updater';
+          try {
+            await _downloadSingleStream(
+              client: fallbackClient,
+              url: url,
+              openResponse: null,
+              partFile: partFile,
+              chunksFile: chunksFile,
+              resumeFromBytes: 0,
+              onProgress: onProgress,
+              isCancelled: isCancelled,
+              isPaused: isPaused,
+            );
+          } finally {
+            fallbackClient.close(force: true);
+          }
         }
       } else {
         await _deleteIfExists(chunksFile);
@@ -460,8 +469,18 @@ class IoUpdateTransport implements AppUpdateTransport {
     var activeUrl = resolvedUrl;
     var aborted = false;
     var sawRangeUnsupported = false;
+    final activeAborters = <void Function()>{};
     Object? firstError;
     StackTrace? firstStackTrace;
+
+    void abortAllWorkers() {
+      aborted = true;
+      for (final abort in activeAborters.toList()) {
+        abort();
+      }
+      activeAborters.clear();
+      client.close(force: true);
+    }
 
     void maybeEmitProgress({bool force = false}) {
       final now = DateTime.now();
@@ -510,9 +529,8 @@ class IoUpdateTransport implements AppUpdateTransport {
           );
 
           if (res.statusCode == HttpStatus.ok) {
-            await res.drain<void>();
             sawRangeUnsupported = true;
-            aborted = true;
+            abortAllWorkers();
             return;
           }
 
@@ -554,29 +572,42 @@ class IoUpdateTransport implements AppUpdateTransport {
             await maybeSaveCheckpoint();
           }
 
-          await for (final packet in res) {
-            if (aborted || isCancelled() || (isPaused != null && isPaused())) {
-              await flushBuffer();
-              return;
-            }
-            final remaining = chunk.end - writePos - buffer.length + 1;
-            if (remaining <= 0) break;
-            if (packet.length <= remaining) {
-              buffer.add(packet);
-            } else {
-              buffer.add(packet.sublist(0, remaining));
-            }
-            if (buffer.length >= ioBufferBytes) {
-              await flushBuffer();
-            }
-          }
+          await _readStreamUntilDone(
+            res: res,
+            activeAborters: activeAborters,
+            onPacket: (packet) async {
+              if (aborted || isCancelled() || (isPaused != null && isPaused())) {
+                await flushBuffer();
+                abortAllWorkers();
+                return false;
+              }
+              final remaining = chunk.end - writePos - buffer.length + 1;
+              if (remaining <= 0) return false;
+              if (packet.length <= remaining) {
+                buffer.add(packet);
+              } else {
+                buffer.add(packet.sublist(0, remaining));
+              }
+              if (buffer.length >= ioBufferBytes) {
+                await flushBuffer();
+                if (aborted ||
+                    isCancelled() ||
+                    (isPaused != null && isPaused())) {
+                  abortAllWorkers();
+                  return false;
+                }
+              }
+              return true;
+            },
+          );
 
           await flushBuffer();
 
-          if (chunk.isComplete) return;
           if (aborted || isCancelled() || (isPaused != null && isPaused())) {
+            abortAllWorkers();
             return;
           }
+          if (chunk.isComplete) return;
           throw HttpException(
             'Premature EOF on chunk ${chunk.index} at ${chunk.current}/${chunk.end}',
           );
@@ -621,6 +652,12 @@ class IoUpdateTransport implements AppUpdateTransport {
     if (isCancelled()) {
       throw const AppUpdateCancelledException();
     }
+    final allComplete =
+        chunks.every((c) => c.isComplete) && await partFile.length() == totalBytes;
+    if (allComplete) {
+      maybeEmitProgress(force: true);
+      return;
+    }
     if (isPaused != null && isPaused()) {
       await _saveChunkPlanAtomically(
         chunksFile: chunksFile,
@@ -637,12 +674,7 @@ class IoUpdateTransport implements AppUpdateTransport {
     if (firstError != null) {
       Error.throwWithStackTrace(firstError!, firstStackTrace ?? StackTrace.current);
     }
-    if (!chunks.every((c) => c.isComplete) ||
-        await partFile.length() != totalBytes) {
-      throw const HttpException('Parallel update download incomplete.');
-    }
-
-    maybeEmitProgress(force: true);
+    throw const HttpException('Parallel update download incomplete.');
   }
 
   Future<void> _downloadSingleStream({
@@ -722,6 +754,7 @@ class IoUpdateTransport implements AppUpdateTransport {
     try {
       await for (final chunk in response) {
         if (isCancelled()) {
+          client.close(force: true);
           throw const AppUpdateCancelledException();
         }
         if (isPaused != null && isPaused()) {
@@ -729,10 +762,14 @@ class IoUpdateTransport implements AppUpdateTransport {
             sink.add(buffer.takeBytes());
           }
           await sink.flush();
-          throw AppUpdatePausedException(
-            downloadedBytes: received,
-            totalBytes: total,
-          );
+          if (total <= 0 || received < total) {
+            client.close(force: true);
+            throw AppUpdatePausedException(
+              downloadedBytes: received,
+              totalBytes: total,
+            );
+          }
+          break;
         }
         buffer.add(chunk);
         received += chunk.length;
@@ -749,10 +786,66 @@ class IoUpdateTransport implements AppUpdateTransport {
         sink.add(buffer.takeBytes());
       }
       await sink.flush();
+      if (total > 0 && received < total) {
+        throw HttpException(
+          'Truncated single-stream update download: received $received of $total bytes.',
+        );
+      }
       onProgress(received, total > 0 ? total : received);
     } finally {
       await sink.close();
     }
+  }
+
+  Future<void> _readStreamUntilDone({
+    required HttpClientResponse res,
+    required Future<bool> Function(List<int> packet) onPacket,
+    required Set<void Function()> activeAborters,
+  }) {
+    final completer = Completer<void>();
+    late StreamSubscription<List<int>> sub;
+
+    void abort() {
+      if (!completer.isCompleted) {
+        completer.complete();
+      }
+      unawaited(sub.cancel().catchError((_) {}));
+    }
+
+    activeAborters.add(abort);
+    sub = res.listen(
+      (packet) {
+        if (completer.isCompleted) return;
+        sub.pause();
+        onPacket(packet).then((shouldContinue) {
+          if (!shouldContinue) {
+            abort();
+          } else if (!completer.isCompleted) {
+            sub.resume();
+          }
+        }).catchError((Object e, StackTrace st) {
+          if (!completer.isCompleted) {
+            completer.completeError(e, st);
+          }
+          unawaited(sub.cancel().catchError((_) {}));
+        });
+      },
+      onError: (Object e, StackTrace st) {
+        if (!completer.isCompleted) {
+          completer.completeError(e, st);
+        }
+      },
+      onDone: () {
+        if (!completer.isCompleted) {
+          completer.complete();
+        }
+      },
+      cancelOnError: true,
+    );
+
+    return completer.future.whenComplete(() {
+      activeAborters.remove(abort);
+    });
   }
 
   Future<HttpClientResponse> _openValidatedRangeRequest({

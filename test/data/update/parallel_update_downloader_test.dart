@@ -89,6 +89,7 @@ void main() {
         var redirectHits = 0;
         var activeRangeStreams = 0;
         var peakConcurrentRangeStreams = 0;
+        final twoConcurrentReached = Completer<void>();
 
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
@@ -124,6 +125,9 @@ void main() {
               if (activeRangeStreams > peakConcurrentRangeStreams) {
                 peakConcurrentRangeStreams = activeRangeStreams;
               }
+              if (activeRangeStreams >= 2 && !twoConcurrentReached.isCompleted) {
+                twoConcurrentReached.complete();
+              }
             }
 
             req.response.statusCode = HttpStatus.partialContent;
@@ -136,14 +140,13 @@ void main() {
             req.response.headers.contentLength = slice.length;
 
             if (!isProbe) {
-              // Slight pacing so all 4 parallel chunk workers overlap in flight
-              const packetSize = 16 * 1024;
-              for (var pos = 0; pos < slice.length; pos += packetSize) {
-                final stop = (pos + packetSize).clamp(0, slice.length);
-                req.response.add(slice.sublist(pos, stop));
-                await req.response.flush();
-                await Future<void>.delayed(const Duration(milliseconds: 5));
-              }
+              // Hold briefly until at least 2 parallel Range streams overlap
+              await twoConcurrentReached.future.timeout(
+                const Duration(seconds: 2),
+                onTimeout: () {},
+              );
+              req.response.add(slice);
+              await req.response.flush();
               activeRangeStreams--;
             } else {
               req.response.add(slice);
@@ -218,7 +221,9 @@ void main() {
         final expectedSha256 = await AppUpdateSecurity.computeSha256Hex(payload);
 
         final resumedChunkStarts = <int>[];
-        var phase = 1; // 1 = initial download (will pause), 2 = resume
+        var phase = 1; // 1 = initial download (deterministically paused), 2 = resume
+        var shouldPause = false;
+        final pauseTriggered = Completer<void>();
 
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
@@ -237,6 +242,7 @@ void main() {
             }
 
             final slice = payload.sublist(start, end + 1);
+            req.response.bufferOutput = false;
             req.response.statusCode = HttpStatus.partialContent;
             req.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
             req.response.headers.set(HttpHeaders.etagHeader, '"resume-v1"');
@@ -246,19 +252,36 @@ void main() {
             );
             req.response.headers.contentLength = slice.length;
 
-            const packetSize = 8 * 1024;
             try {
-              for (var pos = 0; pos < slice.length; pos += packetSize) {
-                final stop = (pos + packetSize).clamp(0, slice.length);
-                req.response.add(slice.sublist(pos, stop));
+              if (isProbe || phase == 2) {
+                req.response.add(slice);
                 await req.response.flush();
-                if (!isProbe) {
-                  await Future<void>.delayed(const Duration(milliseconds: 6));
-                }
+                await req.response.close();
+                return;
               }
-              await req.response.close();
+
+              // Phase 1 deterministic barrier: send at most half of each 96 KB chunk
+              // (32 KB immediately + 16 KB after progress throttle) and NEVER finish
+              // the chunk before `shouldPause` triggers on the client.
+              final firstBurstEnd = 32 * 1024;
+              req.response.add(slice.sublist(0, firstBurstEnd));
+              await req.response.flush();
+
+              // Wait past IoUpdateTransport's 120ms progress throttle so the next
+              // 16 KB flush reliably fires `onProgress`.
+              await Future<void>.delayed(const Duration(milliseconds: 160));
+              final secondBurstEnd = 48 * 1024;
+              req.response.add(slice.sublist(firstBurstEnd, secondBurstEnd));
+              await req.response.flush();
+
+              // Wait until client flips `shouldPause = true`, then send 1 tiny wakeup
+              // packet so every chunk worker immediately observes `isPaused() == true`
+              // without ever transferring the remaining half of the file.
+              await pauseTriggered.future.timeout(const Duration(seconds: 5));
+              req.response.add(slice.sublist(secondBurstEnd, secondBurstEnd + 16));
+              await req.response.flush();
             } catch (_) {
-              // Client may close early on pause
+              // Client forcefully aborts socket on pause
             }
             return;
           }
@@ -276,7 +299,6 @@ void main() {
         );
 
         final url = 'http://127.0.0.1:${server.port}/apk/app.apk';
-        var shouldPause = false;
         AppUpdatePausedException? pausedException;
 
         try {
@@ -284,8 +306,11 @@ void main() {
             url: url,
             fileName: 'OH-Player-Resume.apk',
             onProgress: (received, total) {
-              if (received >= 96 * 1024) {
+              if (received >= 64 * 1024 && !shouldPause) {
                 shouldPause = true;
+                if (!pauseTriggered.isCompleted) {
+                  pauseTriggered.complete();
+                }
               }
             },
             isCancelled: () => false,
@@ -307,7 +332,8 @@ void main() {
         expect(await chunksFile.exists(), isTrue);
         final savedJson =
             jsonDecode(await chunksFile.readAsString()) as Map<String, dynamic>;
-        final savedChunks = (savedJson['chunks'] as List).cast<Map<String, dynamic>>();
+        final savedChunks =
+            (savedJson['chunks'] as List).cast<Map<String, dynamic>>();
         expect(savedChunks.length, 4);
         final anyAdvanced = savedChunks.any(
           (c) => (c['current'] as int) > (c['start'] as int),
@@ -341,6 +367,108 @@ void main() {
         expect(
           await verifyDownloadedApkFileSha256(outPath, expectedSha256),
           isTrue,
+        );
+      },
+    );
+
+    test(
+      'completes cleanly instead of throwing Paused when pause triggers at 100%',
+      () async {
+        final payload = _generateDeterministicPayload(128 * 1024);
+        final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => server.close(force: true));
+
+        server.listen((HttpRequest req) async {
+          final rangeHeader = req.headers.value(HttpHeaders.rangeHeader)!;
+          final parts = rangeHeader.substring(6).split('-');
+          final start = int.parse(parts[0]);
+          final end = int.parse(parts[1]).clamp(0, payload.length - 1);
+          final slice = payload.sublist(start, end + 1);
+          req.response.statusCode = HttpStatus.partialContent;
+          req.response.headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes $start-$end/${payload.length}',
+          );
+          req.response.headers.contentLength = slice.length;
+          req.response.add(slice);
+          await req.response.close();
+        });
+
+        final transport = IoUpdateTransport(
+          apkUrlValidator: (_) => true,
+          tempDirectoryProvider: () async => tempDir,
+          parallelThresholdBytes: 32 * 1024,
+          maxConnections: 4,
+        );
+
+        var pauseFlag = false;
+        final outPath = await transport.downloadApk(
+          url: 'http://127.0.0.1:${server.port}/complete-race.apk',
+          fileName: 'OH-Player-CompleteRace.apk',
+          onProgress: (received, total) {
+            if (total > 0 && received >= total) {
+              pauseFlag = true;
+            }
+          },
+          isCancelled: () => false,
+          isPaused: () => pauseFlag,
+        );
+
+        expect(await File(outPath).readAsBytes(), orderedEquals(payload));
+      },
+    );
+
+    test(
+      'single-stream fallback rejects truncated response and cleans up .part file',
+      () async {
+        final payload = _generateDeterministicPayload(128 * 1024);
+        final serverSocket =
+            await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => serverSocket.close());
+
+        serverSocket.listen((Socket socket) async {
+          try {
+            // Read incoming HTTP request headers then send a 200 OK declaring
+            // full 128 KB Content-Length, write only 32 KB, and drop the socket.
+            await socket.first.timeout(const Duration(seconds: 2));
+            final headers = 'HTTP/1.1 200 OK\r\n'
+                'Content-Type: application/octet-stream\r\n'
+                'Content-Length: ${payload.length}\r\n'
+                'Connection: close\r\n\r\n';
+            socket.add(ascii.encode(headers));
+            socket.add(payload.sublist(0, 32 * 1024));
+            await socket.flush();
+            await socket.close();
+          } catch (_) {
+            socket.destroy();
+          }
+        });
+
+        final transport = IoUpdateTransport(
+          apkUrlValidator: (_) => true,
+          tempDirectoryProvider: () async => tempDir,
+          parallelThresholdBytes: 64 * 1024,
+          maxConnections: 4,
+        );
+
+        await expectLater(
+          transport.downloadApk(
+            url: 'http://127.0.0.1:${serverSocket.port}/truncated.apk',
+            fileName: 'OH-Player-Truncated.apk',
+            onProgress: (_, _) {},
+            isCancelled: () => false,
+          ),
+          throwsA(isA<HttpException>()),
+        );
+
+        expect(
+          await File('${tempDir.path}/updates/OH-Player-Truncated.apk').exists(),
+          isFalse,
+        );
+        expect(
+          await File('${tempDir.path}/updates/OH-Player-Truncated.apk.part')
+              .exists(),
+          isFalse,
         );
       },
     );
@@ -462,6 +590,7 @@ void main() {
                 ? payload.length - 1
                 : int.parse(parts[1]).clamp(0, payload.length - 1);
             final slice = payload.sublist(start, end + 1);
+            req.response.bufferOutput = false;
             req.response.statusCode = HttpStatus.partialContent;
             req.response.headers.set(
               HttpHeaders.contentRangeHeader,
@@ -534,6 +663,9 @@ void main() {
       'cancellation deletes .part and .chunks.json sidecar cleanly',
       () async {
         final payload = _generateDeterministicPayload(256 * 1024);
+        var cancelled = false;
+        final cancelTriggered = Completer<void>();
+
         final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
         addTearDown(() => server.close(force: true));
 
@@ -542,7 +674,9 @@ void main() {
           final parts = rangeHeader!.substring(6).split('-');
           final start = int.parse(parts[0]);
           final end = int.parse(parts[1]).clamp(0, payload.length - 1);
+          final isProbe = start == 0 && end == 0;
           final slice = payload.sublist(start, end + 1);
+          req.response.bufferOutput = false;
           req.response.statusCode = HttpStatus.partialContent;
           req.response.headers.set(
             HttpHeaders.contentRangeHeader,
@@ -550,14 +684,21 @@ void main() {
           );
           req.response.headers.contentLength = slice.length;
           try {
-            for (var pos = 0; pos < slice.length; pos += 8192) {
-              req.response.add(
-                slice.sublist(pos, (pos + 8192).clamp(0, slice.length)),
-              );
-              await req.response.flush();
-              await Future<void>.delayed(const Duration(milliseconds: 5));
+            if (isProbe) {
+              req.response.add(slice);
+              await req.response.close();
+              return;
             }
-            await req.response.close();
+            // Deterministic barrier: send 16 KB, wait past 120ms throttle, send 8 KB
+            // to fire onProgress, hold remaining bytes until cancel is signalled.
+            req.response.add(slice.sublist(0, 16 * 1024));
+            await req.response.flush();
+            await Future<void>.delayed(const Duration(milliseconds: 160));
+            req.response.add(slice.sublist(16 * 1024, 24 * 1024));
+            await req.response.flush();
+            await cancelTriggered.future.timeout(const Duration(seconds: 5));
+            req.response.add(slice.sublist(24 * 1024, 24 * 1024 + 16));
+            await req.response.flush();
           } catch (_) {}
         });
 
@@ -569,13 +710,17 @@ void main() {
           ioBufferBytes: 8 * 1024,
         );
 
-        var cancelled = false;
         await expectLater(
           transport.downloadApk(
             url: 'http://127.0.0.1:${server.port}/cancel.apk',
             fileName: 'OH-Player-Cancel.apk',
             onProgress: (received, _) {
-              if (received >= 32 * 1024) cancelled = true;
+              if (received >= 32 * 1024 && !cancelled) {
+                cancelled = true;
+                if (!cancelTriggered.isCompleted) {
+                  cancelTriggered.complete();
+                }
+              }
             },
             isCancelled: () => cancelled,
           ),

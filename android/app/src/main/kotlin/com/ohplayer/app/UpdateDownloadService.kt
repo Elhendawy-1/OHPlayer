@@ -49,6 +49,7 @@ import kotlin.math.pow
  *   files >= 4 MB) writing directly to non-overlapping regions of one `.part` file via
  *   thread-safe positional `FileChannel.write(ByteBuffer, position)` with 256 KB buffers
  * - Sidecar `.chunks.json` checkpointing for exact zero-waste Pause & Resume across restarts
+ * - Per-run `DownloadRunToken` isolation so Pause -> quick Resume never races or deletes `.part`
  * - Automatic single-stream optimized fallback (256 KB buffer, `Accept-Encoding: identity`)
  *   when the server does not advertise byte ranges or the file is < 4 MB
  * - Decoupled 500 ms progress/speed/ETA/notification/persistence scheduler with moving-average
@@ -60,6 +61,22 @@ class UpdateDownloadService : Service() {
 
     private class UntrustedUrlException(message: String) : IOException(message)
     private class RangeUnsupportedException : IOException("Server does not support byte ranges")
+
+    /**
+     * Per-run lifecycle isolation token. Prevents an unwinding Pause/Cancel run from
+     * seeing flags reset by a newly queued Resume/Start run or calling `stopSelf()` on it.
+     */
+    private class DownloadRunToken(val runId: Long) {
+        val cancelRequested = AtomicBoolean(false)
+        val pauseRequested = AtomicBoolean(false)
+        val activeConnections = ConcurrentHashMap<Int, HttpURLConnection>()
+
+        fun disconnectAll() {
+            for (conn in activeConnections.values) {
+                runCatching { conn.disconnect() }
+            }
+        }
+    }
 
     private data class ProbeResult(
         val finalUrl: String,
@@ -114,9 +131,8 @@ class UpdateDownloadService : Service() {
     }
 
     private val coordinatorExecutor = Executors.newSingleThreadExecutor()
-    private val cancelRequested = AtomicBoolean(false)
-    private val pauseRequested = AtomicBoolean(false)
-    private val activeConnections = ConcurrentHashMap<Int, HttpURLConnection>()
+    private val runIdGenerator = AtomicLong(0L)
+    private val currentRunToken = AtomicReference<DownloadRunToken?>(null)
     private val urlRefreshLock = Any()
 
     @Volatile
@@ -150,10 +166,15 @@ class UpdateDownloadService : Service() {
 
                 promoteForeground(0, 0L, 0L, 0.0, paused = false)
                 if (url.isBlank()) {
-                    stopCleanly()
+                    stopCleanlyIfCurrent(null)
                     return START_NOT_STICKY
                 }
-                if (isDownloading.get() && activeUrl == url) {
+                val existing = currentRunToken.get()
+                if (existing != null &&
+                    !existing.pauseRequested.get() &&
+                    !existing.cancelRequested.get() &&
+                    activeUrl == url
+                ) {
                     return START_NOT_STICKY
                 }
                 startOrResumeTask(
@@ -166,8 +187,10 @@ class UpdateDownloadService : Service() {
             }
 
             ACTION_PAUSE_DOWNLOAD -> {
-                pauseRequested.set(true)
-                disconnectActiveConnections()
+                currentRunToken.get()?.let { token ->
+                    token.pauseRequested.set(true)
+                    token.disconnectAll()
+                }
             }
 
             ACTION_RESUME_DOWNLOAD -> {
@@ -187,10 +210,14 @@ class UpdateDownloadService : Service() {
                     ?: activeSha256
 
                 if (url.isBlank()) {
-                    stopCleanly()
+                    stopCleanlyIfCurrent(null)
                     return START_NOT_STICKY
                 }
-                if (isDownloading.get() && !pauseRequested.get()) {
+                val existing = currentRunToken.get()
+                if (existing != null &&
+                    !existing.pauseRequested.get() &&
+                    !existing.cancelRequested.get()
+                ) {
                     return START_NOT_STICKY
                 }
                 startOrResumeTask(
@@ -203,10 +230,12 @@ class UpdateDownloadService : Service() {
             }
 
             ACTION_CANCEL_DOWNLOAD -> {
-                cancelRequested.set(true)
-                pauseRequested.set(false)
-                disconnectActiveConnections()
-                if (!isDownloading.get()) {
+                val prev = currentRunToken.getAndSet(null)
+                if (prev != null) {
+                    prev.cancelRequested.set(true)
+                    prev.pauseRequested.set(false)
+                    prev.disconnectAll()
+                } else {
                     val saved = readSavedPrefs()
                     val fileName = activeFileName.ifBlank {
                         saved?.optString("fileName")?.trim().orEmpty()
@@ -215,24 +244,27 @@ class UpdateDownloadService : Service() {
                         saved?.optString("version")?.trim().orEmpty()
                     }
                     coordinatorExecutor.execute {
+                        if (currentRunToken.get() != null) return@execute
                         cleanupTempArtifacts(fileName)
                         clearPersistedState(this)
                         emitEvent(mapOf("type" to "updateDownloadCancelled", "version" to version))
-                        stopCleanly()
+                        stopCleanlyIfCurrent(null)
                     }
                 }
             }
 
             else -> {
-                if (!isDownloading.get()) stopSelf()
+                if (currentRunToken.get() == null && !isDownloading.get()) stopSelf()
             }
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        cancelRequested.set(true)
-        disconnectActiveConnections()
+        currentRunToken.getAndSet(null)?.let { token ->
+            token.cancelRequested.set(true)
+            token.disconnectAll()
+        }
         isDownloading.set(false)
         coordinatorExecutor.shutdown()
         super.onDestroy()
@@ -249,11 +281,16 @@ class UpdateDownloadService : Service() {
         activeVersion = version
         activeFileName = fileName
         activeSha256 = expectedSha256
-        cancelRequested.set(false)
-        pauseRequested.set(false)
+        val token = DownloadRunToken(runIdGenerator.incrementAndGet())
+        val previous = currentRunToken.getAndSet(token)
+        if (previous != null) {
+            previous.pauseRequested.set(true)
+            previous.disconnectAll()
+        }
         isDownloading.set(true)
         coordinatorExecutor.execute {
             runDownloadCoordinator(
+                token = token,
                 originalUrl = url,
                 version = version,
                 fileName = fileName,
@@ -264,6 +301,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun runDownloadCoordinator(
+        token: DownloadRunToken,
         originalUrl: String,
         version: String,
         fileName: String,
@@ -279,6 +317,7 @@ class UpdateDownloadService : Service() {
 
         if (!isAllowedUpdateUrl(originalUrl)) {
             emitErrorAndStop(
+                token = token,
                 version = version,
                 url = originalUrl,
                 fileName = fileName,
@@ -292,8 +331,6 @@ class UpdateDownloadService : Service() {
         }
 
         if (!isResume) {
-            // Fresh start: remove stale temp files from any different/broken run unless valid chunks match
-            // (If the user taps Start on an already-fresh download, start cleanly.)
             partFile.delete()
             chunksFile.delete()
             chunksTmpFile.delete()
@@ -302,9 +339,10 @@ class UpdateDownloadService : Service() {
         var probe: ProbeResult? = null
         var probeAttempt = 0
         while (probeAttempt <= MAX_RETRIES) {
-            if (checkCancelBeforeWork(partFile, chunksFile, chunksTmpFile, version)) return
-            if (pauseRequested.get()) {
+            if (checkCancelBeforeWork(token, partFile, chunksFile, chunksTmpFile, version)) return
+            if (token.pauseRequested.get()) {
                 handlePausedExit(
+                    token = token,
                     version = version,
                     url = originalUrl,
                     fileName = fileName,
@@ -315,11 +353,12 @@ class UpdateDownloadService : Service() {
                 return
             }
             try {
-                probe = resolveAndProbe(originalUrl)
+                probe = resolveAndProbe(token, originalUrl)
                 break
-            } catch (e: UntrustedUrlException) {
+            } catch (_: UntrustedUrlException) {
                 cleanupFiles(partFile, chunksFile, chunksTmpFile)
                 emitErrorAndStop(
+                    token = token,
                     version = version,
                     url = originalUrl,
                     fileName = fileName,
@@ -332,20 +371,21 @@ class UpdateDownloadService : Service() {
                 return
             } catch (_: Throwable) {
                 probeAttempt++
-                if (probeAttempt > MAX_RETRIES || cancelRequested.get() || pauseRequested.get()) {
-                    if (cancelRequested.get()) {
-                        cleanupFiles(partFile, chunksFile, chunksTmpFile)
-                        clearPersistedState(this)
-                        emitEvent(mapOf("type" to "updateDownloadCancelled", "version" to version))
-                        stopCleanly()
+                if (probeAttempt > MAX_RETRIES ||
+                    token.cancelRequested.get() ||
+                    token.pauseRequested.get()
+                ) {
+                    if (token.cancelRequested.get()) {
+                        handleCancelledExit(token, partFile, chunksFile, chunksTmpFile, version)
                         return
                     }
-                    if (pauseRequested.get()) {
-                        handlePausedExit(version, originalUrl, fileName, expectedSha256, 0L, 0L)
+                    if (token.pauseRequested.get()) {
+                        handlePausedExit(token, version, originalUrl, fileName, expectedSha256, 0L, 0L)
                         return
                     }
                     cleanupFiles(partFile, chunksFile, chunksTmpFile)
                     emitErrorAndStop(
+                        token = token,
                         version = version,
                         url = originalUrl,
                         fileName = fileName,
@@ -357,7 +397,7 @@ class UpdateDownloadService : Service() {
                     )
                     return
                 }
-                sleepInterruptibly(computeBackoffMs(probeAttempt))
+                sleepInterruptibly(token, computeBackoffMs(probeAttempt))
             }
         }
 
@@ -368,6 +408,7 @@ class UpdateDownloadService : Service() {
         val downloadOutcome: DownloadOutcome = if (useParallel) {
             try {
                 runParallelChunkedDownload(
+                    token = token,
                     originalUrl = originalUrl,
                     initialResolvedUrl = resolvedProbe.finalUrl,
                     etag = resolvedProbe.etag,
@@ -384,6 +425,7 @@ class UpdateDownloadService : Service() {
                 // Graceful fallback to optimized single-stream if CDN unexpectedly responds 200
                 cleanupFiles(partFile, chunksFile, chunksTmpFile)
                 runSingleStreamDownload(
+                    token = token,
                     originalUrl = originalUrl,
                     initialConn = null,
                     version = version,
@@ -400,6 +442,7 @@ class UpdateDownloadService : Service() {
             chunksFile.delete()
             chunksTmpFile.delete()
             runSingleStreamDownload(
+                token = token,
                 originalUrl = originalUrl,
                 initialConn = resolvedProbe.openSingleStreamConn,
                 version = version,
@@ -416,6 +459,7 @@ class UpdateDownloadService : Service() {
         when (downloadOutcome) {
             is DownloadOutcome.Completed -> {
                 finalizeVerifiedApk(
+                    token = token,
                     version = version,
                     url = originalUrl,
                     fileName = fileName,
@@ -431,6 +475,7 @@ class UpdateDownloadService : Service() {
 
             is DownloadOutcome.Paused -> {
                 handlePausedExit(
+                    token = token,
                     version = version,
                     url = originalUrl,
                     fileName = fileName,
@@ -441,15 +486,13 @@ class UpdateDownloadService : Service() {
             }
 
             DownloadOutcome.Cancelled -> {
-                cleanupFiles(partFile, chunksFile, chunksTmpFile)
-                clearPersistedState(this)
-                emitEvent(mapOf("type" to "updateDownloadCancelled", "version" to version))
-                stopCleanly()
+                handleCancelledExit(token, partFile, chunksFile, chunksTmpFile, version)
             }
 
             is DownloadOutcome.Failed -> {
                 cleanupFiles(partFile, chunksFile, chunksTmpFile)
                 emitErrorAndStop(
+                    token = token,
                     version = version,
                     url = originalUrl,
                     fileName = fileName,
@@ -475,6 +518,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun runParallelChunkedDownload(
+        token: DownloadRunToken,
         originalUrl: String,
         initialResolvedUrl: String,
         etag: String?,
@@ -542,7 +586,10 @@ class UpdateDownloadService : Service() {
         var tickCount = 0
         reporter.scheduleAtFixedRate(
             {
-                if (cancelRequested.get() || pauseRequested.get() || abortWorkers.get()) return@scheduleAtFixedRate
+                if (token.cancelRequested.get() ||
+                    token.pauseRequested.get() ||
+                    abortWorkers.get()
+                ) return@scheduleAtFixedRate
                 runCatching {
                     val now = System.currentTimeMillis()
                     val downloaded = totalDownloadedAtomic.get().coerceAtMost(totalBytes)
@@ -590,6 +637,7 @@ class UpdateDownloadService : Service() {
                         workerPool.submit {
                             try {
                                 downloadSingleChunk(
+                                    token = token,
                                     chunk = chunk,
                                     channel = channel,
                                     originalUrl = originalUrl,
@@ -598,15 +646,15 @@ class UpdateDownloadService : Service() {
                                     totalDownloadedAtomic = totalDownloadedAtomic,
                                     abortWorkers = abortWorkers
                                 )
-                            } catch (e: RangeUnsupportedException) {
+                            } catch (_: RangeUnsupportedException) {
                                 rangeUnsupported.set(true)
                                 abortWorkers.set(true)
-                                disconnectActiveConnections()
+                                token.disconnectAll()
                             } catch (t: Throwable) {
-                                if (!cancelRequested.get() && !pauseRequested.get()) {
+                                if (!token.cancelRequested.get() && !token.pauseRequested.get()) {
                                     workerError.compareAndSet(null, t)
                                     abortWorkers.set(true)
-                                    disconnectActiveConnections()
+                                    token.disconnectAll()
                                 }
                             }
                         }
@@ -626,16 +674,24 @@ class UpdateDownloadService : Service() {
             runCatching { reporter.awaitTermination(1, TimeUnit.SECONDS) }
             workerPool.shutdown()
             runCatching { workerPool.awaitTermination(5, TimeUnit.SECONDS) }
-            activeConnections.clear()
+            token.activeConnections.clear()
         }
 
         if (rangeUnsupported.get()) {
             throw RangeUnsupportedException()
         }
-        if (cancelRequested.get()) {
+        if (token.cancelRequested.get()) {
             return DownloadOutcome.Cancelled
         }
-        if (pauseRequested.get()) {
+
+        // Check completion before treating a late pause-at-100% as paused
+        val allComplete = chunks.all { it.isComplete() } && partFile.length() == totalBytes
+        if (allComplete) {
+            emitProgressEvent(version, totalBytes, totalBytes, 0.0, 0L)
+            return DownloadOutcome.Completed(totalBytes)
+        }
+
+        if (token.pauseRequested.get()) {
             val pausedDownloaded = chunks.sumOf { it.downloadedBytes() }.coerceAtMost(totalBytes)
             saveChunkPlanAtomically(
                 chunksFile = chunksFile,
@@ -652,21 +708,12 @@ class UpdateDownloadService : Service() {
         }
 
         val err = workerError.get()
-        if (err != null) {
-            val errCode = if (err is UntrustedUrlException) "untrusted_url" else "download_failed"
-            return DownloadOutcome.Failed(errCode, totalBytes)
-        }
-
-        val allComplete = chunks.all { it.isComplete() }
-        if (!allComplete || partFile.length() != totalBytes) {
-            return DownloadOutcome.Failed("download_failed", totalBytes)
-        }
-
-        emitProgressEvent(version, totalBytes, totalBytes, 0.0, 0L)
-        return DownloadOutcome.Completed(totalBytes)
+        val errCode = if (err is UntrustedUrlException) "untrusted_url" else "download_failed"
+        return DownloadOutcome.Failed(errCode, totalBytes)
     }
 
     private fun downloadSingleChunk(
+        token: DownloadRunToken,
         chunk: ChunkState,
         channel: FileChannel,
         originalUrl: String,
@@ -679,7 +726,10 @@ class UpdateDownloadService : Service() {
         var attempt = 0
 
         while (!chunk.isComplete()) {
-            if (cancelRequested.get() || pauseRequested.get() || abortWorkers.get()) return
+            if (token.cancelRequested.get() ||
+                token.pauseRequested.get() ||
+                abortWorkers.get()
+            ) return
 
             val startOffset = chunk.current.get()
             if (startOffset > chunk.end) return
@@ -688,6 +738,7 @@ class UpdateDownloadService : Service() {
             val requestUrl = resolvedUrlRef.get()
             try {
                 conn = openValidatedRangeConnection(
+                    token = token,
                     initialUrl = requestUrl,
                     rangeStart = startOffset,
                     rangeEnd = chunk.end,
@@ -702,7 +753,7 @@ class UpdateDownloadService : Service() {
                     code == HttpURLConnection.HTTP_GONE
                 ) {
                     // Signed GitHub CDN URL may have expired; refresh redirect once and retry
-                    refreshResolvedUrl(originalUrl, requestUrl, resolvedUrlRef)
+                    refreshResolvedUrl(token, originalUrl, requestUrl, resolvedUrlRef)
                     throw IOException("Signed CDN URL expired (HTTP $code)")
                 }
                 if (code != HttpURLConnection.HTTP_PARTIAL) {
@@ -718,7 +769,10 @@ class UpdateDownloadService : Service() {
                 var writePos = startOffset
                 conn.inputStream.use { input ->
                     while (writePos <= chunk.end) {
-                        if (cancelRequested.get() || pauseRequested.get() || abortWorkers.get()) {
+                        if (token.cancelRequested.get() ||
+                            token.pauseRequested.get() ||
+                            abortWorkers.get()
+                        ) {
                             return
                         }
                         val remaining = chunk.end - writePos + 1L
@@ -753,22 +807,26 @@ class UpdateDownloadService : Service() {
             } catch (e: UntrustedUrlException) {
                 throw e
             } catch (t: Throwable) {
-                if (cancelRequested.get() || pauseRequested.get() || abortWorkers.get()) {
+                if (token.cancelRequested.get() ||
+                    token.pauseRequested.get() ||
+                    abortWorkers.get()
+                ) {
                     return
                 }
                 attempt++
                 if (attempt > MAX_CHUNK_RETRIES) {
                     throw t
                 }
-                sleepInterruptibly(computeBackoffMs(attempt))
+                sleepInterruptibly(token, computeBackoffMs(attempt))
             } finally {
-                activeConnections.remove(chunk.index)
+                token.activeConnections.remove(chunk.index)
                 runCatching { conn?.disconnect() }
             }
         }
     }
 
     private fun runSingleStreamDownload(
+        token: DownloadRunToken,
         originalUrl: String,
         initialConn: HttpURLConnection?,
         version: String,
@@ -799,7 +857,10 @@ class UpdateDownloadService : Service() {
         var tickCount = 0
         reporter.scheduleAtFixedRate(
             {
-                if (!reporterActive.get() || cancelRequested.get() || pauseRequested.get()) return@scheduleAtFixedRate
+                if (!reporterActive.get() ||
+                    token.cancelRequested.get() ||
+                    token.pauseRequested.get()
+                ) return@scheduleAtFixedRate
                 runCatching {
                     val now = System.currentTimeMillis()
                     val dl = totalDownloadedAtomic.get()
@@ -827,11 +888,11 @@ class UpdateDownloadService : Service() {
 
         try {
             while (attempt <= MAX_RETRIES) {
-                if (cancelRequested.get()) {
+                if (token.cancelRequested.get()) {
                     runCatching { reusedConn?.disconnect() }
                     return DownloadOutcome.Cancelled
                 }
-                if (pauseRequested.get()) {
+                if (token.pauseRequested.get()) {
                     runCatching { reusedConn?.disconnect() }
                     return DownloadOutcome.Paused(downloadedBytes, totalBytes)
                 }
@@ -839,9 +900,9 @@ class UpdateDownloadService : Service() {
                 var conn: HttpURLConnection? = null
                 try {
                     val isReused = reusedConn != null
-                    conn = reusedConn ?: openValidatedSingleConnection(originalUrl, downloadedBytes)
+                    conn = reusedConn ?: openValidatedSingleConnection(token, originalUrl, downloadedBytes)
                     reusedConn = null
-                    activeConnections[0] = conn
+                    token.activeConnections[0] = conn
 
                     val code = conn.responseCode
                     val isPartial = code == HttpURLConnection.HTTP_PARTIAL
@@ -876,13 +937,16 @@ class UpdateDownloadService : Service() {
                             SINGLE_STREAM_BUFFER_BYTES
                         ).use { out ->
                             while (true) {
-                                if (cancelRequested.get()) {
+                                if (token.cancelRequested.get()) {
                                     out.flush()
                                     return DownloadOutcome.Cancelled
                                 }
-                                if (pauseRequested.get()) {
+                                if (token.pauseRequested.get()) {
                                     out.flush()
-                                    return DownloadOutcome.Paused(downloadedBytes, totalBytes)
+                                    if (totalBytes <= 0L || downloadedBytes < totalBytes) {
+                                        return DownloadOutcome.Paused(downloadedBytes, totalBytes)
+                                    }
+                                    break
                                 }
                                 val read = input.read(buffer)
                                 if (read == -1) break
@@ -901,18 +965,23 @@ class UpdateDownloadService : Service() {
                     val finalTotal = if (totalBytes > 0L) totalBytes else downloadedBytes
                     emitProgressEvent(version, finalTotal, finalTotal, 0.0, 0L)
                     return DownloadOutcome.Completed(finalTotal)
-                } catch (e: UntrustedUrlException) {
+                } catch (_: UntrustedUrlException) {
                     return DownloadOutcome.Failed("untrusted_url", totalBytes)
                 } catch (_: Throwable) {
-                    if (cancelRequested.get()) return DownloadOutcome.Cancelled
-                    if (pauseRequested.get()) return DownloadOutcome.Paused(downloadedBytes, totalBytes)
+                    if (token.cancelRequested.get()) return DownloadOutcome.Cancelled
+                    if (token.pauseRequested.get()) {
+                        if (totalBytes > 0L && downloadedBytes >= totalBytes) {
+                            return DownloadOutcome.Completed(totalBytes)
+                        }
+                        return DownloadOutcome.Paused(downloadedBytes, totalBytes)
+                    }
                     attempt++
                     if (attempt > MAX_RETRIES) {
                         return DownloadOutcome.Failed("download_failed", totalBytes)
                     }
-                    sleepInterruptibly(computeBackoffMs(attempt))
+                    sleepInterruptibly(token, computeBackoffMs(attempt))
                 } finally {
-                    activeConnections.remove(0)
+                    token.activeConnections.remove(0)
                     runCatching { conn?.disconnect() }
                 }
             }
@@ -922,11 +991,12 @@ class UpdateDownloadService : Service() {
             reporter.shutdown()
             runCatching { reporter.awaitTermination(1, TimeUnit.SECONDS) }
             runCatching { reusedConn?.disconnect() }
-            activeConnections.clear()
+            token.activeConnections.clear()
         }
     }
 
     private fun finalizeVerifiedApk(
+        token: DownloadRunToken,
         version: String,
         url: String,
         fileName: String,
@@ -958,7 +1028,7 @@ class UpdateDownloadService : Service() {
                     text = "Please retry downloading OH Player v$version",
                     apkPath = null
                 )
-                stopCleanly()
+                stopCleanlyIfCurrent(token)
                 return
             }
         }
@@ -1001,10 +1071,10 @@ class UpdateDownloadService : Service() {
             text = "Tap to install OH Player v$version",
             apkPath = targetFile.absolutePath
         )
-        stopCleanly()
+        stopCleanlyIfCurrent(token)
     }
 
-    private fun resolveAndProbe(originalUrl: String): ProbeResult {
+    private fun resolveAndProbe(token: DownloadRunToken, originalUrl: String): ProbeResult {
         var currentUrl = originalUrl
         for (hop in 0..MAX_REDIRECTS) {
             if (!isAllowedUpdateUrl(currentUrl)) {
@@ -1019,18 +1089,18 @@ class UpdateDownloadService : Service() {
                 setRequestProperty("Connection", "keep-alive")
                 setRequestProperty("Range", "bytes=0-0")
             }
-            activeConnections[-1] = conn
+            token.activeConnections[-1] = conn
             val code = try {
                 conn.responseCode
             } catch (t: Throwable) {
-                activeConnections.remove(-1)
+                token.activeConnections.remove(-1)
                 runCatching { conn.disconnect() }
                 throw t
             }
 
             if (isRedirectCode(code)) {
                 val location = conn.getHeaderField("Location")
-                activeConnections.remove(-1)
+                token.activeConnections.remove(-1)
                 runCatching { conn.disconnect() }
                 if (location.isNullOrBlank()) {
                     throw IOException("Redirect missing Location header")
@@ -1043,7 +1113,7 @@ class UpdateDownloadService : Service() {
 
             if (code == HttpURLConnection.HTTP_PARTIAL) {
                 val parsedTotal = parseTotalFromContentRange(conn.getHeaderField("Content-Range"))
-                activeConnections.remove(-1)
+                token.activeConnections.remove(-1)
                 runCatching { conn.inputStream?.close() }
                 runCatching { conn.disconnect() }
                 if (parsedTotal > 0L) {
@@ -1066,7 +1136,7 @@ class UpdateDownloadService : Service() {
 
             if (code == HttpURLConnection.HTTP_OK) {
                 val len = conn.contentLengthLong.coerceAtLeast(0L)
-                activeConnections.remove(-1)
+                token.activeConnections.remove(-1)
                 return ProbeResult(
                     finalUrl = currentUrl,
                     supportsRanges = false,
@@ -1077,7 +1147,7 @@ class UpdateDownloadService : Service() {
             }
 
             if (code == 416) {
-                activeConnections.remove(-1)
+                token.activeConnections.remove(-1)
                 runCatching { conn.disconnect() }
                 return ProbeResult(
                     finalUrl = currentUrl,
@@ -1088,7 +1158,7 @@ class UpdateDownloadService : Service() {
                 )
             }
 
-            activeConnections.remove(-1)
+            token.activeConnections.remove(-1)
             runCatching { conn.disconnect() }
             throw IOException("Probe failed with HTTP $code")
         }
@@ -1096,6 +1166,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun refreshResolvedUrl(
+        token: DownloadRunToken,
         originalUrl: String,
         staleUrl: String,
         resolvedUrlRef: AtomicReference<String>
@@ -1103,7 +1174,7 @@ class UpdateDownloadService : Service() {
         synchronized(urlRefreshLock) {
             val current = resolvedUrlRef.get()
             if (current != staleUrl) return current
-            val probe = resolveAndProbe(originalUrl)
+            val probe = resolveAndProbe(token, originalUrl)
             runCatching { probe.openSingleStreamConn?.disconnect() }
             resolvedUrlRef.set(probe.finalUrl)
             return probe.finalUrl
@@ -1111,6 +1182,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun openValidatedRangeConnection(
+        token: DownloadRunToken,
         initialUrl: String,
         rangeStart: Long,
         rangeEnd: Long,
@@ -1130,11 +1202,11 @@ class UpdateDownloadService : Service() {
                 setRequestProperty("Connection", "keep-alive")
                 setRequestProperty("Range", "bytes=$rangeStart-$rangeEnd")
             }
-            activeConnections[connKey] = conn
+            token.activeConnections[connKey] = conn
             val code = conn.responseCode
             if (isRedirectCode(code)) {
                 val location = conn.getHeaderField("Location")
-                activeConnections.remove(connKey)
+                token.activeConnections.remove(connKey)
                 runCatching { conn.disconnect() }
                 if (location.isNullOrBlank()) {
                     throw IOException("Redirect missing Location header")
@@ -1148,6 +1220,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun openValidatedSingleConnection(
+        token: DownloadRunToken,
         initialUrl: String,
         resumeOffset: Long
     ): HttpURLConnection {
@@ -1167,11 +1240,11 @@ class UpdateDownloadService : Service() {
                     setRequestProperty("Range", "bytes=$resumeOffset-")
                 }
             }
-            activeConnections[0] = conn
+            token.activeConnections[0] = conn
             val code = conn.responseCode
             if (isRedirectCode(code)) {
                 val location = conn.getHeaderField("Location")
-                activeConnections.remove(0)
+                token.activeConnections.remove(0)
                 runCatching { conn.disconnect() }
                 if (location.isNullOrBlank()) {
                     throw IOException("Redirect missing Location header")
@@ -1344,27 +1417,36 @@ class UpdateDownloadService : Service() {
         }.getOrDefault(0L)
     }
 
-    private fun disconnectActiveConnections() {
-        for (conn in activeConnections.values) {
-            runCatching { conn.disconnect() }
-        }
-    }
-
     private fun checkCancelBeforeWork(
+        token: DownloadRunToken,
         partFile: File,
         chunksFile: File,
         chunksTmpFile: File,
         version: String
     ): Boolean {
-        if (!cancelRequested.get()) return false
-        cleanupFiles(partFile, chunksFile, chunksTmpFile)
-        clearPersistedState(this)
-        emitEvent(mapOf("type" to "updateDownloadCancelled", "version" to version))
-        stopCleanly()
+        if (!token.cancelRequested.get()) return false
+        handleCancelledExit(token, partFile, chunksFile, chunksTmpFile, version)
         return true
     }
 
+    private fun handleCancelledExit(
+        token: DownloadRunToken,
+        partFile: File,
+        chunksFile: File,
+        chunksTmpFile: File,
+        version: String
+    ) {
+        // Only delete files and stop the service if no newer run superseded this cancelled run
+        val superseded = currentRunToken.get() != null && currentRunToken.get() !== token
+        if (superseded) return
+        cleanupFiles(partFile, chunksFile, chunksTmpFile)
+        clearPersistedState(this)
+        emitEvent(mapOf("type" to "updateDownloadCancelled", "version" to version))
+        stopCleanlyIfCurrent(token)
+    }
+
     private fun handlePausedExit(
+        token: DownloadRunToken,
         version: String,
         url: String,
         fileName: String,
@@ -1372,6 +1454,10 @@ class UpdateDownloadService : Service() {
         downloadedBytes: Long,
         totalBytes: Long
     ) {
+        // If a newer Resume run already replaced `currentRunToken`, skip emitting stale pause state
+        if (!currentRunToken.compareAndSet(token, null)) {
+            return
+        }
         persistState(
             this, "paused", version, url, fileName, expectedSha256,
             downloadedBytes, totalBytes, null, null
@@ -1396,6 +1482,7 @@ class UpdateDownloadService : Service() {
     }
 
     private fun emitErrorAndStop(
+        token: DownloadRunToken,
         version: String,
         url: String,
         fileName: String,
@@ -1405,6 +1492,7 @@ class UpdateDownloadService : Service() {
         notifTitle: String,
         notifText: String
     ) {
+        if (currentRunToken.get() != null && currentRunToken.get() !== token) return
         persistState(
             this, "error", version, url, fileName, expectedSha256,
             0L, totalBytes, null, errorCode
@@ -1418,7 +1506,7 @@ class UpdateDownloadService : Service() {
             )
         )
         showCompletionNotification(title = notifTitle, text = notifText, apkPath = null)
-        stopCleanly()
+        stopCleanlyIfCurrent(token)
     }
 
     private fun emitProgressEvent(
@@ -1444,9 +1532,9 @@ class UpdateDownloadService : Service() {
         )
     }
 
-    private fun sleepInterruptibly(totalMs: Long) {
+    private fun sleepInterruptibly(token: DownloadRunToken, totalMs: Long) {
         var remaining = totalMs
-        while (remaining > 0L && !cancelRequested.get() && !pauseRequested.get()) {
+        while (remaining > 0L && !token.cancelRequested.get() && !token.pauseRequested.get()) {
             val step = min(100L, remaining)
             runCatching { Thread.sleep(step) }
             remaining -= step
@@ -1492,7 +1580,16 @@ class UpdateDownloadService : Service() {
             code == 308
     }
 
-    private fun stopCleanly() {
+    /**
+     * Stops the foreground service only when no newer download run has superseded [token].
+     */
+    private fun stopCleanlyIfCurrent(token: DownloadRunToken?) {
+        if (token != null) {
+            currentRunToken.compareAndSet(token, null)
+        }
+        if (currentRunToken.get() != null) {
+            return
+        }
         isDownloading.set(false)
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()

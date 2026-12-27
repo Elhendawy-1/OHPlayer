@@ -192,15 +192,17 @@ class MainActivity : FlutterFragmentActivity() {
         emitEvent(mapOf("type" to "clipExportCancelled", "exportId" to exportId))
     }
 
+    private val updateDownloadEventListener: (Map<String, Any?>) -> Unit = { payload ->
+        runOnUiThread { eventSink?.success(payload) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         captureColdStartIntent(intent)
         BackgroundPlaybackService.commandListener = remoteCommandListener
         BackgroundPlaybackService.richCommandListener = richMediaCommandListener
         ClipExportForegroundService.cancelListener = clipExportCancelListener
-        UpdateDownloadService.eventListener = { payload ->
-            runOnUiThread { eventSink?.success(payload) }
-        }
+        UpdateDownloadService.eventListener = updateDownloadEventListener
         registerPipActionReceiver()
         scheduleStartupTempCleanup()
         handleInstallApkExtra(intent)
@@ -1906,7 +1908,9 @@ class MainActivity : FlutterFragmentActivity() {
         if (ClipExportForegroundService.cancelListener === clipExportCancelListener) {
             ClipExportForegroundService.cancelListener = null
         }
-        UpdateDownloadService.eventListener = null
+        if (UpdateDownloadService.eventListener === updateDownloadEventListener) {
+            UpdateDownloadService.eventListener = null
+        }
         pendingConsentResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
         pendingConsentResult = null
         pendingConsentAction = null
