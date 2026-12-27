@@ -213,9 +213,18 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
   int _seekGen = 0;
   int _historyReadyForGen = -1;
 
+  ValueNotifier<int> _positionNotifier = ValueNotifier<int>(0);
+  bool _positionNotifierDisposed = false;
+
   /// High-frequency playback position ticks (ms) so seekbars/timers update
   /// without rebuilding the entire track list.
-  final ValueNotifier<int> positionNotifier = ValueNotifier<int>(0);
+  ValueNotifier<int> get positionNotifier => _positionNotifier;
+
+  void _setPositionTick(int ms) {
+    if (!_positionNotifierDisposed) {
+      _positionNotifier.value = ms;
+    }
+  }
   bool _disposed = false;
   bool _bgAudioActive = false;
   bool _isNotificationPermRequested = false;
@@ -253,6 +262,11 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
   @override
   AudioPlaybackState build() {
     _disposed = false;
+    if (_positionNotifierDisposed) {
+      _positionNotifier = ValueNotifier<int>(0);
+      _positionNotifierDisposed = false;
+    }
+    final activePosNotifier = _positionNotifier;
     final bridge = ref.watch(platformBridgeProvider);
     _cachedBridge = bridge;
 
@@ -287,6 +301,10 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     ref.listen<int>(audioStopSignalProvider, (_, _) {
       if (state.activeTrack != null) {
         unawaited(stopAndClear());
+      } else {
+        // Invalidate any in-flight cold-start session restoration so a newly
+        // launched video never races with a restored audio track.
+        _playGen++;
       }
     });
 
@@ -305,12 +323,16 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       _cancelSilenceAnalysis();
       _eventSub?.cancel();
       _eventSub = null;
-      positionNotifier.dispose();
+      if (!_positionNotifierDisposed &&
+          identical(_positionNotifier, activePosNotifier)) {
+        _positionNotifierDisposed = true;
+        activePosNotifier.dispose();
+      }
       if (_bgAudioActive) {
         _bgAudioActive = false;
         unawaited(_bridge.stopBackgroundAudio());
       }
-      unawaited(_disposeEngine());
+      _disposeEngine();
     });
 
     // Restore persisted audio queue + active index + position lazily
@@ -751,10 +773,13 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     if (_disposed || state.activeTrack != null || state.queue.isNotEmpty) {
       return;
     }
+    final gen = _playGen;
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_persistedSessionKey);
-      if (raw == null || raw.trim().isEmpty || _disposed) return;
+      if (raw == null || raw.trim().isEmpty || _disposed || gen != _playGen) {
+        return;
+      }
       final decoded = jsonDecode(raw);
       if (decoded is! Map<String, dynamic>) return;
       final rawQueue = decoded['queue'];
@@ -773,6 +798,8 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       }
       AudioItem? active;
       final rawActive = decoded['activeTrack'];
+      final hasExplicitNullActive =
+          decoded.containsKey('activeTrack') && rawActive == null;
       if (rawActive is Map) {
         final parsed = _audioFromJson(
           rawActive.map((k, v) => MapEntry(k.toString(), v)),
@@ -782,12 +809,20 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       var idx = (decoded['currentIndex'] as num?)?.toInt() ?? -1;
       if (queue.isNotEmpty) {
         if (idx < 0 || idx >= queue.length) idx = 0;
-        active ??= queue[idx];
+        if (!hasExplicitNullActive) {
+          active ??= queue[idx];
+        }
       } else if (active != null) {
         queue.add(active);
         idx = 0;
       }
-      if (active == null || _disposed || state.activeTrack != null) return;
+      if (_disposed || gen != _playGen || state.activeTrack != null) return;
+      if (active == null) {
+        if (queue.isNotEmpty && state.queue.isEmpty) {
+          state = state.copyWith(queue: queue, currentIndex: -1);
+        }
+        return;
+      }
 
       final posMs = ((decoded['positionMs'] as num?)?.toInt() ?? 0)
           .clamp(0, active.durationMs > 0 ? active.durationMs : 1 << 31);
@@ -800,6 +835,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       );
       final shuffle = decoded['shuffleEnabled'] == true;
 
+      _setPositionTick(posMs);
       state = state.copyWith(
         activeTrack: active,
         queue: queue,
@@ -1062,7 +1098,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     _pendingSeekUntil = null;
     _pausedByTransientFocusLoss = false;
     _cancelSilenceAnalysis();
-    await _disposeEngine();
+    _disposeEngine();
     if (_disposed || gen != _playGen) return;
 
     // Start at the spoken word even when the media session starts before
@@ -1087,7 +1123,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       currentIndex: nextIndex,
       hasShuffleHistory: _shuffleHistory.isNotEmpty,
     );
-    positionNotifier.value = initialMs;
+    _setPositionTick(initialMs);
     _syncNowPlaying();
     _scheduleSessionPersist();
 
@@ -1151,7 +1187,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
         _pendingSeekTargetMs = null;
         _pendingSeekUntil = null;
       }
-      positionNotifier.value = ms;
+      _setPositionTick(ms);
       state = state.copyWith(positionMs: ms);
       _evaluateSkipSilence(ms);
     });
@@ -1757,7 +1793,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     _seekGen++;
     _pendingSeekTargetMs = target;
     _pendingSeekUntil = DateTime.now().add(const Duration(milliseconds: 450));
-    positionNotifier.value = target;
+    _setPositionTick(target);
     state = state.copyWith(positionMs: target, isCompleted: false);
     unawaited(_engine?.seek(Duration(milliseconds: target)).catchError((_) {}));
     _syncNowPlaying();
@@ -1810,10 +1846,14 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     _cancelSilenceAnalysis();
     _shuffleBag.clear();
     _shuffleHistory.clear();
-    await _disposeEngine();
+
     final wasBg =
         _bgAudioActive || (!_disposed && ref.mounted && state.bgAudioActive);
     _bgAudioActive = false;
+
+    // Clear activeTrack synchronously before async engine teardown so UI
+    // listeners (including Dismissible swipe-to-dismiss and video handoff)
+    // immediately remove the global mini-bar on the very next frame.
     if (!_disposed && ref.mounted) {
       state = state.copyWith(
         clearActiveTrack: true,
@@ -1827,30 +1867,37 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
         skipSilenceUnsupported: false,
         hasShuffleHistory: false,
       );
-      positionNotifier.value = 0;
+      _setPositionTick(0);
       _scheduleSessionPersist(immediate: true);
     }
+
+    _disposeEngine();
+
     if (wasBg) {
       unawaited(_bridge.stopBackgroundAudio());
     }
   }
 
-  Future<void> _disposeEngine() async {
+  void _disposeEngine() {
     _pendingSeekTargetMs = null;
     _pendingSeekUntil = null;
     final old = _engine;
     _engine = null;
-    if (old != null) {
-      unawaited(old.dispose().catchError((_) {}));
-    }
-    await _playingSub?.cancel();
-    await _posSub?.cancel();
-    await _durSub?.cancel();
-    await _completedSub?.cancel();
+    final playingSub = _playingSub;
+    final posSub = _posSub;
+    final durSub = _durSub;
+    final completedSub = _completedSub;
     _playingSub = null;
     _posSub = null;
     _durSub = null;
     _completedSub = null;
+    if (playingSub != null) unawaited(playingSub.cancel());
+    if (posSub != null) unawaited(posSub.cancel());
+    if (durSub != null) unawaited(durSub.cancel());
+    if (completedSub != null) unawaited(completedSub.cancel());
+    if (old != null) {
+      unawaited(old.dispose().catchError((_) {}));
+    }
   }
 }
 

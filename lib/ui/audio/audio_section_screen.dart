@@ -29,11 +29,10 @@ import '../components/media_actions/media_action_system.dart';
 import '../components/oh_dialogs.dart';
 import '../library/file_operations_sheets.dart';
 import '../player/player_controller.dart';
-import 'audio_cover_picker_sheet.dart';
 import 'audio_favorite_categories_sheet.dart';
 import 'audio_playback_notifier.dart';
 import 'audio_queue_sheet.dart';
-import 'full_audio_player_sheet.dart';
+import 'global_audio_mini_bar.dart';
 
 export 'audio_playback_notifier.dart';
 
@@ -1342,76 +1341,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     );
   }
 
-  // --- Sleep Timer Sheet ---
-
-  Future<void> _showAudioSleepTimerSheet(
-    BuildContext context,
-    AppLocalizations l10n,
-    Color accent,
-    AudioPlaybackState audioState,
-    AudioPlaybackNotifier notifier,
-  ) async {
-    final options = <(AudioSleepTimerMode, String)>[
-      (AudioSleepTimerMode.off, l10n.audioSleepOff),
-      (AudioSleepTimerMode.minutes15, Formatters.ltrIsolate('15m')),
-      (AudioSleepTimerMode.minutes30, Formatters.ltrIsolate('30m')),
-      (AudioSleepTimerMode.minutes45, Formatters.ltrIsolate('45m')),
-      (AudioSleepTimerMode.minutes60, Formatters.ltrIsolate('60m')),
-      (AudioSleepTimerMode.endOfTrack, l10n.audioSleepEndOfTrack),
-    ];
-
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => OhBottomSheetContainer(
-        title: l10n.audioSleepTimerTitle,
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          children: [
-            for (final (mode, label) in options)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Material(
-                  color: audioState.sleepTimerMode == mode
-                      ? accent.withValues(alpha: 0.16)
-                      : OHPalette.surfaceElevated,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: audioState.sleepTimerMode == mode
-                          ? accent
-                          : OHPalette.borderHairline,
-                    ),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    title: Text(
-                      label,
-                      style: TextStyle(
-                        color: audioState.sleepTimerMode == mode
-                            ? accent
-                            : OHPalette.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    trailing: audioState.sleepTimerMode == mode
-                        ? Icon(Icons.check_rounded, color: accent, size: 18)
-                        : null,
-                    onTap: () {
-                      notifier.setSleepTimer(mode);
-                      Navigator.of(ctx).pop();
-                    },
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -1474,7 +1403,7 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
             ?.value
             .audioMinDurationSec ??
         0;
-    final activeTrack = audioState.activeTrack;
+    final isExternallyHosted = GlobalAudioMiniBarHost.isHosted(context);
 
     ref.listen<int>(audioLibraryRefreshSignalProvider, (_, _) {
       if (mounted) unawaited(_checkAndLoad());
@@ -1675,17 +1604,32 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
                     ],
                   ),
 
-                  // Floating Mini Audio Player (hidden while selection bar is active;
-                  // selection bottom action bar is rendered solely by OHMainShell
-                  // via ActiveSelectionOverlay to prevent double-bar overlap).
-                  if (!inSelection && activeTrack != null)
-                    _buildMiniAudioPlayer(
-                      context: context,
-                      l10n: l10n,
-                      accent: accent,
-                      audioState: audioState,
-                      audioNotifier: audioNotifier,
-                      activeTrack: activeTrack,
+                  // When hosted inside OHMainShell, the persistent GlobalAudioMiniBar
+                  // is rendered once at the shell level above the bottom nav bar.
+                  // When mounted standalone outside OHMainShell, reuse the exact
+                  // same GlobalAudioMiniBar widget with zero duplication.
+                  if (!isExternallyHosted)
+                    Positioned(
+                      left: GlobalAudioMiniBarLayout.miniBarHorizontalInset(
+                        NavBarStyle.floatingPill,
+                        standalone: true,
+                      ),
+                      right: GlobalAudioMiniBarLayout.miniBarHorizontalInset(
+                        NavBarStyle.floatingPill,
+                        standalone: true,
+                      ),
+                      bottom: GlobalAudioMiniBarLayout.miniBarBottomOffset(
+                        NavBarStyle.floatingPill,
+                        standalone: true,
+                      ),
+                      child: SafeArea(
+                        top: false,
+                        child: GlobalAudioMiniBar(
+                          visible: !inSelection,
+                          standalone: true,
+                          engineFactory: widget.engineFactory,
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -1906,8 +1850,11 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     required _AudioPlaylistView? activePlaylist,
     required bool inSelection,
   }) {
-    final bottomPad = (audioState.activeTrack != null ? 290 : 116) +
-        MediaQuery.paddingOf(context).bottom;
+    final bottomPad = GlobalAudioMiniBarLayout.scrollBottomClearance(
+      context,
+      hasActiveAudio: audioState.activeTrack != null,
+      baseClearance: 116.0,
+    );
 
     // 1. Audio Folder Detail View
     if (activeFolder != null) {
@@ -2606,177 +2553,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
     AudioFavoriteCategoriesSheet.show(
       context,
       contentUris: selectedTracks.map((t) => t.contentUri).toList(),
-    );
-  }
-
-  Widget _buildMiniAudioPlayer({
-    required BuildContext context,
-    required AppLocalizations l10n,
-    required Color accent,
-    required AudioPlaybackState audioState,
-    required AudioPlaybackNotifier audioNotifier,
-    required AudioItem activeTrack,
-  }) {
-    final oh = context.ohColors;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final navStyle = ref.watch(
-          userPreferencesProvider.select((p) => p.value?.navBarStyle),
-        ) ??
-        NavBarStyle.floatingPill;
-    final bottomOffset =
-        (navStyle == NavBarStyle.dockedBar ? 68.0 : 80.0) + bottomInset;
-    final durationMs = audioState.durationMs;
-    final effectiveDurationMs =
-        durationMs > 0 ? durationMs : activeTrack.durationMs;
-    final isPlaying = audioState.isPlaying;
-    final audioMeta = ref.watch(
-      extendedMetadataProvider.select((s) => s.audioFor(activeTrack.contentUri)),
-    );
-    final artistLabel = _localizedArtist(activeTrack, l10n);
-
-    return Positioned(
-      left: 16,
-      right: 16,
-      bottom: bottomOffset,
-      child: Dismissible(
-        key: ValueKey('mini_audio_${activeTrack.contentUri}'),
-        direction: DismissDirection.horizontal,
-        onDismissed: (_) => audioNotifier.stopAndClear(),
-        child: Material(
-          color: oh.glassFill,
-          elevation: 12,
-          shadowColor: Colors.black.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => FullAudioPlayerSheet.show(
-              context,
-              engineFactory: widget.engineFactory,
-              onOpenSleepTimer: () => _showAudioSleepTimerSheet(
-                context,
-                l10n,
-                accent,
-                audioState,
-                audioNotifier,
-              ),
-            ),
-            child: Container(
-              height: 64,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: audioState.skipSilenceEnabled
-                      ? accent.withValues(alpha: 0.45)
-                      : oh.glassStroke,
-                ),
-              ),
-              child: Column(
-                children: [
-                  ValueListenableBuilder<int>(
-                    valueListenable: audioNotifier.positionNotifier,
-                    builder: (context, posMs, _) {
-                      final frac = effectiveDurationMs > 0
-                          ? (posMs / effectiveDurationMs).clamp(0.0, 1.0)
-                          : 0.0;
-                      return LinearProgressIndicator(
-                        value: frac,
-                        minHeight: 2.5,
-                        backgroundColor:
-                            oh.borderHairline.withValues(alpha: 0.4),
-                        valueColor: AlwaysStoppedAnimation<Color>(accent),
-                      );
-                    },
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: Row(
-                        children: [
-                          AudioArtworkWidget(
-                            contentUri: activeTrack.contentUri,
-                            audioMeta: audioMeta,
-                            size: 42,
-                            borderRadius: 10,
-                            accentColor: accent,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  activeTrack.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: oh.textPrimary,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.15,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  artistLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: oh.textSecondary,
-                                    fontSize: 11.5,
-                                    height: 1.1,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Material(
-                            color: accent,
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: audioNotifier.togglePlayPause,
-                              child: SizedBox(
-                                width: 38,
-                                height: 38,
-                                child: Icon(
-                                  isPlaying
-                                      ? Icons.pause_rounded
-                                      : Icons.play_arrow_rounded,
-                                  color: OHTheme.contrastSafeOnColor(accent),
-                                  size: 22,
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          IconButton(
-                            tooltip: l10n.audioCloseTooltip,
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 34,
-                              minHeight: 34,
-                            ),
-                            onPressed: audioNotifier.stopAndClear,
-                            icon: Icon(
-                              Icons.close_rounded,
-                              color: oh.textSecondary,
-                              size: 19,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

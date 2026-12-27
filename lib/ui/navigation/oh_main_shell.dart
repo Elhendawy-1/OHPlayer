@@ -18,6 +18,7 @@ import '../../data/tasks/background_task_manager.dart';
 import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_section_screen.dart';
+import '../audio/global_audio_mini_bar.dart';
 import '../components/oh_dialogs.dart';
 import '../components/whats_new_sheet.dart';
 import '../folders/folders_screen.dart';
@@ -453,6 +454,9 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
       ),
     );
     final miniController = ref.watch(miniPlayerProvider);
+    final hasActiveAudioTrack = ref.watch(
+      audioPlaybackProvider.select((s) => s.activeTrack != null),
+    );
 
     // Respect autoCheckUpdatesOnStartup preference (strict offline-only when false)
     if (!kIsWeb && shellPrefs.hasValue && !_startupUpdateChecked) {
@@ -562,6 +566,10 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
     final isSubScreen = _showPrivateVaultPlaceholder ||
         _showPlaylistsScreen ||
         _showActionBarCustomizer;
+    final isSelectionActive =
+        activeSelectionOverlay != null || libraryState.isSelectionMode;
+    final showGlobalAudioMiniBar =
+        hasActiveAudioTrack && !isSubScreen && !isSelectionActive;
 
     return PopScope(
       canPop: false,
@@ -607,78 +615,80 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         body: Stack(
           children: [
             Positioned.fill(
-              child: switch (_activeTab) {
-                MainTab.home => HomeLibraryScreen(
-                    onPlayAt: (video, time) => _openVideoInPlayer(video, searchPositionMs: time),
-                    language: shellPrefs.language,
-                    onToggleLanguage: (lang) =>
-                        ref.read(userPreferencesProvider.notifier).setLanguage(lang),
-                    onOpenFolderFromSearch: (folder) {
-                      libraryNotifier.selectFolder(folder);
-                      setState(() {
-                        _activeTab = MainTab.folders;
-                        _showPrivateVaultPlaceholder = false;
-                        _showPlaylistsScreen = false;
-                      });
-                    },
-                    onOpenPlaylistFromSearch: (playlist) {
-                      libraryNotifier.selectPlaylist(playlist.id);
-                      setState(() {
-                        _activeTab = MainTab.folders;
-                        _showPrivateVaultPlaceholder = false;
-                        _showPlaylistsScreen = true;
-                      });
-                    },
-                  ),
-                MainTab.folders => _showPrivateVaultPlaceholder
-                    ? PrivateVaultScreen(
-                        entries: libraryState.vaultEntries,
-                        lockedFolders: libraryState.lockedVaultFolders,
-                        lockedFolderVideos:
-                            libraryState.lockedVaultFolderVideos,
-                        onPlayEntry: _openVaultEntryInPlayer,
-                        onPlayLockedVideo: _openLockedVideoInPlayer,
-                        onRemoveEntry: libraryNotifier.removeFromVault,
-                        onUnlockFolder: (folder) {
-                          ref
-                              .read(extendedMetadataProvider.notifier)
-                              .setFolderVaultLocked(folder.folderId, false);
-                          showOhSnackBar(context, l10n.folderVaultUnlockedNotice);
-                        },
-                        onBack: () =>
-                            setState(() => _showPrivateVaultPlaceholder = false),
-                      )
-                    : _showPlaylistsScreen
-                        ? PlaylistsScreen(
-                            onBack: () {
-                              libraryNotifier.selectPlaylist(null);
-                              setState(() => _showPlaylistsScreen = false);
-                            },
-                          )
-                        : FoldersScreen(
-                            folderTreeSegments: _folderTreeSegments,
-                            onOpenVault: () => setState(
-                              () => _showPrivateVaultPlaceholder = true,
+              child: GlobalAudioMiniBarHost(
+                child: switch (_activeTab) {
+                  MainTab.home => HomeLibraryScreen(
+                      onPlayAt: (video, time) => _openVideoInPlayer(video, searchPositionMs: time),
+                      language: shellPrefs.language,
+                      onToggleLanguage: (lang) =>
+                          ref.read(userPreferencesProvider.notifier).setLanguage(lang),
+                      onOpenFolderFromSearch: (folder) {
+                        libraryNotifier.selectFolder(folder);
+                        setState(() {
+                          _activeTab = MainTab.folders;
+                          _showPrivateVaultPlaceholder = false;
+                          _showPlaylistsScreen = false;
+                        });
+                      },
+                      onOpenPlaylistFromSearch: (playlist) {
+                        libraryNotifier.selectPlaylist(playlist.id);
+                        setState(() {
+                          _activeTab = MainTab.folders;
+                          _showPrivateVaultPlaceholder = false;
+                          _showPlaylistsScreen = true;
+                        });
+                      },
+                    ),
+                  MainTab.folders => _showPrivateVaultPlaceholder
+                      ? PrivateVaultScreen(
+                          entries: libraryState.vaultEntries,
+                          lockedFolders: libraryState.lockedVaultFolders,
+                          lockedFolderVideos:
+                              libraryState.lockedVaultFolderVideos,
+                          onPlayEntry: _openVaultEntryInPlayer,
+                          onPlayLockedVideo: _openLockedVideoInPlayer,
+                          onRemoveEntry: libraryNotifier.removeFromVault,
+                          onUnlockFolder: (folder) {
+                            ref
+                                .read(extendedMetadataProvider.notifier)
+                                .setFolderVaultLocked(folder.folderId, false);
+                            showOhSnackBar(context, l10n.folderVaultUnlockedNotice);
+                          },
+                          onBack: () =>
+                              setState(() => _showPrivateVaultPlaceholder = false),
+                        )
+                      : _showPlaylistsScreen
+                          ? PlaylistsScreen(
+                              onBack: () {
+                                libraryNotifier.selectPlaylist(null);
+                                setState(() => _showPlaylistsScreen = false);
+                              },
+                            )
+                          : FoldersScreen(
+                              folderTreeSegments: _folderTreeSegments,
+                              onOpenVault: () => setState(
+                                () => _showPrivateVaultPlaceholder = true,
+                              ),
+                              onOpenPlaylists: () =>
+                                  setState(() => _showPlaylistsScreen = true),
                             ),
-                            onOpenPlaylists: () =>
-                                setState(() => _showPlaylistsScreen = true),
-                          ),
-                MainTab.audio => AudioSectionScreen(
-                    skipBackwardSeconds: shellPrefs.skipBackwardSeconds,
-                    skipForwardSeconds: shellPrefs.skipForwardSeconds,
-                  ),
-                MainTab.settings => _showActionBarCustomizer
-                    ? ActionBarCustomizerScreen(
-                        onBack: () =>
-                            setState(() => _showActionBarCustomizer = false),
-                      )
-                    : SettingsScreen(
-                        onOpenActionBarCustomizer: () =>
-                            setState(() => _showActionBarCustomizer = true),
-                        onShowQuickTips: () =>
-                            setState(() => _showQuickTipsManual = true),
-                      ),
-              },
+                  MainTab.audio => AudioSectionScreen(
+                      skipBackwardSeconds: shellPrefs.skipBackwardSeconds,
+                      skipForwardSeconds: shellPrefs.skipForwardSeconds,
+                    ),
+                  MainTab.settings => _showActionBarCustomizer
+                      ? ActionBarCustomizerScreen(
+                          onBack: () =>
+                              setState(() => _showActionBarCustomizer = false),
+                        )
+                      : SettingsScreen(
+                          onOpenActionBarCustomizer: () =>
+                              setState(() => _showActionBarCustomizer = true),
+                          onShowQuickTips: () =>
+                              setState(() => _showQuickTipsManual = true),
+                        ),
+                },
+              ),
             ),
 
             // Exactly ONE bottom bar: Active Selection Overlay OR Library Selection Bar OR Navigation Dock
@@ -751,6 +761,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                               ),
                             )
                           : Container(
+                              key: const ValueKey('shell_bottom_nav_bar'),
                               padding: EdgeInsets.symmetric(
                                 horizontal: shellPrefs.navBarStyle ==
                                         NavBarStyle.dockedBar
@@ -830,12 +841,45 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                 ),
               ),
 
+            // Persistent Global Audio Mini-Player Banner (above bottom nav on all 4 tabs)
+            AnimatedPositioned(
+              duration: OHMotion.normal,
+              curve: OHMotion.standard,
+              left: GlobalAudioMiniBarLayout.miniBarHorizontalInset(
+                shellPrefs.navBarStyle,
+              ),
+              right: GlobalAudioMiniBarLayout.miniBarHorizontalInset(
+                shellPrefs.navBarStyle,
+              ),
+              bottom: GlobalAudioMiniBarLayout.miniBarBottomOffset(
+                shellPrefs.navBarStyle,
+              ),
+              child: IgnorePointer(
+                ignoring: !showGlobalAudioMiniBar,
+                child: SafeArea(
+                  top: false,
+                  child: GlobalAudioMiniBar(
+                    visible: showGlobalAudioMiniBar,
+                    navBarStyle: shellPrefs.navBarStyle,
+                  ),
+                ),
+              ),
+            ),
+
             // Floating minimal Background Tasks pill (only when active tasks exist)
             if (activeTasks.isNotEmpty)
-              Positioned(
+              AnimatedPositioned(
+                key: const ValueKey('shell_background_tasks_pill'),
+                duration: OHMotion.normal,
+                curve: OHMotion.standard,
                 left: 22,
                 right: 22,
-                bottom: 84,
+                bottom: GlobalAudioMiniBarLayout.backgroundTasksBottomOffset(
+                  navBarStyle: shellPrefs.navBarStyle,
+                  isAudioMiniBarVisible: showGlobalAudioMiniBar,
+                  isSelectionActive: isSelectionActive,
+                  isSubScreen: isSubScreen,
+                ),
                 child: SafeArea(
                   top: false,
                   child: Align(

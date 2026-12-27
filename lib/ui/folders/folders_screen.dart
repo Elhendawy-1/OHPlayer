@@ -14,6 +14,8 @@ import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
+import '../audio/audio_playback_notifier.dart';
+import '../audio/global_audio_mini_bar.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../library/file_operations_sheets.dart';
@@ -93,6 +95,9 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
     final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    final hasActiveAudio = ref.watch(
+      audioPlaybackProvider.select((s) => s.activeTrack != null),
+    );
     _scheduleCleanerReclaimableCompute(state.allUnvaultedVideos);
 
     if (state.selectedFolderId != null) {
@@ -394,7 +399,15 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                         ),
                       )
                     : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 108),
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    6,
+                    20,
+                    GlobalAudioMiniBarLayout.scrollBottomClearance(
+                      context,
+                      hasActiveAudio: hasActiveAudio,
+                    ),
+                  ),
                   itemCount: state.folderVideos.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 12),
                   itemBuilder: (context, idx) {
@@ -530,7 +543,10 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
             20,
             14,
             20,
-            108 + MediaQuery.paddingOf(context).bottom,
+            GlobalAudioMiniBarLayout.scrollBottomClearance(
+              context,
+              hasActiveAudio: hasActiveAudio,
+            ),
           ),
           children: [
             Row(
