@@ -366,6 +366,11 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
       await setMpvProperty('hwdec-codecs', 'all');
       await setMpvProperty('framedrop', 'vo');
       await setMpvProperty('video-sync', 'audio');
+      // Shorten the queue of old-rate audio on local Android videos. Leave
+      // more headroom on low-memory phones and preserve audio-only defaults.
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await setMpvProperty('audio-buffer', lowRamDevice ? '0.15' : '0.08');
+      }
     }
     _currentUriIsExternal = isRemovableOrSafUri(uri);
     _stallWatchdog?.cancel();

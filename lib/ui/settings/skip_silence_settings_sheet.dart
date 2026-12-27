@@ -23,6 +23,9 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.ohColors;
     final l10n = AppLocalizations.of(context)!;
+    final ar = l10n.localeName.startsWith('ar');
+    final seconds = ar ? ' ث' : 's';
+    final milliseconds = ar ? ' ملّي ثانية' : 'ms';
     final accent = Theme.of(context).colorScheme.primary;
     final prefs =
         ref.watch(userPreferencesProvider).value ?? const UserPreferences();
@@ -87,7 +90,9 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
                               ?.copyWith(color: c.textPrimary),
                         ),
                         Text(
-                          'Automatically fast-forward quiet gaps during playback',
+                          ar
+                              ? 'تسريع فترات الصمت تلقائيًا أثناء التشغيل'
+                              : 'Automatically fast-forward quiet gaps during playback',
                           style: TextStyle(
                             fontSize: 12,
                             color: c.textSecondary,
@@ -124,7 +129,7 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            'Skip silent segments in lectures & podcasts',
+                            l10n.skipSilenceHint,
                             style: TextStyle(
                               fontSize: 12,
                               color: c.textSecondary,
@@ -147,7 +152,7 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
 
               // Sensitivity segmented control
               Text(
-                'Sensitivity',
+                l10n.skipSilenceSensitivityLabel,
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
@@ -159,18 +164,18 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
                 width: double.infinity,
                 child: SegmentedButton<SkipSilenceSensitivity>(
                   key: const ValueKey('skip_silence_sensitivity_control'),
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: SkipSilenceSensitivity.low,
-                      label: Text('Low'),
+                      label: Text(l10n.skipSilenceSensitivityLow),
                     ),
                     ButtonSegment(
                       value: SkipSilenceSensitivity.balanced,
-                      label: Text('Balanced'),
+                      label: Text(l10n.skipSilenceSensitivityBalanced),
                     ),
                     ButtonSegment(
                       value: SkipSilenceSensitivity.high,
-                      label: Text('High'),
+                      label: Text(l10n.skipSilenceSensitivityHigh),
                     ),
                   ],
                   selected: {prefs.skipSilenceSensitivity},
@@ -203,8 +208,8 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
               // Min Silence Duration slider (0.3s - 2.0s)
               _SliderRow(
                 sliderKey: const ValueKey('skip_silence_min_duration_slider'),
-                label: 'Min Silence Duration',
-                valueText: '${minDurationSec.toStringAsFixed(1)}s',
+                label: l10n.skipSilenceMinDurationLabel,
+                valueText: '${minDurationSec.toStringAsFixed(1)}$seconds',
                 value: minDurationSec,
                 min: 0.3,
                 max: 2.0,
@@ -218,8 +223,8 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
               // Min Retained Pause slider (0.1s - 0.6s)
               _SliderRow(
                 sliderKey: const ValueKey('skip_silence_retained_pause_slider'),
-                label: 'Min Retained Pause',
-                valueText: '${retainedPauseSec.toStringAsFixed(1)}s',
+                label: l10n.skipSilenceRetainedPauseLabel,
+                valueText: '${retainedPauseSec.toStringAsFixed(1)}$seconds',
                 value: retainedPauseSec,
                 min: 0.1,
                 max: 0.6,
@@ -233,8 +238,8 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
               // Speech Padding slider (80ms - 300ms)
               _SliderRow(
                 sliderKey: const ValueKey('skip_silence_speech_padding_slider'),
-                label: 'Speech Padding',
-                valueText: '${speechPaddingMs.round()}ms',
+                label: l10n.skipSilenceSpeechPreservationPadding,
+                valueText: '${speechPaddingMs.round()}$milliseconds',
                 value: speechPaddingMs,
                 min: 80,
                 max: 300,
@@ -261,7 +266,7 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Music-Aware Mode',
+                            l10n.skipSilenceMusicAwareTitle,
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
@@ -269,7 +274,7 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            'Preserve intentional quiet passages in music',
+                            l10n.skipSilenceMusicAwareHint,
                             style: TextStyle(
                               fontSize: 12,
                               color: c.textSecondary,

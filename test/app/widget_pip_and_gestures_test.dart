@@ -256,6 +256,30 @@ Widget _wrapWithProviders(
 }
 
 void main() {
+  testWidgets('Hold speed hint expires once per press, even across rebuilds', (
+    tester,
+  ) async {
+    Widget press(Color accent) => MaterialApp(
+      localizationsDelegates: const [AppLocalizations.delegate],
+      home: Scaffold(body: HoldSpeedBanner(holdSpeed: 2, accent: accent)),
+    );
+    final hint = find.byIcon(Icons.fast_forward_rounded);
+    await tester.pumpWidget(press(Colors.blue));
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(hint, findsOneWidget);
+    await tester.pumpWidget(press(Colors.red));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(hint, findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    expect(hint, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(press(Colors.blue));
+    expect(hint, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.takeException(), isNull);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
@@ -511,8 +535,8 @@ void main() {
       expect(entered, isTrue);
       expect(bridge.callLog, ['updatePipState', 'enterPip']);
       expect(bridge.pipStateUpdates.last['isPlaying'], isTrue);
-      expect(bridge.pipStateUpdates.last['skipBackwardSeconds'], 15);
-      expect(bridge.pipStateUpdates.last['skipForwardSeconds'], 20);
+      expect(bridge.pipStateUpdates.last['skipBackwardSeconds'], 10);
+      expect(bridge.pipStateUpdates.last['skipForwardSeconds'], 10);
       expect(bridge.pipStateUpdates.last['title'], 'Interstellar 4K');
 
       // Native pipChanged(true) enters PiP mode cleanly
@@ -533,17 +557,17 @@ void main() {
       expect(ctrl.state.isPlaying, isTrue);
       expect(bridge.pipStateUpdates.last['isPlaying'], isTrue);
 
-      // Native RemoteAction: Fast-Forward (+20s custom skip)
+      // Native RemoteAction: Fast-Forward (+10s in PiP)
       final beforeFwd = ctrl.state.positionMs;
       bridge.emitEvent({'type': 'remoteCommand', 'command': 'skipForward'});
       await Future<void>.delayed(const Duration(milliseconds: 40));
-      expect(ctrl.state.positionMs, greaterThanOrEqualTo(beforeFwd + 19000));
+      expect(ctrl.state.positionMs, closeTo(beforeFwd + 10000, 500));
 
-      // Native RemoteAction: Rewind (-15s custom skip)
+      // Native RemoteAction: Rewind (-10s in PiP)
       final beforeRew = ctrl.state.positionMs;
       bridge.emitEvent({'type': 'remoteCommand', 'command': 'skipBackward'});
       await Future<void>.delayed(const Duration(milliseconds: 40));
-      expect(ctrl.state.positionMs, lessThanOrEqualTo(beforeRew - 14000));
+      expect(ctrl.state.positionMs, closeTo(beforeRew - 10000, 500));
 
       // Native RemoteAction: Cycle Speed (1.0 -> 1.5 -> 2.0 -> 1.0)
       bridge.emitEvent({'type': 'remoteCommand', 'command': 'cycleSpeed'});
@@ -561,6 +585,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 40));
       expect(ctrl.state.playbackSpeed, 1.0);
       expect(bridge.pipStateUpdates.last['playbackSpeed'], 1.0);
+
+      // Full-screen preferences remain independent from the PiP controls.
+      expect(ctrl.state.skipBackwardSeconds, 15);
+      expect(ctrl.state.skipForwardSeconds, 20);
 
       // Native PiP Dismissed -> pauses cleanly and exits PiP mode
       bridge.emitEvent({'type': 'remoteCommand', 'command': 'pipDismissed'});
@@ -723,11 +751,12 @@ void main() {
         expect(ctrl.state.isPlaying, isTrue);
 
         // Even in Arabic RTL, Rewind stays physically LEFT and Fast-Forward stays physically RIGHT
-        final rewindX = tester.getCenter(find.byIcon(Icons.fast_rewind_rounded)).dx;
+        final rewindX = tester.getCenter(find.byIcon(Icons.replay_10_rounded)).dx;
         final pauseX = tester.getCenter(find.byIcon(Icons.pause_rounded)).dx;
-        final forwardX = tester.getCenter(find.byIcon(Icons.fast_forward_rounded)).dx;
+        final forwardX = tester.getCenter(find.byIcon(Icons.forward_10_rounded)).dx;
         expect(rewindX, lessThan(pauseX));
         expect(pauseX, lessThan(forwardX));
+        expect(pauseX, closeTo((rewindX + forwardX) / 2, 0.5));
 
         // Tap Pause -> pauses playback and switches icon to Play instantly
         await tester.tap(find.byIcon(Icons.pause_rounded));
@@ -745,14 +774,14 @@ void main() {
 
         // Tap Fast-Forward -> skips forward +10s
         final posBeforeFwd = ctrl.state.positionMs;
-        await tester.tap(find.byIcon(Icons.fast_forward_rounded));
+        await tester.tap(find.byIcon(Icons.forward_10_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
         expect(ctrl.state.positionMs, greaterThan(posBeforeFwd));
 
         // Tap Rewind -> skips backward -10s
         final posBeforeRew = ctrl.state.positionMs;
-        await tester.tap(find.byIcon(Icons.fast_rewind_rounded));
+        await tester.tap(find.byIcon(Icons.replay_10_rounded));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
         expect(ctrl.state.positionMs, lessThan(posBeforeRew));

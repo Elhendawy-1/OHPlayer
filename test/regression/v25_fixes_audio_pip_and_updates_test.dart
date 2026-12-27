@@ -295,7 +295,7 @@ void main() {
 
   group('2. PiP Uniform Buttons & Unified 16:9 Framing', () {
     testWidgets(
-      'FloatingMiniPlayer renders 3 equal circular transport buttons (36x36) with symmetric spacing and BoxFit.contain',
+      'FloatingMiniPlayer renders 3 equal circular transport buttons (44x44) with symmetric spacing and BoxFit.contain',
       (tester) async {
         final store = InMemoryOHStore();
         addTearDown(store.close);
@@ -348,7 +348,7 @@ void main() {
         // Locate each transport button InkWell
         final rewindBtn = tester.getSize(
           find.ancestor(
-            of: find.byIcon(Icons.fast_rewind_rounded),
+            of: find.byIcon(Icons.replay_10_rounded),
             matching: find.byType(InkWell),
           ).first,
         );
@@ -363,22 +363,22 @@ void main() {
         );
         final forwardBtn = tester.getSize(
           find.ancestor(
-            of: find.byIcon(Icons.fast_forward_rounded),
+            of: find.byIcon(Icons.forward_10_rounded),
             matching: find.byType(InkWell),
           ).first,
         );
 
-        expect(rewindBtn.width, 36.0);
-        expect(rewindBtn.height, 36.0);
-        expect(playPauseBtn.width, 36.0);
-        expect(playPauseBtn.height, 36.0);
-        expect(forwardBtn.width, 36.0);
-        expect(forwardBtn.height, 36.0);
+        expect(rewindBtn.width, 44.0);
+        expect(rewindBtn.height, 44.0);
+        expect(playPauseBtn.width, 44.0);
+        expect(playPauseBtn.height, 44.0);
+        expect(forwardBtn.width, 44.0);
+        expect(forwardBtn.height, 44.0);
 
         // Verify symmetric spacing between centers
-        final rx = tester.getCenter(find.byIcon(Icons.fast_rewind_rounded)).dx;
+        final rx = tester.getCenter(find.byIcon(Icons.replay_10_rounded)).dx;
         final px = tester.getCenter(playPauseFinder).dx;
-        final fx = tester.getCenter(find.byIcon(Icons.fast_forward_rounded)).dx;
+        final fx = tester.getCenter(find.byIcon(Icons.forward_10_rounded)).dx;
         expect((px - rx - (fx - px)).abs(), lessThanOrEqualTo(1.5));
 
         await tester.pumpWidget(const SizedBox.shrink());

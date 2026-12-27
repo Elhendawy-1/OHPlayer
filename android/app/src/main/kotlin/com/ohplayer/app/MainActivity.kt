@@ -342,6 +342,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val videoPlugin = com.alexmercerind.media_kit_video.MediaKitVideoPlugin::class.java
+        if (flutterEngine.plugins.has(videoPlugin)) {
+            flutterEngine.plugins.remove(videoPlugin)
+            flutterEngine.plugins.add(SessionVideoPlugin())
+        }
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, eventChannelName)
             .setStreamHandler(object : EventChannel.StreamHandler {

@@ -835,6 +835,7 @@ class PlayerController extends ChangeNotifier {
 
     final engine = _createEngineForMode(decoderMode);
     _engine = engine;
+    int? audioErrorAt;
 
     _subs.add(
       engine.playingStream.listen((playing) {
@@ -918,6 +919,19 @@ class PlayerController extends ChangeNotifier {
         }
         if (ms > _watchdogBaselinePosMs) {
           _hwFallbackWatchdog?.cancel();
+        }
+        // An isolated damaged audio packet can be followed by valid frames.
+        // Keep the blocking retry UI for a stall or a fatal decoder failure.
+        final failedAt = audioErrorAt;
+        if (failedAt != null &&
+            _state.isPlaying &&
+            ms >= failedAt + 500 &&
+            _state.errorMessage != null &&
+            _state.errorMessage!.trimLeft().toLowerCase().startsWith('error decoding audio')) {
+          audioErrorAt = null;
+          final warning = _state.errorMessage!;
+          _state = _state.copyWith(clearError: true);
+          showTransientNotice(warning);
         }
         _evaluateSkipSilence(ms);
         if (ms == _state.positionMs) return;
@@ -1086,6 +1100,9 @@ class PlayerController extends ChangeNotifier {
           _handleStorageDisconnected();
           return;
         }
+        audioErrorAt = err.trimLeft().toLowerCase().startsWith('error decoding audio')
+            ? _state.positionMs
+            : null;
         _hwFallbackWatchdog?.cancel();
         _bufferingDebounceTimer?.cancel();
         _state = _state.copyWith(
@@ -1186,8 +1203,8 @@ class PlayerController extends ChangeNotifier {
         aspectWidth: _state.videoWidth,
         aspectHeight: _state.videoHeight,
         playbackSpeed: _state.playbackSpeed,
-        skipBackwardSeconds: _state.skipBackwardSeconds,
-        skipForwardSeconds: _state.skipForwardSeconds,
+        skipBackwardSeconds: 10,
+        skipForwardSeconds: 10,
         title: _state.title,
       ),
     );
@@ -1290,7 +1307,10 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> triggerSkip(SkipDirection direction) async {
+  Future<void> triggerSkip(
+    SkipDirection direction, {
+    bool fromMiniPlayer = false,
+  }) async {
     if (_state.isLocked) return;
     final engine = _engine;
     if (engine == null) return;
@@ -1300,8 +1320,8 @@ class PlayerController extends ChangeNotifier {
       direction: direction,
       currentPositionMs: _state.positionMs,
       durationMs: _state.durationMs,
-      backwardSeconds: _state.skipBackwardSeconds,
-      forwardSeconds: _state.skipForwardSeconds,
+      backwardSeconds: fromMiniPlayer || _state.isInPipMode ? 10 : _state.skipBackwardSeconds,
+      forwardSeconds: fromMiniPlayer || _state.isInPipMode ? 10 : _state.skipForwardSeconds,
       nowMs: DateTime.now().millisecondsSinceEpoch,
     );
     _state = _state.copyWith(
@@ -1366,7 +1386,7 @@ class PlayerController extends ChangeNotifier {
     if (active && (_state.isLocked || !_state.isPlaying || _state.isEnded)) {
       return;
     }
-    if (!active && !_state.isHoldFastForward) return;
+    if (active == _state.isHoldFastForward) return;
     if (active) {
       _exitSilenceSkip(restoreRate: false);
     }
@@ -1534,8 +1554,8 @@ class PlayerController extends ChangeNotifier {
       aspectWidth: _state.videoWidth,
       aspectHeight: _state.videoHeight,
       playbackSpeed: _state.playbackSpeed,
-      skipBackwardSeconds: _state.skipBackwardSeconds,
-      skipForwardSeconds: _state.skipForwardSeconds,
+      skipBackwardSeconds: 10,
+      skipForwardSeconds: 10,
       title: _state.title,
     );
     final res = await _bridge.enterPip(

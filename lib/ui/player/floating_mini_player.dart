@@ -376,16 +376,17 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                                         MainAxisAlignment.spaceEvenly,
                                     children: [
                                       _MiniTransportButton(
-                                        icon: Icons.fast_rewind_rounded,
-                                        size: 36,
-                                        iconSize: 20,
+                                        icon: Icons.replay_10_rounded,
+                                        size: 44,
+                                        iconSize: 25,
                                         tooltip: l10n?.pipRewindTooltip(
-                                              st.skipBackwardSeconds,
+                                              10,
                                             ) ??
                                             'Rewind',
                                         onTap: () {
                                           widget.controller.triggerSkip(
                                             SkipDirection.backward,
+                                            fromMiniPlayer: true,
                                           );
                                           _scheduleAutoHide();
                                         },
@@ -394,8 +395,8 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                                         icon: st.isPlaying
                                             ? Icons.pause_rounded
                                             : Icons.play_arrow_rounded,
-                                        size: 36,
-                                        iconSize: st.isPlaying ? 20 : 21,
+                                        size: 44,
+                                        iconSize: st.isPlaying ? 26 : 28,
                                         primary: true,
                                         tooltip: st.isPlaying
                                             ? (l10n?.a11yPause ?? 'Pause')
@@ -409,16 +410,17 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
                                         },
                                       ),
                                       _MiniTransportButton(
-                                        icon: Icons.fast_forward_rounded,
-                                        size: 36,
-                                        iconSize: 20,
+                                        icon: Icons.forward_10_rounded,
+                                        size: 44,
+                                        iconSize: 25,
                                         tooltip: l10n?.pipForwardTooltip(
-                                              st.skipForwardSeconds,
+                                              10,
                                             ) ??
                                             'Forward',
                                         onTap: () {
                                           widget.controller.triggerSkip(
                                             SkipDirection.forward,
+                                            fromMiniPlayer: true,
                                           );
                                           _scheduleAutoHide();
                                         },

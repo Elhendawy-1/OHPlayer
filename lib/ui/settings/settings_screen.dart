@@ -338,8 +338,16 @@ class SettingsScreen extends ConsumerWidget {
               icon: Icons.fast_forward_outlined,
               title: l10n.skipSilenceSettingsTitle,
               subtitle: prefs.skipSilenceEnabled
-                  ? 'On · ${prefs.skipSilenceSensitivity.name}'
-                  : 'Off · Tap to configure thresholds',
+                  ? (isRtl
+                        ? switch (prefs.skipSilenceSensitivity) {
+                            SkipSilenceSensitivity.low => 'مفعّل · حساسية منخفضة',
+                            SkipSilenceSensitivity.balanced => 'مفعّل · حساسية متوازنة',
+                            SkipSilenceSensitivity.high => 'مفعّل · حساسية عالية',
+                          }
+                        : 'On · ${prefs.skipSilenceSensitivity.name}')
+                  : (isRtl
+                        ? 'متوقف · اضغط لضبط الحساسية والمدة'
+                        : 'Off · Tap to configure thresholds'),
               accent: accent,
               chevronIcon: chevronIcon,
               onTap: () => SkipSilenceSettingsSheet.show(context),
@@ -350,7 +358,7 @@ class SettingsScreen extends ConsumerWidget {
               icon: Icons.subtitles_outlined,
               title: l10n.sttModelsAndLanguageTitle,
               subtitle:
-                  'Offline Whisper · ${prefs.selectedWhisperModelId} (${prefs.defaultTranscriptionLang.toUpperCase()})',
+                  '${isRtl ? 'تفريغ محلي' : 'Offline Whisper'} · ${prefs.selectedWhisperModelId} (${prefs.defaultTranscriptionLang.toUpperCase()})',
               accent: accent,
               chevronIcon: chevronIcon,
               onTap: () => SttModelsSheet.show(
@@ -786,6 +794,7 @@ class _AudioMinDurationRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final ar = Localizations.localeOf(context).languageCode == 'ar';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
@@ -834,7 +843,9 @@ class _AudioMinDurationRow extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          sec == 0 ? 'Off' : '${sec}s',
+                          sec == 0
+                              ? (ar ? 'إيقاف' : 'Off')
+                              : (ar ? '$sec ث' : '${sec}s'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,

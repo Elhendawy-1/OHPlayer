@@ -20,7 +20,7 @@ The API 35 x86_64 emulator debug run skipped 5.25 seconds of a 6.018 second refe
 
 Automated widget tracing recorded 457 pointer-down events across a run of 214 passing tests. This includes repeated targets and drag starts. It cannot establish a count of visually verified controls.
 
-Flutter analysis reported no issues and all 436 tests passed. The widget tracing run overlaps this suite.
+Flutter analysis reported no issues and all 438 tests passed. The widget tracing run overlaps this suite.
 
 ### Galaxy S23 Ultra · Android ARM64
 
@@ -42,7 +42,15 @@ The preview runs alongside the original application. In Arabic, checked appearan
 
 Selected the trial folder and deselected Cairo, then transcribed the video and audio in English. The gravity query showed four hits across two files at 00:04 and 00:15. Filtering by media type reduced the list to two matching results for each type. Opening the second video result launched the test video in landscape. A separate Egyptian Arabic run indexed Cairo. Typing ازيك without the hamza matched both إزيك occurrences at 00:00 and 00:11. Timestamps in this UI truncate to seconds.
 
-The first audio session reported zero on initial launch from a timed hit. The revised engine receives the start offset at open, and the notifier ignores stale zero ticks during initial loading. A regression test checks the engine argument, stale event handling and reselecting another result on the same track.
+The first audio session reported zero on initial launch from a timed hit. The revised engine receives the start offset at open, and the notifier ignores stale zero ticks during initial loading. A follow-up on the S23 Ultra confirmed a PLAYING session at 15,140 ms for the second English audio hit. A regression test checks the engine argument, stale event handling and reselecting another result on the same track.
+
+### PiP, playback speed and activity lifecycle
+
+The test source used a two-minute 1280×720 H.264 MP4 at 30 frames per second with an embedded presentation timestamp and the English fixture as audio. Samsung's Android 17 PiP menu was checked on the physical phone. Pausing at 01:08.333, tapping right, then tapping left gave 01:18.333 and 01:08.333. Play resumed the counter and expanding restored the same video. The system chooses final button coordinates. On this Samsung RTL system the play button sits between the two skip actions but slightly to the right of the window center. The in-app mini-player controls use a centered left-to-right row, 44 logical pixel targets and 10-second icons independent of locale. The full player retains its own configurable skip intervals. On the English app UI with an Arabic system locale, the native controls moved 25.100 → 35.100 → 25.100 seconds. To exercise the Flutter fallback on the same device, the preview package alone briefly had Android PiP disallowed, then the previous allow mode was restored. In the fallback, rewind moved 85.400 → 75.400 and forward moved 75.400 → 85.400. Tested pause, resume, the rate cycle and expand. Local screenshots are kept out of git.
+
+Use a timestamped screen recording to compare transitions. Start at normal speed, wait two seconds, press the video for 3.3 seconds, release, then watch the remaining normal-speed portion. Compare the embedded time with recording timestamps and check the timecode region with FFmpeg freezedetect at −43 dB and 130 ms minimum duration. Before tuning, the two runs showed 225 ms and 192 ms stalls on acceleration. With a shorter minimum audio buffer the two measured stalls were 133 ms and 242 ms. Neither run met the 130 ms freeze threshold on release. The 2× indicator disappeared after approximately 1.5 seconds while the timecode kept advancing at double speed. A five-step rate ramp produced a 258 ms stall and was discarded. These runs do not demonstrate a reliable speed-transition improvement across devices. A screen recording can itself affect timing. Also check the 3× and 1× presets by tapping the speed menu.
+
+A cold launch immediately after reinstall produced an Android ImageReader callback after FlutterJNI detach. SessionVideoPlugin tracks create/dispose calls and releases outstanding media_kit_video producers before engine detach. Three subsequent open/back cycles and a PiP dismissal did not produce another crash. A separate test encountered an audio decoding message while the video continued. The player now keeps the error visible until the timeline advances and retains fatal errors. Review this adapter when upgrading media_kit_video from 2.0.1. Re-test a cold launch with ACTION_VIEW, repeated player dismissal and PiP close on hardware after upgrades.
 
 ## Remaining release checks
 

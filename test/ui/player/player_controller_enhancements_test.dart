@@ -203,6 +203,64 @@ void main() {
   });
 
   group('PlayerController Wave 2B Reliability & Streaming Enhancements', () {
+    test('Audio packet errors only stop covering the video after progress', () async {
+      final store = _CountingStore();
+      final bridge = _EventBridge();
+      final engines = <_ManualPlayerEngine>[];
+
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      addTearDown(bridge.eventCtrl.close);
+      final prefs = await container.read(userPreferencesProvider.future);
+      final prefsNotifier = container.read(userPreferencesProvider.notifier);
+
+      final ctrl = PlayerController(
+        args: const PlayerLaunchArgs(
+          contentUri: 'qa://movies/gen_test.mp4',
+          title: 'Gen Test',
+          folderId: '-1739773001',
+          folderName: 'Action Movies',
+          initialDurationMs: 120000,
+        ),
+        dataStore: store,
+        preferencesNotifier: prefsNotifier,
+        initialPreferences: prefs,
+        platformBridge: bridge,
+        hardwareController: NoopSystemHardwareController(),
+        engineFactory: (_) {
+          final e = _ManualPlayerEngine();
+          engines.add(e);
+          return e;
+        },
+      );
+      addTearDown(() async {
+        ctrl.dispose();
+        for (final e in engines) {
+          await e.hardClose();
+        }
+      });
+
+      await ctrl.init();
+      expect(engines.length, 1);
+      final engine = engines.single;
+      engine.playingCtrl.add(true);
+      engine.errorCtrl.add('Error decoding audio.');
+      await Future<void>.delayed(Duration.zero);
+      expect(ctrl.state.errorMessage, 'Error decoding audio.');
+      engine.positionCtrl.add(const Duration(milliseconds: 100));
+      await Future<void>.delayed(Duration.zero);
+      expect(ctrl.state.errorMessage, isNotNull);
+      engine.positionCtrl.add(const Duration(milliseconds: 750));
+      await Future<void>.delayed(Duration.zero);
+      expect(ctrl.state.errorMessage, isNull);
+      expect(ctrl.state.transientNotice, 'Error decoding audio.');
+      engine.errorCtrl.add('Failed to open video');
+      await Future<void>.delayed(Duration.zero);
+      engine.positionCtrl.add(const Duration(seconds: 2));
+      await Future<void>.delayed(Duration.zero);
+      expect(ctrl.state.errorMessage, 'Failed to open video');
+    });
+
     test('Stale engine stream events (gen != _engineGen) are strictly ignored',
         () async {
       final store = _CountingStore();
