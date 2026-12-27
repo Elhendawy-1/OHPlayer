@@ -1,10 +1,10 @@
 {
-  "version": "4.2.0",
+  "version": "4.3.0",
   "priority": "routine",
-  "titleEn": "OH Player v4.2.0",
-  "titleAr": "تحديث OH Player v4.2.0",
-  "notesEn": "A cleaner video screen, smarter silence skipping, reorganized settings and 10-second mini-player controls. Transcription and speech search have been removed. One APK for all supported devices.",
-  "notesAr": "شاشة فيديو أوضح، وتخطي صمت أذكى، وإعدادات مرتبة، وتقديم وترجيع ١٠ ثوانٍ في المشغّل المصغر. أزلنا التفريغ والبحث داخل الكلام. ملف تثبيت واحد لكل الأجهزة المدعومة.",
-  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v4.2.0/OH-Player-Universal.apk",
-  "universalSha256": "9f357878f48e3095331f2926d635e9c9df309fd58c60da5b20e3d7589b5c5a77"
+  "titleEn": "OH Player v4.3.0",
+  "titleAr": "تحديث OH Player v4.3.0",
+  "notesEn": "Instant Continue Watching on exit, a persistent Global Audio Mini-Player across all main tabs, and a faster multi-connection Range update downloader with a Download in Browser option.",
+  "notesAr": "ظهور فوري للفيديو في متابعة المشاهدة عند الخروج، شريط صوتيات مصغّر دائم فوق شريط التنقل في كل التبويبات الرئيسية، وتنزيل تحديثات أسرع متعدد المسارات مع خيار التنزيل عبر المتصفح.",
+  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v4.3.0/OH-Player-Universal.apk",
+  "universalSha256": "fa851396cefde21bb8276021aa295c45262727f6b08f038dabf605282d80132b"
 }
