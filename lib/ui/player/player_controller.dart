@@ -52,6 +52,7 @@ class PlayerController extends ChangeNotifier {
     this.onRecordTimeSavedSeconds,
     this.onRequestWidgetSync,
     this.onIndexSubtitleDoc,
+    this.isIncognitoMode,
     this.hwFallbackTimeout = const Duration(seconds: 3),
   })  : _store = dataStore,
         _silenceOptions = initialPreferences.skipSilenceConfig,
@@ -123,7 +124,11 @@ class PlayerController extends ChangeNotifier {
   final void Function(int seconds)? onRecordTimeSavedSeconds;
   final Future<void> Function({required bool force})? onRequestWidgetSync;
   final void Function(SubtitleSearchDoc doc)? onIndexSubtitleDoc;
+  final bool Function()? isIncognitoMode;
   final OHDataStore _store;
+
+  bool get _isPrivatePlayback =>
+      args.isVaultPlayback || (isIncognitoMode?.call() ?? false);
   final UserPreferencesNotifier _prefsNotifier;
   final PlayerEngineFactory? _customEngineFactory;
   final Future<bool> Function()? _requestNotificationPermission;
@@ -181,6 +186,8 @@ class PlayerController extends ChangeNotifier {
   int get seekGeneration => _seekGen;
   int? _pendingSeekTargetMs;
   DateTime? _pendingSeekGuardUntil;
+  bool _awaitingInitialStartSeek = false;
+  DateTime? _initialStartSeekGuardUntil;
   late final String _secureToken = 'vault_player_${identityHashCode(this)}';
   bool _hasAutoFallbackToSw = false;
   int _watchdogBaselinePosMs = 0;
@@ -388,7 +395,7 @@ class PlayerController extends ChangeNotifier {
           !_isScrubbing &&
           !_state.isEnded &&
           (!_isAppInBackground || _state.isInPipMode);
-      if (activelyWatching && !args.isVaultPlayback) {
+      if (activelyWatching && !_isPrivatePlayback) {
         _unflushedWatchSec++;
         _sessionActualWatchSec++;
         final effectiveRate = _state.isHoldFastForward
@@ -704,7 +711,7 @@ class PlayerController extends ChangeNotifier {
     final nextTitle = _state.nextEpisodeTitle;
     if (_disposed || nextUri == null || nextTitle == null) return false;
 
-    await persistHistory();
+    await persistHistory(force: true, forceWidgetSync: true);
     _flushActualWatchTime();
     final nextDur = _state.nextEpisodeDurationMs;
 
@@ -832,6 +839,10 @@ class PlayerController extends ChangeNotifier {
     _lastNotifiedSec = -1;
     _pendingSeekTargetMs = null;
     _pendingSeekGuardUntil = null;
+    _awaitingInitialStartSeek = startPositionMs >= 1000;
+    _initialStartSeekGuardUntil = _awaitingInitialStartSeek
+        ? DateTime.now().add(const Duration(milliseconds: 1500))
+        : null;
     await _disposeEngineOnly();
     if (_disposed || gen != _engineGen) return;
 
@@ -854,7 +865,10 @@ class PlayerController extends ChangeNotifier {
           _pausedAt = DateTime.now();
           _exitSilenceSkip(restoreRate: false);
           _flushActualWatchTime();
-          unawaited(persistHistory(force: true, forceWidgetSync: true));
+          unawaited(
+            persistHistory(force: true, forceWidgetSync: true)
+                .catchError((_) {}),
+          );
           if (!_state.isEnded) {
             _scheduleControlsAutoHide();
           } else {
@@ -890,6 +904,16 @@ class PlayerController extends ChangeNotifier {
       engine.positionStream.listen((pos) {
         if (_disposed || gen != _engineGen) return;
         final ms = pos.inMilliseconds < 0 ? 0 : pos.inMilliseconds;
+        if (_awaitingInitialStartSeek) {
+          if (ms >= 500 ||
+              _initialStartSeekGuardUntil == null ||
+              !DateTime.now().isBefore(_initialStartSeekGuardUntil!)) {
+            _awaitingInitialStartSeek = false;
+            _initialStartSeekGuardUntil = null;
+          } else {
+            return;
+          }
+        }
         if (_pendingSeekTargetMs != null && _pendingSeekGuardUntil != null) {
           if (DateTime.now().isBefore(_pendingSeekGuardUntil!)) {
             if ((ms - _pendingSeekTargetMs!).abs() <= 350) {
@@ -1333,6 +1357,8 @@ class PlayerController extends ChangeNotifier {
     );
     positionNotifier.value = burst.targetPositionMs;
     _seekGen++;
+    _awaitingInitialStartSeek = false;
+    _initialStartSeekGuardUntil = null;
     _pendingSeekTargetMs = burst.targetPositionMs;
     _pendingSeekGuardUntil = DateTime.now().add(
       const Duration(milliseconds: 1400),
@@ -1364,6 +1390,8 @@ class PlayerController extends ChangeNotifier {
     _state = _state.copyWith(positionMs: clamped, isEnded: false);
     positionNotifier.value = clamped;
     _seekGen++;
+    _awaitingInitialStartSeek = false;
+    _initialStartSeekGuardUntil = null;
     _pendingSeekTargetMs = clamped;
     _pendingSeekGuardUntil = DateTime.now().add(
       const Duration(milliseconds: 1400),
@@ -1624,6 +1652,9 @@ class PlayerController extends ChangeNotifier {
   }
 
   void onDetachToMiniPlayer() {
+    unawaited(
+      persistHistory(force: true, forceWidgetSync: true).catchError((_) {}),
+    );
     unawaited(_hardware.setShowSystemVolumeUi(true));
     if (_brightnessModified) {
       _brightnessModified = false;
@@ -1662,11 +1693,13 @@ class PlayerController extends ChangeNotifier {
         _engine?.pause();
       }
     }
-    persistHistory(force: true, forceWidgetSync: true);
+    unawaited(
+      persistHistory(force: true, forceWidgetSync: true).catchError((_) {}),
+    );
   }
 
   void _flushActualWatchTime() {
-    if (args.isVaultPlayback) {
+    if (_isPrivatePlayback) {
       _unflushedWatchSec = 0;
       _unflushedSavedSecFrac = 0.0;
       return;
@@ -2437,7 +2470,7 @@ class PlayerController extends ChangeNotifier {
     _parsedExternalCues = cues;
     await _engine?.selectSubtitleTrack(null);
     if (_disposed) return;
-    if (!args.isVaultPlayback && cues.isNotEmpty) {
+    if (!_isPrivatePlayback && cues.isNotEmpty) {
       onIndexSubtitleDoc?.call(
         SubtitleSearchDoc(
           contentUri: _currentContentUri,
@@ -2729,35 +2762,42 @@ class PlayerController extends ChangeNotifier {
     bool force = false,
     bool forceWidgetSync = false,
   }) async {
-    if (args.isVaultPlayback || !_historyLoaded) return;
+    if (_isPrivatePlayback || !_historyLoaded) return;
+    final uri = _currentContentUri;
+    final title = _currentTitle;
     final pos = _state.positionMs < 0 ? 0 : _state.positionMs;
     final dur = _state.durationMs;
+    final speed = _state.playbackSpeed;
+    final subDelay = _state.subtitleDelayMs;
     final completed = forceCompleted || (dur > 0 && pos / dur >= 0.95);
     final effectivePos = completed && dur > 0 ? dur : pos;
     final cleanFolderName = ContinueWatchingWidgetSyncService.sanitizeFolderName(
       _currentFolderName,
     );
     final sig =
-        '$_currentContentUri|$effectivePos|$dur|${_state.playbackSpeed.toStringAsFixed(2)}|${_state.subtitleDelayMs}|$completed|$cleanFolderName';
-    final nowMs = DateTime.now().millisecondsSinceEpoch;
+        '$uri|$effectivePos|$dur|${speed.toStringAsFixed(2)}|$subDelay|$completed|$cleanFolderName';
+    final rawNowMs = DateTime.now().millisecondsSinceEpoch;
     if (!force &&
         !forceCompleted &&
         !forceWidgetSync &&
         sig == _lastPersistedHistorySignature &&
-        (nowMs - _lastPersistedHistoryAtMs) < 10000) {
+        (rawNowMs - _lastPersistedHistoryAtMs) < 10000) {
       return;
     }
+    final nowMs = rawNowMs <= _lastPersistedHistoryAtMs
+        ? _lastPersistedHistoryAtMs + 1
+        : rawNowMs;
     _lastPersistedHistorySignature = sig;
     _lastPersistedHistoryAtMs = nowMs;
 
     await _store.upsertHistory(
       VideoHistoriesCompanion.insert(
-        contentUri: _currentContentUri,
-        title: _currentTitle,
+        contentUri: uri,
+        title: title,
         lastPositionMs: effectivePos,
         durationMs: dur,
-        savedSpeed: Value(_state.playbackSpeed),
-        subtitleDelayMs: Value(_state.subtitleDelayMs),
+        savedSpeed: Value(speed),
+        subtitleDelayMs: Value(subDelay),
         lastPlayedAt: nowMs,
         isCompleted: Value(completed),
         mediaType: const Value('video'),
@@ -2771,8 +2811,8 @@ class PlayerController extends ChangeNotifier {
     } else if (!completed) {
       unawaited(
         _bridge.updateContinueWatchingWidget(
-          uri: _currentContentUri,
-          title: _currentTitle,
+          uri: uri,
+          title: title,
           positionMs: effectivePos,
           durationMs: dur,
           folderName: cleanFolderName,
@@ -2879,7 +2919,9 @@ class PlayerController extends ChangeNotifier {
       );
     }
     _flushActualWatchTime();
-    unawaited(persistHistory(force: true, forceWidgetSync: true));
+    unawaited(
+      persistHistory(force: true, forceWidgetSync: true).catchError((_) {}),
+    );
     _disposeEngineOnly();
     positionNotifier.dispose();
     bufferNotifier.dispose();

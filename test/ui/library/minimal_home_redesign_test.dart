@@ -62,6 +62,7 @@ class _FakeMediaService extends MediaSourceService {
 
 Widget _wrap(Widget child, SharedPreferences prefs, {Locale locale = const Locale('en')}) {
   return ProviderScope(
+    key: ValueKey('scope_${locale.languageCode}'),
     overrides: [
       platformBridgeProvider.overrideWithValue(_NoopBridge()),
       dataStoreProvider.overrideWithValue(InMemoryOHStore()),

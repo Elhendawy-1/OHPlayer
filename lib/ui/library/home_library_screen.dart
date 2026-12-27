@@ -9,6 +9,7 @@ import '../../core/util/formatters.dart';
 import '../../data/media/episode_grouper.dart';
 import '../../data/media/video_models.dart';
 import '../../l10n/app_localizations.dart';
+import '../audio/audio_playback_notifier.dart';
 import '../components/app_update_banner.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
@@ -62,6 +63,10 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
     final onToggleLanguage = widget.onToggleLanguage;
     final state = ref.watch(libraryProvider);
     final notifier = ref.read(libraryProvider.notifier);
+    final hasActiveAudioBar = ref.watch(
+      audioPlaybackProvider.select((s) => s.activeTrack != null),
+    );
+    final bottomScrollPadding = 108.0 + (hasActiveAudioBar ? 76.0 : 0.0);
     final l10n = AppLocalizations.of(context)!;
     final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
@@ -118,11 +123,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
             : (state.videos.isNotEmpty ? state.videos.first : null))
         : null;
 
-    final shelfContinueWatching = heroVideo == null
-        ? state.continueWatching
-        : state.continueWatching
-            .where((v) => v.contentUri != heroVideo.contentUri)
-            .toList(growable: false);
+    final shelfContinueWatching = state.continueWatching;
 
     return ColoredBox(
       color: colors.background,
@@ -411,7 +412,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               ),
             ),
 
-            // Continue Watching shelf (deduplicated against Hero Banner)
+            // Continue Watching shelf (always shows most recently watched video first)
             if (!state.isSearchActive && shelfContinueWatching.isNotEmpty) ...[
               const SizedBox(height: 18),
               SectionHeader(title: l10n.continueWatching),
@@ -419,6 +420,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               SizedBox(
                 height: 132,
                 child: ListView.separated(
+                  key: const Key('continue_watching_shelf'),
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   itemCount: shelfContinueWatching.length,
@@ -426,6 +428,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                   itemBuilder: (context, idx) {
                     final video = shelfContinueWatching[idx];
                     return _ContinueWatchingCard(
+                      key: ValueKey('continue_watching_card_${video.contentUri}'),
                       video: video,
                       onTap: () => notifier.openVideoPreview(video),
                       onLongPress: () => _openVideoActionsFor(
@@ -552,16 +555,16 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
             ),
 
             if (state.isLoading && state.videos.isEmpty)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(0, 40, 0, 108),
-                  child: Center(child: CircularProgressIndicator()),
+                  padding: EdgeInsets.fromLTRB(0, 40, 0, bottomScrollPadding),
+                  child: const Center(child: CircularProgressIndicator()),
                 ),
               )
             else if (state.videos.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 32, 24, 108),
+                  padding: EdgeInsets.fromLTRB(24, 32, 24, bottomScrollPadding),
                   child: Column(
                     children: [
                       const Icon(
@@ -625,7 +628,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               )
             else if (state.isGridView)
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 108),
+                padding: EdgeInsets.fromLTRB(20, 0, 20, bottomScrollPadding),
                 sliver: SliverGrid(
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
@@ -726,7 +729,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               )
             else
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 108),
+                padding: EdgeInsets.fromLTRB(20, 0, 20, bottomScrollPadding),
                 sliver: SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, idx) {
@@ -1519,6 +1522,7 @@ class _FilterSortPill extends StatelessWidget {
 
 class _ContinueWatchingCard extends StatelessWidget {
   const _ContinueWatchingCard({
+    super.key,
     required this.video,
     required this.onTap,
     this.onLongPress,
@@ -1978,32 +1982,29 @@ class VideoListRowCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 5),
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (badge != null) ...[
+                    if (badge != null)
                       MiniBadge(
                         text: badge,
                         highlighted: badge == '4K' || badge == '8K',
                       ),
-                      const SizedBox(width: 6),
-                    ],
                     MiniBadge(text: video.containerBadge),
-                    if (isFavorite) ...[
-                      const SizedBox(width: 6),
+                    if (isFavorite)
                       Icon(
                         Icons.favorite_rounded,
                         size: 13,
                         color: accent,
                       ),
-                    ],
-                    if (video.isCompleted) ...[
-                      const SizedBox(width: 6),
+                    if (video.isCompleted)
                       const Icon(
                         Icons.check_circle_rounded,
                         size: 14,
                         color: OHPalette.successGreen,
                       ),
-                    ],
                   ],
                 ),
                 const SizedBox(height: 4),

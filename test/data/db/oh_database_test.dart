@@ -48,6 +48,74 @@ void _runContractTests(String label, OHDataStore Function() createStore) {
       expect(await db.getHistory('file:///movie2.mkv'), isNull);
     });
 
+    test('watchAllHistory and watchRecentMediaHistory emit immediately on upsert sorted by lastPlayedAt desc',
+        () async {
+      final allEvents = <List<String>>[];
+      final recentVideoEvents = <List<String>>[];
+      final allSub = db.watchAllHistory().listen(
+        (rows) => allEvents.add(rows.map((r) => r.contentUri).toList()),
+      );
+      final recentSub = db
+          .watchRecentMediaHistory(limit: 10, mediaType: 'video')
+          .listen(
+            (rows) =>
+                recentVideoEvents.add(rows.map((r) => r.contentUri).toList()),
+          );
+      addTearDown(() async {
+        await allSub.cancel();
+        await recentSub.cancel();
+      });
+
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(allEvents.last, isEmpty);
+
+      await db.upsertHistory(
+        VideoHistoriesCompanion.insert(
+          contentUri: 'file:///video_1.mkv',
+          title: 'Video 1',
+          lastPositionMs: 12000,
+          durationMs: 120000,
+          lastPlayedAt: 1000,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(allEvents.last, ['file:///video_1.mkv']);
+      expect(recentVideoEvents.last, ['file:///video_1.mkv']);
+
+      await db.upsertHistory(
+        VideoHistoriesCompanion.insert(
+          contentUri: 'file:///video_2.mkv',
+          title: 'Video 2',
+          lastPositionMs: 18000,
+          durationMs: 120000,
+          lastPlayedAt: 2000,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(allEvents.last, ['file:///video_2.mkv', 'file:///video_1.mkv']);
+      expect(
+        recentVideoEvents.last,
+        ['file:///video_2.mkv', 'file:///video_1.mkv'],
+      );
+
+      // Re-watching video 1 moves it back to #1 immediately.
+      await db.upsertHistory(
+        VideoHistoriesCompanion.insert(
+          contentUri: 'file:///video_1.mkv',
+          title: 'Video 1',
+          lastPositionMs: 36000,
+          durationMs: 120000,
+          lastPlayedAt: 3000,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      expect(allEvents.last, ['file:///video_1.mkv', 'file:///video_2.mkv']);
+      expect(
+        recentVideoEvents.last,
+        ['file:///video_1.mkv', 'file:///video_2.mkv'],
+      );
+    });
+
     test('FolderConfig upsert, exclude, and skip intro update', () async {
       await db.upsertFolderConfig(
         FolderConfigsCompanion.insert(

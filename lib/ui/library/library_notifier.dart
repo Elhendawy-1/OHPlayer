@@ -672,6 +672,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
         folderName: Value(video.folderName),
       ),
     );
+    await _syncWidgetForced();
   }
 
   Future<void> removeFromVault(String contentUri) async {

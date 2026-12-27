@@ -112,6 +112,16 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     } else {
       final prefs =
           ref.read(userPreferencesProvider).value ?? const UserPreferences();
+      final container = ProviderScope.containerOf(context, listen: false);
+      var lastKnownIncognito =
+          container.read(extendedMetadataProvider).incognitoMode;
+      bool readIncognito() {
+        try {
+          lastKnownIncognito =
+              container.read(extendedMetadataProvider).incognitoMode;
+        } catch (_) {}
+        return lastKnownIncognito;
+      }
       final extNotifier = ref.read(extendedMetadataProvider.notifier);
       final widgetSync = ref.read(continueWatchingWidgetSyncProvider);
       _controller = PlayerController(
@@ -123,12 +133,24 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         platformBridge:
             widget.platformBridge ?? ref.read(platformBridgeProvider),
         hardwareController: widget.hardwareController,
-        onRecordActualWatchSeconds: (sec, folderId) => extNotifier
-            .recordActualWatchTime(seconds: sec, folderId: folderId),
-        onRecordTimeSavedSeconds: (sec) => extNotifier.addTimeSavedSeconds(sec),
+        onRecordActualWatchSeconds: (sec, folderId) {
+          try {
+            extNotifier.recordActualWatchTime(seconds: sec, folderId: folderId);
+          } catch (_) {}
+        },
+        onRecordTimeSavedSeconds: (sec) {
+          try {
+            extNotifier.addTimeSavedSeconds(sec);
+          } catch (_) {}
+        },
         onRequestWidgetSync: ({required bool force}) =>
             widgetSync.syncNow(force: force),
-        onIndexSubtitleDoc: (doc) => extNotifier.indexSubtitleDoc(doc),
+        onIndexSubtitleDoc: (doc) {
+          try {
+            extNotifier.indexSubtitleDoc(doc);
+          } catch (_) {}
+        },
+        isIncognitoMode: readIncognito,
       );
       _controller.addListener(_onControllerUpdated);
       _controller.init();
@@ -602,7 +624,14 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         return PopScope(
           canPop: canPop,
           onPopInvokedWithResult: (didPop, _) {
-            if (didPop) return;
+            if (didPop) {
+              unawaited(
+                _controller
+                    .persistHistory(force: true, forceWidgetSync: true)
+                    .catchError((_) {}),
+              );
+              return;
+            }
             if (st.isLocked) {
               if (!st.controlsVisible) {
                 _controller.toggleControlsVisibility();

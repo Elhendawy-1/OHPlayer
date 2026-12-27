@@ -364,7 +364,7 @@ void main() {
 
   group('HomeLibraryScreen Wave 2E-3 wiring', () {
     testWidgets(
-      'deduplicates Continue Watching shelf against Hero Banner and renders cleanly in EN 360x800 & AR RTL 390x844',
+      'shows latest watched video as #1 in Continue Watching shelf alongside Hero Banner and renders cleanly in EN 360x800 & AR RTL 390x844',
       (tester) async {
         final bridge = _WiringFakeBridge();
         final store = InMemoryOHStore();
@@ -406,6 +406,20 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('Continue Watching'), findsOneWidget);
+        final shelf = find.byKey(const Key('continue_watching_shelf'));
+        expect(shelf, findsOneWidget);
+        final firstCard = find.byKey(
+          ValueKey('continue_watching_card_${videos[0].contentUri}'),
+        );
+        final secondCard = find.byKey(
+          ValueKey('continue_watching_card_${videos[1].contentUri}'),
+        );
+        expect(firstCard, findsOneWidget);
+        expect(secondCard, findsOneWidget);
+        expect(
+          tester.getTopLeft(firstCard).dx,
+          lessThan(tester.getTopLeft(secondCard).dx),
+        );
 
         // Re-render in Arabic RTL at 390x844
         await _pumpWithProviders(
@@ -421,6 +435,11 @@ void main() {
           ),
         );
         expect(tester.takeException(), isNull);
+        expect(find.text('متابعة المشاهدة'), findsOneWidget);
+        expect(
+          tester.getTopLeft(firstCard).dx,
+          greaterThan(tester.getTopLeft(secondCard).dx),
+        );
       },
     );
 

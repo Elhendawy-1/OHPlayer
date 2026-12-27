@@ -156,7 +156,9 @@ class InMemoryOHStore implements OHDataStore {
           ? entry.folderName.value
           : (existing?.folderName ?? ''),
     );
-    _historyCtrl.add(_sortedHistory());
+    if (!_historyCtrl.isClosed) {
+      _historyCtrl.add(_sortedHistory());
+    }
   }
 
   @override
@@ -188,7 +190,9 @@ class InMemoryOHStore implements OHDataStore {
   @override
   Future<int> deleteHistoryByUri(String contentUri) async {
     final removed = _history.remove(contentUri) != null ? 1 : 0;
-    if (removed > 0) _historyCtrl.add(_sortedHistory());
+    if (removed > 0 && !_historyCtrl.isClosed) {
+      _historyCtrl.add(_sortedHistory());
+    }
     return removed;
   }
 
@@ -196,7 +200,9 @@ class InMemoryOHStore implements OHDataStore {
   Future<int> clearHistory() async {
     final count = _history.length;
     _history.clear();
-    _historyCtrl.add(const []);
+    if (!_historyCtrl.isClosed) {
+      _historyCtrl.add(const []);
+    }
     return count;
   }
 
