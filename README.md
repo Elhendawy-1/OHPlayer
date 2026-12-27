@@ -104,7 +104,7 @@
 ### Verify File Integrity
 
 - **File:** `OH-Player-Universal.apk`
-- **Official SHA-256:** <!-- AUTO-RELEASE-SHA256:START --><code>pending CI release sync</code> (v4.3.0)<!-- AUTO-RELEASE-SHA256:END -->
+- **Official SHA-256:** <!-- AUTO-RELEASE-SHA256:START --><code>9f357878f48e3095331f2926d635e9c9df309fd58c60da5b20e3d7589b5c5a77</code> (v4.2.0)<!-- AUTO-RELEASE-SHA256:END -->
 
 ```bash
 # macOS / Linux
