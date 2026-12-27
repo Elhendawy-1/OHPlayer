@@ -2516,6 +2516,24 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateDownloadBackgroundHint => 'يستمر التنزيل بأمان في الخلفية';
 
   @override
+  String get updateDownloadInBrowserBtn => 'تنزيل عبر المتصفح';
+
+  @override
+  String get updateDownloadInBrowserHint => 'يفتح رابط GitHub الرسمي في متصفحك';
+
+  @override
+  String get updateBrowserOpenFailedNotice =>
+      'تعذّر فتح المتصفح. جرّب التنزيل داخل التطبيق.';
+
+  @override
+  String get updateInsufficientStorageNotice =>
+      'لا توجد مساحة تخزين كافية لتنزيل هذا التحديث.';
+
+  @override
+  String get updateVerificationFailedNotice =>
+      'فشل التحقق من سلامة التحديث. أعد المحاولة أو نزّله عبر المتصفح.';
+
+  @override
   String get themeModeTitle => 'نمط المظهر';
 
   @override

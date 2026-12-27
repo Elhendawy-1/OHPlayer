@@ -30,10 +30,13 @@ class AppUpdateBanner extends ConsumerWidget {
     final isPaused = state.phase == AppUpdatePhase.paused || state.isPaused;
     final pct = (state.downloadProgress * 100).round().clamp(0, 100);
 
+    final speedStr = _formatCompactSpeed(state.speedBytesPerSec);
     final subtitle = isDownloading
-        ? '${l10n.updateDownloadingLabel} ${Formatters.ltrIsolate('$pct%')}'
+        ? (speedStr.isNotEmpty
+            ? '${l10n.updateDownloadingLabel} ${Formatters.ltrIsolate('$pct% · $speedStr')}'
+            : '${l10n.updateDownloadingLabel} ${Formatters.ltrIsolate('$pct%')}')
         : (isPaused
-            ? '${l10n.a11yPause} · ${Formatters.ltrIsolate('$pct%')}'
+            ? '${l10n.updateDownloadPause} · ${Formatters.ltrIsolate('$pct%')}'
             : (state.phase == AppUpdatePhase.readyToInstall
                 ? l10n.updateInstallNowBtn
                 : l10n.updateNowBtn));
@@ -124,6 +127,8 @@ class AppUpdateBanner extends ConsumerWidget {
                           const SizedBox(height: 2),
                           Text(
                             subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: badgeColor,
                               fontSize: 12,
@@ -171,5 +176,14 @@ class AppUpdateBanner extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String _formatCompactSpeed(double bytesPerSec) {
+    if (bytesPerSec <= 0) return '';
+    final mbPerSec = bytesPerSec / (1024 * 1024);
+    if (mbPerSec >= 1.0) {
+      return '${mbPerSec.toStringAsFixed(1)} MB/s';
+    }
+    return '${Formatters.formatFileSize(bytesPerSec.round())}/s';
   }
 }

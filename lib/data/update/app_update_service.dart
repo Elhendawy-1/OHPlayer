@@ -32,8 +32,8 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
   String? _activeTaskId;
   StreamSubscription<Map<String, dynamic>>? _bridgeEventSub;
   Future<void>? _inFlightCheck;
-  DateTime? _lastSpeedSampleAt;
-  int _lastSpeedSampleBytes = 0;
+  final List<({DateTime at, int bytes})> _speedSamples = [];
+  double _emaSpeedBytesPerSec = 0.0;
 
   @override
   AppUpdateState build() {
@@ -170,6 +170,7 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         ));
       case 'updateDownloadReady':
       case 'updateDownloadCompleted':
+      case 'updateDownloadComplete':
         _usingNativeDownload = false;
         final apkPath = event['apkPath']?.toString() ?? event['filePath']?.toString();
         state = state.copyWith(
@@ -357,8 +358,10 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
 
     _cancelRequested = false;
     _pauseRequested = false;
-    _lastSpeedSampleAt = DateTime.now();
-    _lastSpeedSampleBytes = resumeFromBytes;
+    _speedSamples
+      ..clear()
+      ..add((at: DateTime.now(), bytes: resumeFromBytes));
+    _emaSpeedBytesPerSec = 0.0;
 
     state = state.copyWith(
       phase: AppUpdatePhase.downloading,
@@ -403,25 +406,10 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         onProgress: (received, total) {
           final frac = total > 0 ? (received / total).clamp(0.0, 1.0) : 0.0;
           final now = DateTime.now();
-          var speed = state.speedBytesPerSec;
-          var etaMs = state.etaMs;
-          final prevAt = _lastSpeedSampleAt;
-          if (prevAt != null) {
-            final dtMs = now.difference(prevAt).inMilliseconds;
-            if (dtMs >= 250 || speed == 0.0) {
-              final dBytes = (received - _lastSpeedSampleBytes).clamp(0, received);
-              if (dtMs > 0 && dBytes > 0) {
-                speed = (dBytes * 1000.0) / dtMs;
-                if (total > received && speed > 0) {
-                  etaMs = (((total - received) * 1000.0) / speed).round();
-                } else {
-                  etaMs = 0;
-                }
-              }
-              _lastSpeedSampleAt = now;
-              _lastSpeedSampleBytes = received;
-            }
-          }
+          final speed = _sampleSmoothedSpeed(now, received);
+          final etaMs = (total > received && speed > 1.0)
+              ? (((total - received) * 1000.0) / speed).round()
+              : 0;
           state = state.copyWith(
             downloadProgress: frac,
             downloadedBytes: received,
@@ -429,6 +417,14 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
             speedBytesPerSec: speed,
             etaMs: etaMs,
           );
+          unawaited(_syncTaskProgress(
+            status: BackgroundTaskStatus.running,
+            progress: frac,
+            bytesProcessed: received,
+            totalBytes: total > 0 ? total : state.totalBytes,
+            speedBytesPerSec: speed.round(),
+            etaMs: etaMs,
+          ));
         },
         isCancelled: () => _cancelRequested,
         isPaused: () => _pauseRequested,
@@ -441,12 +437,18 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         if (!verified) {
           state = state.copyWith(
             phase: AppUpdatePhase.error,
-            errorMessage: 'download_failed',
+            errorMessage: 'sha256_mismatch',
             speedBytesPerSec: 0.0,
             etaMs: 0,
             clearDownloadedApkPath: true,
           );
           unawaited(_persistState());
+          unawaited(_syncTaskProgress(
+            status: BackgroundTaskStatus.failed,
+            errorMessage: 'sha256_mismatch',
+            speedBytesPerSec: 0,
+            etaMs: 0,
+          ));
           return;
         }
       }
@@ -459,6 +461,13 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         downloadedApkPath: filePath,
       );
       unawaited(_persistState());
+      unawaited(_syncTaskProgress(
+        status: BackgroundTaskStatus.completed,
+        progress: 1.0,
+        outputPath: filePath,
+        speedBytesPerSec: 0,
+        etaMs: 0,
+      ));
       await installDownloadedApk();
     } on AppUpdatePausedException catch (e) {
       state = state.copyWith(
@@ -470,6 +479,13 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         totalBytes: e.totalBytes > 0 ? e.totalBytes : state.totalBytes,
       );
       unawaited(_persistState());
+      unawaited(_syncTaskProgress(
+        status: BackgroundTaskStatus.paused,
+        bytesProcessed: e.downloadedBytes,
+        totalBytes: e.totalBytes > 0 ? e.totalBytes : state.totalBytes,
+        speedBytesPerSec: 0,
+        etaMs: 0,
+      ));
     } on AppUpdateInsufficientStorageException {
       state = state.copyWith(
         phase: AppUpdatePhase.error,
@@ -480,6 +496,12 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         isPaused: false,
       );
       unawaited(_persistState());
+      unawaited(_syncTaskProgress(
+        status: BackgroundTaskStatus.failed,
+        errorMessage: 'insufficient_storage',
+        speedBytesPerSec: 0,
+        etaMs: 0,
+      ));
     } on AppUpdateCancelledException {
       state = state.copyWith(
         phase: AppUpdatePhase.available,
@@ -492,6 +514,11 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         insufficientStorage: false,
       );
       unawaited(_persistState());
+      unawaited(_syncTaskProgress(
+        status: BackgroundTaskStatus.cancelled,
+        speedBytesPerSec: 0,
+        etaMs: 0,
+      ));
     } catch (_) {
       state = state.copyWith(
         phase: AppUpdatePhase.error,
@@ -501,13 +528,41 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
         isPaused: false,
       );
       unawaited(_persistState());
+      unawaited(_syncTaskProgress(
+        status: BackgroundTaskStatus.failed,
+        errorMessage: 'download_failed',
+        speedBytesPerSec: 0,
+        etaMs: 0,
+      ));
     }
+  }
+
+  double _sampleSmoothedSpeed(DateTime now, int receivedBytes) {
+    _speedSamples.add((at: now, bytes: receivedBytes));
+    while (_speedSamples.length > 2 &&
+        now.difference(_speedSamples.first.at).inMilliseconds > 3000) {
+      _speedSamples.removeAt(0);
+    }
+    if (_speedSamples.length < 2) return _emaSpeedBytesPerSec;
+    final oldest = _speedSamples.first;
+    final dtMs = now.difference(oldest.at).inMilliseconds;
+    if (dtMs <= 0) return _emaSpeedBytesPerSec;
+    final dBytes = (receivedBytes - oldest.bytes).clamp(0, receivedBytes);
+    final windowSpeed = (dBytes * 1000.0) / dtMs;
+    if (_emaSpeedBytesPerSec <= 0.0) {
+      _emaSpeedBytesPerSec = windowSpeed;
+    } else {
+      _emaSpeedBytesPerSec =
+          (0.35 * windowSpeed) + (0.65 * _emaSpeedBytesPerSec);
+    }
+    return _emaSpeedBytesPerSec;
   }
 
   void pauseDownload() {
     if (state.phase != AppUpdatePhase.downloading) return;
     _pauseRequested = true;
-    if (_usingNativeDownload && _isAndroidNativePlatform) {
+    if (_isAndroidNativePlatform &&
+        (_usingNativeDownload || state.phase == AppUpdatePhase.downloading)) {
       unawaited(ref.read(platformBridgeProvider).pauseUpdateDownload());
     }
     state = state.copyWith(
@@ -526,9 +581,27 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
 
   Future<void> resumeDownload() async {
     if (state.phase != AppUpdatePhase.paused && !state.isPaused) return;
-    if (_usingNativeDownload && _isAndroidNativePlatform) {
-      final ok = await ref.read(platformBridgeProvider).resumeUpdateDownload();
+    if (_isAndroidNativePlatform) {
+      final bridge = ref.read(platformBridgeProvider);
+      final info = state.availableUpdate;
+      String? url;
+      String? fileName;
+      String? sha256;
+      if (info != null) {
+        final abis = await bridge.getDeviceAbis();
+        url = info.pickApkUrl(abis);
+        final variant = info.pickVariantLabel(abis);
+        fileName = 'OH-Player-v${info.version}-$variant.apk';
+        sha256 = info.pickApkSha256(abis);
+      }
+      final ok = await bridge.resumeUpdateDownload(
+        url: url,
+        version: info?.version,
+        fileName: fileName,
+        sha256: sha256,
+      );
       if (ok) {
+        _usingNativeDownload = true;
         state = state.copyWith(
           phase: AppUpdatePhase.downloading,
           isPaused: false,
@@ -539,6 +612,20 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
       }
     }
     await downloadAndInstallUpdate(resumeFromBytes: state.downloadedBytes);
+  }
+
+  /// Opens the verified official GitHub release/APK URL in the system browser
+  /// as a fast one-tap fallback when the user prefers browser downloading.
+  Future<bool> openDownloadInBrowser() async {
+    final info = state.availableUpdate;
+    if (info == null) return false;
+    final bridge = ref.read(platformBridgeProvider);
+    final abis = await bridge.getDeviceAbis();
+    final url = info.pickBrowserDownloadUrl(abis);
+    if (!AppUpdateSecurity.isAllowedBrowserUpdateUrl(url)) {
+      return false;
+    }
+    return bridge.openExternalUrl(url);
   }
 
   Future<void> retryDownload() async {
@@ -575,13 +662,32 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
 
   void cancelDownload() {
     _cancelRequested = true;
-    if (state.phase == AppUpdatePhase.downloading) {
+    _pauseRequested = false;
+    if (_isAndroidNativePlatform &&
+        (_usingNativeDownload ||
+            state.phase == AppUpdatePhase.downloading ||
+            state.phase == AppUpdatePhase.paused)) {
+      unawaited(ref.read(platformBridgeProvider).cancelUpdateDownload());
+    }
+    _usingNativeDownload = false;
+    if (state.phase == AppUpdatePhase.downloading ||
+        state.phase == AppUpdatePhase.paused) {
       state = state.copyWith(
         phase: AppUpdatePhase.available,
         downloadProgress: 0.0,
         downloadedBytes: 0,
         totalBytes: 0,
+        speedBytesPerSec: 0.0,
+        etaMs: 0,
+        isPaused: false,
+        insufficientStorage: false,
       );
+      unawaited(_persistState());
+      unawaited(_syncTaskProgress(
+        status: BackgroundTaskStatus.cancelled,
+        speedBytesPerSec: 0,
+        etaMs: 0,
+      ));
     }
   }
 

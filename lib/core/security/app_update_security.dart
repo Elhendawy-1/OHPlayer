@@ -19,8 +19,10 @@ abstract final class AppUpdateSecurity {
       'https://elhendawy-1.github.io/OHPlayer/update.json';
   static const String latestReleaseApiUrl =
       'https://api.github.com/repos/Elhendawy-1/OHPlayer/releases/latest';
+  static const String latestReleasePageUrl =
+      'https://github.com/Elhendawy-1/OHPlayer/releases/latest';
 
-  static const Set<String> _allowedAssetCdnHosts = {
+  static const Set<String> allowedAssetCdnHosts = {
     'objects.githubusercontent.com',
     'release-assets.githubusercontent.com',
     'github-releases.githubusercontent.com',
@@ -46,12 +48,36 @@ abstract final class AppUpdateSecurity {
     if (uri == null || uri.scheme.toLowerCase() != 'https') return false;
     if (uri.userInfo.isNotEmpty) return false;
     final host = uri.host.toLowerCase();
+    final path = uri.path;
     if (host == 'github.com') {
-      final path = uri.path;
       return path.startsWith('/$repoOwner/$repoName/releases/download/') &&
           path.toLowerCase().endsWith('.apk');
     }
-    return _allowedAssetCdnHosts.contains(host);
+    if (host == 'raw.githubusercontent.com') {
+      return path.startsWith('/$repoOwner/$repoName/') &&
+          path.toLowerCase().endsWith('.apk');
+    }
+    return allowedAssetCdnHosts.contains(host);
+  }
+
+  /// Validates an HTTPS URL before opening it in the system browser for
+  /// manual APK download. Permits verified APK release URLs and official
+  /// OH Player GitHub release pages only.
+  static bool isAllowedBrowserUpdateUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (_hasControlChars(trimmed)) return false;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.scheme.toLowerCase() != 'https') return false;
+    if (uri.userInfo.isNotEmpty) return false;
+    if (isAllowedApkDownloadUrl(trimmed)) return true;
+    final host = uri.host.toLowerCase();
+    if (host == 'github.com') {
+      final path = uri.path;
+      return path == '/$repoOwner/$repoName/releases' ||
+          path == '/$repoOwner/$repoName/releases/latest' ||
+          path.startsWith('/$repoOwner/$repoName/releases/tag/');
+    }
+    return false;
   }
 
   /// Returns `true` if [raw] is a valid 64-character hexadecimal SHA-256 hash.

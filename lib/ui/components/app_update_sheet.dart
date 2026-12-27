@@ -7,8 +7,9 @@ import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import 'oh_dialogs.dart';
 
-/// Non-blocking update bottom sheet supporting live progress, speed, ETA,
-/// pause/resume, cancel, retry, insufficient storage warnings, and install.
+/// Non-blocking update bottom sheet supporting parallel multi-stream progress,
+/// smoothed speed & ETA, pause/resume, cancel, retry, storage & SHA-256
+/// error notices, install, and one-tap "Download in Browser" fallback.
 class AppUpdateSheet extends ConsumerWidget {
   const AppUpdateSheet({super.key});
 
@@ -30,13 +31,28 @@ class AppUpdateSheet extends ConsumerWidget {
     return '${Formatters.formatFileSize(bytesPerSec.round())}/s';
   }
 
-  String _formatEta(int etaMs) {
+  String _formatEta(int etaMs, {required bool isAr}) {
     if (etaMs <= 0) return '';
     final seconds = (etaMs / 1000).ceil();
-    if (seconds < 60) return '${seconds}s left';
+    if (seconds < 60) {
+      return isAr ? '$seconds ث' : '${seconds}s left';
+    }
     final minutes = seconds ~/ 60;
     final rem = seconds % 60;
-    return '${minutes}m ${rem}s left';
+    return isAr ? '$minutes د $rem ث' : '${minutes}m ${rem}s left';
+  }
+
+  Future<void> _handleOpenInBrowser(
+    BuildContext context,
+    AppUpdateNotifier notifier,
+    AppLocalizations l10n,
+  ) async {
+    final opened = await notifier.openDownloadInBrowser();
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text(l10n.updateBrowserOpenFailedNotice)),
+      );
+    }
   }
 
   @override
@@ -75,7 +91,7 @@ class AppUpdateSheet extends ConsumerWidget {
     final isDownloading = state.phase == AppUpdatePhase.downloading;
     final isPaused = state.phase == AppUpdatePhase.paused || state.isPaused;
     final speedText = _formatSpeed(state.speedBytesPerSec);
-    final etaText = _formatEta(state.etaMs);
+    final etaText = _formatEta(state.etaMs, isAr: isAr);
     final statsParts = [
       if (state.totalBytes > 0)
         '${Formatters.formatFileSize(state.downloadedBytes)} / ${Formatters.formatFileSize(state.totalBytes)}',
@@ -98,7 +114,10 @@ class AppUpdateSheet extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -123,7 +142,6 @@ class AppUpdateSheet extends ConsumerWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
                 Text(
                   l10n.updateApkVariantLabel(state.selectedVariant),
                   style: TextStyle(
@@ -165,7 +183,7 @@ class AppUpdateSheet extends ConsumerWidget {
             if (isDownloading || isPaused) ...[
               Text(
                 isPaused
-                    ? '${l10n.a11yPause} · ${Formatters.ltrIsolate('$pct%')}'
+                    ? '${l10n.updateDownloadPause} · ${Formatters.ltrIsolate('$pct%')}'
                     : '${l10n.updateDownloadingLabel} ${Formatters.ltrIsolate('$pct%')}',
                 style: TextStyle(
                   color: isPaused ? colors.warning : badgeColor,
@@ -188,10 +206,24 @@ class AppUpdateSheet extends ConsumerWidget {
               if (statsParts.isNotEmpty) ...[
                 const SizedBox(height: 6),
                 Text(
-                  Formatters.ltrIsolate(statsParts.join(' · ')),
+                  isAr
+                      ? statsParts.join(' · ')
+                      : Formatters.ltrIsolate(statsParts.join(' · ')),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: colors.textMuted,
                     fontSize: 11.5,
+                  ),
+                ),
+              ],
+              if (isDownloading) ...[
+                const SizedBox(height: 4),
+                Text(
+                  l10n.updateDownloadBackgroundHint,
+                  style: TextStyle(
+                    color: colors.textMuted,
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -209,7 +241,10 @@ class AppUpdateSheet extends ConsumerWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(OHRadii.md),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 10,
+                        ),
                       ),
                       icon: Icon(
                         isPaused
@@ -218,7 +253,11 @@ class AppUpdateSheet extends ConsumerWidget {
                         size: 18,
                       ),
                       label: Text(
-                        isPaused ? l10n.actionResumeNow : l10n.a11yPause,
+                        isPaused
+                            ? l10n.updateDownloadResume
+                            : l10n.updateDownloadPause,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -232,15 +271,40 @@ class AppUpdateSheet extends ConsumerWidget {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(OHRadii.md),
                         ),
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 10,
+                        ),
                       ),
                       child: Text(
                         l10n.updateCancelDownloadBtn,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(color: colors.textPrimary),
                       ),
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 6),
+              TextButton.icon(
+                key: const ValueKey('update_download_in_browser_btn'),
+                onPressed: () => _handleOpenInBrowser(context, notifier, l10n),
+                icon: Icon(
+                  Icons.open_in_browser_rounded,
+                  size: 17,
+                  color: colors.textSecondary,
+                ),
+                label: Text(
+                  l10n.updateDownloadInBrowserBtn,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.textSecondary,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ] else if (state.phase ==
                 AppUpdatePhase.needsInstallPermission) ...[
@@ -330,7 +394,7 @@ class AppUpdateSheet extends ConsumerWidget {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Not enough storage space to download this update.',
+                          l10n.updateInsufficientStorageNotice,
                           style: TextStyle(
                             color: colors.textPrimary,
                             fontSize: 12.5,
@@ -342,7 +406,39 @@ class AppUpdateSheet extends ConsumerWidget {
                   ),
                 ),
               ] else if (state.phase == AppUpdatePhase.error &&
-                  state.errorMessage == 'download_failed') ...[
+                  state.errorMessage == 'sha256_mismatch') ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.danger.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(OHRadii.sm),
+                    border: Border.all(
+                      color: colors.danger.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.verified_user_outlined,
+                        color: colors.danger,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.updateVerificationFailedNotice,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (state.phase == AppUpdatePhase.error) ...[
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: Text(
@@ -383,9 +479,44 @@ class AppUpdateSheet extends ConsumerWidget {
                       : (state.phase == AppUpdatePhase.error
                           ? l10n.retryBtn
                           : l10n.updateDownloadInstallBtn),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
+              if (state.phase != AppUpdatePhase.readyToInstall) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey('update_download_in_browser_btn'),
+                  onPressed: () =>
+                      _handleOpenInBrowser(context, notifier, l10n),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.textPrimary,
+                    side: BorderSide(color: colors.borderHairline),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(OHRadii.md),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 12,
+                      horizontal: 14,
+                    ),
+                  ),
+                  icon: Icon(
+                    Icons.open_in_browser_rounded,
+                    size: 18,
+                    color: badgeColor,
+                  ),
+                  label: Text(
+                    l10n.updateDownloadInBrowserBtn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               TextButton(
                 onPressed: () {

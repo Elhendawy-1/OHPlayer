@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../capability/device_capabilities.dart';
+import '../security/app_update_security.dart';
 
 export '../capability/device_capabilities.dart';
 
@@ -3388,7 +3389,28 @@ class OHPlatformBridge {
     }
   }
 
-  // --- Background Update Download Service ---
+  // --- Background Update Download Service & Verified Browser Launch ---
+
+  /// Opens a strictly validated HTTPS GitHub update URL in the system browser.
+  Future<bool> openExternalUrl(String url) async {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty ||
+        !AppUpdateSecurity.isAllowedBrowserUpdateUrl(trimmed)) {
+      return false;
+    }
+    if (kIsWeb) return false;
+    try {
+      return await _channel.invokeMethod<bool>(
+            'openExternalUrl',
+            {'url': trimmed},
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
 
   Future<bool> startUpdateDownload({
     required String url,
@@ -3426,10 +3448,25 @@ class OHPlatformBridge {
     }
   }
 
-  Future<bool> resumeUpdateDownload() async {
+  Future<bool> resumeUpdateDownload({
+    String? url,
+    String? version,
+    String? fileName,
+    String? sha256,
+  }) async {
     if (kIsWeb) return false;
     try {
-      return await _channel.invokeMethod<bool>('resumeUpdateDownload') ?? false;
+      final args = <String, dynamic>{
+        if (url != null && url.isNotEmpty) 'url': url,
+        if (version != null && version.isNotEmpty) 'version': version,
+        if (fileName != null && fileName.isNotEmpty) 'fileName': fileName,
+        if (sha256 != null && sha256.isNotEmpty) 'sha256': sha256,
+      };
+      return await _channel.invokeMethod<bool>(
+            'resumeUpdateDownload',
+            args.isEmpty ? null : args,
+          ) ??
+          false;
     } on MissingPluginException {
       return false;
     } on PlatformException {

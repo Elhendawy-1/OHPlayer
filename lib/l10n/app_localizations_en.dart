@@ -2505,6 +2505,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'Download continues safely in the background';
 
   @override
+  String get updateDownloadInBrowserBtn => 'Download in Browser';
+
+  @override
+  String get updateDownloadInBrowserHint =>
+      'Opens official GitHub release in your browser';
+
+  @override
+  String get updateBrowserOpenFailedNotice =>
+      'Could not open browser. Try downloading in-app.';
+
+  @override
+  String get updateInsufficientStorageNotice =>
+      'Not enough storage space to download this update.';
+
+  @override
+  String get updateVerificationFailedNotice =>
+      'Update verification failed. Please retry or download in browser.';
+
+  @override
   String get themeModeTitle => 'Theme Mode';
 
   @override

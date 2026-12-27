@@ -4502,6 +4502,36 @@ abstract class AppLocalizations {
   /// **'Download continues safely in the background'**
   String get updateDownloadBackgroundHint;
 
+  /// No description provided for @updateDownloadInBrowserBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Download in Browser'**
+  String get updateDownloadInBrowserBtn;
+
+  /// No description provided for @updateDownloadInBrowserHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens official GitHub release in your browser'**
+  String get updateDownloadInBrowserHint;
+
+  /// No description provided for @updateBrowserOpenFailedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open browser. Try downloading in-app.'**
+  String get updateBrowserOpenFailedNotice;
+
+  /// No description provided for @updateInsufficientStorageNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough storage space to download this update.'**
+  String get updateInsufficientStorageNotice;
+
+  /// No description provided for @updateVerificationFailedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Update verification failed. Please retry or download in browser.'**
+  String get updateVerificationFailedNotice;
+
   /// No description provided for @themeModeTitle.
   ///
   /// In en, this message translates to:

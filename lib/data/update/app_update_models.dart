@@ -65,6 +65,25 @@ class AppUpdateInfo {
     return arm64Url;
   }
 
+  /// Returns the verified HTTPS URL to open in the system browser for manual
+  /// download. Prefers the direct APK release asset URL, falling back to the
+  /// release page or latest release URL.
+  String pickBrowserDownloadUrl(List<String> supportedAbis) {
+    final apkUrl = pickApkUrl(supportedAbis)?.trim();
+    if (apkUrl != null &&
+        apkUrl.isNotEmpty &&
+        AppUpdateSecurity.isAllowedBrowserUpdateUrl(apkUrl)) {
+      return apkUrl;
+    }
+    final releaseUrl = releasePageUrl?.trim();
+    if (releaseUrl != null &&
+        releaseUrl.isNotEmpty &&
+        AppUpdateSecurity.isAllowedBrowserUpdateUrl(releaseUrl)) {
+      return releaseUrl;
+    }
+    return AppUpdateSecurity.latestReleasePageUrl;
+  }
+
   /// Returns the optional expected SHA-256 hex digest for the APK variant
   /// chosen by [pickApkUrl], or `null` if the manifest did not include one.
   String? pickApkSha256(List<String> supportedAbis) {
@@ -282,6 +301,7 @@ class AppUpdateState {
       'arm64Sha256': availableUpdate?.arm64Sha256,
       'universalSha256': availableUpdate?.universalSha256,
       'sha256': availableUpdate?.sha256,
+      'releasePageUrl': availableUpdate?.releasePageUrl,
       'titleEn': availableUpdate?.titleEn,
       'titleAr': availableUpdate?.titleAr,
       'notesEn': availableUpdate?.notesEn,
@@ -302,7 +322,15 @@ class AppUpdateState {
     AppUpdateInfo? info;
     final version = json['version']?.toString().trim() ?? '';
     final arm64Url = json['arm64Url']?.toString().trim();
-    final universalUrl = json['universalUrl']?.toString().trim();
+    var universalUrl = json['universalUrl']?.toString().trim();
+    final nativeUrl = json['url']?.toString().trim();
+    if ((arm64Url == null || arm64Url.isEmpty) &&
+        (universalUrl == null || universalUrl.isEmpty) &&
+        nativeUrl != null &&
+        nativeUrl.isNotEmpty &&
+        AppUpdateSecurity.isAllowedApkDownloadUrl(nativeUrl)) {
+      universalUrl = nativeUrl;
+    }
     if (version.isNotEmpty &&
         ((arm64Url != null && arm64Url.isNotEmpty) ||
             (universalUrl != null && universalUrl.isNotEmpty))) {
@@ -320,6 +348,7 @@ class AppUpdateState {
         arm64Sha256: json['arm64Sha256']?.toString(),
         universalSha256: json['universalSha256']?.toString(),
         sha256: json['sha256']?.toString(),
+        releasePageUrl: json['releasePageUrl']?.toString(),
       );
     }
     return AppUpdateState(

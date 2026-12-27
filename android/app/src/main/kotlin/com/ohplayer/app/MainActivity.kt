@@ -1110,22 +1110,38 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }
 
-                    // --- Background Update Download Service ---
+                    // --- Background Update Download Service & Verified External Browser ---
+                    "openExternalUrl" -> {
+                        val rawUrl = call.argument<String>("url").orEmpty()
+                        result.success(openValidatedExternalUrl(rawUrl))
+                    }
                     "startUpdateDownload" -> {
                         val url = call.argument<String>("url").orEmpty()
                         val version = call.argument<String>("version").orEmpty()
                         val fileName = call.argument<String>("fileName").orEmpty()
                         val sha256 = call.argument<String>("sha256").orEmpty()
-                        UpdateDownloadService.startDownload(this, url, version, fileName, sha256)
-                        result.success(true)
+                        if (!UpdateDownloadService.isAllowedUpdateUrl(url)) {
+                            result.success(false)
+                        } else {
+                            UpdateDownloadService.startDownload(this, url, version, fileName, sha256)
+                            result.success(true)
+                        }
                     }
                     "pauseUpdateDownload" -> {
                         UpdateDownloadService.pauseDownload(this)
                         result.success(true)
                     }
                     "resumeUpdateDownload" -> {
-                        UpdateDownloadService.resumeDownload(this)
-                        result.success(true)
+                        val url = call.argument<String>("url")
+                        val version = call.argument<String>("version")
+                        val fileName = call.argument<String>("fileName")
+                        val sha256 = call.argument<String>("sha256")
+                        if (!url.isNullOrBlank() && !UpdateDownloadService.isAllowedUpdateUrl(url)) {
+                            result.success(false)
+                        } else {
+                            UpdateDownloadService.resumeDownload(this, url, version, fileName, sha256)
+                            result.success(true)
+                        }
                     }
                     "cancelUpdateDownload" -> {
                         UpdateDownloadService.cancelDownload(this)
@@ -1890,6 +1906,7 @@ class MainActivity : FlutterFragmentActivity() {
         if (ClipExportForegroundService.cancelListener === clipExportCancelListener) {
             ClipExportForegroundService.cancelListener = null
         }
+        UpdateDownloadService.eventListener = null
         pendingConsentResult?.error("DESTROYED", "Activity destroyed before consent completed", null)
         pendingConsentResult = null
         pendingConsentAction = null
@@ -1940,6 +1957,21 @@ class MainActivity : FlutterFragmentActivity() {
             refreshPipParams()
         }
         emitEvent(mapOf("type" to "pipChanged", "isInPip" to isInPictureInPictureMode))
+    }
+
+    private fun openValidatedExternalUrl(rawUrl: String): Boolean {
+        val trimmed = rawUrl.trim()
+        if (!UpdateDownloadService.isAllowedBrowserUpdateUrl(trimmed)) {
+            return false
+        }
+        return runCatching {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(trimmed)).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+            true
+        }.getOrDefault(false)
     }
 
     private fun launchSafeApkInstaller(rawPath: String): Boolean {
