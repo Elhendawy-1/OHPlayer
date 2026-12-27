@@ -31,7 +31,7 @@
   <a href="#نظرة-شاملة-بالعربية"><strong>العربية</strong></a>
 </p>
 
-<!-- AUTO-RELEASE-META:START --><sub>Current Release: <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v4.1.0"><strong>v4.1.0</strong></a> · Released <strong>2026-12-26</strong> · <a href="https://elhendawy-1.github.io/OHPlayer/">Mobile Download Hub</a> · Auto-synced via GitHub Actions</sub><!-- AUTO-RELEASE-META:END -->
+<!-- AUTO-RELEASE-META:START --><sub>Current Release: <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v4.2.0"><strong>v4.2.0</strong></a> · Released <strong>2026-12-27</strong> · <a href="https://elhendawy-1.github.io/OHPlayer/">Mobile Download Hub</a> · Auto-synced via GitHub Actions</sub><!-- AUTO-RELEASE-META:END -->
 
 </div>
 
@@ -57,7 +57,7 @@ Direct downloads always point to the **latest release** — APK sizes, version t
       <td><strong>Android</strong><br /><sub>Android 8.0+ · <code>OH-Player-Universal.apk</code></sub></td>
       <td align="center">
         <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
-          <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version (v4.1.0)" />
+          <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version (v4.2.0)" />
         </a>
       </td>
       <td align="center">
@@ -65,7 +65,7 @@ Direct downloads always point to the **latest release** — APK sizes, version t
           <img src="https://img.shields.io/badge/OH%20Player-Universal%20APK-1F2937?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download OH Player Universal APK" />
         </a>
       </td>
-      <td align="center"><code>138.9 MB</code></td>
+      <td align="center"><code>113.0 MB</code></td>
       <td align="center">
         <a href="https://github.com/Elhendawy-1/OHPlayer/releases">
           <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json&label=Android" height="22" alt="Android Total Downloads" />
@@ -78,7 +78,7 @@ Direct downloads always point to the **latest release** — APK sizes, version t
 <div align="center">
   <a href="https://elhendawy-1.github.io/OHPlayer/"><img src="https://img.shields.io/badge/Mobile%20Download%20Hub-F01D3A?style=for-the-badge" height="28" alt="Mobile Download Hub" /></a>
   <br />
-  <sub>Latest: <strong>v4.1.0</strong> · Released 2026-12-26 · <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v4.1.0">Release Notes</a> · <a href="https://github.com/Elhendawy-1/OHPlayer/releases">All Releases</a></sub>
+  <sub>Latest: <strong>v4.2.0</strong> · Released 2026-12-27 · <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v4.2.0">Release Notes</a> · <a href="https://github.com/Elhendawy-1/OHPlayer/releases">All Releases</a></sub>
 </div>
 <!-- AUTO-DOWNLOAD-TABLE:END -->
 

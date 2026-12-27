@@ -1,10 +1,10 @@
 {
-  "version": "4.1.0",
+  "version": "4.2.0",
   "priority": "routine",
-  "titleEn": "OH Player v4.1.0",
-  "titleAr": "تحديث OH Player v4.1.0",
-  "notesEn": "Major v4.0.0 release: Intelligent Skip Silence V2 (VAD, noise floor, music-aware), Global Background Processing (Tasks Center, resumable HTTP Range updates with SHA-256, MediaStore GIF/MP4 exports), full Light/Dark/AMOLED & Custom Accent redesign with WCAG 2.1 contrast, default Audio Library & Full-Screen Audio Player, Folders 2x2 redesign, native Trash integration, and complete EN/AR localization.",
-  "notesAr": "إصدار رئيسي v4.0.0: تخطي الصمت الذكي V2 (VAD وتحليل الضوضاء وحماية الموسيقى)، مركز مهام الخلفية وتحديثات قابلة للاستئناف مع SHA-256 وتصدير GIF/MP4 إلى MediaStore، إعادة تصميم شاملة بثيمات فاتح/داكن/AMOLED وألوان مخصصة بمعيار WCAG 2.1، تفعيل مكتبة الصوتيات والمشغّل الصوتي الكامل افتراضياً، تحديث شاشة المجلدات والسلة الأصلية، وتوطين كامل عربي/إنجليزي.",
-  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v4.1.0/OH-Player-Universal.apk",
-  "universalSha256": "1599fc0824b59db87c5604d30f519f0bbdda05eb5ef6ffcbb8e11626d313efc1"
+  "titleEn": "OH Player v4.2.0",
+  "titleAr": "تحديث OH Player v4.2.0",
+  "notesEn": "A cleaner video screen, smarter silence skipping, reorganized settings and 10-second mini-player controls. Transcription and speech search have been removed. One APK for all supported devices.",
+  "notesAr": "شاشة فيديو أوضح، وتخطي صمت أذكى، وإعدادات مرتبة، وتقديم وترجيع ١٠ ثوانٍ في المشغّل المصغر. أزلنا التفريغ والبحث داخل الكلام. ملف تثبيت واحد لكل الأجهزة المدعومة.",
+  "universalUrl": "https://github.com/Elhendawy-1/OHPlayer/releases/download/v4.2.0/OH-Player-Universal.apk",
+  "universalSha256": "9f357878f48e3095331f2926d635e9c9df309fd58c60da5b20e3d7589b5c5a77"
 }
