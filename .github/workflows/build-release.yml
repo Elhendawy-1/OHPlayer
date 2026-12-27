@@ -153,12 +153,16 @@ jobs:
         with:
           tag_name: ${{ needs.build-android.outputs.release_tag }}
           name: "OH Player ${{ needs.build-android.outputs.release_tag }} — Offline Cinema & Audio Player"
-          generate_release_notes: true
+          generate_release_notes: false
           make_latest: true
           body: |
             ## Android download
 
-            - **Android:** `OH-Player-Universal.apk`
+            [**Download for Android · تحميل للأندرويد**](https://github.com/${{ github.repository }}/releases/download/${{ needs.build-android.outputs.release_tag }}/OH-Player-Universal.apk)
+
+            One installer for ARMv7, ARM64 and x86_64. Open videos without overlays, hold for 2× speed and skip quiet gaps. Settings are grouped by purpose. Transcription and speech search have been removed.
+
+            ملف تثبيت واحد لكل الأجهزة المدعومة. يبدأ الفيديو بدون مؤشرات فوق الصورة، وتقدر تضغط مطولًا للتسريع وتتخطى فترات الصمت. رتّبنا الإعدادات وأزلنا التفريغ والبحث داخل الكلام.
 
             **Android 8.0+ · Direct GitHub Updates · 100% Offline Local Playback · Zero Ads**
           fail_on_unmatched_files: true

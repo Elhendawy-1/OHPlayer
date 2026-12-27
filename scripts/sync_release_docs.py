@@ -113,12 +113,22 @@ def build_readme_meta(tag: str, published_date: str) -> str:
     )
 
 
-def update_json_feed(path: Path, version: str, tag: str) -> bool:
+def update_json_feed(path: Path, version: str, tag: str, digest: str | None) -> bool:
     if not path.exists():
         return False
     data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     original = json.dumps(data, ensure_ascii=False, indent=2)
 
+    if data.get("version") != version:
+        data["notesEn"] = "Playback and interface improvements."
+        data["notesAr"] = "تحسينات في التشغيل والواجهة."
+    if version == "4.2.0":
+        data["notesEn"] = "A cleaner video screen, smarter silence skipping, reorganized settings and 10-second mini-player controls. Transcription and speech search have been removed. One APK for all supported devices."
+        data["notesAr"] = "شاشة فيديو أوضح، وتخطي صمت أذكى، وإعدادات مرتبة، وتقديم وترجيع ١٠ ثوانٍ في المشغّل المصغر. أزلنا التفريغ والبحث داخل الكلام. ملف تثبيت واحد لكل الأجهزة المدعومة."
+    if digest and re.fullmatch(r"sha256:[a-fA-F0-9]{64}", digest):
+        data["universalSha256"] = digest.split(":")[1].lower()
+    elif data.get("version") != version:
+        data.pop("universalSha256", None)
     data["version"] = version
     data["titleEn"] = f"OH Player {tag}"
     data["titleAr"] = f"تحديث OH Player {tag}"
@@ -143,6 +153,7 @@ def main() -> int:
     tag = f"v{version}"
     published_date = ""
     universal_bytes: int | None = None
+    digest = None
 
     if args.release_json and args.release_json.exists():
         raw = args.release_json.read_text(encoding="utf-8").strip()
@@ -160,6 +171,7 @@ def main() -> int:
                 size = asset.get("size")
                 if name == "OH-Player-Universal.apk" and isinstance(size, int):
                     universal_bytes = size
+                    digest = asset.get("digest")
 
     universal_size = fmt_mb(universal_bytes)
 
@@ -208,7 +220,7 @@ def main() -> int:
 
     # 3. update.json & docs/update.json
     for feed in (root / "update.json", root / "docs" / "update.json"):
-        if update_json_feed(feed, version, tag):
+        if update_json_feed(feed, version, tag, digest):
             changed.append(str(feed.relative_to(root)))
 
     print(
