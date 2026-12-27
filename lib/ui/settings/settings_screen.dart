@@ -15,7 +15,6 @@ import '../components/whats_new_sheet.dart';
 import '../library/library_notifier.dart';
 import '../stats/watch_stats_screen.dart';
 import '../tasks/background_tasks_sheet.dart';
-import '../transcription/stt_models_sheet.dart';
 import 'appearance_customization_screen.dart';
 import 'quick_profiles_card.dart';
 import 'skip_silence_settings_sheet.dart';
@@ -340,9 +339,12 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: prefs.skipSilenceEnabled
                   ? (isRtl
                         ? switch (prefs.skipSilenceSensitivity) {
-                            SkipSilenceSensitivity.low => 'مفعّل · حساسية منخفضة',
-                            SkipSilenceSensitivity.balanced => 'مفعّل · حساسية متوازنة',
-                            SkipSilenceSensitivity.high => 'مفعّل · حساسية عالية',
+                            SkipSilenceSensitivity.low =>
+                              'مفعّل · حساسية منخفضة',
+                            SkipSilenceSensitivity.balanced =>
+                              'مفعّل · حساسية متوازنة',
+                            SkipSilenceSensitivity.high =>
+                              'مفعّل · حساسية عالية',
                           }
                         : 'On · ${prefs.skipSilenceSensitivity.name}')
                   : (isRtl
@@ -351,21 +353,6 @@ class SettingsScreen extends ConsumerWidget {
               accent: accent,
               chevronIcon: chevronIcon,
               onTap: () => SkipSilenceSettingsSheet.show(context),
-            ),
-            const SizedBox(height: 10),
-            _SettingsNavTile(
-              key: const ValueKey('open_stt_models_tile'),
-              icon: Icons.subtitles_outlined,
-              title: l10n.sttModelsAndLanguageTitle,
-              subtitle:
-                  '${isRtl ? 'تفريغ محلي' : 'Offline Whisper'} · ${prefs.selectedWhisperModelId} (${prefs.defaultTranscriptionLang.toUpperCase()})',
-              accent: accent,
-              chevronIcon: chevronIcon,
-              onTap: () => SttModelsSheet.show(
-                context,
-                selectedModelId: prefs.selectedWhisperModelId,
-                onModelSelected: prefsNotifier.setSelectedWhisperModelId,
-              ),
             ),
 
             const SizedBox(height: 22),

@@ -29,15 +29,11 @@ import '../components/media_actions/media_action_system.dart';
 import '../components/oh_dialogs.dart';
 import '../library/file_operations_sheets.dart';
 import '../player/player_controller.dart';
-import '../search/universal_search_screen.dart';
-import '../search/speech_files_sheet.dart';
 import 'audio_cover_picker_sheet.dart';
 import 'audio_favorite_categories_sheet.dart';
 import 'audio_playback_notifier.dart';
 import 'audio_queue_sheet.dart';
 import 'full_audio_player_sheet.dart';
-import '../transcription/saved_transcripts_sheet.dart';
-import '../transcription/transcription_sheet.dart';
 
 export 'audio_playback_notifier.dart';
 
@@ -1459,7 +1455,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
             selectedTracks.map((t) => t.contentUri).toList(),
           ),
           onFavorite: () => _showFavoriteCategoriesForSelection(selectedTracks),
-          onTranscribe: () => _transcribeSelectedTracks(selectedTracks),
           onVault: () {},
           onDelete: () => _moveTracksToRecycleBin(selectedTracks),
         ),
@@ -1593,18 +1588,7 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
                                           setState(() => _query = '');
                                         },
                                       )
-                                    : IconButton(
-                                        tooltip: l10n.speechSearch,
-                                        icon: const Icon(Icons.manage_search_rounded),
-                                        onPressed: () => Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) => UniversalSearchScreen(
-                                              audioOnly: true,
-                                              audioTracks: _tracks,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
+                                        : null,
                                 filled: true,
                                 fillColor: OHPalette.surfaceCard,
                                 contentPadding:
@@ -1756,20 +1740,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
             ),
           ),
           if (!isDetail) ...[
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-              padding: EdgeInsets.zero,
-              tooltip: Directionality.of(context) == TextDirection.rtl
-                  ? 'مكتبة التفريغات النصية'
-                  : 'Saved Transcripts',
-              onPressed: () => SavedTranscriptsSheet.show(context),
-              icon: const Icon(
-                Icons.description_outlined,
-                color: OHPalette.textSecondary,
-                size: 21,
-              ),
-            ),
             IconButton(
               visualDensity: VisualDensity.compact,
               constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
@@ -2637,33 +2607,6 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
       context,
       contentUris: selectedTracks.map((t) => t.contentUri).toList(),
     );
-  }
-
-  Future<void> _transcribeSelectedTracks(List<AudioItem> selectedTracks) async {
-    if (selectedTracks.isEmpty) return;
-    if (selectedTracks.length == 1) {
-      final t = selectedTracks.first;
-      await TranscriptionSheet.show(
-        context,
-        contentUri: t.contentUri,
-        title: t.title,
-        durationMs: t.durationMs,
-      );
-      return;
-    }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => SpeechFilesSheet(
-        selectAllInitially: true,
-        files: [
-          for (final t in selectedTracks)
-            (title: t.title, contentUri: t.contentUri, folderId: t.folderId,
-             folderName: t.folderName, durationMs: t.durationMs),
-        ],
-      ),
-    );
-    if (mounted) _selectionCtrl.exit();
   }
 
   Widget _buildMiniAudioPlayer({

@@ -499,46 +499,6 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
         .go();
   }
 
-  // --- Media Transcripts ---
-  @override
-  Future<void> upsertMediaTranscript(MediaTranscriptsCompanion entry) {
-    return into(mediaTranscripts).insertOnConflictUpdate(entry);
-  }
-
-  @override
-  Future<MediaTranscript?> getMediaTranscript(String id) {
-    return (select(mediaTranscripts)..where((t) => t.id.equals(id)))
-        .getSingleOrNull();
-  }
-
-  @override
-  Future<List<MediaTranscript>> getTranscriptsByUri(String contentUri) {
-    return (select(mediaTranscripts)
-          ..where((t) => t.contentUri.equals(contentUri))
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
-        .get();
-  }
-
-  @override
-  Stream<List<MediaTranscript>> watchAllTranscripts() {
-    return (select(mediaTranscripts)
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
-        .watch();
-  }
-
-  @override
-  Stream<List<MediaTranscript>> watchTranscriptsForUri(String contentUri) {
-    return (select(mediaTranscripts)
-          ..where((t) => t.contentUri.equals(contentUri))
-          ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
-        .watch();
-  }
-
-  @override
-  Future<int> deleteMediaTranscript(String id) {
-    return (delete(mediaTranscripts)..where((t) => t.id.equals(id))).go();
-  }
-
   // --- File Operations Metadata Maintenance ---
   Future<void> _migrateSingleVideoUriInTx({
     required String oldUri,

@@ -2,7 +2,7 @@
 
 [قياسات واختبارات نسخة التجربة](verification.md) ومراجع الكود بعد إعادة ترتيب الاختبارات. التطبيق الأساسي Flutter لأندرويد. الموقع صفحة تنزيل مستقلة.
 
-- [فهرس الملفات والتعريفات والاختبارات](source-map.md) يشمل Dart وKotlin وواجهة JNI، ويستثني مصدر مكتبة Whisper المورّدة. غياب رابط اختبار مباشر لا ينفي وجود تغطية غير مباشرة.
+- [فهرس الملفات والتعريفات والاختبارات](source-map.md) يشمل Dart وKotlin. روابط الاختبارات تشير إلى الاستيراد المباشر فقط.
 - [تحليل المنافسين وتجارب الواجهة والصوت والوقت](product.md)
 - [سجل المتطلبات التاريخي](archive/IMPLEMENTATION_TRACKER.md) يحتفظ بنتائج المراحل القديمة. بعض الشاشات المسجلة فيه بحالة Not Started موجودة بالفعل.
 
@@ -30,15 +30,13 @@
 
 **المحرك المشترك** يعرّف [PlayerEngineAdapter](../lib/player/engine/player_engine_adapter.dart) حدود التحكم. تنفيذ mpv وبديل المعاينة منفصلان. [MpvAudioPipeline](../lib/player/audio/mpv_audio_pipeline.dart) يكتب af وad-lavc-o ويضبط تأخير Bluetooth ضمن ±2000 مللي ثانية. الوضع العادي يزيل الفلاتر، والحوار يغيّر الترددات، والليلي يضيف خيار ضغط للمفكك. تخطي الصمت له [متحكم مستقل](../lib/player/audio/silence_skip_controller.dart) وتحليل NativeSilenceAnalyzer.kt. راجع سرعة التشغيل عند الخروج من فترة صمت وتغيير المقطع، وتحقق من تزامن الشفاه على جهاز.
 
-## البحث داخل الكلام
+## البحث
 
-- [اختيار الملفات](../lib/ui/search/speech_files_sheet.dart) يمرر عناوين الملفات المحددة فقط لخدمة التفريغ. اختيار المجلد يضم الملفات الظاهرة فيه وقت التحديد. اللغة لمجموعة الملفات الواحدة.
-- [فهرس الكلام](../lib/data/search/speech_index.dart) يبني نسخة في الذاكرة من النصوص المحفوظة عند فتح البحث. يطبّع الألف والهمزات والتشكيل وحالة الحروف ويربط النتائج بالملفات المتاحة حاليًا. توقيت الكلمة تقريبي، وعند غياب بياناتها يُستخدم توقيت بداية المقطع. يتقدم موضع نتيجة البحث على استئناف التشغيل.
-- النماذج السريع والمتوازن والدقيق تحتاج تنزيلًا أوليًا. المعالجة محلية. مدة التفريغ تعتمد على الجهاز والنموذج واللغة وطول الكلام.
+- [البحث الشامل](../lib/ui/search/universal_search_screen.dart) يشمل أسماء الملفات والمجلدات والقوائم والعلامات ونصوص الترجمة المتاحة. يستبعد الملفات المخفية. لا يقرأ الصوت ولا ينتج نصوصًا.
+- يظل جدول النصوص القديم في قاعدة البيانات حفاظًا على بيانات التثبيتات السابقة. لا تعرض الواجهة محتوياته.
 
 ## حدود أندرويد والنشر
 
-- قارن أسماء الرسائل وحمولاتها في [الجسر](../lib/core/platform/oh_platform_bridge.dart) و[MainActivity](../android/app/src/main/kotlin/com/ohplayer/app/MainActivity.kt). افحص [Manifest](../android/app/src/main/AndroidManifest.xml) عند تغيير خدمة. BackgroundPlaybackService للتشغيل، وخدمات التصدير والنسخ والتحديث مستقلة. [مركز المهام](../lib/data/tasks/background_task_manager.dart) موضع مراجعة تقدم العمليات وإلغائها.
-- [TranscriptionService](../lib/data/transcription/transcription_service.dart) يدير النماذج والدفعات والحفظ. تتبع NativeSpeechTranscriber ثم WhisperLib و[JNI](../android/app/src/main/cpp/whisper_jni.cpp). [CMake](../android/app/src/main/cpp/CMakeLists.txt) يستطيع بناء بديل عند غياب المكتبة، فنجاح البناء وحده لا يثبت عمل النسخ. احتفظ بمصدر whisper.cpp ورخصته. اختبر وجود المحرك فعليًا، وملفًا مصريًا قصيرًا، وإلغاء دفعة ثم فتح نص محفوظ دون شبكة.
+- قارن أسماء الرسائل وحمولاتها في [الجسر](../lib/core/platform/oh_platform_bridge.dart) و[MainActivity](../android/app/src/main/kotlin/com/ohplayer/app/MainActivity.kt). افحص [Manifest](../android/app/src/main/AndroidManifest.xml) عند تغيير خدمة. BackgroundPlaybackService للتشغيل، وخدمات التصدير والتحديث مستقلة. [مركز المهام](../lib/data/tasks/background_task_manager.dart) موضع مراجعة تقدم العمليات وإلغائها.
 - [صفحة التحميل](../docs/index.html) تبدأ بالعربية وتبدّل الاتجاه واللغة. رابط APK موحّد يشير إلى latest، والشارة تقرأ docs/update.json. [سكربت المزامنة](../scripts/sync_release_docs.py) يحدّث README وصفحة التحميل ونسختي بيانات الإصدار عبر [سير النشر](../.github/workflows/sync-docs.yml). نسخة المصدر 4.1.0+12، والملفان يعرضان 4.1.0 في هذه اللقطة. تحقق من الإصدار المنشور قبل المزامنة. لا تستنتج من رقم المصدر أن APK منشور.
 - أبقِ ملفات الهندسة خارج docs حتى تظل صفحة التنزيل منفصلة. اختبارات التطبيق الشاملة في test/app، واختبارات المراحل المتعددة في test/regression، والاختبارات المتخصصة بجانب مجموعاتها تحت test/ui. من الجذر شغّل `flutter analyze --no-pub` ثم `flutter test --no-pub --concurrency=4` بعد توافر الحزم. على نسخة جديدة ابدأ بـ `flutter pub get` و`flutter gen-l10n`.

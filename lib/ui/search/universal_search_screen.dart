@@ -10,9 +10,7 @@ import '../../data/db/oh_database.dart';
 import '../../data/media/media_source_service.dart';
 import '../../data/media/video_models.dart';
 import '../../data/search/universal_search_engine.dart';
-import '../../data/search/speech_index.dart';
 import '../../core/util/formatters.dart';
-import 'speech_files_sheet.dart';
 import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_playback_notifier.dart';
@@ -25,18 +23,16 @@ final _allBookmarks = StreamProvider.autoDispose<List<VideoBookmark>>(
 class UniversalSearchScreen extends ConsumerStatefulWidget {
   const UniversalSearchScreen({
     super.key,
-    this.onPlayVideo,
-    this.audioOnly = false,
+    required this.onPlayVideo,
     this.onPlayAudio,
     this.onPlayAt,
     this.onSelectFolder,
     this.onSelectPlaylist,
     this.bookmarks = const [],
     this.audioTracks,
-  }) : assert(audioOnly || onPlayVideo != null);
+  });
 
-  final bool audioOnly;
-  final ValueChanged<VideoItem>? onPlayVideo;
+  final ValueChanged<VideoItem> onPlayVideo;
   final ValueChanged<AudioItem>? onPlayAudio;
   final void Function(VideoItem, int)? onPlayAt;
   final ValueChanged<FolderSummary>? onSelectFolder;
@@ -53,7 +49,6 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
   final TextEditingController _ctrl = TextEditingController();
   String _query = '';
   bool _privacyReady = false;
-  SpeechScope _scope = SpeechScope.all;
   List<AudioItem> _loadedAudioTracks = const [];
   Set<String> _vaultUris = const {};
   Set<String> _excludedAudioFolderIds = const {};
@@ -61,7 +56,6 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.audioOnly) _scope = SpeechScope.audio;
     unawaited(_loadPrivacyFilters());
     unawaited(_loadOfflineAudio());
   }
@@ -148,17 +142,8 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
             !_excludedAudioFolderIds.contains(t.folderId))
           t.contentUri: t,
     };
-    final index = ref.watch(speechIndexProvider);
-    final hits = <UniversalSearchHit>[
-      ...searchSpeech(
-        index.value ?? const [],
-        _query,
-        visibleVideos,
-        visibleAudio,
-        _scope,
-      ),
-    ];
-    if (_scope == SpeechScope.all && _privacyReady) {
+    final hits = <UniversalSearchHit>[];
+    if (_privacyReady) {
       hits.addAll(
         UniversalSearchEngine.search(
           query: _query,
@@ -181,88 +166,18 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
       );
     }
     final colors = context.ohColors;
-    void chooseFiles() {
-      FocusScope.of(context).unfocus();
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        builder: (_) => SpeechFilesSheet(
-          files: [
-            if (_scope != SpeechScope.audio)
-              for (final v in visibleVideos.values)
-                (
-                  contentUri: v.contentUri,
-                  title: v.title,
-                  folderId: v.folderId,
-                  folderName: v.folderName,
-                  durationMs: v.durationMs,
-                ),
-            if (_scope != SpeechScope.video)
-              for (final t in visibleAudio.values)
-                (
-                  contentUri: t.contentUri,
-                  title: t.title,
-                  folderId: t.folderId,
-                  folderName: t.folderName,
-                  durationMs: t.durationMs,
-                ),
-          ],
-        ),
-      );
-    }
-
     return Scaffold(
       backgroundColor: colors.background,
       appBar: AppBar(
         backgroundColor: colors.background,
         titleSpacing: 0,
-        actions: [
-          IconButton(
-            tooltip: l10n.speechChoose,
-            onPressed: _privacyReady ? chooseFiles : null,
-            icon: const Icon(Icons.playlist_add_rounded),
-          ),
-        ],
-        bottom: widget.audioOnly
-            ? null
-            : PreferredSize(
-                preferredSize: const Size.fromHeight(56),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      for (final (filter, label) in [
-                        (
-                          SpeechScope.all,
-                          Directionality.of(context) == TextDirection.rtl
-                              ? 'الكل'
-                              : 'All',
-                        ),
-                        (SpeechScope.video, l10n.widgetVideoBadge),
-                        (SpeechScope.audio, l10n.audioSectionTitle),
-                      ])
-                        Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 8),
-                          child: ChoiceChip(
-                            selected: _scope == filter,
-                            label: Text(label),
-                            onSelected: (_) => setState(() => _scope = filter),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
         title: TextField(
           controller: _ctrl,
           autofocus: true,
           style: TextStyle(color: colors.textPrimary),
           onChanged: (v) => setState(() => _query = v),
           decoration: InputDecoration(
-            hintText: _scope == SpeechScope.all
-                ? l10n.universalSearchHint
-                : l10n.speechSearch,
+            hintText: l10n.universalSearchHint,
             hintStyle: TextStyle(color: colors.textMuted, fontSize: 14),
             border: InputBorder.none,
             suffixIcon: _query.isNotEmpty
@@ -294,34 +209,18 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      _scope == SpeechScope.all
-                          ? l10n.universalSearchPrompt
-                          : l10n.speechSearchHelp,
+                      l10n.universalSearchPrompt,
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: colors.textSecondary,
                         height: 1.5,
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: _privacyReady ? chooseFiles : null,
-                      icon: const Icon(Icons.transcribe),
-                      label: Text(l10n.speechChoose),
-                    ),
                   ],
                 ),
               ),
             )
-          : index.hasError && hits.isEmpty
-          ? Center(
-              child: TextButton.icon(
-                onPressed: () => ref.invalidate(speechIndexProvider),
-                icon: const Icon(Icons.refresh),
-                label: Text(l10n.taskActionRetry),
-              ),
-            )
-          : index.isLoading && hits.isEmpty
+          : !_privacyReady
           ? const Center(child: CircularProgressIndicator())
           : hits.isEmpty
           ? Center(
@@ -410,17 +309,7 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                     onTap: () {
                       final audio = hit.audio;
                       if (audio != null) {
-                        if (hit.timestampMs != null) {
-                          unawaited(
-                            ref
-                                .read(audioPlaybackProvider.notifier)
-                                .playTrack(
-                                  audio,
-                                  queue: [audio],
-                                  searchPositionMs: hit.timestampMs,
-                                ),
-                          );
-                        } else if (widget.onPlayAudio != null) {
+                          if (widget.onPlayAudio != null) {
                           widget.onPlayAudio!(audio);
                         } else {
                           unawaited(
@@ -452,7 +341,7 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                       }
                       final v = hit.video;
                       if (v != null) {
-                        widget.onPlayVideo?.call(v);
+                        widget.onPlayVideo(v);
                         if (Navigator.of(context).canPop()) {
                           Navigator.of(context).pop();
                         }
@@ -480,7 +369,7 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                                     lastPositionMs: hit.timestampMs,
                                   )
                                 : candidate;
-                            widget.onPlayVideo?.call(target);
+                            widget.onPlayVideo(target);
                             if (Navigator.of(context).canPop()) {
                               Navigator.of(context).pop();
                             }

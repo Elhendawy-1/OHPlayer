@@ -68,6 +68,7 @@ class PlayerController extends ChangeNotifier {
                 ? NoopSystemHardwareController()
                 : DeviceSystemHardwareController()),
         _state = PlayerUiState(
+          controlsVisible: false,
           title: args.title,
           contentUri: args.contentUri,
           durationMs: args.initialDurationMs,
@@ -776,6 +777,7 @@ class PlayerController extends ChangeNotifier {
     _state = _state.copyWith(
       title: _currentTitle,
       contentUri: _currentContentUri,
+      controlsVisible: false,
       positionMs: startPosMs,
       durationMs: nextDur,
       playbackSpeed: startSpeed,

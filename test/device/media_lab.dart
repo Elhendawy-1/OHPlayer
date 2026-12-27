@@ -9,7 +9,6 @@ import 'package:oh_player/core/config/app_config.dart';
 import 'package:oh_player/core/platform/oh_platform_bridge.dart';
 import 'package:oh_player/data/media/video_models.dart';
 import 'package:oh_player/data/prefs/user_preferences.dart';
-import 'package:oh_player/data/transcription/transcription_service.dart';
 import 'package:oh_player/ui/audio/audio_playback_notifier.dart';
 import 'package:oh_player/ui/player/player_controller.dart';
 import 'package:oh_player/player/engine/mpv_player_engine_adapter.dart';
@@ -71,7 +70,6 @@ Future<void> main() async {
 Future<void> runChecks() async {
   final c = ProviderContainer();
   final b = c.read(platformBridgeProvider);
-  final stt = c.read(transcriptionServiceProvider.notifier);
   final dir = (await getExternalStorageDirectory())!;
   if (!dir.path.endsWith('/com.ohplayer.app.medialab/files')) {
     throw StateError('Run with OH_PLAYER_TRIAL=medialab');
@@ -80,14 +78,11 @@ Future<void> runChecks() async {
   b.events.listen((e) {
     if (e['type'].toString().startsWith('silence')) log('$e');
   });
-  await stt.listDownloadedModels();
+
   log('READY');
   for (int i = 0; i < 240; i++) {
     if (await File('${dir.path}/go').exists()) break;
     await Future<void>.delayed(const Duration(seconds: 1));
-  }
-  if (!(await stt.listDownloadedModels()).contains('base-q5_1')) {
-    throw StateError('Missing model');
   }
   String uri(String name) => File('${dir.path}/$name').uri.toString();
   notice.value = 'Testing silence skipping · audio';
@@ -145,27 +140,6 @@ Future<void> runChecks() async {
     if (ctrl.state.isEnded) break;
   }
   ctrl.dispose();
-  for (final f in [
-    'Physics.m4a',
-    'Cairo.m4a',
-    'Lecture.mp4',
-    'jfk.wav',
-    'FiveMinutes.m4a',
-  ]) {
-    notice.value = 'Offline transcription · $f';
-    final watch = Stopwatch()..start();
-    final j = await stt.startTranscription(
-      contentUri: uri(f),
-      title: f,
-      languageMode: f.contains('Cairo')
-          ? TranscriptionLanguageMode.egyptianArabic
-          : TranscriptionLanguageMode.english,
-      modelId: 'base-q5_1',
-    );
-    log(
-      '$f elapsed=${watch.elapsedMilliseconds} duration=${j.durationMs} status=${j.status} err=${j.errorMessage} segments=${j.segments.length} ${TranscriptSegment.encodeList(j.segments.take(4).toList())}',
-    );
-  }
   log('END');
   notice.value = 'Checks finished';
 }

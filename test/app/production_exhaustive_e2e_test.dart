@@ -277,6 +277,12 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
 
+        expect(find.byIcon(Icons.more_vert_rounded).hitTestable(), findsNothing);
+        await tester.tapAt(tester.getCenter(find.byType(PlayerScreen)));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byIcon(Icons.more_vert_rounded).hitTestable(), findsOneWidget);
+
         // Open Power Tools Sheet via More button
         await tester.tap(find.byIcon(Icons.more_vert_rounded));
         await tester.pump();

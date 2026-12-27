@@ -888,6 +888,10 @@ void main() {
           200,
           scrollable: settingsScroll,
         );
+        await Scrollable.ensureVisible(
+          tester.element(find.text('Watch Stats & Insights')), alignment: .5,
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Watch Stats & Insights'));
         await tester.pumpAndSettle();
         expect(find.byType(WatchStatsScreen), findsOneWidget);
@@ -913,6 +917,10 @@ void main() {
           -300,
           scrollable: settingsScroll,
         );
+        await Scrollable.ensureVisible(
+          tester.element(find.text('Customize Action Bar')), alignment: .5,
+        );
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Customize Action Bar'));
         await tester.pumpAndSettle();
         expect(find.byType(ActionBarCustomizerScreen), findsOneWidget);
@@ -1110,6 +1118,12 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 250));
+
+        expect(find.byIcon(Icons.more_vert_rounded).hitTestable(), findsNothing);
+        await tester.tapAt(tester.getCenter(find.byType(PlayerScreen)));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(find.byIcon(Icons.more_vert_rounded).hitTestable(), findsOneWidget);
 
         // Open Power Tools via top-bar More icon
         await tester.tap(find.byIcon(Icons.more_vert_rounded));

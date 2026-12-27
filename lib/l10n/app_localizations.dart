@@ -4358,96 +4358,6 @@ abstract class AppLocalizations {
   /// **'Reset Skip Silence Defaults'**
   String get skipSilenceResetBtn;
 
-  /// No description provided for @sttTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech to Text'**
-  String get sttTitle;
-
-  /// No description provided for @sttSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'100% offline on-device transcription'**
-  String get sttSubtitle;
-
-  /// No description provided for @sttLangEnglish.
-  ///
-  /// In en, this message translates to:
-  /// **'English'**
-  String get sttLangEnglish;
-
-  /// No description provided for @sttLangMsa.
-  ///
-  /// In en, this message translates to:
-  /// **'Modern Standard Arabic'**
-  String get sttLangMsa;
-
-  /// No description provided for @sttLangEgyptian.
-  ///
-  /// In en, this message translates to:
-  /// **'Egyptian Arabic'**
-  String get sttLangEgyptian;
-
-  /// No description provided for @sttModelManagerTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech Models'**
-  String get sttModelManagerTitle;
-
-  /// No description provided for @sttModelDownload.
-  ///
-  /// In en, this message translates to:
-  /// **'Download Model'**
-  String get sttModelDownload;
-
-  /// No description provided for @sttModelDelete.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete Model'**
-  String get sttModelDelete;
-
-  /// No description provided for @sttModelActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Active'**
-  String get sttModelActive;
-
-  /// No description provided for @sttConsentTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Download Offline Model'**
-  String get sttConsentTitle;
-
-  /// No description provided for @sttConsentBody.
-  ///
-  /// In en, this message translates to:
-  /// **'This speech model runs 100% offline after a one-time download. No audio is ever uploaded.'**
-  String get sttConsentBody;
-
-  /// No description provided for @sttStartBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Transcribe'**
-  String get sttStartBtn;
-
-  /// No description provided for @sttExportTxt.
-  ///
-  /// In en, this message translates to:
-  /// **'Export TXT'**
-  String get sttExportTxt;
-
-  /// No description provided for @sttExportSrt.
-  ///
-  /// In en, this message translates to:
-  /// **'Export SRT'**
-  String get sttExportSrt;
-
-  /// No description provided for @sttNoTranscripts.
-  ///
-  /// In en, this message translates to:
-  /// **'No transcripts saved yet'**
-  String get sttNoTranscripts;
-
   /// No description provided for @tasksCenterTitle.
   ///
   /// In en, this message translates to:
@@ -4481,7 +4391,7 @@ abstract class AppLocalizations {
   /// No description provided for @tasksEmptySubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Exports, conversions, transcriptions, and downloads will appear here.'**
+  /// **'Exports, conversions, and downloads will appear here.'**
   String get tasksEmptySubtitle;
 
   /// No description provided for @taskStatusQueued.
@@ -4916,66 +4826,6 @@ abstract class AppLocalizations {
   /// **'Skip Silence Settings'**
   String get skipSilenceSettingsTitle;
 
-  /// No description provided for @sttModelsAndLanguageTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Speech-to-Text Models & Language'**
-  String get sttModelsAndLanguageTitle;
-
-  /// No description provided for @sttTranscribeAudioTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Transcribe Audio (Speech-to-Text)'**
-  String get sttTranscribeAudioTitle;
-
-  /// No description provided for @sttCancelBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Cancel'**
-  String get sttCancelBtn;
-
-  /// No description provided for @sttCopyBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy'**
-  String get sttCopyBtn;
-
-  /// No description provided for @sttShareBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Share'**
-  String get sttShareBtn;
-
-  /// No description provided for @sttExportBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Export'**
-  String get sttExportBtn;
-
-  /// No description provided for @sttDeleteBtn.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete'**
-  String get sttDeleteBtn;
-
-  /// No description provided for @sttOfflineModelsTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Offline Models'**
-  String get sttOfflineModelsTitle;
-
-  /// No description provided for @sttModelInstalled.
-  ///
-  /// In en, this message translates to:
-  /// **'Installed'**
-  String get sttModelInstalled;
-
-  /// No description provided for @sttOfflinePrivacyNotice.
-  ///
-  /// In en, this message translates to:
-  /// **'100% offline on-device transcription. No audio is ever uploaded.'**
-  String get sttOfflinePrivacyNotice;
-
   /// No description provided for @tasksRecentTab.
   ///
   /// In en, this message translates to:
@@ -5147,7 +4997,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsTasksHint.
   ///
   /// In en, this message translates to:
-  /// **'Exports, model downloads and updates'**
+  /// **'Exports and updates'**
   String get settingsTasksHint;
 
   /// No description provided for @settingsAppearanceTitle.
@@ -5155,42 +5005,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Theme, Accent & Layout'**
   String get settingsAppearanceTitle;
-
-  /// No description provided for @speechSearch.
-  ///
-  /// In en, this message translates to:
-  /// **'Search spoken words'**
-  String get speechSearch;
-
-  /// No description provided for @speechSearchHelp.
-  ///
-  /// In en, this message translates to:
-  /// **'Search saved transcripts or choose files to transcribe offline.'**
-  String get speechSearchHelp;
-
-  /// No description provided for @speechChoose.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose files'**
-  String get speechChoose;
-
-  /// No description provided for @speechQualityFast.
-  ///
-  /// In en, this message translates to:
-  /// **'Fast'**
-  String get speechQualityFast;
-
-  /// No description provided for @speechQualityBalanced.
-  ///
-  /// In en, this message translates to:
-  /// **'Balanced'**
-  String get speechQualityBalanced;
-
-  /// No description provided for @speechQualityAccurate.
-  ///
-  /// In en, this message translates to:
-  /// **'Accurate'**
-  String get speechQualityAccurate;
 }
 
 class _AppLocalizationsDelegate

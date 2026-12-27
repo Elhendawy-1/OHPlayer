@@ -2431,52 +2431,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skipSilenceResetBtn => 'Reset Skip Silence Defaults';
 
   @override
-  String get sttTitle => 'Speech to Text';
-
-  @override
-  String get sttSubtitle => '100% offline on-device transcription';
-
-  @override
-  String get sttLangEnglish => 'English';
-
-  @override
-  String get sttLangMsa => 'Modern Standard Arabic';
-
-  @override
-  String get sttLangEgyptian => 'Egyptian Arabic';
-
-  @override
-  String get sttModelManagerTitle => 'Speech Models';
-
-  @override
-  String get sttModelDownload => 'Download Model';
-
-  @override
-  String get sttModelDelete => 'Delete Model';
-
-  @override
-  String get sttModelActive => 'Active';
-
-  @override
-  String get sttConsentTitle => 'Download Offline Model';
-
-  @override
-  String get sttConsentBody =>
-      'This speech model runs 100% offline after a one-time download. No audio is ever uploaded.';
-
-  @override
-  String get sttStartBtn => 'Transcribe';
-
-  @override
-  String get sttExportTxt => 'Export TXT';
-
-  @override
-  String get sttExportSrt => 'Export SRT';
-
-  @override
-  String get sttNoTranscripts => 'No transcripts saved yet';
-
-  @override
   String get tasksCenterTitle => 'Background Tasks';
 
   @override
@@ -2493,7 +2447,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tasksEmptySubtitle =>
-      'Exports, conversions, transcriptions, and downloads will appear here.';
+      'Exports, conversions, and downloads will appear here.';
 
   @override
   String get taskStatusQueued => 'Queued';
@@ -2713,37 +2667,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get skipSilenceSettingsTitle => 'Skip Silence Settings';
 
   @override
-  String get sttModelsAndLanguageTitle => 'Speech-to-Text Models & Language';
-
-  @override
-  String get sttTranscribeAudioTitle => 'Transcribe Audio (Speech-to-Text)';
-
-  @override
-  String get sttCancelBtn => 'Cancel';
-
-  @override
-  String get sttCopyBtn => 'Copy';
-
-  @override
-  String get sttShareBtn => 'Share';
-
-  @override
-  String get sttExportBtn => 'Export';
-
-  @override
-  String get sttDeleteBtn => 'Delete';
-
-  @override
-  String get sttOfflineModelsTitle => 'Offline Models';
-
-  @override
-  String get sttModelInstalled => 'Installed';
-
-  @override
-  String get sttOfflinePrivacyNotice =>
-      '100% offline on-device transcription. No audio is ever uploaded.';
-
-  @override
   String get tasksRecentTab => 'Recent';
 
   @override
@@ -2834,27 +2757,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTasks => 'Background Tasks';
 
   @override
-  String get settingsTasksHint => 'Exports, model downloads and updates';
+  String get settingsTasksHint => 'Exports and updates';
 
   @override
   String get settingsAppearanceTitle => 'Theme, Accent & Layout';
-
-  @override
-  String get speechSearch => 'Search spoken words';
-
-  @override
-  String get speechSearchHelp =>
-      'Search saved transcripts or choose files to transcribe offline.';
-
-  @override
-  String get speechChoose => 'Choose files';
-
-  @override
-  String get speechQualityFast => 'Fast';
-
-  @override
-  String get speechQualityBalanced => 'Balanced';
-
-  @override
-  String get speechQualityAccurate => 'Accurate';
 }

@@ -1,12 +1,6 @@
 # Source navigation · Student playback and search
 
-Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links show direct package references only, not coverage. Native calls go through platform channels or JNI.
-
-## android/app/src/main/cpp
-
-| File | Lines | Selected declarations | Direct test references |
-|---|---:|---|---|
-| [whisper_jni.cpp](../android/app/src/main/cpp/whisper_jni.cpp) | 182 |  |  |
+Includes generated Dart. Links show direct package references. Native calls use platform channels.
 
 ## android/app/src/main/kotlin/com/ohplayer/app
 
@@ -16,21 +10,18 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 | [ClipExportForegroundService.kt](../android/app/src/main/kotlin/com/ohplayer/app/ClipExportForegroundService.kt) | 299 | ClipExportForegroundService |  |
 | [ContinueWatchingWidgetProvider.kt](../android/app/src/main/kotlin/com/ohplayer/app/ContinueWatchingWidgetProvider.kt) | 932 | ContinueWatchingWidgetProvider | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart) |
 | [LocalMediaScanner.kt](../android/app/src/main/kotlin/com/ohplayer/app/LocalMediaScanner.kt) | 948 | LocalMediaScanner |  |
-| [MainActivity.kt](../android/app/src/main/kotlin/com/ohplayer/app/MainActivity.kt) | 2338 | MainActivity | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [v25_fixes_audio_pip_and_updates_test.dart](../test/regression/v25_fixes_audio_pip_and_updates_test.dart) |
+| [MainActivity.kt](../android/app/src/main/kotlin/com/ohplayer/app/MainActivity.kt) | 2183 | MainActivity | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [v25_fixes_audio_pip_and_updates_test.dart](../test/regression/v25_fixes_audio_pip_and_updates_test.dart) |
 | [NativeClipExporter.kt](../android/app/src/main/kotlin/com/ohplayer/app/NativeClipExporter.kt) | 2712 | NativeClipExporter |  |
 | [NativeSilenceAnalyzer.kt](../android/app/src/main/kotlin/com/ohplayer/app/NativeSilenceAnalyzer.kt) | 763 | SkipSilenceConfig, NativeSilenceAnalyzer |  |
-| [NativeSpeechTranscriber.kt](../android/app/src/main/kotlin/com/ohplayer/app/NativeSpeechTranscriber.kt) | 596 | NativeSpeechTranscriber |  |
 | [NativeThumbnailEngine.kt](../android/app/src/main/kotlin/com/ohplayer/app/NativeThumbnailEngine.kt) | 120 | NativeThumbnailEngine |  |
 | [PlatformCallExecutor.kt](../android/app/src/main/kotlin/com/ohplayer/app/PlatformCallExecutor.kt) | 57 | PlatformCallExecutor |  |
 | [RecycleBinNativeManager.kt](../android/app/src/main/kotlin/com/ohplayer/app/RecycleBinNativeManager.kt) | 1672 | RecycleMoveOutcome, RecycleRestoreOutcome, RecycleBinNativeManager |  |
 | [ShareBridge.kt](../android/app/src/main/kotlin/com/ohplayer/app/ShareBridge.kt) | 576 | ShareBridge |  |
 | [StorageVolumeRegistry.kt](../android/app/src/main/kotlin/com/ohplayer/app/StorageVolumeRegistry.kt) | 924 | StorageVolumeRegistry |  |
-| [TranscriptionForegroundService.kt](../android/app/src/main/kotlin/com/ohplayer/app/TranscriptionForegroundService.kt) | 226 | TranscriptionForegroundService |  |
 | [UnifiedFileOpsManager.kt](../android/app/src/main/kotlin/com/ohplayer/app/UnifiedFileOpsManager.kt) | 1879 | FileBatchOutcome, UnifiedFileOpsManager |  |
 | [UpdateDownloadService.kt](../android/app/src/main/kotlin/com/ohplayer/app/UpdateDownloadService.kt) | 641 | UpdateDownloadService |  |
 | [UriSafetyGuard.kt](../android/app/src/main/kotlin/com/ohplayer/app/UriSafetyGuard.kt) | 212 | UriSafetyGuard |  |
 | [VideoFileManager.kt](../android/app/src/main/kotlin/com/ohplayer/app/VideoFileManager.kt) | 544 | NativeMoveOutcome, NativeDeleteOutcome, NativeFolderMoveOutcome, VideoFileManager |  |
-| [WhisperLib.kt](../android/app/src/main/kotlin/com/ohplayer/app/WhisperLib.kt) | 59 | WhisperLib |  |
 
 ## lib/core/capability
 
@@ -50,7 +41,7 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [oh_platform_bridge.dart](../lib/core/platform/oh_platform_bridge.dart) | 3574 | IncomingMediaItem, IncomingMediaPayload, ContinueWatchingWidgetItem, StorageVolumeInfo, SafTreeGrantInfo | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart) +35 |
+| [oh_platform_bridge.dart](../lib/core/platform/oh_platform_bridge.dart) | 3465 | IncomingMediaItem, IncomingMediaPayload, ContinueWatchingWidgetItem, StorageVolumeInfo, SafTreeGrantInfo | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart) +35 |
 
 ## lib/core/security
 
@@ -91,12 +82,12 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [in_memory_oh_store.dart](../lib/data/db/in_memory_oh_store.dart) | 1258 | InMemoryOHStore | [architecture_and_security_audit_test.dart](../test/app/architecture_and_security_audit_test.dart), [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart) +45 |
-| [oh_data_store.dart](../lib/data/db/oh_data_store.dart) | 163 | OHDataStore | [oh_database_migration_v3_test.dart](../test/data/db/oh_database_migration_v3_test.dart), [oh_database_test.dart](../test/data/db/oh_database_test.dart), [transcription_service_test.dart](../test/data/transcription/transcription_service_test.dart) +2 |
+| [in_memory_oh_store.dart](../lib/data/db/in_memory_oh_store.dart) | 1181 | InMemoryOHStore | [architecture_and_security_audit_test.dart](../test/app/architecture_and_security_audit_test.dart), [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart) +45 |
+| [oh_data_store.dart](../lib/data/db/oh_data_store.dart) | 155 | OHDataStore | [oh_database_migration_v3_test.dart](../test/data/db/oh_database_migration_v3_test.dart), [oh_database_test.dart](../test/data/db/oh_database_test.dart),  +2 |
 | [oh_database.dart](../lib/data/db/oh_database.dart) | 336 | VideoHistories, FolderConfigs, BluetoothDelays, VideoBookmarks, VaultEntries | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [oh_database_migration_v3_test.dart](../test/data/db/oh_database_migration_v3_test.dart), [oh_database_test.dart](../test/data/db/oh_database_test.dart) +19 |
 | [oh_database.g.dart](../lib/data/db/oh_database.g.dart) | 9972 | VideoHistory, VideoHistoriesCompanion, FolderConfig, FolderConfigsCompanion, BluetoothDelay |  |
 | [oh_database_history.dart](../lib/data/db/oh_database_history.dart) | 87 |  |  |
-| [oh_database_library.dart](../lib/data/db/oh_database_library.dart) | 789 |  |  |
+| [oh_database_library.dart](../lib/data/db/oh_database_library.dart) | 749 |  |  |
 | [oh_database_vault.dart](../lib/data/db/oh_database_vault.dart) | 80 |  |  |
 
 ## lib/data/media
@@ -128,14 +119,13 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [user_preferences.dart](../lib/data/prefs/user_preferences.dart) | 1195 | UserPreferencesRepository, UserPreferencesNotifier | [architecture_and_security_audit_test.dart](../test/app/architecture_and_security_audit_test.dart), [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart) +40 |
-| [user_preferences_model.dart](../lib/data/prefs/user_preferences_model.dart) | 302 | VaultStorageStatus, UserPreferences |  |
+| [user_preferences.dart](../lib/data/prefs/user_preferences.dart) | 1169 | UserPreferencesRepository, UserPreferencesNotifier | [architecture_and_security_audit_test.dart](../test/app/architecture_and_security_audit_test.dart), [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart) +40 |
+| [user_preferences_model.dart](../lib/data/prefs/user_preferences_model.dart) | 292 | VaultStorageStatus, UserPreferences |  |
 
 ## lib/data/search
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [speech_index.dart](../lib/data/search/speech_index.dart) | 101 | SpeechLine, SpeechScope | [speech_index_test.dart](../test/data/search/speech_index_test.dart) |
 | [universal_search_engine.dart](../lib/data/search/universal_search_engine.dart) | 210 | SearchResultType, SearchHitKind, UniversalSearchHit, UniversalSearchEngine | [universal_search_audio_test.dart](../test/data/search/universal_search_audio_test.dart), [phase2_to_5_features_test.dart](../test/regression/phase2_to_5_features_test.dart) |
 
 ## lib/data/stats
@@ -162,14 +152,7 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
 | [background_task_manager.dart](../lib/data/tasks/background_task_manager.dart) | 283 | BackgroundTaskManager | [background_tasks_ui_test.dart](../test/ui/tasks/background_tasks_ui_test.dart) |
-| [background_task_models.dart](../lib/data/tasks/background_task_models.dart) | 178 | BackgroundTaskType, BackgroundTaskStatus, BackgroundTaskRecord, BackgroundTasksState |  |
-
-## lib/data/transcription
-
-| File | Lines | Selected declarations | Direct test references |
-|---|---:|---|---|
-| [transcription_models.dart](../lib/data/transcription/transcription_models.dart) | 396 | TranscriptionLanguageMode, WhisperModelSpec, TranscriptSegment, TranscriptionStatus, TranscriptionJobState | [audio_overhaul_test.dart](../test/ui/audio/audio_overhaul_test.dart), [settings_and_widget_preview_v2_test.dart](../test/ui/settings/settings_and_widget_preview_v2_test.dart) |
-| [transcription_service.dart](../lib/data/transcription/transcription_service.dart) | 753 | TranscriptionService | [speech_index_test.dart](../test/data/search/speech_index_test.dart), [transcription_service_test.dart](../test/data/transcription/transcription_service_test.dart), [media_lab.dart](../test/device/media_lab.dart) +1 |
+| [background_task_models.dart](../lib/data/tasks/background_task_models.dart) | 176 | BackgroundTaskType, BackgroundTaskStatus, BackgroundTaskRecord, BackgroundTasksState |  |
 
 ## lib/data/update
 
@@ -190,9 +173,9 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [app_localizations.dart](../lib/l10n/app_localizations.dart) | 5204 | AppLocalizations | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart) +35 |
-| [app_localizations_ar.dart](../lib/l10n/app_localizations_ar.dart) | 2855 | AppLocalizationsAr |  |
-| [app_localizations_en.dart](../lib/l10n/app_localizations_en.dart) | 2846 | AppLocalizationsEn |  |
+| [app_localizations.dart](../lib/l10n/app_localizations.dart) | 5042 | AppLocalizations | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart) +35 |
+| [app_localizations_ar.dart](../lib/l10n/app_localizations_ar.dart) | 2773 | AppLocalizationsAr |  |
+| [app_localizations_en.dart](../lib/l10n/app_localizations_en.dart) | 2764 | AppLocalizationsEn |  |
 
 ## lib
 
@@ -211,7 +194,7 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [mpv_player_engine_adapter.dart](../lib/player/engine/mpv_player_engine_adapter.dart) | 567 | MpvPlayerEngineAdapter | [media_lab.dart](../test/device/media_lab.dart) |
+| [mpv_player_engine_adapter.dart](../lib/player/engine/mpv_player_engine_adapter.dart) | 572 | MpvPlayerEngineAdapter | [media_lab.dart](../test/device/media_lab.dart) |
 | [player_engine_adapter.dart](../lib/player/engine/player_engine_adapter.dart) | 44 | PlayerEngineAdapter | [architecture_and_security_audit_test.dart](../test/app/architecture_and_security_audit_test.dart), [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart) +20 |
 | [qa_preview_player_engine_adapter.dart](../lib/player/engine/qa_preview_player_engine_adapter.dart) | 244 | QaPreviewPlayerEngineAdapter |  |
 
@@ -271,10 +254,10 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 | [audio_bookmarks_sheet.dart](../lib/ui/audio/audio_bookmarks_sheet.dart) | 351 | AudioBookmarksSheet | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart) |
 | [audio_cover_picker_sheet.dart](../lib/ui/audio/audio_cover_picker_sheet.dart) | 413 | AudioArtworkWidget, AudioCoverPickerSheet |  |
 | [audio_favorite_categories_sheet.dart](../lib/ui/audio/audio_favorite_categories_sheet.dart) | 387 | AudioFavoriteCategoriesSheet |  |
-| [audio_playback_notifier.dart](../lib/ui/audio/audio_playback_notifier.dart) | 1852 | AudioRepeatMode, AudioSleepTimerMode, AudioSleepTimerModeX, AudioStopSignalNotifier, AudioPlaybackState | [media_lab.dart](../test/device/media_lab.dart), [audio_playback_enhancements_test.dart](../test/ui/audio/audio_playback_enhancements_test.dart), [audio_redesign_and_reorder_test.dart](../test/ui/audio/audio_redesign_and_reorder_test.dart) |
+| [audio_playback_notifier.dart](../lib/ui/audio/audio_playback_notifier.dart) | 1860 | AudioRepeatMode, AudioSleepTimerMode, AudioSleepTimerModeX, AudioStopSignalNotifier, AudioPlaybackState | [media_lab.dart](../test/device/media_lab.dart), [audio_playback_enhancements_test.dart](../test/ui/audio/audio_playback_enhancements_test.dart), [audio_redesign_and_reorder_test.dart](../test/ui/audio/audio_redesign_and_reorder_test.dart) |
 | [audio_queue_sheet.dart](../lib/ui/audio/audio_queue_sheet.dart) | 289 | AudioQueueSheet | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [audio_redesign_and_reorder_test.dart](../test/ui/audio/audio_redesign_and_reorder_test.dart) |
-| [audio_section_screen.dart](../lib/ui/audio/audio_section_screen.dart) | 2930 | AudioSectionScreen | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [phase7_and_8_features_test.dart](../test/regression/phase7_and_8_features_test.dart) +5 |
-| [full_audio_player_sheet.dart](../lib/ui/audio/full_audio_player_sheet.dart) | 772 | FullAudioPlayerSheet | [audio_redesign_and_reorder_test.dart](../test/ui/audio/audio_redesign_and_reorder_test.dart) |
+| [audio_section_screen.dart](../lib/ui/audio/audio_section_screen.dart) | 2873 | AudioSectionScreen | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [phase7_and_8_features_test.dart](../test/regression/phase7_and_8_features_test.dart) +5 |
+| [full_audio_player_sheet.dart](../lib/ui/audio/full_audio_player_sheet.dart) | 734 | FullAudioPlayerSheet | [audio_redesign_and_reorder_test.dart](../test/ui/audio/audio_redesign_and_reorder_test.dart) |
 
 ## lib/ui/components
 
@@ -298,7 +281,7 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 | [oh_top_toast.dart](../lib/ui/components/oh_top_toast.dart) | 313 |  | [media_actions_and_sheets_test.dart](../test/ui/components/media_actions_and_sheets_test.dart) |
 | [smart_library_hint_banner.dart](../lib/ui/components/smart_library_hint_banner.dart) | 104 | SmartLibraryHintBanner | [phase9_and_10_features_test.dart](../test/regression/phase9_and_10_features_test.dart), [v25_fixes_audio_pip_and_updates_test.dart](../test/regression/v25_fixes_audio_pip_and_updates_test.dart), [folder_long_press_actions_test.dart](../test/ui/folders/folder_long_press_actions_test.dart) |
 | [visual_gesture_map_sheet.dart](../lib/ui/components/visual_gesture_map_sheet.dart) | 714 | VisualGestureMapSheet | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [phase9_and_10_features_test.dart](../test/regression/phase9_and_10_features_test.dart) +1 |
-| [whats_new_sheet.dart](../lib/ui/components/whats_new_sheet.dart) | 156 | WhatsNewSheet | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [phase9_and_10_features_test.dart](../test/regression/phase9_and_10_features_test.dart), [media_actions_and_sheets_test.dart](../test/ui/components/media_actions_and_sheets_test.dart) |
+| [whats_new_sheet.dart](../lib/ui/components/whats_new_sheet.dart) | 147 | WhatsNewSheet | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [phase9_and_10_features_test.dart](../test/regression/phase9_and_10_features_test.dart), [media_actions_and_sheets_test.dart](../test/ui/components/media_actions_and_sheets_test.dart) |
 
 ## lib/ui/folders
 
@@ -315,7 +298,7 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [file_operations_sheets.dart](../lib/ui/library/file_operations_sheets.dart) | 2227 | FolderTransferMode, SelectionTopBar, SelectionBottomActionBar, MoveToFolderBottomSheet, DeleteVideosConfirmDialog | [phase2_high_fixes_test.dart](../test/regression/phase2_high_fixes_test.dart), [r2_phase2_high_fixes_test.dart](../test/regression/r2_phase2_high_fixes_test.dart), [media_actions_and_sheets_test.dart](../test/ui/components/media_actions_and_sheets_test.dart) +4 |
+| [file_operations_sheets.dart](../lib/ui/library/file_operations_sheets.dart) | 2204 | FolderTransferMode, SelectionTopBar, SelectionBottomActionBar, MoveToFolderBottomSheet, DeleteVideosConfirmDialog | [phase2_high_fixes_test.dart](../test/regression/phase2_high_fixes_test.dart), [r2_phase2_high_fixes_test.dart](../test/regression/r2_phase2_high_fixes_test.dart), [media_actions_and_sheets_test.dart](../test/ui/components/media_actions_and_sheets_test.dart) +4 |
 | [home_library_screen.dart](../lib/ui/library/home_library_screen.dart) | 2201 | HomeLibraryScreen, VideoListRowCard | [phase1_critical_fixes_test.dart](../test/regression/phase1_critical_fixes_test.dart), [r2_final_scan_fixes_test.dart](../test/regression/r2_final_scan_fixes_test.dart), [r2_phase1_critical_fixes_test.dart](../test/regression/r2_phase1_critical_fixes_test.dart) +2 |
 | [library_notifier.dart](../lib/ui/library/library_notifier.dart) | 2909 | FileOpFeedbackType, ExtendedFileOpKind, FileOpFeedback, LibraryState, LibraryNotifier | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [r2_final_scan_fixes_test.dart](../test/regression/r2_final_scan_fixes_test.dart) +5 |
 | [media_action_coordinator.dart](../lib/ui/library/media_action_coordinator.dart) | 470 | MediaActionCoordinator | [home_and_folders_wiring_test.dart](../test/ui/library/home_and_folders_wiring_test.dart) |
@@ -327,7 +310,7 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [oh_main_shell.dart](../lib/ui/navigation/oh_main_shell.dart) | 1039 | MainTab, OHMainShell | [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [incoming_share_and_shell_test.dart](../test/ui/navigation/incoming_share_and_shell_test.dart), [selection_mode_visibility_test.dart](../test/ui/navigation/selection_mode_visibility_test.dart) |
+| [oh_main_shell.dart](../lib/ui/navigation/oh_main_shell.dart) | 1040 | MainTab, OHMainShell | [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [incoming_share_and_shell_test.dart](../test/ui/navigation/incoming_share_and_shell_test.dart), [selection_mode_visibility_test.dart](../test/ui/navigation/selection_mode_visibility_test.dart) |
 
 ## lib/ui/player
 
@@ -336,14 +319,14 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 | [audio_subtitle_sheet.dart](../lib/ui/player/audio_subtitle_sheet.dart) | 853 | AudioSubtitleBottomSheet |  |
 | [cinema_seek_bar.dart](../lib/ui/player/cinema_seek_bar.dart) | 334 | CinemaSeekBar | [phase1_critical_fixes_test.dart](../test/regression/phase1_critical_fixes_test.dart), [player_alignment_and_seekbar_test.dart](../test/ui/player/player_alignment_and_seekbar_test.dart) |
 | [custom_skip_controls.dart](../lib/ui/player/custom_skip_controls.dart) | 608 | CustomSkipButton, CenterPlayPauseButton, SkipBurstOverlay, LiveSkipDurationPicker, SpeedPickerBottomSheet | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [r2_phase2_high_fixes_test.dart](../test/regression/r2_phase2_high_fixes_test.dart), [r2_phase3_4_med_low_fixes_test.dart](../test/regression/r2_phase3_4_med_low_fixes_test.dart) +2 |
-| [floating_mini_player.dart](../lib/ui/player/floating_mini_player.dart) | 594 | FloatingMiniPlayer | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [v25_fixes_audio_pip_and_updates_test.dart](../test/regression/v25_fixes_audio_pip_and_updates_test.dart) |
+| [floating_mini_player.dart](../lib/ui/player/floating_mini_player.dart) | 596 | FloatingMiniPlayer | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [v25_fixes_audio_pip_and_updates_test.dart](../test/regression/v25_fixes_audio_pip_and_updates_test.dart) |
 | [mini_player_controller.dart](../lib/ui/player/mini_player_controller.dart) | 50 | MiniPlayerNotifier | [architecture_and_security_audit_test.dart](../test/app/architecture_and_security_audit_test.dart) |
 | [playback_stats_sheet.dart](../lib/ui/player/playback_stats_sheet.dart) | 302 | PlaybackStatsSheet | [phase3_medium_fixes_test.dart](../test/regression/phase3_medium_fixes_test.dart), [phase4_low_fixes_test.dart](../test/regression/phase4_low_fixes_test.dart) |
-| [player_controller.dart](../lib/ui/player/player_controller.dart) | 2866 | PlayerController | [architecture_and_security_audit_test.dart](../test/app/architecture_and_security_audit_test.dart), [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart) +19 |
-| [player_overlays.dart](../lib/ui/player/player_overlays.dart) | 655 | HoldSpeedBanner, GestureHudCard, LockOverlayBadge, SeekbarThumbnailPreviewCard | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [phase1_critical_fixes_test.dart](../test/regression/phase1_critical_fixes_test.dart), [r2_phase3_4_med_low_fixes_test.dart](../test/regression/r2_phase3_4_med_low_fixes_test.dart) +2 |
+| [player_controller.dart](../lib/ui/player/player_controller.dart) | 2888 | PlayerController | [architecture_and_security_audit_test.dart](../test/app/architecture_and_security_audit_test.dart), [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart) +19 |
+| [player_overlays.dart](../lib/ui/player/player_overlays.dart) | 683 | HoldSpeedBanner, GestureHudCard, LockOverlayBadge, SeekbarThumbnailPreviewCard | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [phase1_critical_fixes_test.dart](../test/regression/phase1_critical_fixes_test.dart), [r2_phase3_4_med_low_fixes_test.dart](../test/regression/r2_phase3_4_med_low_fixes_test.dart) +2 |
 | [player_screen.dart](../lib/ui/player/player_screen.dart) | 2199 | PlayerScreen, QaCinemaPreviewFrame | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [production_exhaustive_e2e_test.dart](../test/app/production_exhaustive_e2e_test.dart), [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart) +4 |
 | [player_ui_state.dart](../lib/ui/player/player_ui_state.dart) | 595 | LockMode, ScreenshotFeedback, GestureHudState, BrightnessHud, VolumeHud |  |
-| [power_tools_sheet.dart](../lib/ui/player/power_tools_sheet.dart) | 2150 | PowerToolsSheet | [clip_export_v2_test.dart](../test/player/tools/clip_export_v2_test.dart), [phase3_medium_fixes_test.dart](../test/regression/phase3_medium_fixes_test.dart), [ui_ux_redesign_and_seekbar_test.dart](../test/ui/player/ui_ux_redesign_and_seekbar_test.dart) |
+| [power_tools_sheet.dart](../lib/ui/player/power_tools_sheet.dart) | 2134 | PowerToolsSheet | [clip_export_v2_test.dart](../test/player/tools/clip_export_v2_test.dart), [phase3_medium_fixes_test.dart](../test/regression/phase3_medium_fixes_test.dart), [ui_ux_redesign_and_seekbar_test.dart](../test/ui/player/ui_ux_redesign_and_seekbar_test.dart) |
 
 ## lib/ui/playlists
 
@@ -355,18 +338,17 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
-| [speech_files_sheet.dart](../lib/ui/search/speech_files_sheet.dart) | 214 | SpeechFilesSheet |  |
-| [universal_search_screen.dart](../lib/ui/search/universal_search_screen.dart) | 492 | UniversalSearchScreen | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [phase2_to_5_features_test.dart](../test/regression/phase2_to_5_features_test.dart), [settings_and_widget_preview_v2_test.dart](../test/ui/settings/settings_and_widget_preview_v2_test.dart) |
+| [universal_search_screen.dart](../lib/ui/search/universal_search_screen.dart) | 387 | UniversalSearchScreen | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [phase2_to_5_features_test.dart](../test/regression/phase2_to_5_features_test.dart), [settings_and_widget_preview_v2_test.dart](../test/ui/settings/settings_and_widget_preview_v2_test.dart) |
 
 ## lib/ui/settings
 
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
 | [action_bar_customizer_screen.dart](../lib/ui/settings/action_bar_customizer_screen.dart) | 432 | ActionBarCustomizerScreen | [full_app_exhaustive_audit_test.dart](../test/app/full_app_exhaustive_audit_test.dart), [phase4_low_fixes_test.dart](../test/regression/phase4_low_fixes_test.dart), [settings_and_widget_preview_v2_test.dart](../test/ui/settings/settings_and_widget_preview_v2_test.dart) |
-| [appearance_customization_screen.dart](../lib/ui/settings/appearance_customization_screen.dart) | 942 | AppearanceCustomizationScreen | [settings_and_customization_test.dart](../test/ui/settings/settings_and_customization_test.dart) |
+| [appearance_customization_screen.dart](../lib/ui/settings/appearance_customization_screen.dart) | 964 | AppearanceCustomizationScreen | [settings_and_customization_test.dart](../test/ui/settings/settings_and_customization_test.dart) |
 | [quick_profiles_card.dart](../lib/ui/settings/quick_profiles_card.dart) | 157 | QuickProfilesCard | [phase2_to_5_features_test.dart](../test/regression/phase2_to_5_features_test.dart) |
-| [settings_screen.dart](../lib/ui/settings/settings_screen.dart) | 1105 | SettingsScreen | [ui_ux_redesign_and_seekbar_test.dart](../test/ui/player/ui_ux_redesign_and_seekbar_test.dart), [settings_and_customization_test.dart](../test/ui/settings/settings_and_customization_test.dart), [settings_and_widget_preview_v2_test.dart](../test/ui/settings/settings_and_widget_preview_v2_test.dart) |
-| [skip_silence_settings_sheet.dart](../lib/ui/settings/skip_silence_settings_sheet.dart) | 402 | SkipSilenceSettingsSheet | [settings_and_customization_test.dart](../test/ui/settings/settings_and_customization_test.dart) |
+| [settings_screen.dart](../lib/ui/settings/settings_screen.dart) | 1103 | SettingsScreen | [ui_ux_redesign_and_seekbar_test.dart](../test/ui/player/ui_ux_redesign_and_seekbar_test.dart), [settings_and_customization_test.dart](../test/ui/settings/settings_and_customization_test.dart), [settings_and_widget_preview_v2_test.dart](../test/ui/settings/settings_and_widget_preview_v2_test.dart) |
+| [skip_silence_settings_sheet.dart](../lib/ui/settings/skip_silence_settings_sheet.dart) | 407 | SkipSilenceSettingsSheet | [settings_and_customization_test.dart](../test/ui/settings/settings_and_customization_test.dart) |
 | [widget_preview_card.dart](../lib/ui/settings/widget_preview_card.dart) | 842 | ContinueWatchingWidgetPreviewCard | [widget_pip_and_gestures_test.dart](../test/app/widget_pip_and_gestures_test.dart), [settings_and_widget_preview_v2_test.dart](../test/ui/settings/settings_and_widget_preview_v2_test.dart) |
 
 ## lib/ui/stats
@@ -386,14 +368,6 @@ Snapshot including generated Dart. Excludes vendored whisper.cpp. Test links sho
 | File | Lines | Selected declarations | Direct test references |
 |---|---:|---|---|
 | [background_tasks_sheet.dart](../lib/ui/tasks/background_tasks_sheet.dart) | 333 | BackgroundTasksSheet | [background_tasks_ui_test.dart](../test/ui/tasks/background_tasks_ui_test.dart) |
-
-## lib/ui/transcription
-
-| File | Lines | Selected declarations | Direct test references |
-|---|---:|---|---|
-| [saved_transcripts_sheet.dart](../lib/ui/transcription/saved_transcripts_sheet.dart) | 271 | SavedTranscriptsSheet |  |
-| [stt_models_sheet.dart](../lib/ui/transcription/stt_models_sheet.dart) | 368 | SttModelsSheet | [transcription_ui_test.dart](../test/ui/transcription/transcription_ui_test.dart) |
-| [transcription_sheet.dart](../lib/ui/transcription/transcription_sheet.dart) | 837 | TranscriptionSheet | [transcription_ui_test.dart](../test/ui/transcription/transcription_ui_test.dart) |
 
 ## lib/ui/vault
 

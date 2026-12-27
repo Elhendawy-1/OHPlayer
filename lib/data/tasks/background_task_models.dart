@@ -2,8 +2,6 @@ import 'package:flutter/foundation.dart';
 
 enum BackgroundTaskType {
   videoToAudio('video_to_audio'),
-  transcription('transcription'),
-  modelDownload('model_download'),
   appUpdateDownload('app_update_download'),
   mediaExport('media_export'),
   clipExport('clip_export'),

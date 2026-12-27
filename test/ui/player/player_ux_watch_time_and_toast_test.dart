@@ -513,6 +513,9 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 200));
 
+        await tester.tapAt(tester.getCenter(find.byType(PlayerScreen)));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 250));
         // Next Episode pill must NEVER appear on a short/regular video
         expect(find.byIcon(Icons.skip_next_rounded), findsNothing);
         expect(find.text('Short Clip 2'), findsNothing);

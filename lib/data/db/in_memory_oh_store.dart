@@ -18,7 +18,6 @@ class InMemoryOHStore implements OHDataStore {
   final Map<String, RecycleBinItem> _recycleBin = {};
   final Map<String, ExternalStorageGrant> _storageGrants = {};
   final Map<String, BackgroundTask> _backgroundTasks = {};
-  final Map<String, MediaTranscript> _mediaTranscripts = {};
   int _nextBookmarkId = 1;
   int _nextPlaylistId = 1;
   int _nextPlaylistItemId = 1;
@@ -38,8 +37,6 @@ class InMemoryOHStore implements OHDataStore {
       StreamController<List<ExternalStorageGrant>>.broadcast();
   final _backgroundTasksCtrl =
       StreamController<List<BackgroundTask>>.broadcast();
-  final _mediaTranscriptsCtrl =
-      StreamController<List<MediaTranscript>>.broadcast();
 
   Stream<T> _withInitial<T>(T Function() snapshot, Stream<T> updates) async* {
     yield snapshot();
@@ -119,14 +116,6 @@ class InMemoryOHStore implements OHDataStore {
     return list;
   }
 
-  List<MediaTranscript> _sortedMediaTranscripts({String? contentUri}) {
-    final list = _mediaTranscripts.values.where((t) {
-      if (contentUri == null) return true;
-      return t.contentUri == contentUri;
-    }).toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return list;
-  }
 
   // --- Video & Audio History ---
   @override
@@ -909,71 +898,6 @@ class InMemoryOHStore implements OHDataStore {
     return removed;
   }
 
-  // --- Media Transcripts ---
-  @override
-  Future<void> upsertMediaTranscript(MediaTranscriptsCompanion entry) async {
-    final id = entry.id.value;
-    final existing = _mediaTranscripts[id];
-    _mediaTranscripts[id] = MediaTranscript(
-      id: id,
-      contentUri: entry.contentUri.present
-          ? entry.contentUri.value
-          : (existing?.contentUri ?? ''),
-      mediaTitle: entry.mediaTitle.present
-          ? entry.mediaTitle.value
-          : (existing?.mediaTitle ?? ''),
-      languageMode: entry.languageMode.present
-          ? entry.languageMode.value
-          : (existing?.languageMode ?? 'en'),
-      modelId: entry.modelId.present
-          ? entry.modelId.value
-          : (existing?.modelId ?? 'base-q5_1'),
-      fullText: entry.fullText.present
-          ? entry.fullText.value
-          : (existing?.fullText ?? ''),
-      segmentsJson: entry.segmentsJson.present
-          ? entry.segmentsJson.value
-          : (existing?.segmentsJson ?? '[]'),
-      durationMs: entry.durationMs.present
-          ? entry.durationMs.value
-          : (existing?.durationMs ?? 0),
-      createdAt: entry.createdAt.present
-          ? entry.createdAt.value
-          : (existing?.createdAt ?? 0),
-      updatedAt: entry.updatedAt.present
-          ? entry.updatedAt.value
-          : (existing?.updatedAt ?? 0),
-    );
-    _mediaTranscriptsCtrl.add(_sortedMediaTranscripts());
-  }
-
-  @override
-  Future<MediaTranscript?> getMediaTranscript(String id) async =>
-      _mediaTranscripts[id];
-
-  @override
-  Future<List<MediaTranscript>> getTranscriptsByUri(String contentUri) async =>
-      _sortedMediaTranscripts(contentUri: contentUri);
-
-  @override
-  Stream<List<MediaTranscript>> watchAllTranscripts() =>
-      _withInitial(_sortedMediaTranscripts, _mediaTranscriptsCtrl.stream);
-
-  @override
-  Stream<List<MediaTranscript>> watchTranscriptsForUri(String contentUri) =>
-      _withInitial(
-        () => _sortedMediaTranscripts(contentUri: contentUri),
-        _mediaTranscriptsCtrl.stream
-            .map((_) => _sortedMediaTranscripts(contentUri: contentUri)),
-      );
-
-  @override
-  Future<int> deleteMediaTranscript(String id) async {
-    final removed = _mediaTranscripts.remove(id) != null ? 1 : 0;
-    if (removed > 0) _mediaTranscriptsCtrl.add(_sortedMediaTranscripts());
-    return removed;
-  }
-
   // --- File Operations Metadata Maintenance ---
   bool _migrateSingleVideoUriMutable({
     required String oldUri,
@@ -1253,6 +1177,5 @@ class InMemoryOHStore implements OHDataStore {
     await _recycleBinCtrl.close();
     await _storageGrantsCtrl.close();
     await _backgroundTasksCtrl.close();
-    await _mediaTranscriptsCtrl.close();
   }
 }

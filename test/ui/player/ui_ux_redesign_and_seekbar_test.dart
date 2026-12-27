@@ -166,6 +166,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
+    await tester.tapAt(tester.getCenter(find.byType(PlayerScreen)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 250));
     final seekBar = find.byKey(const Key('cinema_seek_bar'));
     expect(seekBar, findsOneWidget);
 

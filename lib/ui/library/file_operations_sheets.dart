@@ -135,7 +135,6 @@ class SelectionBottomActionBar extends StatelessWidget {
     this.onAddToPlaylist,
     this.onShare,
     this.onCopy,
-    this.onTranscribe,
     this.onFavorite,
     this.selectedCount,
     this.controller,
@@ -149,7 +148,6 @@ class SelectionBottomActionBar extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final VoidCallback? onShare;
   final VoidCallback? onCopy;
-  final VoidCallback? onTranscribe;
   final VoidCallback? onFavorite;
   final int? selectedCount;
   final SelectionController? controller;
@@ -181,7 +179,6 @@ class SelectionBottomActionBar extends StatelessWidget {
         builder: (ctx, constraints) {
           final hasSecondary = onAddToPlaylist != null ||
               showVault ||
-              onTranscribe != null ||
               onFavorite != null;
           final compact =
               hasSecondary && (constraints.maxWidth < 380 || textScaleLarge);
@@ -242,7 +239,7 @@ class SelectionBottomActionBar extends StatelessWidget {
                   onTap: disabled ? null : onDelete,
                 ),
               ),
-              if (compact || onTranscribe != null || onFavorite != null)
+              if (compact || onFavorite != null)
                 Expanded(
                   child: _SelectionOverflowMenuButton(
                     label: l10n.actionMore,
@@ -254,7 +251,6 @@ class SelectionBottomActionBar extends StatelessWidget {
                     onAddToPlaylist: compact ? onAddToPlaylist : null,
                     vaultLabel: compact && showVault ? l10n.fileOpVault : null,
                     onVault: compact && showVault ? onVault : null,
-                    onTranscribe: onTranscribe,
                     onFavorite: onFavorite,
                   ),
                 ),
@@ -340,7 +336,6 @@ class _SelectionOverflowMenuButton extends StatelessWidget {
     this.onAddToPlaylist,
     this.vaultLabel,
     this.onVault,
-    this.onTranscribe,
     this.onFavorite,
   });
 
@@ -351,7 +346,6 @@ class _SelectionOverflowMenuButton extends StatelessWidget {
   final VoidCallback? onAddToPlaylist;
   final String? vaultLabel;
   final VoidCallback? onVault;
-  final VoidCallback? onTranscribe;
   final VoidCallback? onFavorite;
 
   @override
@@ -375,8 +369,6 @@ class _SelectionOverflowMenuButton extends StatelessWidget {
             onVault?.call();
           } else if (value == 'favorite') {
             onFavorite?.call();
-          } else if (value == 'transcribe') {
-            onTranscribe?.call();
           }
         },
         itemBuilder: (ctx) => [
@@ -390,21 +382,6 @@ class _SelectionOverflowMenuButton extends StatelessWidget {
                   const SizedBox(width: 10),
                   Text(
                     isRtl ? 'المفضلة والتصنيفات' : 'Favorites & Categories',
-                    style: TextStyle(color: colors.textPrimary),
-                  ),
-                ],
-              ),
-            ),
-          if (onTranscribe != null)
-            PopupMenuItem<String>(
-              value: 'transcribe',
-              child: Row(
-                children: [
-                  Icon(Icons.subtitles_outlined,
-                      size: 18, color: colors.accent),
-                  const SizedBox(width: 10),
-                  Text(
-                    isRtl ? 'تحويل الصوت لنص' : 'Transcribe Audio',
                     style: TextStyle(color: colors.textPrimary),
                   ),
                 ],

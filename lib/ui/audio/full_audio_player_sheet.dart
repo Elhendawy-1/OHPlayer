@@ -11,7 +11,6 @@ import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../player/player_controller.dart';
 import '../settings/skip_silence_settings_sheet.dart';
-import '../transcription/transcription_sheet.dart';
 import 'audio_bookmarks_sheet.dart';
 import 'audio_cover_picker_sheet.dart';
 import 'audio_favorite_categories_sheet.dart';
@@ -210,14 +209,6 @@ class _FullAudioPlayerSheetState extends ConsumerState<FullAudioPlayerSheet> {
                           contentUris: [track.contentUri],
                           title: track.title,
                         );
-                      } else if (val == 'transcribe') {
-                        TranscriptionSheet.show(
-                          context,
-                          contentUri: track.contentUri,
-                          title: track.title,
-                          durationMs: effectiveDurMs,
-                          onSeekToMs: (ms) => notifier.seekTo(ms),
-                        );
                       }
                     },
                     itemBuilder: (ctx) {
@@ -251,22 +242,6 @@ class _FullAudioPlayerSheetState extends ConsumerState<FullAudioPlayerSheet> {
                                 isRtl
                                     ? 'تصنيفات المفضلة'
                                     : 'Favorite Categories',
-                                style: TextStyle(color: oh.textPrimary),
-                              ),
-                            ],
-                          ),
-                        ),
-                        PopupMenuItem(
-                          value: 'transcribe',
-                          child: Row(
-                            children: [
-                              Icon(Icons.subtitles_outlined,
-                                  size: 18, color: accent),
-                              const SizedBox(width: 10),
-                              Text(
-                                isRtl
-                                    ? 'تحويل الصوت لنص'
-                                    : 'Transcribe Audio',
                                 style: TextStyle(color: oh.textPrimary),
                               ),
                             ],
@@ -615,19 +590,6 @@ class _FullAudioPlayerSheetState extends ConsumerState<FullAudioPlayerSheet> {
                     accent: accent,
                     oh: oh,
                     onTap: () => SkipSilenceSettingsSheet.show(context),
-                  ),
-                  _FullToolChip(
-                    icon: Icons.subtitles_rounded,
-                    label: l10n.sttTranscribeAudioTitle,
-                    accent: accent,
-                    oh: oh,
-                    onTap: () => TranscriptionSheet.show(
-                      context,
-                      contentUri: track.contentUri,
-                      title: track.title,
-                      durationMs: effectiveDurMs,
-                      onSeekToMs: (ms) => notifier.seekTo(ms),
-                    ),
                   ),
                   _FullToolChip(
                     icon: Icons.bedtime_rounded,

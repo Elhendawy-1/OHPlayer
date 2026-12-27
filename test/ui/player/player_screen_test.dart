@@ -58,6 +58,10 @@ void main() {
     await tester.pumpWidget(_wrapPlayer(locale: const Locale('en')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
+    await tester.tapAt(tester.getCenter(find.byType(PlayerScreen)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 250));
+
 
     expect(find.text('Cinema Test HEVC AC3'), findsOneWidget);
     expect(find.text('Fit'), findsOneWidget);
@@ -103,6 +107,10 @@ void main() {
     await tester.pumpWidget(_wrapPlayer(locale: const Locale('en')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
+    await tester.tapAt(tester.getCenter(find.byType(PlayerScreen)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 250));
+
 
     // Lock screen -> tap to reveal badge -> long-press to unlock
     await tester.tap(find.byIcon(Icons.lock_rounded).first);

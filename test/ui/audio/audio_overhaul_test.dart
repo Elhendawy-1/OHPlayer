@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:oh_player/data/store/extended_metadata_store.dart';
-import 'package:oh_player/data/transcription/transcription_models.dart';
 import 'package:oh_player/player/audio/silence_skip_controller.dart';
 
 void main() {
@@ -118,18 +117,4 @@ void main() {
     });
   });
 
-  group('TranscriptionModels lecture optimizations', () {
-    test('includes large-v3-turbo-q5_0 model spec', () {
-      final spec = WhisperModelSpec.byId('large-v3-turbo-q5_0');
-      expect(spec, isNotNull);
-      expect(spec!.fileName, 'ggml-large-v3-turbo-q5_0.bin');
-    });
-
-    test('preserves Egyptian Arabic colloquial words during post-processing', () {
-      const sample = 'إزيك   عامل إيه ؟ ده كلام   بالعامية المصرية';
-      final cleaned =
-          TranscriptionLanguageMode.egyptianArabic.postProcessText(sample);
-      expect(cleaned, 'إزيك عامل إيه؟ ده كلام بالعامية المصرية');
-    });
-  });
 }

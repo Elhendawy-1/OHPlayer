@@ -107,9 +107,15 @@ jobs:
         run: |
           mkdir -p release-android
           cp build/app/outputs/flutter-apk/app-release.apk release-android/OH-Player-Universal.apk
+          unzip -Z1 release-android/OH-Player-Universal.apk > "$RUNNER_TEMP/oh-apk-files.txt"
           for abi in armeabi-v7a arm64-v8a x86_64; do
-            unzip -Z1 release-android/OH-Player-Universal.apk | grep -Fx "lib/$abi/libwhisper_jni.so"
+            grep -Fx "lib/$abi/libmpv.so" "$RUNNER_TEMP/oh-apk-files.txt"
+            grep -Fx "lib/$abi/libflutter.so" "$RUNNER_TEMP/oh-apk-files.txt"
           done
+          if grep -Ei '(^assets/speech/|/libwhisper|/libonnxruntime|/ggml-|[.]onnx$)' "$RUNNER_TEMP/oh-apk-files.txt"; then
+            echo "::error::Unexpected speech runtime or model in the player APK"
+            exit 1
+          fi
       - name: Verify Release APK Permissions
         run: |
           BT=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
@@ -146,7 +152,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.build-android.outputs.release_tag }}
-          name: "OH Player ${{ needs.build-android.outputs.release_tag }} — Offline Cinema, Audio & Speech-to-Text Player"
+          name: "OH Player ${{ needs.build-android.outputs.release_tag }} — Offline Cinema & Audio Player"
           generate_release_notes: true
           make_latest: true
           body: |
@@ -154,7 +160,7 @@ jobs:
 
             - **Android:** `OH-Player-Universal.apk`
 
-            **Android 8.0+ · Direct GitHub Updates & Optional Offline Model Downloads · 100% Offline Local Playback · Zero Ads**
+            **Android 8.0+ · Direct GitHub Updates · 100% Offline Local Playback · Zero Ads**
           fail_on_unmatched_files: true
           files: |
             artifacts/oh-player-android-apks/OH-Player-Universal.apk

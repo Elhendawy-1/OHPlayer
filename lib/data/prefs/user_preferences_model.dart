@@ -69,8 +69,6 @@ class UserPreferences {
     this.widgetMaxItems = 5,
     this.audioMinDurationSec = 0,
     this.autoCheckUpdatesOnStartup = true,
-    this.defaultTranscriptionLang = 'en',
-    this.selectedWhisperModelId = 'base-q5_1',
   });
 
   final int skipBackwardSeconds;
@@ -131,8 +129,6 @@ class UserPreferences {
   final int widgetMaxItems;
   final int audioMinDurationSec;
   final bool autoCheckUpdatesOnStartup;
-  final String defaultTranscriptionLang;
-  final String selectedWhisperModelId;
 
   static const _sentinel = Object();
 
@@ -218,8 +214,6 @@ class UserPreferences {
     int? widgetMaxItems,
     int? audioMinDurationSec,
     bool? autoCheckUpdatesOnStartup,
-    String? defaultTranscriptionLang,
-    String? selectedWhisperModelId,
   }) {
     return UserPreferences(
       skipBackwardSeconds: skipBackwardSeconds ?? this.skipBackwardSeconds,
@@ -293,10 +287,6 @@ class UserPreferences {
       audioMinDurationSec: audioMinDurationSec ?? this.audioMinDurationSec,
       autoCheckUpdatesOnStartup:
           autoCheckUpdatesOnStartup ?? this.autoCheckUpdatesOnStartup,
-      defaultTranscriptionLang:
-          defaultTranscriptionLang ?? this.defaultTranscriptionLang,
-      selectedWhisperModelId:
-          selectedWhisperModelId ?? this.selectedWhisperModelId,
     );
   }
 }

@@ -27,11 +27,6 @@ class WhatsNewSheet extends StatelessWidget {
     final items = isAr
         ? const [
             (
-              Icons.transcribe_rounded,
-              'تحويل الكلام إلى نص أوفلاين (EN / الفصحى / العامية المصرية)',
-              'محرك whisper.cpp v1.7.6 مدمج محلياً مع إدارة النماذج ودعم العامية المصرية بدون رفع ملفاتك.',
-            ),
-            (
               Icons.graphic_eq_rounded,
               'تخطي الصمت الذكي V2 للفيديو والصوت',
               'تحليل صوتي ذكي بفلترة ترددات الكلام وتتبع الضوضاء وحماية الموسيقى وإعدادات مخصصة.',
@@ -48,11 +43,6 @@ class WhatsNewSheet extends StatelessWidget {
             ),
           ]
         : const [
-            (
-              Icons.transcribe_rounded,
-              'Offline Speech-to-Text (EN / MSA / Egyptian Arabic)',
-              'Bundled whisper.cpp v1.7.6 JNI engine with offline model manager and dedicated Egyptian Arabic mode.',
-            ),
             (
               Icons.graphic_eq_rounded,
               'Intelligent Skip Silence V2',
