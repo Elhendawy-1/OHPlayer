@@ -321,14 +321,17 @@ Future<ProviderContainer> _pumpHost(
   required List<VideoItem> videos,
   Locale locale = const Locale('en'),
   Size surfaceSize = const Size(390, 844),
+  double bottomInset = 0.0,
   bool isVaultLaunch = false,
   _ControllableAudioNotifier? audioNotifier,
 }) async {
   tester.view.physicalSize = surfaceSize;
   tester.view.devicePixelRatio = 1.0;
+  tester.view.padding = FakeViewPadding(bottom: bottomInset);
   addTearDown(() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
+    tester.view.resetPadding();
   });
 
   await tester.pumpWidget(
@@ -774,61 +777,64 @@ void main() {
 
   group('HomeLibraryScreen reactive bottom scroll padding for audio mini-bar', () {
     testWidgets(
-      'adds +76px bottom clearance reactively in list & grid views when audioPlaybackProvider has an activeTrack',
+      'adds +80px audio clearance + bottom system inset reactively in list & grid views (matches GlobalAudioMiniBarLayout)',
       (tester) async {
-        final store = InMemoryOHStore();
-        final bridge = _TestBridge();
-        final videos = _testVideos();
-        final audioNotifier = _ControllableAudioNotifier();
-        addTearDown(() async {
-          bridge.dispose();
-          await store.close();
-        });
-
-        final container = await _pumpHost(
-          tester,
-          store: store,
-          bridge: bridge,
-          videos: videos,
-          audioNotifier: audioNotifier,
+        const track = AudioItem(
+          id: 99,
+          contentUri: 'file:///Music/track.mp3',
+          title: 'Midnight Drive',
+          artist: 'Synthwave',
+          album: 'OST',
+          durationMs: 210000,
+          sizeBytes: 4000000,
+          formatBadge: 'MP3',
         );
 
-        double currentListBottomPadding() {
-          final sliverPadding = tester.widget<SliverPadding>(
-            find.byType(SliverPadding).last,
+        for (final bottomInset in [0.0, 48.0]) {
+          final store = InMemoryOHStore();
+          final bridge = _TestBridge();
+          final videos = _testVideos();
+          final audioNotifier = _ControllableAudioNotifier();
+          addTearDown(() async {
+            bridge.dispose();
+            await store.close();
+          });
+
+          final container = await _pumpHost(
+            tester,
+            store: store,
+            bridge: bridge,
+            videos: videos,
+            bottomInset: bottomInset,
+            audioNotifier: audioNotifier,
           );
-          return (sliverPadding.padding as EdgeInsets).bottom;
+
+          double currentListBottomPadding() {
+            final sliverPadding = tester.widget<SliverPadding>(
+              find.byType(SliverPadding).last,
+            );
+            return (sliverPadding.padding as EdgeInsets).bottom;
+          }
+
+          // Without active audio track -> base 108px + bottomInset.
+          expect(currentListBottomPadding(), 108.0 + bottomInset);
+
+          // Activate audio track -> +80px clearance + bottomInset (clears floatingPill 86+64+inset).
+          audioNotifier.setTestTrack(track);
+          await tester.pump();
+          expect(currentListBottomPadding(), 188.0 + bottomInset);
+
+          // Switch to Grid view -> still 188px + bottomInset.
+          container.read(libraryProvider.notifier).toggleGridView();
+          await tester.pump();
+          expect(currentListBottomPadding(), 188.0 + bottomInset);
+
+          // Clear active track -> returns to 108px + bottomInset.
+          audioNotifier.setTestTrack(null);
+          await tester.pump();
+          expect(currentListBottomPadding(), 108.0 + bottomInset);
+          expect(tester.takeException(), isNull);
         }
-
-        // Without active audio track -> base 108px bottom clearance.
-        expect(currentListBottomPadding(), 108.0);
-
-        // Activate audio track -> +76px clearance (= 184px).
-        audioNotifier.setTestTrack(
-          const AudioItem(
-            id: 99,
-            contentUri: 'file:///Music/track.mp3',
-            title: 'Midnight Drive',
-            artist: 'Synthwave',
-            album: 'OST',
-            durationMs: 210000,
-            sizeBytes: 4000000,
-            formatBadge: 'MP3',
-          ),
-        );
-        await tester.pump();
-        expect(currentListBottomPadding(), 184.0);
-
-        // Switch to Grid view -> still 184px clearance.
-        container.read(libraryProvider.notifier).toggleGridView();
-        await tester.pump();
-        expect(currentListBottomPadding(), 184.0);
-
-        // Clear active track -> returns to 108px clearance.
-        audioNotifier.setTestTrack(null);
-        await tester.pump();
-        expect(currentListBottomPadding(), 108.0);
-        expect(tester.takeException(), isNull);
       },
     );
   });

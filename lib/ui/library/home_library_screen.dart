@@ -66,7 +66,10 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
     final hasActiveAudioBar = ref.watch(
       audioPlaybackProvider.select((s) => s.activeTrack != null),
     );
-    final bottomScrollPadding = 108.0 + (hasActiveAudioBar ? 76.0 : 0.0);
+    final bottomScrollPadding =
+        108.0 +
+        (hasActiveAudioBar ? 80.0 : 0.0) +
+        MediaQuery.paddingOf(context).bottom;
     final l10n = AppLocalizations.of(context)!;
     final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
