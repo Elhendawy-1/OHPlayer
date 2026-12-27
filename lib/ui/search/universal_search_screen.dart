@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/oh_theme.dart';
@@ -394,6 +395,11 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                           ),
                     subtitle: Text(
                       hit.subtitle,
+                      textDirection: hit.timestampMs == null
+                          ? null
+                          : Bidi.detectRtlDirectionality(hit.subtitle)
+                              ? TextDirection.rtl
+                              : TextDirection.ltr,
                       maxLines: hit.timestampMs == null ? 1 : 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

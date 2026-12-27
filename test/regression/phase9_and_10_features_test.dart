@@ -1,3 +1,4 @@
+import 'package:oh_player/core/config/app_config.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -258,7 +259,7 @@ void main() {
         // 10.5 WhatsNewSheet
         await tester.pumpWidget(wrap(const WhatsNewSheet(), locale: const Locale('ar')));
         await tester.pump();
-        expect(find.text('الإصدار 4.0.0'), findsOneWidget);
+        expect(find.text('الإصدار ${AppConstants.currentAppVersion}'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

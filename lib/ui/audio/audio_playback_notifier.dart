@@ -1048,9 +1048,9 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
         currentIndex: nextIndex,
         hasShuffleHistory: _shuffleHistory.isNotEmpty,
       );
-      if(searchPositionMs!=null){
+      if (searchPositionMs != null) {
         seekTo(searchPositionMs);
-        if(!state.isPlaying) await togglePlayPause();
+        if (!state.isPlaying) await togglePlayPause();
       } else {
         await togglePlayPause();
       }
@@ -1065,9 +1065,19 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
     await _disposeEngine();
     if (_disposed || gen != _playGen) return;
 
+    // Start at the spoken word even when the media session starts before
+    // mpv reports its first position. Ignore initial zero ticks during open.
+    final initialMs = (searchPositionMs ?? 0).clamp(
+      0,
+      track.durationMs > 0 ? track.durationMs : 1 << 31,
+    );
+    if (initialMs > 0) {
+      _pendingSeekTargetMs = initialMs;
+      _pendingSeekUntil = DateTime.now().add(const Duration(seconds: 2));
+    }
     state = state.copyWith(
       activeTrack: track,
-      positionMs: 0,
+      positionMs: initialMs,
       durationMs: track.durationMs,
       isPlaying: false,
       isCompleted: false,
@@ -1077,7 +1087,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       currentIndex: nextIndex,
       hasShuffleHistory: _shuffleHistory.isNotEmpty,
     );
-    positionNotifier.value = 0;
+    positionNotifier.value = initialMs;
     _syncNowPlaying();
     _scheduleSessionPersist();
 
@@ -1161,6 +1171,7 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
       await engine.open(
         track.contentUri,
         decoderMode: DecoderMode.autoHwPlus,
+        startPosition: initialMs > 0 ? Duration(milliseconds: initialMs) : null,
         speed: state.speed,
       );
       if (_disposed || gen != _playGen) {
@@ -1184,9 +1195,6 @@ class AudioPlaybackNotifier extends Notifier<AudioPlaybackState> {
           state = state.copyWith(speed: hist.savedSpeed);
           await engine.setRate(hist.savedSpeed);
         }
-      }
-      if (!_disposed && gen == _playGen && searchPositionMs != null) {
-        await engine.seek(Duration(milliseconds: searchPositionMs));
       }
       if (!_disposed && gen == _playGen) {
         _historyReadyForGen = gen;

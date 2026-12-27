@@ -568,6 +568,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'إظهار تبويب مخصص للملفات الصوتية (MP3, FLAC, M4A) والبودكاست';
 
   @override
+  String get audioPermissionGrantBtn => 'السماح بالوصول للصوتيات';
+
+  @override
   String get audioPermissionTitle => 'الوصول للملفات الصوتية';
 
   @override
@@ -1584,7 +1587,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get whatsNewTitle => 'ما الجديد في OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'الإصدار 4.0.0';
+  String whatsNewVersionBadge(Object version) {
+    return 'الإصدار $version';
+  }
+
+  @override
+  String get layoutTwoColumns => 'عمودان';
+
+  @override
+  String get layoutThreeColumns => '٣ أعمدة';
+
+  @override
+  String get layoutLibrary => 'المكتبة';
 
   @override
   String get whatsNewBtn => 'ما الجديد';

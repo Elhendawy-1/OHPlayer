@@ -20,6 +20,30 @@ The API 35 x86_64 emulator debug run skipped 5.25 seconds of a 6.018 second refe
 
 Automated widget tracing recorded 457 pointer-down events across a run of 214 passing tests. This includes repeated targets and drag starts. It cannot establish a count of visually verified controls.
 
+Flutter analysis reported no issues and all 436 tests passed. The widget tracing run overlaps this suite.
+
+### Galaxy S23 Ultra · Android ARM64
+
+Isolated debug fixture runner with native compiler optimizations and the balanced base-q5_1 model. Elapsed time includes the transcription service call through completion. The model was already present locally. One run per file.
+
+| Fixture | Duration (s) | Elapsed (s) | Segments |
+|---|---:|---:|---:|
+| Physics.m4a | 17.816 | 2.321 | 4 |
+| Cairo.m4a | 19.504 | 3.468 | 2 |
+| Lecture.mp4 | 17.816 | 2.229 | 4 |
+| jfk.wav | 11 | 1.532 | 3 |
+| FiveMinutes.m4a | 300.032 | 65.131 | 88 |
+
+The audio playhead jumped from 5.750 to 11.297 seconds over 258 ms with 5.250 seconds reported saved. During the video ramp it advanced from 5.933 to 10.666 seconds over 1.507 seconds. The ramp flag was off again at 11.933 seconds. These measurements verify changes in playback position and speed. They do not establish perceptual quality at every boundary. The phone recognized إزيك at 0.120 and 11.790 seconds but transcribed الكواكب as الكواكبي. Timestamps are model estimates.
+
+### Visual review on the physical phone
+
+The preview runs alongside the original application. In Arabic, checked appearance, layout, quick tips, gesture guide, update grouping and the release sheet. The first review exposed English appearance controls, an audio permission button referring to videos and a stale release version. Corrected the strings and read the version from AppConstants. The localized appearance and version views were rechecked on the phone. An automated test exercises a 320 logical pixel width and scrolls through the Arabic layout controls.
+
+Selected the trial folder and deselected Cairo, then transcribed the video and audio in English. The gravity query showed four hits across two files at 00:04 and 00:15. Filtering by media type reduced the list to two matching results for each type. Opening the second video result launched the test video in landscape. A separate Egyptian Arabic run indexed Cairo. Typing ازيك without the hamza matched both إزيك occurrences at 00:00 and 00:11. Timestamps in this UI truncate to seconds.
+
+The first audio session reported zero on initial launch from a timed hit. The revised engine receives the start offset at open, and the notifier ignores stale zero ticks during initial loading. A regression test checks the engine argument, stale event handling and reselecting another result on the same track.
+
 ## Remaining release checks
 
 Verify a production-signed upgrade over the existing public package on a dedicated test device. Repeat on low-memory ARMv7 hardware. Measure long, noisy, mixed-language lectures against human transcripts before drawing accuracy conclusions. The repeated five-minute sample contains long silences and provides no estimate of worst-case continuous speech performance. Verify fast and accurate profiles on-device, interruption by calls, Bluetooth route changes, thermal throttling, large libraries and background restrictions. The UI review covers selected flows. A complete manual pass over every control, permission state and device size remains open.

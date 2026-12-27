@@ -15,6 +15,7 @@ import 'package:oh_player/ui/audio/audio_playback_notifier.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _ControlledAudioEngine implements PlayerEngineAdapter {
+  Duration? openedAt;
   final playingCtrl = StreamController<bool>.broadcast();
   final bufferingCtrl = StreamController<bool>.broadcast();
   final positionCtrl = StreamController<Duration>.broadcast();
@@ -65,6 +66,7 @@ class _ControlledAudioEngine implements PlayerEngineAdapter {
     Duration? startPosition,
     double speed = 1.0,
   }) async {
+    openedAt = startPosition;
     rate = speed;
     isPlaying = true;
     playingCtrl.add(true);
@@ -255,7 +257,14 @@ void main() {
     addTearDown(container.dispose);
     final notifier=container.read(audioPlaybackProvider.notifier);
     notifier.requestNotificationPermissionOverride=()async=>true;
-    await notifier.playTrack(_track(1),engineFactory:(_)=>_ControlledAudioEngine(),searchPositionMs:4500);
+    final engine = _ControlledAudioEngine();
+    await notifier.playTrack(
+      _track(1),
+      engineFactory: (_) => engine,
+      searchPositionMs: 4500,
+    );
+    expect(engine.openedAt, const Duration(milliseconds: 4500));
+    engine.positionCtrl.add(Duration.zero);
     await Future<void>.delayed(const Duration(milliseconds:20));
     expect(container.read(audioPlaybackProvider).positionMs,4500);
     await notifier.playTrack(_track(1),searchPositionMs:8600);

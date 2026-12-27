@@ -951,7 +951,7 @@ void main() {
         await tester.tap(find.text("What's New"));
         await tester.pumpAndSettle();
         expect(find.byType(WhatsNewSheet), findsOneWidget);
-        expect(find.text('Version 4.0.0'), findsOneWidget);
+        expect(find.text('Version ${AppConstants.currentAppVersion}'), findsOneWidget);
         await tester.tap(find.text('Awesome'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

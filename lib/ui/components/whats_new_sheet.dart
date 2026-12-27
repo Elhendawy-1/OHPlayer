@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'oh_dialogs.dart';
@@ -71,7 +72,7 @@ class WhatsNewSheet extends StatelessWidget {
 
     return OhBottomSheetContainer(
       title: l10n.whatsNewTitle,
-      subtitle: l10n.whatsNewVersionBadge,
+      subtitle: l10n.whatsNewVersionBadge(AppConstants.currentAppVersion),
       maxHeightFactor: 0.78,
       child: Column(
         mainAxisSize: MainAxisSize.min,

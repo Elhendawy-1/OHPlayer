@@ -85,8 +85,9 @@ class _AppearanceCustomizationScreenState
     ).toColor();
     final onCustomColor = OHTheme.contrastSafeOnColor(customColor);
     final contrastRatio = OHTheme.contrastRatio(onCustomColor, customColor);
-    final contrastLabel =
-        l10n.wcagContrastBadge(contrastRatio.toStringAsFixed(1));
+    final contrastLabel = l10n.wcagContrastBadge(
+      contrastRatio.toStringAsFixed(1),
+    );
 
     final presets = <(AccentPreset, String)>[
       (AccentPreset.galaxyBlue, l10n.accentGalaxy),
@@ -103,7 +104,7 @@ class _AppearanceCustomizationScreenState
     return Scaffold(
       backgroundColor: c.background,
       appBar: AppBar(
-        title: const Text('Appearance & Layout'),
+        title: Text(l10n.settingsAppearanceTitle),
         backgroundColor: c.background,
         foregroundColor: c.textPrimary,
       ),
@@ -116,25 +117,33 @@ class _AppearanceCustomizationScreenState
         ),
         children: [
           // 1. Theme Mode Selector (symmetrical 2×2 grid)
-          _SectionHeader(title: 'Theme Mode', color: c.textSecondary),
+          _SectionHeader(title: l10n.themeModeTitle, color: c.textSecondary),
           _CardContainer(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                for (final row in const [
+                for (final row in [
                   [
-                    (AppThemeMode.light, 'Light', Icons.light_mode_rounded),
-                    (AppThemeMode.dark, 'Dark', Icons.dark_mode_rounded),
+                    (
+                      AppThemeMode.light,
+                      l10n.themeModeLight,
+                      Icons.light_mode_rounded,
+                    ),
+                    (
+                      AppThemeMode.dark,
+                      l10n.themeModeDark,
+                      Icons.dark_mode_rounded,
+                    ),
                   ],
                   [
                     (
                       AppThemeMode.amoled,
-                      'AMOLED Black',
+                      l10n.themeModeAmoled,
                       Icons.contrast_rounded,
                     ),
                     (
                       AppThemeMode.system,
-                      'System',
+                      l10n.themeModeSystem,
                       Icons.brightness_auto_rounded,
                     ),
                   ],
@@ -162,7 +171,7 @@ class _AppearanceCustomizationScreenState
                 const SizedBox(height: 12),
                 _ToggleRow(
                   switchKey: const ValueKey('dynamic_color_switch'),
-                  title: 'Dynamic System Color',
+                  title: l10n.themeDynamicColor,
                   subtitle: l10n.appearanceDynamicColorHint,
                   value: prefs.useDynamicColor,
                   accent: accent,
@@ -170,7 +179,7 @@ class _AppearanceCustomizationScreenState
                 ),
                 _ToggleRow(
                   switchKey: const ValueKey('high_contrast_switch'),
-                  title: 'High Contrast Mode',
+                  title: l10n.themeHighContrast,
                   subtitle: l10n.appearanceHighContrastHint,
                   value: prefs.highContrastMode,
                   accent: accent,
@@ -196,9 +205,9 @@ class _AppearanceCustomizationScreenState
                           child: _PresetTile(
                             preset: presets[row * 3 + col].$1,
                             label: presets[row * 3 + col].$2,
-                            selected: prefs.customAccentHex == null &&
-                                prefs.accentPreset ==
-                                    presets[row * 3 + col].$1,
+                            selected:
+                                prefs.customAccentHex == null &&
+                                prefs.accentPreset == presets[row * 3 + col].$1,
                             onTap: () {
                               final chosen = presets[row * 3 + col].$1;
                               notifier.setCustomAccentHex(null);
@@ -225,7 +234,7 @@ class _AppearanceCustomizationScreenState
                   children: [
                     Expanded(
                       child: Text(
-                        'Custom Accent Color',
+                        l10n.themeCustomAccent,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -355,13 +364,15 @@ class _AppearanceCustomizationScreenState
                       ),
                       onPressed: () {
                         final parsed = _parseHex(_hexController.text);
-                        final col = parsed != null ? Color(parsed) : customColor;
+                        final col = parsed != null
+                            ? Color(parsed)
+                            : customColor;
                         setState(() => _syncFromColor(col));
                         _applyCustomColor(col, notifier);
                       },
-                      child: const Text(
-                        'Apply',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                      child: Text(
+                        l10n.applyBtn,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
@@ -373,13 +384,16 @@ class _AppearanceCustomizationScreenState
           const SizedBox(height: 18),
 
           // 3. Layout Customization
-          _SectionHeader(title: 'Layout Customization', color: c.textSecondary),
+          _SectionHeader(
+            title: l10n.layoutCustomizationTitle,
+            color: c.textSecondary,
+          ),
           _CardContainer(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Default Library View',
+                  l10n.layoutDefaultLibraryView,
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -388,16 +402,16 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<bool>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: false,
                       icon: Icon(Icons.view_list_rounded, size: 16),
-                      label: Text('List'),
+                      label: Text(l10n.layoutViewModeList),
                     ),
                     ButtonSegment(
                       value: true,
                       icon: Icon(Icons.grid_view_rounded, size: 16),
-                      label: Text('Grid'),
+                      label: Text(l10n.layoutViewModeGrid),
                     ),
                   ],
                   selected: {prefs.defaultLibraryViewGrid},
@@ -409,7 +423,7 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Grid Columns',
+                  l10n.layoutGridColumns,
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -418,9 +432,12 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 2, label: Text('2 Columns')),
-                    ButtonSegment(value: 3, label: Text('3 Columns')),
+                  segments: [
+                    ButtonSegment(value: 2, label: Text(l10n.layoutTwoColumns)),
+                    ButtonSegment(
+                      value: 3,
+                      label: Text(l10n.layoutThreeColumns),
+                    ),
                   ],
                   selected: {prefs.gridColumns.clamp(2, 3)},
                   onSelectionChanged: (s) {
@@ -429,7 +446,7 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Layout Density',
+                  l10n.layoutDensityTitle,
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -438,14 +455,14 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<LayoutDensity>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: LayoutDensity.comfortable,
-                      label: Text('Comfortable'),
+                      label: Text(l10n.layoutDensityComfortable),
                     ),
                     ButtonSegment(
                       value: LayoutDensity.compact,
-                      label: Text('Compact'),
+                      label: Text(l10n.layoutDensityCompact),
                     ),
                   ],
                   selected: {prefs.layoutDensity},
@@ -455,7 +472,7 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Thumbnail Size',
+                  l10n.layoutThumbnailSize,
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -464,18 +481,18 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<ThumbnailSize>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: ThumbnailSize.small,
-                      label: Text('Small'),
+                      label: Text(l10n.layoutThumbSmall),
                     ),
                     ButtonSegment(
                       value: ThumbnailSize.medium,
-                      label: Text('Medium'),
+                      label: Text(l10n.layoutThumbMedium),
                     ),
                     ButtonSegment(
                       value: ThumbnailSize.large,
-                      label: Text('Large'),
+                      label: Text(l10n.layoutThumbLarge),
                     ),
                   ],
                   selected: {prefs.thumbnailSize},
@@ -485,7 +502,7 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Navigation Bar Style',
+                  l10n.layoutNavBarStyle,
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -494,14 +511,14 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 8),
                 SegmentedButton<NavBarStyle>(
-                  segments: const [
+                  segments: [
                     ButtonSegment(
                       value: NavBarStyle.floatingPill,
-                      label: Text('Floating Pill'),
+                      label: Text(l10n.layoutNavFloating),
                     ),
                     ButtonSegment(
                       value: NavBarStyle.dockedBar,
-                      label: Text('Docked Bar'),
+                      label: Text(l10n.layoutNavDocked),
                     ),
                   ],
                   selected: {prefs.navBarStyle},
@@ -511,7 +528,7 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Default Landing Tab',
+                  l10n.layoutDefaultTab,
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
@@ -520,8 +537,13 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  initialValue: const ['home', 'library', 'folders', 'playlists']
-                          .contains(prefs.defaultLandingTab)
+                  initialValue:
+                      const [
+                        'home',
+                        'library',
+                        'folders',
+                        'playlists',
+                      ].contains(prefs.defaultLandingTab)
                       ? prefs.defaultLandingTab
                       : 'home',
                   dropdownColor: c.surfaceElevated,
@@ -535,13 +557,19 @@ class _AppearanceCustomizationScreenState
                       borderSide: BorderSide(color: c.borderHairline),
                     ),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'home', child: Text('Home')),
-                    DropdownMenuItem(value: 'library', child: Text('Library')),
-                    DropdownMenuItem(value: 'folders', child: Text('Folders')),
+                  items: [
+                    DropdownMenuItem(value: 'home', child: Text(l10n.navHome)),
+                    DropdownMenuItem(
+                      value: 'library',
+                      child: Text(l10n.layoutLibrary),
+                    ),
+                    DropdownMenuItem(
+                      value: 'folders',
+                      child: Text(l10n.navFolders),
+                    ),
                     DropdownMenuItem(
                       value: 'playlists',
-                      child: Text('Playlists'),
+                      child: Text(l10n.playlistsTitle),
                     ),
                   ],
                   onChanged: (v) {
@@ -550,7 +578,7 @@ class _AppearanceCustomizationScreenState
                 ),
                 const Divider(height: 28),
                 Text(
-                  'Card Metadata Visibility',
+                  l10n.layoutMetadataTitle,
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
@@ -607,7 +635,7 @@ class _AppearanceCustomizationScreenState
                   },
                   icon: Icon(Icons.palette_outlined, color: accent, size: 17),
                   label: Text(
-                    'Reset Appearance',
+                    l10n.themeResetBtn,
                     style: TextStyle(
                       color: c.textPrimary,
                       fontSize: 12.5,
@@ -630,7 +658,7 @@ class _AppearanceCustomizationScreenState
                   onPressed: notifier.resetLayoutDefaults,
                   icon: Icon(Icons.dashboard_outlined, color: accent, size: 17),
                   label: Text(
-                    'Reset Layout',
+                    l10n.layoutResetBtn,
                     style: TextStyle(
                       color: c.textPrimary,
                       fontSize: 12.5,
@@ -707,11 +735,7 @@ class _ThemeModeCard extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 18,
-                color: selected ? accent : c.textSecondary,
-              ),
+              Icon(icon, size: 18, color: selected ? accent : c.textSecondary),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -829,9 +853,7 @@ class _PresetTile extends StatelessWidget {
         duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
         decoration: BoxDecoration(
-          color: selected
-              ? swatch.withValues(alpha: 0.14)
-              : c.surfaceElevated,
+          color: selected ? swatch.withValues(alpha: 0.14) : c.surfaceElevated,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: selected ? swatch : c.borderHairline,

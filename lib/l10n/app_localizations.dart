@@ -1118,6 +1118,12 @@ abstract class AppLocalizations {
   /// **'Show a dedicated Audio tab for local MP3, FLAC, M4A & podcasts'**
   String get audioSectionHint;
 
+  /// No description provided for @audioPermissionGrantBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Audio Access'**
+  String get audioPermissionGrantBtn;
+
   /// No description provided for @audioPermissionTitle.
   ///
   /// In en, this message translates to:
@@ -2921,8 +2927,26 @@ abstract class AppLocalizations {
   /// No description provided for @whatsNewVersionBadge.
   ///
   /// In en, this message translates to:
-  /// **'Version 4.0.0'**
-  String get whatsNewVersionBadge;
+  /// **'Version {version}'**
+  String whatsNewVersionBadge(Object version);
+
+  /// No description provided for @layoutTwoColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'2 Columns'**
+  String get layoutTwoColumns;
+
+  /// No description provided for @layoutThreeColumns.
+  ///
+  /// In en, this message translates to:
+  /// **'3 Columns'**
+  String get layoutThreeColumns;
+
+  /// No description provided for @layoutLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get layoutLibrary;
 
   /// No description provided for @whatsNewBtn.
   ///

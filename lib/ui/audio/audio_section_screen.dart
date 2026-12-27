@@ -1906,14 +1906,14 @@ class _AudioSectionScreenState extends ConsumerState<AudioSectionScreen>
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: accent,
-                foregroundColor: Colors.black,
+                foregroundColor: OHTheme.contrastSafeOnColor(accent),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
               onPressed: _requestPermission,
               child: Text(
-                l10n.permissionGrantBtn,
+                l10n.audioPermissionGrantBtn,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),

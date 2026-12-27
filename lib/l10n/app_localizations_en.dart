@@ -562,6 +562,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Show a dedicated Audio tab for local MP3, FLAC, M4A & podcasts';
 
   @override
+  String get audioPermissionGrantBtn => 'Allow Audio Access';
+
+  @override
   String get audioPermissionTitle => 'Access Local Audio';
 
   @override
@@ -1582,7 +1585,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatsNewTitle => 'What\'s New in OH Player';
 
   @override
-  String get whatsNewVersionBadge => 'Version 4.0.0';
+  String whatsNewVersionBadge(Object version) {
+    return 'Version $version';
+  }
+
+  @override
+  String get layoutTwoColumns => '2 Columns';
+
+  @override
+  String get layoutThreeColumns => '3 Columns';
+
+  @override
+  String get layoutLibrary => 'Library';
 
   @override
   String get whatsNewBtn => 'What\'s New';
