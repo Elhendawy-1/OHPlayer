@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 46" width="920" height="46" role="img" aria-label="OH Player kinetic feature ribbon">
+  <defs>
+    <linearGradient id="ribbonBorder" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F01D3A" stop-opacity="0.60"/>
+      <stop offset="50%" stop-color="#4C9AFF" stop-opacity="0.58"/>
+      <stop offset="100%" stop-color="#22C55E" stop-opacity="0.60"/>
+    </linearGradient>
+    <!-- Frame 0 starts fully readable, then smoothly wipes & types through all 3 lines -->
+    <clipPath id="typeMask1">
+      <rect x="44" y="4" width="830" height="38">
+        <animate attributeName="width" values="830;830;0;0;0;0;0;830" keyTimes="0;0.24;0.29;0.33;0.66;0.90;0.92;1" dur="12s" repeatCount="indefinite"/>
+      </rect>
+    </clipPath>
+    <clipPath id="typeMask2">
+      <rect x="44" y="4" width="0" height="38">
+        <animate attributeName="width" values="0;0;830;830;0;0" keyTimes="0;0.31;0.39;0.58;0.63;1" dur="12s" repeatCount="indefinite"/>
+      </rect>
+    </clipPath>
+    <clipPath id="typeMask3">
+      <rect x="44" y="4" width="0" height="38">
+        <animate attributeName="width" values="0;0;830;830;0;0" keyTimes="0;0.65;0.73;0.87;0.91;1" dur="12s" repeatCount="indefinite"/>
+      </rect>
+    </clipPath>
+    <style>
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .blink { animation: cursorBlink 0.85s steps(2, start) infinite; }
+      .prompt { animation: promptPulse 2.4s ease-in-out infinite; }
+      @keyframes cursorBlink { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+      @keyframes promptPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; }
+      }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="918" height="44" rx="22" fill="#0B0E17" stroke="url(#ribbonBorder)" stroke-width="1.3"/>
+  <polygon class="prompt" points="22,16 33,23 22,30" fill="#F01D3A"/>
+
+  <!-- Line 1 -->
+  <g clip-path="url(#typeMask1)">
+    <text x="48" y="28" class="mono" font-size="14.5" font-weight="700" fill="#F8FAFC">4K HDR10+ Local Cinema  ·  libmpv + FFmpeg  ·  Zero Ads  ·  Zero Tracking</text>
+  </g>
+  <!-- Line 2 -->
+  <g clip-path="url(#typeMask2)">
+    <text x="48" y="28" class="mono" font-size="14.5" font-weight="700" fill="#7DD3FC">Skip Silence V2 (VAD)  ·  Hold 2× Speed  ·  10s Mini-Player  ·  MP4/GIF Export</text>
+  </g>
+  <!-- Line 3 -->
+  <g clip-path="url(#typeMask3)">
+    <text x="48" y="28" class="mono" font-size="14.5" font-weight="700" fill="#86EFAC">One Universal APK for Every Android Phone  ·  ARMv7 + ARM64 + x86_64</text>
+  </g>
+
+  <!-- Right Blinking Terminal Indicator -->
+  <rect class="blink" x="888" y="14" width="8" height="18" rx="2" fill="#F01D3A"/>
+</svg>

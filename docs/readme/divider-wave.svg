@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 36" width="1200" height="36" role="img" aria-label="Animated cinema spectrum divider">
+  <defs>
+    <linearGradient id="railGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F01D3A" stop-opacity="0"/>
+      <stop offset="25%" stop-color="#F01D3A" stop-opacity="0.45"/>
+      <stop offset="50%" stop-color="#4C9AFF" stop-opacity="0.55"/>
+      <stop offset="75%" stop-color="#F01D3A" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#F01D3A" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pulseBeam" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F01D3A" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#FF3B5C" stop-opacity="1"/>
+      <stop offset="75%" stop-color="#4C9AFF" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#4C9AFF" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      .beam { animation: beamGlide 4.2s ease-in-out infinite; }
+      .b1 { animation: eq 0.9s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+      .b2 { animation: eq 1.15s ease-in-out 0.15s infinite alternate; transform-box: fill-box; transform-origin: center; }
+      .b3 { animation: eq 0.78s ease-in-out 0.3s infinite alternate; transform-box: fill-box; transform-origin: center; }
+      .b4 { animation: eq 1.05s ease-in-out 0.1s infinite alternate; transform-box: fill-box; transform-origin: center; }
+      .b5 { animation: eq 0.85s ease-in-out 0.25s infinite alternate; transform-box: fill-box; transform-origin: center; }
+      .b6 { animation: eq 1.2s ease-in-out 0.4s infinite alternate; transform-box: fill-box; transform-origin: center; }
+      .b7 { animation: eq 0.92s ease-in-out 0.2s infinite alternate; transform-box: fill-box; transform-origin: center; }
+
+      @keyframes beamGlide {
+        0% { transform: translateX(-260px); opacity: 0; }
+        18% { opacity: 1; }
+        82% { opacity: 1; }
+        100% { transform: translateX(1260px); opacity: 0; }
+      }
+      @keyframes eq {
+        0% { transform: scaleY(0.35); }
+        100% { transform: scaleY(1.15); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; }
+      }
+    </style>
+  </defs>
+
+  <!-- Base Spectrum Line -->
+  <rect x="40" y="17" width="1120" height="2" rx="1" fill="url(#railGrad)"/>
+
+  <!-- Flowing Photon Pulse -->
+  <rect class="beam" x="0" y="16" width="220" height="4" rx="2" fill="url(#pulseBeam)"/>
+
+  <!-- Centered Equalizer Medallion -->
+  <rect x="556" y="4" width="88" height="28" rx="14" fill="#0A0D15" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.2"/>
+  <g>
+    <rect class="b1" x="572" y="13" width="3.5" height="10" rx="1.75" fill="#F01D3A"/>
+    <rect class="b2" x="580" y="10" width="3.5" height="16" rx="1.75" fill="#FF4B6E"/>
+    <rect class="b3" x="588" y="8" width="3.5" height="20" rx="1.75" fill="#F01D3A"/>
+    <rect class="b4" x="598" y="11" width="3.5" height="14" rx="1.75" fill="#FFFFFF"/>
+    <rect class="b5" x="608" y="8" width="3.5" height="20" rx="1.75" fill="#4C9AFF"/>
+    <rect class="b6" x="616" y="10" width="3.5" height="16" rx="1.75" fill="#22D3EE"/>
+    <rect class="b7" x="624" y="13" width="3.5" height="10" rx="1.75" fill="#4C9AFF"/>
+  </g>
+</svg>

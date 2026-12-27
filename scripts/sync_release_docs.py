@@ -9,16 +9,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import sys
 from pathlib import Path
 from typing import Any
 
 REPO = "Elhendawy-1/OHPlayer"
-LATEST_BASE = f"https://github.com/{REPO}/releases/latest/download"
 TAG_BASE = f"https://github.com/{REPO}/releases/download"
-HUB_URL = "https://elhendawy-1.github.io/OHPlayer/"
 
 
 def read_pubspec_version(pubspec_path: Path) -> str:
@@ -35,18 +31,6 @@ def fmt_mb(size_bytes: int | None) -> str:
     return f"{size_bytes / (1024 * 1024):.1f} MB"
 
 
-def replace_block(text: str, name: str, new_body: str) -> str:
-    pattern = re.compile(
-        rf"(<!--\s*{re.escape(name)}:START\s*-->).*?(<!--\s*{re.escape(name)}:END\s*-->)",
-        re.DOTALL,
-    )
-    replacement = rf"\1\n{new_body}\n\2"
-    updated, count = pattern.subn(replacement, text, count=1)
-    if count == 0:
-        return text
-    return updated
-
-
 def replace_inline_block(text: str, name: str, new_body: str) -> str:
     pattern = re.compile(
         rf"(<!--\s*{re.escape(name)}:START\s*-->).*?(<!--\s*{re.escape(name)}:END\s*-->)",
@@ -59,58 +43,9 @@ def replace_inline_block(text: str, name: str, new_body: str) -> str:
     return updated
 
 
-def build_readme_table(
-    tag: str,
-    universal_size: str,
-    published_date: str,
-) -> str:
-    return f"""<table>
-  <thead>
-    <tr>
-      <th align="left">Platform</th>
-      <th align="center">Version</th>
-      <th align="center">Direct Download</th>
-      <th align="center">Size</th>
-      <th align="center">Downloads</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><strong>Android</strong><br /><sub>Android 8.0+ · <code>OH-Player-Universal.apk</code></sub></td>
-      <td align="center">
-        <a href="https://github.com/{REPO}/releases/latest">
-          <img src="https://img.shields.io/github/v/release/{REPO}?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version ({tag})" />
-        </a>
-      </td>
-      <td align="center">
-        <a href="{LATEST_BASE}/OH-Player-Universal.apk">
-          <img src="https://img.shields.io/badge/OH%20Player-Universal%20APK-1F2937?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download OH Player Universal APK" />
-        </a>
-      </td>
-      <td align="center"><code>{universal_size}</code></td>
-      <td align="center">
-        <a href="https://github.com/{REPO}/releases">
-          <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json&label=Android" height="22" alt="Android Total Downloads" />
-        </a><br />
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-<div align="center">
-  <a href="{HUB_URL}"><img src="https://img.shields.io/badge/Mobile%20Download%20Hub-F01D3A?style=for-the-badge" height="28" alt="Mobile Download Hub" /></a>
-  <br />
-  <sub>Latest: <strong>{tag}</strong>{f' · Released {published_date}' if published_date else ''} · <a href="https://github.com/{REPO}/releases/tag/{tag}">Release Notes</a> · <a href="https://github.com/{REPO}/releases">All Releases</a></sub>
-</div>"""
-
-
-def build_readme_meta(tag: str, published_date: str) -> str:
-    date_part = f" · Released <strong>{published_date}</strong>" if published_date else ""
-    return (
-        f"<sub>Current Release: <a href=\"https://github.com/{REPO}/releases/tag/{tag}\">"
-        f"<strong>{tag}</strong></a>{date_part} · "
-        f"<a href=\"{HUB_URL}\">Mobile Download Hub</a> · Auto-synced via GitHub Actions</sub>"
-    )
+def build_readme_meta(tag: str, size: str, published_date: str) -> str:
+    date_part = f" · {published_date}" if published_date else ""
+    return f"<strong>OH Player {tag}</strong> · {size}{date_part}"
 
 
 def update_json_feed(path: Path, version: str, tag: str, digest: str | None) -> bool:
@@ -181,15 +116,10 @@ def main() -> int:
     readme_path = root / "README.md"
     if readme_path.exists():
         src = readme_path.read_text(encoding="utf-8")
-        dst = replace_block(
-            src,
-            "AUTO-DOWNLOAD-TABLE",
-            build_readme_table(tag, universal_size, published_date),
-        )
         dst = replace_inline_block(
-            dst,
+            src,
             "AUTO-RELEASE-META",
-            build_readme_meta(tag, published_date),
+            build_readme_meta(tag, universal_size, published_date),
         )
         if dst != src:
             readme_path.write_text(dst, encoding="utf-8")

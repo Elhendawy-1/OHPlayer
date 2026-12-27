@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 156" width="1200" height="156" role="img" aria-labelledby="engTitle engDesc">
+  <title id="engTitle">OH Player Local Architecture Pipeline</title>
+  <desc id="engDesc">Animated four-stage architecture showing Local Storage and USB OTG flowing into libmpv and FFmpeg, DSP and Background Tasks, and Flutter AMOLED UI.</desc>
+  <defs>
+    <linearGradient id="stripBg" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#070910"/>
+      <stop offset="50%" stop-color="#0D101B"/>
+      <stop offset="100%" stop-color="#070910"/>
+    </linearGradient>
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+      .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+
+      .flow-line { stroke-dasharray: 8 8; animation: dashFlow 1.2s linear infinite; }
+      .pulse-dot { animation: dotPulse 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+
+      @keyframes dashFlow {
+        0% { stroke-dashoffset: 32; }
+        100% { stroke-dashoffset: 0; }
+      }
+      @keyframes dotPulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.45; transform: scale(1.3); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; }
+      }
+    </style>
+  </defs>
+
+  <rect width="1200" height="156" rx="22" fill="url(#stripBg)" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1.2"/>
+
+  <!-- Flowing Animated Connectors -->
+  <g fill="none" stroke-width="2.5" stroke-linecap="round">
+    <line class="flow-line" x1="280" y1="78" x2="326" y2="78" stroke="#22D3EE"/>
+    <polygon points="322,72 332,78 322,84" fill="#22D3EE"/>
+
+    <line class="flow-line" x1="576" y1="78" x2="622" y2="78" stroke="#F01D3A"/>
+    <polygon points="618,72 628,78 618,84" fill="#F01D3A"/>
+
+    <line class="flow-line" x1="872" y1="78" x2="918" y2="78" stroke="#F59E0B"/>
+    <polygon points="914,72 924,78 914,84" fill="#F59E0B"/>
+  </g>
+
+  <!-- Node 1: Local Storage & SAF -->
+  <g transform="translate(30, 22)">
+    <rect width="248" height="112" rx="16" fill="#0E1320" stroke="#22D3EE" stroke-opacity="0.38"/>
+    <circle class="pulse-dot" cx="22" cy="24" r="4" fill="#22D3EE"/>
+    <text x="34" y="28" class="mono" font-size="10.5" font-weight="700" fill="#67E8F9" letter-spacing="1">01 · SOURCES</text>
+    <text x="18" y="62" class="sans" font-size="18" font-weight="800" fill="#F8FAFC">Local &amp; USB OTG</text>
+    <text x="18" y="88" class="sans" font-size="12.5" fill="#94A3B8">SAF zero-copy · 30d Trash</text>
+  </g>
+
+  <!-- Node 2: libmpv + FFmpeg -->
+  <g transform="translate(328, 22)">
+    <rect width="248" height="112" rx="16" fill="#170E16" stroke="#F01D3A" stroke-opacity="0.48"/>
+    <circle class="pulse-dot" cx="22" cy="24" r="4" fill="#F01D3A"/>
+    <text x="34" y="28" class="mono" font-size="10.5" font-weight="700" fill="#FF6B86" letter-spacing="1">02 · ENGINE</text>
+    <text x="18" y="62" class="sans" font-size="18" font-weight="800" fill="#F8FAFC">libmpv + FFmpeg</text>
+    <text x="18" y="88" class="sans" font-size="12.5" fill="#94A3B8">4K HDR10+ · HW+ / HW / SW</text>
+  </g>
+
+  <!-- Node 3: DSP & Background Tasks -->
+  <g transform="translate(624, 22)">
+    <rect width="248" height="112" rx="16" fill="#17140E" stroke="#F59E0B" stroke-opacity="0.42"/>
+    <circle class="pulse-dot" cx="22" cy="24" r="4" fill="#F59E0B"/>
+    <text x="34" y="28" class="mono" font-size="10.5" font-weight="700" fill="#FCD34D" letter-spacing="1">03 · DSP &amp; TASKS</text>
+    <text x="18" y="62" class="sans" font-size="18" font-weight="800" fill="#F8FAFC">VAD V2 &amp; Exports</text>
+    <text x="18" y="88" class="sans" font-size="12.5" fill="#94A3B8">Skip Silence · GIF &amp; MP4</text>
+  </g>
+
+  <!-- Node 4: Flutter & Native UI -->
+  <g transform="translate(920, 22)">
+    <rect width="250" height="112" rx="16" fill="#0E1424" stroke="#4C9AFF" stroke-opacity="0.45"/>
+    <circle class="pulse-dot" cx="22" cy="24" r="4" fill="#4C9AFF"/>
+    <text x="34" y="28" class="mono" font-size="10.5" font-weight="700" fill="#7CC0FF" letter-spacing="1">04 · INTERFACE</text>
+    <text x="18" y="62" class="sans" font-size="18" font-weight="800" fill="#F8FAFC">Flutter · Drift v4</text>
+    <text x="18" y="88" class="sans" font-size="12.5" fill="#94A3B8">Riverpod 3 · Kotlin · EN/AR</text>
+  </g>
+</svg>

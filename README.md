@@ -1,248 +1,404 @@
+<a id="top"></a>
+
 <div align="center">
 
-<img src="assets/brand/oh_app_icon.png" alt="OH Player Logo" width="112" />
+<a href="#download">
+  <img src="docs/readme/hero-cinema.svg" width="100%" alt="OH Player — Pure AMOLED Cinema & Audio Player for Android" />
+</a>
 
-# OH Player
+<br />
 
-**Modern Local Cinema & Audio Player for Android**
-*Light / Dark / Pure `#000000` AMOLED · Offline Local Playback · Zero Ads · Direct GitHub Updates Only*
+<img src="docs/readme/typing-ribbon.svg" width="84%" alt="4K HDR10+ Local Cinema · Skip Silence V2 · One Universal APK for Every Android Phone" />
+
+<br /><br />
 
 <p>
-  <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest"><img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Latest%20Release&color=F01D3A&logo=github&logoColor=white" height="22" alt="Latest Release" /></a>
-  <img src="https://img.shields.io/badge/Platform-Android%208.0%2B-22C55E?style=flat-square" height="22" alt="Android 8.0+" />
-  <img src="https://img.shields.io/badge/Privacy-100%25%20Offline%20Playback-111827?style=flat-square" height="22" alt="100% Offline Playback" />
-  <img src="https://img.shields.io/badge/Engine-libmpv%20%2B%20FFmpeg-4C9AFF?style=flat-square" height="22" alt="libmpv + FFmpeg" />
-  <img src="https://img.shields.io/badge/Themes-Light%20%7C%20Dark%20%7C%20AMOLED-000000?style=flat-square" height="22" alt="Light, Dark, AMOLED" />
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
+    <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=for-the-badge&logo=github&logoColor=white&label=RELEASE&color=F01D3A&labelColor=0B0D14" height="28" alt="Latest Release" />
+  </a>
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases">
+    <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Ftotal.json&style=for-the-badge&labelColor=0B0D14" height="28" alt="Total Downloads" />
+  </a>
+  <img src="https://img.shields.io/badge/ANDROID-8.0%2B-22C55E?style=for-the-badge&logo=android&logoColor=white&labelColor=0B0D14" height="28" alt="Android 8.0+" />
+  <img src="https://img.shields.io/badge/ENGINE-libmpv%20%2B%20FFmpeg-4C9AFF?style=for-the-badge&labelColor=0B0D14" height="28" alt="libmpv + FFmpeg" />
+  <img src="https://img.shields.io/badge/PRIVACY-100%25%20OFFLINE%20%C2%B7%20ZERO%20ADS-16A34A?style=for-the-badge&labelColor=0B0D14" height="28" alt="100% Offline, Zero Ads" />
 </p>
 
 <p>
-  <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Ftotal.json" height="22" alt="Total Downloads" /></a>
-  <a href="https://github.com/Elhendawy-1/OHPlayer/releases"><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json" height="22" alt="Android Downloads" /></a>
+  <a href="#download"><strong>Download APK</strong></a> &nbsp;·&nbsp;
+  <a href="#showcase"><strong>Highlights</strong></a> &nbsp;·&nbsp;
+  <a href="#whats-new"><strong>What's New</strong></a> &nbsp;·&nbsp;
+  <a href="#use-cases"><strong>Playbook</strong></a> &nbsp;·&nbsp;
+  <a href="#features"><strong>Features</strong></a> &nbsp;·&nbsp;
+  <a href="#formats"><strong>Formats</strong></a> &nbsp;·&nbsp;
+  <a href="#privacy"><strong>Privacy</strong></a> &nbsp;·&nbsp;
+  <a href="#build"><strong>Build</strong></a> &nbsp;·&nbsp;
+  <a href="#arabic"><strong>العربية</strong></a>
 </p>
-
-<p>
-  <a href="#download"><strong>Download</strong></a> ·
-  <a href="#whats-new"><strong>What's New</strong></a> ·
-  <a href="#features"><strong>Features</strong></a> ·
-  <a href="#supported-formats"><strong>Formats</strong></a> ·
-  <a href="#privacy--security"><strong>Privacy</strong></a> ·
-  <a href="#installation"><strong>Installation</strong></a> ·
-  <a href="#architecture--build"><strong>Build</strong></a> ·
-  <a href="#نظرة-شاملة-بالعربية"><strong>العربية</strong></a>
-</p>
-
-<!-- AUTO-RELEASE-META:START --><sub>Current Release: <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v4.2.0"><strong>v4.2.0</strong></a> · Released <strong>2026-12-27</strong> · <a href="https://elhendawy-1.github.io/OHPlayer/">Mobile Download Hub</a> · Auto-synced via GitHub Actions</sub><!-- AUTO-RELEASE-META:END -->
 
 </div>
 
----
+<br />
 
-## Download
-
-Direct downloads always point to the **latest release** — APK sizes, version tags, and download counters update **automatically** on every release via GitHub Actions:
-
-<!-- AUTO-DOWNLOAD-TABLE:START -->
-<table>
-  <thead>
-    <tr>
-      <th align="left">Platform</th>
-      <th align="center">Version</th>
-      <th align="center">Direct Download</th>
-      <th align="center">Size</th>
-      <th align="center">Downloads</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td><strong>Android</strong><br /><sub>Android 8.0+ · <code>OH-Player-Universal.apk</code></sub></td>
-      <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
-          <img src="https://img.shields.io/github/v/release/Elhendawy-1/OHPlayer?style=flat-square&label=Version&color=F01D3A" height="22" alt="Latest Version (v4.2.0)" />
-        </a>
-      </td>
-      <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk">
-          <img src="https://img.shields.io/badge/OH%20Player-Universal%20APK-1F2937?style=for-the-badge&logo=android&logoColor=white" height="30" alt="Download OH Player Universal APK" />
-        </a>
-      </td>
-      <td align="center"><code>113.0 MB</code></td>
-      <td align="center">
-        <a href="https://github.com/Elhendawy-1/OHPlayer/releases">
-          <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json&label=Android" height="22" alt="Android Total Downloads" />
-        </a><br />
-      </td>
-    </tr>
-  </tbody>
-</table>
+<a id="download"></a>
 
 <div align="center">
-  <a href="https://elhendawy-1.github.io/OHPlayer/"><img src="https://img.shields.io/badge/Mobile%20Download%20Hub-F01D3A?style=for-the-badge" height="28" alt="Mobile Download Hub" /></a>
+
+## One Universal Download — Built for Every Android Device
+
+*No architecture guesswork. One official signed installer engineered to run smoothly across all modern &amp; legacy Android phones, tablets, foldables, and Chromebooks.*
+
+<p dir="rtl"><strong>ملف تحميل واحد فقط — الأفضل والأكثر توافقاً مع جميع هواتف وتابلت أندرويد (8.0 فأحدث) بدون الحاجة لاختيار نوع المعالج.</strong></p>
+
+<br />
+
+<a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk">
+  <img src="docs/readme/download-cta.svg" width="580" alt="Download OH Player Universal APK for Android · تحميل OH Player للأندرويد" />
+</a>
+
+<br />
+
+<p>
+  <!-- AUTO-RELEASE-META:START --><strong>OH Player v4.2.0</strong> · 113.0 MB · 2026-12-27<!-- AUTO-RELEASE-META:END -->
   <br />
-  <sub>Latest: <strong>v4.2.0</strong> · Released 2026-12-27 · <a href="https://github.com/Elhendawy-1/OHPlayer/releases/tag/v4.2.0">Release Notes</a> · <a href="https://github.com/Elhendawy-1/OHPlayer/releases">All Releases</a></sub>
+  <sub>
+    <code>OH-Player-Universal.apk</code> &nbsp;·&nbsp;
+    Android 8.0+ (API 26–36) &nbsp;·&nbsp;
+    <code>ARMv7</code> + <code>ARM64</code> + <code>x86_64</code> inside one package
+  </sub>
+</p>
+
+<p>
+  <a href="https://elhendawy-1.github.io/OHPlayer/">
+    <img src="https://img.shields.io/badge/Mobile%20Download%20Hub-Open%20Web%20Page-F01D3A?style=flat-square&logo=googlechrome&logoColor=white" height="24" alt="Mobile Download Hub" />
+  </a>
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest">
+    <img src="https://img.shields.io/badge/Release%20Notes-Latest-1E293B?style=flat-square&logo=github&logoColor=white" height="24" alt="Latest Release Notes" />
+  </a>
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases">
+    <img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FElhendawy-1%2FOHPlayer%2Fbadges%2Fandroid.json" height="24" alt="Android Downloads" />
+  </a>
+</p>
+
 </div>
-<!-- AUTO-DOWNLOAD-TABLE:END -->
 
----
-
-## What's New
-
-### v4.0.0
-
-> [!TIP]
-> **OH Player v4.0.0** is a major milestone featuring **Intelligent Skip Silence V2**, **Global Background Processing (Tasks Center, resumable HTTP Range updates with SHA-256, MediaStore GIF/MP4 exports)**, a **complete Light / Dark / AMOLED & Custom Accent redesign with WCAG 2.1 contrast**, **default-enabled Audio Library & Full-Screen Audio Player**, **Folders 2×2 + full-width USB OTG redesign**, **native Android 11+ MediaStore Trash integration**, and **complete EN/AR localization**.
-
-- **Intelligent Skip Silence V2:** Cascaded 300–3400 Hz voice-band VAD, rolling noise-floor estimation, ZCR, music-aware protection, Schmitt hysteresis, hangover, and dedicated user settings for both Video and Audio playback.
-- **Global Background Processing:** Centralized `BackgroundTaskManager` (Drift DB v4) + floating Background Tasks pill, resumable HTTP `Range` in-app updates with `SHA-256` verification, and background **2-pass adaptive-palette GIF & MP4 exports** saved directly to `MediaStore` (`Movies/OH Player` & `Pictures/OH Player`).
-- **Light / Dark / Pure AMOLED Redesign & Customization:** Full Material 3 theme system, symmetrical 2×2 Theme Mode cards, custom HSL/Hex accent picker with true **WCAG 2.1 contrast ratio badge**, Layout Customization, crisp OFF-state switches, and Cinema Dark video player sheets preserved in Light Mode.
-- **Audio Suite, Folders & Selection Mode Polish:** Audio tab enabled by default (`Home · Folders · Audio · Settings`), Full-Screen Audio Player, compact 2×2 Collections grid + full-width `USB OTG & SD Card` card, recessed `Flat | Tree` pill, non-overlapping Selection Mode bottom bar, and complete EN/AR localization (`+42` new keys).
+| Single Universal Package | Coverage &amp; Guarantee |
+| :--- | :--- |
+| **File Name** | [`OH-Player-Universal.apk`](https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk) *(always points to the latest signed GitHub release)* |
+| **Universal Device Support** | Bundles native `libmpv.so` &amp; `libflutter.so` for **`arm64-v8a`**, **`armeabi-v7a`**, and **`x86_64`** — works on every Android 8.0+ phone, tablet &amp; emulator |
+| **Seamless In-App Updates** | Resumable HTTP `Range` downloads directly from GitHub Releases with automatic **`SHA-256`** integrity verification |
+| **Clean &amp; Independent** | Zero Google Play dependency · Zero ads · Zero analytics SDKs · Zero account required |
 
 <details>
-<summary><strong>Previous highlights (v3.0.0)</strong></summary>
+<summary><strong>Install / Update Guide &amp; SHA-256 Checksum Verification</strong></summary>
 
-- **30-Day Real Recycle Bin & Safe Recovery** with conflict handling, missing-parent recreation, and automatic cleanup.
-- **SAF External Storage & Zero-Copy Streaming** for USB/SD/HDD/MTP with live connect/disconnect recovery.
-- **Unified File Ops, Native Android Sharesheet & Stay-Active Multi-Select** (`ACTION_SEND` / `ACTION_SEND_MULTIPLE`).
-- **Unified Video Collections, Smart Playlists, Clip Export V2 & Multi-Item Continue Watching Widget**.
+### Quick Install or Update (3 Steps)
+
+1. Tap the red **Download OH Player — Universal APK** button above to download `OH-Player-Universal.apk`.
+2. Open the downloaded file from your browser notification or **Files / Downloads**.
+3. If Android asks, allow **Install unknown apps** for that browser or file manager (you can toggle it right back off afterward), then tap **Install** or **Update**.
+
+> [!NOTE]
+> Keep the official version installed when updating so Android preserves your watch history, named bookmarks, playlists, themes, and Private Vault data.
+
+### Verify File Integrity (`v4.2.0`)
+
+```text
+File:    OH-Player-Universal.apk
+SHA-256: 9f357878f48e3095331f2926d635e9c9df309fd58c60da5b20e3d7589b5c5a77
+```
+
+```bash
+# macOS / Linux
+sha256sum OH-Player-Universal.apk
+```
+
+```powershell
+# Windows PowerShell
+Get-FileHash .\OH-Player-Universal.apk -Algorithm SHA256
+```
 
 </details>
 
----
+<br />
 
-## Features
+<p align="center">
+  <img src="docs/readme/divider-wave.svg" width="100%" alt="" />
+</p>
+
+<a id="showcase"></a>
+
+## Motion Showcase — Designed to Feel Effortless
+
+<p align="center">
+  <img src="docs/readme/card-skip-silence.svg" width="49%" alt="Intelligent Skip Silence V2 with Voice-Band VAD and Music Protection" />
+  <img src="docs/readme/card-gestures.svg" width="49%" alt="Hold 2x Fast-Forward and Precision Edge Gestures" />
+</p>
+
+<p align="center">
+  <img src="docs/readme/card-audio-pip.svg" width="49%" alt="Full Audio Suite and Centered 10-Second Picture-in-Picture Mini-Player" />
+  <img src="docs/readme/card-vault-themes.svg" width="49%" alt="Private Biometric Vault and Light, Dark, and Pure AMOLED Themes" />
+</p>
+
+<br />
+
+<a id="whats-new"></a>
+
+## What's New in v4.2.0
+
+> [!TIP]
+> **OH Player v4.2.0** sharpens the entire playback experience around speed, clarity, and simplicity — delivering a **leaner single universal APK (113.0 MB)** with an **overlay-free cinema start**, **smarter Skip Silence V2**, **centered 10-second mini-player controls**, and **purpose-grouped settings**.
+
+- **Overlay-Free Cinema Start:** Videos open directly into pure picture with zero UI clutter covering the first frame — tap anytime to reveal controls.
+- **Refined Hold-to-2× Gesture:** Long-press to glide through familiar segments at `2×` speed; the indicator fades smoothly after a moment while fast-forward stays active until you lift your finger.
+- **Centered 10-Second Mini-Player (PiP):** Instant `-10s` / `Play` / `+10s` controls inside the floating mini-player so you can take notes or browse while watching.
+- **Smarter Skip Silence V2 &amp; Clean Settings:** Tuned voice-band VAD (`300–3400 Hz`), adaptive noise floor, music-aware protection, and reorganized settings grouped by purpose.
+- **Focused, Lighter Universal Installer:** Speech transcription and spoken-word indexing were intentionally removed in `v4.2.0`, cutting unnecessary native runtime bloat while keeping one universal APK for all Android ABIs.
+
+<details>
+<summary><strong>Explore Earlier Milestones (v4.0.0 &amp; v3.0.0)</strong></summary>
+
+- **v4.0.0:** Intelligent Skip Silence V2 (VAD + music protection), Global Background Tasks Center with floating progress pill, resumable HTTP Range updates with SHA-256 verification, background 2-pass adaptive-palette GIF &amp; MP4 exports to `MediaStore`, full Light / Dark / `#000000` AMOLED &amp; WCAG 2.1 Custom Accent redesign, default Audio Library &amp; Full-Screen Audio Player, Folders 2×2 + full-width USB OTG redesign, and complete EN/AR localization.
+- **v3.0.0:** 30-Day Real Recycle Bin synced with Android 11+ MediaStore Trash, SAF USB OTG / SD Card zero-copy streaming with live connect/disconnect recovery, Unified File Operations, native Android Sharesheet multi-file intake, Smart Playlists, and OLED Continue Watching Home Widget.
+
+</details>
+
+<br />
+
+<a id="use-cases"></a>
+
+## Real-World Playbook — Your Media, Your Pace
+
+| When you want to… | How OH Player elevates it |
+| :--- | :--- |
+| **Power through a long lecture** | Turn on **Skip Silence V2** with adaptive noise floor, hold anywhere for **2× speed**, and drop named **Bookmarks** to jump back to key explanations instantly. |
+| **Immerse yourself in a 4K HDR movie** | Open straight into an **overlay-free `#000000` AMOLED** canvas with `libmpv` HDR10+ tone-mapping, dual Arabic/English subtitles, and live `HW+` / `HW` / `SW` switching. |
+| **Watch while taking notes** | Pop out **Picture-in-Picture** with centered **10-second skip controls** to replay a formula or step forward without leaving your notes app. |
+| **Unwind with podcasts or lossless audio** | Open the dedicated **Audio Suite** (`FLAC`, `OPUS`, `MP3`, `M4A`), build an **Up-Next Queue**, enable **Dialogue Boost** or **Night Mode**, and set a **Sleep Timer**. |
+| **Share a golden clip in seconds** | Trim any segment inside **Power Tools** and export directly to your gallery as **MP4** or **2-pass adaptive GIF** in the background via the **Tasks Center**. |
+| **Keep personal media private** | Move sensitive videos into the **Private Vault** protected by **Biometrics + PBKDF2-SHA256 PIN**, **Incognito Mode**, and Android **`FLAG_SECURE`** screenshot blocking. |
+
+<br />
+
+<p align="center">
+  <img src="docs/readme/divider-wave.svg" width="100%" alt="" />
+</p>
+
+<a id="features"></a>
+
+## Complete Feature Matrix
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>Cinema Playback &amp; Export</h3>
+      <h3>🎬 Cinema Video &amp; Export</h3>
       <ul>
-        <li><code>libmpv</code> + <code>FFmpeg</code> universal engine</li>
-        <li>Live <code>HW+</code> / <code>HW</code> / <code>SW</code> switching &amp; auto SW fallback</li>
-        <li><code>4K HDR10+</code> tone-mapping &amp; Force SDR mode</li>
-        <li>Symmetrically centered playback controls &amp; smooth seekbar</li>
-        <li><strong>Intelligent Skip Silence V2</strong> (VAD, noise floor, music-aware)</li>
-        <li><strong>Background MP4 &amp; 2-Pass GIF Export</strong> to <code>MediaStore</code></li>
-        <li><code>A–B Repeat</code>, Sleep Timer, Flip, Pinch Zoom (400%), Hold <code>2x</code></li>
-        <li>Cinema Dark player sheets preserved even in Light Mode</li>
+        <li>Universal <code>libmpv</code> + <code>FFmpeg</code> playback core</li>
+        <li>Live <code>HW+</code> / <code>HW</code> / <code>SW</code> decoder toggle &amp; auto fallback</li>
+        <li><code>4K HDR10+</code> tone-mapping, <strong>Force SDR</strong> &amp; warm <strong>Night Filter</strong></li>
+        <li><strong>Overlay-free video open</strong> + clean cinema seekbar</li>
+        <li><strong>Intelligent Skip Silence V2</strong> (VAD, noise floor &amp; music-aware)</li>
+        <li><strong>Hold 2× Fast-Forward</strong>, Pinch Zoom (400%), <code>A–B Repeat</code> &amp; Flip</li>
+        <li><strong>Background MP4 &amp; 2-Pass GIF Export</strong> straight to <code>MediaStore</code></li>
+        <li>Named <strong>Bookmarks</strong>, Chapters, Frame Capture &amp; Skip Intro</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>Audio Suite</h3>
+      <h3>🎧 Full Audio Suite &amp; PiP</h3>
       <ul>
-        <li>Dedicated <strong>English</strong>, <strong>MSA Arabic</strong> &amp; <strong>Egyptian Arabic</strong> modes</li>
-        <li>Audio Library tab enabled by default + <strong>Full-Screen Audio Player</strong></li>
-        <li><strong>Up-Next Queue</strong> with smooth drag reorder, shuffle &amp; repeat</li>
-        <li><strong>Smart Resume</strong>, Audio Skip Silence &amp; Audio Bookmarks</li>
-        <li><strong>Extract Audio (.m4a)</strong> &amp; Play Video as Audio-Only</li>
-        <li><code>MediaSessionCompat</code>, <code>AudioFocus</code> &amp; <code>BECOMING_NOISY</code></li>
-        <li><code>Dialogue Boost</code>, <code>Night Mode</code>, <code>200%</code> boost &amp; BT A/V sync</li>
+        <li>Dedicated <strong>Audio Library</strong> tab + <strong>Full-Screen Audio Player</strong></li>
+        <li><strong>Up-Next Queue</strong> with drag-and-drop reorder, shuffle &amp; repeat</li>
+        <li><strong>Smart Resume</strong>, Smart Rewind on pause &amp; Audio Bookmarks</li>
+        <li><strong>Audio Skip Silence</strong>, Sleep Timer &amp; Play Video as Audio-Only</li>
+        <li><strong>Extract Audio (<code>.m4a</code>)</strong> directly from local videos</li>
+        <li><strong>Dialogue Boost</strong>, <strong>Night Mode</strong>, <code>200%</code> Volume Boost &amp; BT A/V Sync</li>
+        <li>Centered <code>-10s</code> / <code>+10s</code> <strong>Picture-in-Picture</strong> mini-player</li>
+        <li>Native <code>MediaSessionCompat</code>, lock-screen controls &amp; <code>AudioFocus</code></li>
       </ul>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>Themes, Organization &amp; Storage</h3>
+      <h3>🎨 Themes, Folders &amp; Storage</h3>
       <ul>
-        <li><strong>Light / Dark / Pure AMOLED / System</strong> themes</li>
-        <li>Custom HSL/Hex accent picker with true <strong>WCAG 2.1 contrast</strong></li>
-        <li><strong>Flat &amp; Tree Folder View</strong> + 2×2 Collections &amp; full-width USB</li>
-        <li><strong>Non-overlapping Selection Mode</strong> in shared bottom slot</li>
-        <li><strong>30-Day Recycle Bin</strong> + Android 11+ Native MediaStore Trash</li>
-        <li>Dual Arabic subtitles (<code>Windows-1256</code>, <code>UTF-8/16</code>)</li>
-        <li><strong>Storage Cleaner</strong>, Universal Search &amp; Course Progress</li>
-        <li>Full <strong>English (LTR)</strong> &amp; <strong>Arabic (RTL)</strong> localization</li>
+        <li><strong>Light / Dark / Pure <code>#000000</code> AMOLED / System</strong> modes</li>
+        <li>9 OLED presets + custom HSL/Hex accent picker with <strong>WCAG 2.1 contrast</strong></li>
+        <li>Cinema Dark player sheets preserved even while using Light Mode</li>
+        <li><strong>Flat &amp; Tree Folder Views</strong> + 2×2 Collections &amp; full-width USB card</li>
+        <li><strong>USB OTG &amp; SD Card Browser</strong> with zero-copy SAF streaming</li>
+        <li><strong>30-Day Recycle Bin</strong> synced with Android 11+ MediaStore Trash</li>
+        <li><strong>Dual Subtitles</strong> (auto Arabic <code>Windows-1256</code> / <code>UTF-8/16</code> detection)</li>
+        <li><strong>Storage Cleaner</strong>, Universal Search, Course Progress &amp; full EN/AR</li>
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>Background Tasks, System &amp; Privacy</h3>
+      <h3>🔐 Background Tasks, System &amp; Privacy</h3>
       <ul>
-        <li><strong>Background Tasks Center</strong> + floating live progress pill</li>
-        <li><strong>Resumable GitHub Updates</strong> (HTTP Range + <code>SHA-256</code>)</li>
-        <li><strong>USB OTG &amp; SD Card Browser</strong> (zero-copy SAF streaming)</li>
-        <li><strong>OLED Continue Watching Widget</strong> (1–10 Video + Audio items)</li>
-        <li><strong>Local Watch Stats</strong> &amp; Interactive Gesture Map</li>
-        <li><strong>Private Vault</strong> (<code>PBKDF2-HMAC-SHA256</code> + Biometrics)</li>
-        <li><code>FLAG_SECURE</code> screen protection &amp; Incognito Mode</li>
-        <li>App Icon Quick Shortcuts &amp; Multi-File Open-In Queue</li>
+        <li>Centralized <strong>Background Tasks Center</strong> + floating live progress pill</li>
+        <li><strong>Resumable GitHub Updates</strong> (HTTP <code>Range</code> + <code>SHA-256</code> check)</li>
+        <li><strong>Private Vault</strong> (<code>PBKDF2-HMAC-SHA256</code> 65,536 iters + Biometrics)</li>
+        <li>Android <code>FLAG_SECURE</code> screen protection &amp; <strong>Incognito Mode</strong></li>
+        <li><strong>OLED Continue Watching Home Widget</strong> (1–10 Video + Audio items)</li>
+        <li><strong>Local Watch Stats</strong>, Action Bar Customizer &amp; Visual Gesture Map</li>
+        <li>App Icon Quick Shortcuts &amp; Multi-File Open-In / Share-In Queue</li>
+        <li>Offline local backup &amp; restore for app metadata &amp; preferences</li>
       </ul>
     </td>
   </tr>
 </table>
 
----
+<br />
 
-## Supported Formats
+<a id="formats"></a>
 
-| Type | Supported Formats |
+## Supported Formats &amp; Codecs
+
+| Category | Formats Supported Natively Offline |
 | :--- | :--- |
-| **Video Containers** | `MKV`, `MP4`, `MOV`, `WEBM`, `AVI`, `FLV`, `TS`, `M2TS`, `MTS`, `WMV`, `3GP`, `M4V`, `VOB`, `MPG`, `MPEG`, `OGV`, `DIVX` |
-| **Video Codecs** | `H.264 (AVC)`, `H.265 (HEVC)`, `VP8`, `VP9`, `AV1`, `MPEG-4`, `10-bit HDR10 / HDR10+ / HLG` |
-| **Audio Formats** | `MP3`, `M4A`, `AAC`, `FLAC`, `WAV`, `OGG`, `OPUS`, `AC3`, `EAC3`, `DTS`, `DTS-HD` |
-| **Subtitles** | `SRT`, `VTT`, `ASS`, `SSA`, `PGS` (embedded &amp; external · auto Arabic encoding detection) |
+| **Video Containers** | `MKV` `MP4` `MOV` `WEBM` `AVI` `FLV` `TS` `M2TS` `MTS` `WMV` `3GP` `M4V` `VOB` `MPG` `MPEG` `OGV` `DIVX` |
+| **Video Codecs** | `H.264 (AVC)` `H.265 (HEVC)` `VP8` `VP9` `AV1` `MPEG-4` `10-bit HDR10 / HDR10+ / HLG` |
+| **Audio Formats** | `MP3` `M4A` `AAC` `FLAC` `WAV` `OGG` `OPUS` `AC3` `EAC3` `DTS` `DTS-HD` |
+| **Subtitles** | `SRT` `VTT` `ASS` `SSA` `PGS` *(embedded, external &amp; dual-subtitle · auto Arabic encoding detection)* |
 
----
+<br />
 
-## Privacy & Security
+<a id="privacy"></a>
 
-| Guarantee | Implementation |
+## Privacy &amp; Security by Architecture
+
+> [!IMPORTANT]
+> **OH Player is offline-first by engineering guarantee, not marketing.** Every frame decoded, every silence gap analyzed, and every clip exported stays 100% on your device.
+
+| Security Pillar | Technical Implementation |
 | :--- | :--- |
-| **Offline Playback + Scoped HTTPS** | Playback, Skip Silence and exports run **100% locally on device**. GitHub update checks use HTTPS (`allowBackup="false"`, `usesCleartextTraffic="false"`). |
-| **Zero Ads / Tracking** | No analytics SDKs, no crash reporters, no remote requests, no accounts. |
-| **Private Vault** | `PBKDF2-HMAC-SHA256` (65,536 iterations) + `FlutterSecureStorage` + Biometrics + Fail-Closed lock. |
-| **Screen Protection** | Android `FLAG_SECURE` prevents screenshots and screen recording of private content. |
-| **Local URI Safety** | Strict allowlist blocking network schemes, path traversal (`..`), and app-private storage. |
+| **Offline Playback + Scoped HTTPS** | Video/audio playback, VAD Skip Silence, search, and exports execute **100% locally**. Network access is restricted strictly to HTTPS GitHub release checks (`usesCleartextTraffic="false"`). |
+| **Zero Ads, Zero Trackers, Zero Accounts** | Zero advertising SDKs, zero analytics, zero crash telemetry, zero login walls, and cloud backup disabled (`allowBackup="false"`, `fullBackupContent="false"`). |
+| **Cryptographic Private Vault** | Salted `PBKDF2-HMAC-SHA256` (65,536 iterations) stored in `FlutterSecureStorage` + Hardware Biometrics + fail-closed lock state. |
+| **Screen Capture Shield** | Android `FLAG_SECURE` prevents screenshots and screen recordings across private vault surfaces. |
+| **Strict Local URI Guard** | Path allowlist actively rejects untrusted network schemes, directory traversal (`..`), and app-private path probing. |
 
----
+<br />
 
-## Installation
+<p align="center">
+  <img src="docs/readme/divider-wave.svg" width="100%" alt="" />
+</p>
 
-1. Click **Download APK** in the table above (`OH-Player-Universal.apk` for supported Android devices).
-2. Open the downloaded file from your browser or **Files / Downloads**.
-3. If prompted, allow **Install unknown apps**, then tap **Install**.
-4. Open **OH Player** and grant local media access.
+<a id="build"></a>
 
----
+## Architecture &amp; Developer Build
 
-## Architecture & Build
+<p align="center">
+  <img src="docs/readme/engine-strip.svg" width="100%" alt="OH Player Architecture Pipeline: Local & USB OTG -> libmpv + FFmpeg -> VAD V2 & Exports -> Flutter & Drift v4" />
+</p>
 
-[Engineering guide and source map](engineering/README.md) · [دراسة المنافسين وخطة القياس](engineering/product.md)
+<p align="center">
+  <img src="https://img.shields.io/badge/Flutter-3.47-02569B?style=flat-square&logo=flutter&logoColor=white" height="22" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Dart-3.10%2B-0175C2?style=flat-square&logo=dart&logoColor=white" height="22" alt="Dart" />
+  <img src="https://img.shields.io/badge/Riverpod-3.0-4C9AFF?style=flat-square" height="22" alt="Riverpod 3" />
+  <img src="https://img.shields.io/badge/Drift-SQLite%20v4-22D3EE?style=flat-square&logo=sqlite&logoColor=black" height="22" alt="Drift SQLite v4" />
+  <img src="https://img.shields.io/badge/Android-Kotlin%20%2B%20SAF-7F52FF?style=flat-square&logo=kotlin&logoColor=white" height="22" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Media-libmpv%20%2B%20FFmpeg-F01D3A?style=flat-square" height="22" alt="libmpv + FFmpeg" />
+</p>
 
-Built with **Flutter**, **Riverpod 3**, **Drift (SQLite v4)**, **media_kit (`libmpv` + `FFmpeg`)**, and native Android (**Kotlin**).
+<details>
+<summary><strong>Source Map &amp; Build Universal APK from Source</strong></summary>
 
 ```text
 lib/
-├── core/                  # Theme tokens, config, selection host, platform bridge
-├── data/                  # Drift DB v4, prefs, tasks, media scanners
-├── l10n/                  # Full EN (LTR) & AR (RTL) localization
-├── player/                # libmpv adapter, Skip Silence V2, clip export manager
-└── ui/                    # Home, Folders, Audio, Tasks, Settings
+├── core/        # Theme tokens (Light/Dark/AMOLED), security guards, platform bridge
+├── data/        # Drift SQLite v4, preferences, BackgroundTaskManager, media scanners
+├── l10n/        # Complete English (LTR) & Arabic (RTL) ARB localization
+├── player/      # libmpv adapter, Skip Silence V2 VAD, clip/GIF export pipeline
+└── ui/          # Home, Folders, Audio Suite, Tasks Center, Vault, Settings
 scripts/
 └── sync_release_docs.py   # Auto-syncs README, Download Hub & update.json on release
 ```
+
+Requires **Flutter**, **Android SDK (API 35/36)**, and **JDK 21**:
 
 ```bash
 flutter pub get
 flutter gen-l10n
 flutter analyze --no-fatal-infos
-flutter test
+flutter test --concurrency=4
 flutter build apk --release --target-platform android-arm,android-arm64,android-x64
 ```
 
----
+> Local builds use a development signature unless `android/key.properties` is configured.  
+> Deep dives: [Engineering Guide](engineering/README.md) · [Product Benchmarks](engineering/product.md) · [Device Verification](engineering/verification.md)
 
-## نظرة شاملة بالعربية
+</details>
 
-**OH Player** هو مشغّل سينما وصوتيات محلي لأندرويد، مجاني بالكامل وخالٍ من الإعلانات والتتبع. يدعم الثيمات **الفاتح / الداكن / `#000000` AMOLED / النظام** مع منتقي ألوان مخصص بمعيار **WCAG 2.1**. التشغيل والقص والتحليل الصوتي تعمل **محلياً أوفلاين 100%**، وصلاحية الإنترنت مقيّدة بـ HTTPS فقط للتحديثات المباشرة من GitHub.
+<br />
 
-### أبرز ما يقدّمه OH Player v4.0.0
+<p align="center">
+  <img src="docs/readme/divider-wave.svg" width="100%" alt="" />
+</p>
 
-- **تخطي الصمت الذكي V2 للفيديو والصوت:** تحليل `VAD` متقدم لترددات الكلام، تتبع مستوى الضوضاء، حماية الموسيقى، وإعدادات كاملة للمستخدم.
-- **مركز مهام الخلفية والتحديثات والتصدير:** شريط عائم لمتابعة العمليات الجارية، تحديثات قابلة للإيقاف والاستئناف مع تحقق `SHA-256`، وتصدير **GIF/MP4** مباشر إلى `MediaStore` في الخلفية.
-- **ثيمات Light / Dark / AMOLED وتخصيص متقدم:** بطاقات ثيم 2×2 متناسقة، ألوان مخصصة بحساب تباين `WCAG 2.1` الحقيقي، والحفاظ على شيتات مشغّل الفيديو داكنة (**Cinema Dark**) حتى في الوضع الفاتح.
-- **مكتبة صوتيات افتراضية وتحسين شامل للواجهة:** تاب الصوتيات ظاهر افتراضياً مع مشغّل صوتي كامل، شاشة مجلدات أنيقة (شبكة `2×2` + بطاقة `USB OTG` بعرض كامل)، شريط تحديد متعدد لا يتداخل مع التنقل السفلي، وتوطين كامل عربي/إنجليزي.
-- **سلة محذوفات حقيقية + دمج سلة Android الأصلية:** استرداد آمن لمدة 30 يوماً مع مزامنة `MediaStore Trash` على Android 11+، متصفح فلاشات `USB OTG`، وخزنة خاصة محمية بالبصمة و`PBKDF2-HMAC-SHA256`.
+<a id="arabic"></a>
 
----
+<div dir="rtl" align="right">
+
+## 🎬 نظرة شاملة بالعربية — شاهد واسمع بالسرعة اللي تناسبك
+
+**OH Player** هو مشغّل سينما وصوتيات محلي لأندرويد، مصمّم ليقدّم لك تجربة فائقة السلاسة بجودة **`4K HDR10+`** وثيم **`#000000` AMOLED** حقيقي — **بدون إعلانات، بدون حساب، وبدون إنترنت**.
+
+### لماذا ملف تحميل واحد فقط؟
+
+وفّرنا لك ملف تثبيت واحد شامل [**`OH-Player-Universal.apk`**](https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk) يجمع كل المعماريات (`ARM64` و`ARMv7` و`x86_64`) في ملف رسمي واحد موقّع، عشان يشتغل فوراً على **جميع هواتف وتابلت أندرويد 8.0 فأحدث** بدون ما تحتار في نوع معالج جهازك.
+
+### تجربة مصمّمة على مقاس استخدامك اليومي
+
+| لو عاوز… | جرّب الميزة دي داخل OH Player |
+| :--- | :--- |
+| **تخلّص محاضرة طويلة في وقت أقل** | فعّل **تخطّي الصمت الذكي V2** مع حماية الموسيقى، واضغط مطوّلاً على الشاشة للتسريع إلى **`2×`** — المؤشّر هيختفي بعد لحظة والتسريع هيفضل شغّال لحد ما ترفع إيدك. |
+| **ترجع لشرح نقطة مهمة بسرعة** | أضف **علامة مرجعية (Bookmark)** باسم الموضوع عند لحظة الشرح، وابحث عنها لاحقاً من البحث الشامل لترجع لنفس الثانية. |
+| **تتفرّج على فيلم بجودة سينمائية** | الفيديو يفتح بشاشة صافية تماماً بدون أي أزرار تغطي الصورة، مع دعم **الترجمة المزدوجة** والتعرّف التلقائي على ترميز الترجمة العربية (`Windows-1256` و`UTF-8`). |
+| **تكتب ملاحظات أثناء المشاهدة** | افتح **النافذة المصغّرة (Picture-in-Picture)** واستخدم أزرار **`-10`** و**`+10`** ثوانٍ لإعادة أي جملة أو التقديم بدون ما تسيب تطبيق الملاحظات. |
+| **تسمع بودكاست أو صوتيات قبل النوم** | ادخل على **قسم الصوتيات** المدمج، شغّل **مؤقّت النوم** و**تعزيز الحوار** أو **الوضع الليلي**، وحوّل أي فيديو لصوت فقط بضغطة واحدة. |
+| **تحفظ لقطة مميزة أو تحمي ملفاتك** | قص أي مقطع وصدّره في الخلفية بصيغة **`MP4`** أو **`GIF`** مباشرة للمعرض، أو انقل ملفاتك الخاصة إلى **الخزنة المحمية بالبصمة وPIN**. |
+
+<details dir="rtl">
+<summary><strong>📲 طريقة التثبيت والتحديث وإجابات سريعة</strong></summary>
+
+1. اضغط على زر [**تحميل OH Player للأندرويد (الملف الشامل)**](https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk) فوق.
+2. افتح ملف `OH-Player-Universal.apk` من المتصفح أو مدير الملفات.
+3. لو طلب أندرويد إذن «التثبيت من مصادر غير معروفة»، اسمح به مؤقتاً ثم اضغط **تثبيت (Install)** أو **تحديث (Update)** — وتقدر تلغي الإذن بعد التثبيت.
+4. **عند التحديث:** اترك النسخة الرسمية مثبّتة واختر «تحديث» للحفاظ على السجل والعلامات وقوائم التشغيل والخزنة الخاصة.
+
+**إيه اللي شغّال بدون إنترنت؟**  
+تشغيل الفيديو والصوت، تخطي الصمت V2، تصفح المجلدات وفلاشات `USB OTG`، الترجمات، الخزنة الخاصة، السلة، وقص المقاطع — كل ده شغّال **محلياً 100% أوفلاين**. الاتصال بالإنترنت مقتصر فقط على فحص وتنزيل التحديثات الرسمية عبر `HTTPS` من GitHub (تمت إزالة التفريغ النصي والبحث داخل الكلام في إصدار `4.2.0` لتخفيف حجم التطبيق).
+
+</details>
+
+<p align="center">
+  <br />
+  <a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk">
+    <img src="https://img.shields.io/badge/%D8%AA%D8%AD%D9%85%D9%8A%D9%84%20OH%20Player-%D9%85%D9%84%D9%81%20%D9%88%D8%A7%D8%AD%D8%AF%20%D9%84%D8%AC%D9%85%D9%8A%D8%B9%20%D8%A3%D8%AC%D9%87%D8%B2%D8%A9%20%D8%A3%D9%86%D8%AF%D8%B1%D9%88%D9%8A%D8%AF-F01D3A?style=for-the-badge&logo=android&logoColor=white&labelColor=0B0D14" height="36" alt="تحميل OH Player لأندرويد" />
+  </a>
+</p>
+
+</div>
+
+<br />
 
 <div align="center">
-  <sub>Crafted with precision · <a href="https://github.com/Elhendawy-1/OHPlayer/releases">Releases</a> · <a href="https://elhendawy-1.github.io/OHPlayer/">Download Hub</a></sub>
+
+<a href="#top">
+  <img src="docs/readme/footer-wave.svg" width="100%" alt="OH Player — Pure Local Cinema & Audio for Android" />
+</a>
+
+<br /><br />
+
+<img src="assets/brand/oh_app_icon.png" width="52" alt="OH Player Icon" />
+
+<br />
+
+<strong>OH Player</strong> &nbsp;·&nbsp; العربية &amp; English
+<br />
+<a href="https://github.com/Elhendawy-1/OHPlayer/releases/latest/download/OH-Player-Universal.apk">Direct Universal APK</a> &nbsp;·&nbsp;
+<a href="https://elhendawy-1.github.io/OHPlayer/">Mobile Download Hub</a> &nbsp;·&nbsp;
+<a href="https://github.com/Elhendawy-1/OHPlayer/issues">Report an Issue · بلّغ عن مشكلة</a> &nbsp;·&nbsp;
+<a href="#top">Back to Top ↑</a>
+
 </div>
