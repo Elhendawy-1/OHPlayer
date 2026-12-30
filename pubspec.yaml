@@ -1,7 +1,7 @@
 name: oh_player
 description: "OH Player — Pure #000000 OLED Local Cinema Player for Android (Offline Playback, Zero Ads)."
 publish_to: 'none'
-version: 4.3.0+14
+version: 4.4.0+15
 
 environment:
   sdk: ^3.10.0
@@ -34,7 +34,6 @@ dependencies:
   cryptography: ^2.7.0
 
   # Media Discovery & Files
-  photo_manager: ^3.7.1
   file_picker: ^10.1.9
   gal: ^2.3.2
   image: ^4.5.0

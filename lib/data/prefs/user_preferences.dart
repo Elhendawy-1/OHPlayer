@@ -87,6 +87,15 @@ class UserPreferencesRepository {
   static const _kWidgetMaxItems = 'widget_max_items';
   static const _kAudioMinDurationSec = 'audio_min_duration_sec';
   static const _kAutoCheckUpdatesOnStartup = 'auto_check_updates_on_startup';
+  static const _kGaplessPlaybackEnabled = 'audio_gapless_playback';
+  static const _kCrossfadeDurationSec = 'audio_crossfade_duration_sec';
+  static const _kDefaultAudioSpeed = 'audio_default_speed';
+  static const _kAudioPitch = 'audio_pitch';
+  static const _kAudioNormalizationMode = 'audio_normalization_mode';
+  static const _kReplayGainPreampDb = 'audio_replaygain_preamp_db';
+  static const _kReplayGainFallbackDb = 'audio_replaygain_fallback_db';
+  static const _kAutoAnalyzeTrackLoudness = 'audio_auto_analyze_loudness';
+  static const _kReplayGainPreventClipping = 'audio_replaygain_prevent_clipping';
 
   Future<SharedPreferences> get _prefs async =>
       _injectedPrefs ?? await SharedPreferences.getInstance();
@@ -302,6 +311,24 @@ class UserPreferencesRepository {
           (_readInt(p, _kAudioMinDurationSec) ?? 0).clamp(0, 3600),
       autoCheckUpdatesOnStartup:
           _readBool(p, _kAutoCheckUpdatesOnStartup) ?? true,
+      gaplessPlaybackEnabled:
+          _readBool(p, _kGaplessPlaybackEnabled) ?? true,
+      crossfadeDurationSec:
+          (_readInt(p, _kCrossfadeDurationSec) ?? 0).clamp(0, 12),
+      defaultAudioSpeed:
+          (_readDouble(p, _kDefaultAudioSpeed) ?? 1.0).clamp(0.25, 3.0),
+      audioPitch: (_readDouble(p, _kAudioPitch) ?? 1.0).clamp(0.5, 2.0),
+      audioNormalizationMode: AudioNormalizationMode.fromKey(
+        _readString(p, _kAudioNormalizationMode),
+      ),
+      replayGainPreampDb:
+          (_readDouble(p, _kReplayGainPreampDb) ?? 0.0).clamp(-15.0, 15.0),
+      replayGainFallbackDb:
+          (_readDouble(p, _kReplayGainFallbackDb) ?? -4.0).clamp(-15.0, 6.0),
+      autoAnalyzeTrackLoudness:
+          _readBool(p, _kAutoAnalyzeTrackLoudness) ?? true,
+      replayGainPreventClipping:
+          _readBool(p, _kReplayGainPreventClipping) ?? true,
     );
   }
 
@@ -627,6 +654,51 @@ class UserPreferencesRepository {
   Future<void> setAutoCheckUpdatesOnStartup(bool enabled) async {
     final p = await _prefs;
     await p.setBool(_kAutoCheckUpdatesOnStartup, enabled);
+  }
+
+  Future<void> setGaplessPlaybackEnabled(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kGaplessPlaybackEnabled, enabled);
+  }
+
+  Future<void> setCrossfadeDurationSec(int seconds) async {
+    final p = await _prefs;
+    await p.setInt(_kCrossfadeDurationSec, seconds.clamp(0, 12));
+  }
+
+  Future<void> setDefaultAudioSpeed(double speed) async {
+    final p = await _prefs;
+    await p.setDouble(_kDefaultAudioSpeed, speed.clamp(0.25, 3.0));
+  }
+
+  Future<void> setAudioPitch(double pitch) async {
+    final p = await _prefs;
+    await p.setDouble(_kAudioPitch, pitch.clamp(0.5, 2.0));
+  }
+
+  Future<void> setAudioNormalizationMode(AudioNormalizationMode mode) async {
+    final p = await _prefs;
+    await p.setString(_kAudioNormalizationMode, mode.key);
+  }
+
+  Future<void> setReplayGainPreampDb(double db) async {
+    final p = await _prefs;
+    await p.setDouble(_kReplayGainPreampDb, db.clamp(-15.0, 15.0));
+  }
+
+  Future<void> setReplayGainFallbackDb(double db) async {
+    final p = await _prefs;
+    await p.setDouble(_kReplayGainFallbackDb, db.clamp(-15.0, 6.0));
+  }
+
+  Future<void> setAutoAnalyzeTrackLoudness(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kAutoAnalyzeTrackLoudness, enabled);
+  }
+
+  Future<void> setReplayGainPreventClipping(bool enabled) async {
+    final p = await _prefs;
+    await p.setBool(_kReplayGainPreventClipping, enabled);
   }
 
   Future<void> resetGestureSettings() async {
@@ -1116,6 +1188,67 @@ class UserPreferencesNotifier extends AsyncNotifier<UserPreferences> {
   Future<void> setAutoCheckUpdatesOnStartup(bool enabled) => _update(
         (r) => r.setAutoCheckUpdatesOnStartup(enabled),
         (c) => c.copyWith(autoCheckUpdatesOnStartup: enabled),
+      );
+
+  Future<void> setGaplessPlaybackEnabled(bool enabled) => _update(
+        (r) => r.setGaplessPlaybackEnabled(enabled),
+        (c) => c.copyWith(gaplessPlaybackEnabled: enabled),
+      );
+
+  Future<void> setCrossfadeDurationSec(int seconds) {
+    final safe = seconds.clamp(0, 12);
+    return _update(
+      (r) => r.setCrossfadeDurationSec(safe),
+      (c) => c.copyWith(crossfadeDurationSec: safe),
+    );
+  }
+
+  Future<void> setDefaultAudioSpeed(double speed) {
+    final safe = speed.clamp(0.25, 3.0);
+    return _update(
+      (r) => r.setDefaultAudioSpeed(safe),
+      (c) => c.copyWith(defaultAudioSpeed: safe),
+    );
+  }
+
+  Future<void> setAudioPitch(double pitch) {
+    final safe = pitch.clamp(0.5, 2.0);
+    return _update(
+      (r) => r.setAudioPitch(safe),
+      (c) => c.copyWith(audioPitch: safe),
+    );
+  }
+
+  Future<void> setAudioNormalizationMode(AudioNormalizationMode mode) =>
+      _update(
+        (r) => r.setAudioNormalizationMode(mode),
+        (c) => c.copyWith(audioNormalizationMode: mode),
+      );
+
+  Future<void> setReplayGainPreampDb(double db) {
+    final safe = db.clamp(-15.0, 15.0);
+    return _update(
+      (r) => r.setReplayGainPreampDb(safe),
+      (c) => c.copyWith(replayGainPreampDb: safe),
+    );
+  }
+
+  Future<void> setReplayGainFallbackDb(double db) {
+    final safe = db.clamp(-15.0, 6.0);
+    return _update(
+      (r) => r.setReplayGainFallbackDb(safe),
+      (c) => c.copyWith(replayGainFallbackDb: safe),
+    );
+  }
+
+  Future<void> setAutoAnalyzeTrackLoudness(bool enabled) => _update(
+        (r) => r.setAutoAnalyzeTrackLoudness(enabled),
+        (c) => c.copyWith(autoAnalyzeTrackLoudness: enabled),
+      );
+
+  Future<void> setReplayGainPreventClipping(bool enabled) => _update(
+        (r) => r.setReplayGainPreventClipping(enabled),
+        (c) => c.copyWith(replayGainPreventClipping: enabled),
       );
 
   Future<void> resetGestureSettings() => _update(

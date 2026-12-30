@@ -182,6 +182,7 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
             border: InputBorder.none,
             suffixIcon: _query.isNotEmpty
                 ? IconButton(
+                    tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
                     icon: Icon(
                       Icons.close_rounded,
                       color: colors.textSecondary,
@@ -309,7 +310,10 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                     onTap: () {
                       final audio = hit.audio;
                       if (audio != null) {
-                          if (widget.onPlayAudio != null) {
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        }
+                        if (widget.onPlayAudio != null) {
                           widget.onPlayAudio!(audio);
                         } else {
                           unawaited(
@@ -322,9 +326,6 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                                       : [audio],
                                 ),
                           );
-                        }
-                        if (Navigator.of(context).canPop()) {
-                          Navigator.of(context).pop();
                         }
                         return;
                       }
@@ -341,24 +342,29 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                       }
                       final v = hit.video;
                       if (v != null) {
-                        widget.onPlayVideo(v);
+                        final play = widget.onPlayVideo;
                         if (Navigator.of(context).canPop()) {
                           Navigator.of(context).pop();
                         }
+                        play(v);
                         return;
                       }
                       if (hit.folder != null) {
-                        widget.onSelectFolder?.call(hit.folder!);
+                        final selectFolder = widget.onSelectFolder;
+                        final folder = hit.folder!;
                         if (Navigator.of(context).canPop()) {
                           Navigator.of(context).pop();
                         }
+                        selectFolder?.call(folder);
                         return;
                       }
                       if (hit.playlist != null) {
-                        widget.onSelectPlaylist?.call(hit.playlist!);
+                        final selectPlaylist = widget.onSelectPlaylist;
+                        final playlist = hit.playlist!;
                         if (Navigator.of(context).canPop()) {
                           Navigator.of(context).pop();
                         }
+                        selectPlaylist?.call(playlist);
                         return;
                       }
                       if (hit.contentUri != null) {
@@ -369,10 +375,11 @@ class _UniversalSearchScreenState extends ConsumerState<UniversalSearchScreen> {
                                     lastPositionMs: hit.timestampMs,
                                   )
                                 : candidate;
-                            widget.onPlayVideo(target);
+                            final play = widget.onPlayVideo;
                             if (Navigator.of(context).canPop()) {
                               Navigator.of(context).pop();
                             }
+                            play(target);
                             return;
                           }
                         }

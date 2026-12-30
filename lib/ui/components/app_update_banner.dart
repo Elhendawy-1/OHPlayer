@@ -135,6 +135,22 @@ class AppUpdateBanner extends ConsumerWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          if (!isDownloading && !isPaused) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              l10n.updatePerformanceRecommendationShort,
+                              key: const ValueKey(
+                                'update_banner_perf_recommendation',
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: colors.textSecondary,
+                                fontSize: 11.5,
+                                height: 1.3,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -162,6 +178,10 @@ class AppUpdateBanner extends ConsumerWidget {
                             ? state.downloadProgress
                             : null,
                         minHeight: 4,
+                        semanticsLabel: l10n.updateDownloadingLabel,
+                        semanticsValue: state.totalBytes > 0
+                            ? '${(state.downloadProgress * 100).clamp(0, 100).round()}%'
+                            : null,
                         backgroundColor: colors.surfaceElevated,
                         valueColor: AlwaysStoppedAnimation<Color>(
                           isPaused ? colors.warning : badgeColor,

@@ -86,6 +86,7 @@ class VisualGestureMapSheet extends ConsumerStatefulWidget {
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const VisualGestureMapSheet(),
@@ -103,6 +104,7 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final prefs =
         ref.watch(userPreferencesProvider).value ?? const UserPreferences();
@@ -150,9 +152,9 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
               aspectRatio: 16 / 9,
               child: Container(
                 decoration: BoxDecoration(
-                  color: OHPalette.trueBlack,
+                  color: colors.background,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: OHPalette.borderHairline),
+                  border: Border.all(color: colors.borderHairline),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: Directionality(
@@ -173,7 +175,7 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
                               setState(() => _selected = _GestureZone.leftSide),
                         ),
                       ),
-                      Container(width: 1, color: OHPalette.borderHairline),
+                      Container(width: 1, color: colors.borderHairline),
                       Expanded(
                         flex: 3,
                         child: Column(
@@ -189,7 +191,7 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
                                 ),
                               ),
                             ),
-                            Container(height: 1, color: OHPalette.borderHairline),
+                            Container(height: 1, color: colors.borderHairline),
                             Expanded(
                               flex: 2,
                               child: _ZoneBox(
@@ -206,7 +208,7 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
                                 ),
                               ),
                             ),
-                            Container(height: 1, color: OHPalette.borderHairline),
+                            Container(height: 1, color: colors.borderHairline),
                             Expanded(
                               child: _ZoneBox(
                                 icon: Icons.fast_forward_rounded,
@@ -221,7 +223,7 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
                           ],
                         ),
                       ),
-                      Container(width: 1, color: OHPalette.borderHairline),
+                      Container(width: 1, color: colors.borderHairline),
                       Expanded(
                         flex: 2,
                         child: _ZoneBox(
@@ -254,9 +256,9 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
-                  color: OHPalette.surfaceElevated,
+                  color: colors.surfaceElevated,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: OHPalette.borderHairline),
+                  border: Border.all(color: colors.borderHairline),
                 ),
                 child: Row(
                   children: [
@@ -275,32 +277,35 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: accent.withValues(alpha: 0.16),
-                        foregroundColor: accent,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        minimumSize: const Size(0, 36),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          side: BorderSide(
-                            color: accent.withValues(alpha: 0.38),
+                    Tooltip(
+                      message: l10n.gestureSwapSidesBtn,
+                      child: FilledButton.tonalIcon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent.withValues(alpha: 0.16),
+                          foregroundColor: accent,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          minimumSize: const Size(48, 48),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: BorderSide(
+                              color: accent.withValues(alpha: 0.38),
+                            ),
                           ),
                         ),
-                      ),
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        prefsNotifier.swapVerticalSwipeSides();
-                      },
-                      icon: const Icon(Icons.swap_horiz_rounded, size: 17),
-                      label: Text(
-                        l10n.gestureSwapSidesBtn,
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          prefsNotifier.swapVerticalSwipeSides();
+                        },
+                        icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                        label: Text(
+                          l10n.gestureSwapSidesBtn,
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
@@ -330,170 +335,170 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: OHPalette.surfaceElevated,
+                color: colors.surfaceElevated,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: accent.withValues(alpha: 0.4)),
               ),
               child: Material(
                 type: MaterialType.transparency,
                 child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.16),
-                          borderRadius: BorderRadius.circular(10),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(zoneIcon, color: accent, size: 18),
                         ),
-                        child: Icon(zoneIcon, color: accent, size: 18),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                zoneTitle,
+                                style: TextStyle(
+                                  color: accent,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                zoneDesc,
+                                style: TextStyle(
+                                  color: colors.textSecondary,
+                                  fontSize: 12.5,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_selected == _GestureZone.leftSide ||
+                        _selected == _GestureZone.rightSide) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        l10n.gestureChooseActionHint,
+                        style: TextStyle(
+                          color: colors.textMuted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              zoneTitle,
-                              style: TextStyle(
-                                color: accent,
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final action in VerticalSwipeAction.values)
+                            _ActionChoiceChip(
+                              icon: gestureVerticalIcon(action),
+                              label: gestureVerticalLabel(action, l10n),
+                              selected: (_selected == _GestureZone.leftSide
+                                      ? prefs.leftVerticalSwipe
+                                      : prefs.rightVerticalSwipe) ==
+                                  action,
+                              accent: accent,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                if (_selected == _GestureZone.leftSide) {
+                                  prefsNotifier.setLeftVerticalSwipe(action);
+                                } else {
+                                  prefsNotifier.setRightVerticalSwipe(action);
+                                }
+                              },
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              zoneDesc,
-                              style: const TextStyle(
-                                color: OHPalette.textSecondary,
-                                fontSize: 12.5,
-                                height: 1.35,
-                              ),
-                            ),
-                          ],
+                        ],
+                      ),
+                    ] else if (_selected == _GestureZone.seek) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        l10n.gestureChooseActionHint,
+                        style: TextStyle(
+                          color: colors.textMuted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final action in HorizontalSwipeAction.values)
+                            _ActionChoiceChip(
+                              icon: gestureHorizontalIcon(action),
+                              label: gestureHorizontalLabel(action, l10n),
+                              selected: prefs.horizontalSwipe == action,
+                              accent: accent,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                prefsNotifier.setHorizontalSwipe(action);
+                              },
+                            ),
+                        ],
+                      ),
+                    ] else if (_selected == _GestureZone.doubleTap) ...[
+                      const SizedBox(height: 8),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        activeTrackColor: accent,
+                        title: Text(
+                          l10n.gestureToggleDoubleTap,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        value: prefs.doubleTapSeekEnabled,
+                        onChanged: prefsNotifier.setDoubleTapSeekEnabled,
+                      ),
+                    ] else if (_selected == _GestureZone.holdZoom) ...[
+                      const SizedBox(height: 8),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        activeTrackColor: accent,
+                        title: Text(
+                          l10n.gestureToggleLongPress,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        value: prefs.longPressSpeedEnabled,
+                        onChanged: prefsNotifier.setLongPressSpeedEnabled,
+                      ),
+                      SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        activeTrackColor: accent,
+                        title: Text(
+                          l10n.gestureTogglePinchZoom,
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        value: prefs.pinchZoomEnabled,
+                        onChanged: prefsNotifier.setPinchZoomEnabled,
                       ),
                     ],
-                  ),
-                  if (_selected == _GestureZone.leftSide ||
-                      _selected == _GestureZone.rightSide) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.gestureChooseActionHint,
-                      style: const TextStyle(
-                        color: OHPalette.textMuted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final action in VerticalSwipeAction.values)
-                          _ActionChoiceChip(
-                            icon: gestureVerticalIcon(action),
-                            label: gestureVerticalLabel(action, l10n),
-                            selected: (_selected == _GestureZone.leftSide
-                                    ? prefs.leftVerticalSwipe
-                                    : prefs.rightVerticalSwipe) ==
-                                action,
-                            accent: accent,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              if (_selected == _GestureZone.leftSide) {
-                                prefsNotifier.setLeftVerticalSwipe(action);
-                              } else {
-                                prefsNotifier.setRightVerticalSwipe(action);
-                              }
-                            },
-                          ),
-                      ],
-                    ),
-                  ] else if (_selected == _GestureZone.seek) ...[
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.gestureChooseActionHint,
-                      style: const TextStyle(
-                        color: OHPalette.textMuted,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final action in HorizontalSwipeAction.values)
-                          _ActionChoiceChip(
-                            icon: gestureHorizontalIcon(action),
-                            label: gestureHorizontalLabel(action, l10n),
-                            selected: prefs.horizontalSwipe == action,
-                            accent: accent,
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              prefsNotifier.setHorizontalSwipe(action);
-                            },
-                          ),
-                      ],
-                    ),
-                  ] else if (_selected == _GestureZone.doubleTap) ...[
-                    const SizedBox(height: 8),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      activeTrackColor: accent,
-                      title: Text(
-                        l10n.gestureToggleDoubleTap,
-                        style: const TextStyle(
-                          color: OHPalette.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      value: prefs.doubleTapSeekEnabled,
-                      onChanged: prefsNotifier.setDoubleTapSeekEnabled,
-                    ),
-                  ] else if (_selected == _GestureZone.holdZoom) ...[
-                    const SizedBox(height: 8),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      activeTrackColor: accent,
-                      title: Text(
-                        l10n.gestureToggleLongPress,
-                        style: const TextStyle(
-                          color: OHPalette.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      value: prefs.longPressSpeedEnabled,
-                      onChanged: prefsNotifier.setLongPressSpeedEnabled,
-                    ),
-                    SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      dense: true,
-                      activeTrackColor: accent,
-                      title: Text(
-                        l10n.gestureTogglePinchZoom,
-                        style: const TextStyle(
-                          color: OHPalette.textPrimary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      value: prefs.pinchZoomEnabled,
-                      onChanged: prefsNotifier.setPinchZoomEnabled,
-                    ),
                   ],
-                ],
-              ),
+                ),
               ),
             ),
 
@@ -502,6 +507,9 @@ class _VisualGestureMapSheetState extends ConsumerState<VisualGestureMapSheet> {
               Align(
                 alignment: AlignmentDirectional.centerEnd,
                 child: TextButton.icon(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
                   onPressed: () {
                     HapticFeedback.selectionClick();
                     prefsNotifier.resetGestureSettings();
@@ -548,52 +556,57 @@ class _SideSummaryPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Material(
-      color: selected ? accent.withValues(alpha: 0.14) : OHPalette.surfaceCard,
+      color: selected ? accent.withValues(alpha: 0.14) : colors.surfaceCard,
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                side,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 9.5,
-                  color: selected ? accent : OHPalette.textMuted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    icon,
-                    size: 13,
-                    color: selected ? accent : OHPalette.textSecondary,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  side,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    color: selected ? accent : colors.textMuted,
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: selected ? accent : OHPalette.textPrimary,
-                        fontWeight: FontWeight.w700,
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 13,
+                      color: selected ? accent : colors.textSecondary,
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          color: selected ? accent : colors.textPrimary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -618,38 +631,46 @@ class _ActionChoiceChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? accent : OHPalette.surfaceCard,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
+    final colors = context.ohColors;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: selected ? accent : colors.surfaceCard,
         borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: selected ? accent : OHPalette.borderHairline,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: selected ? Colors.black : OHPalette.textSecondary,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.black : OHPalette.textPrimary,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: selected ? accent : colors.borderHairline,
                 ),
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 15,
+                    color: selected ? onAccent : colors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? onAccent : colors.textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -674,36 +695,41 @@ class _ZoneBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: selected ? accent.withValues(alpha: 0.18) : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-          child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    icon,
-                    size: 18,
-                    color: selected ? accent : OHPalette.textSecondary,
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? accent : OHPalette.textMuted,
+    final colors = context.ohColors;
+    return Tooltip(
+      message: label,
+      child: Material(
+        color: selected ? accent.withValues(alpha: 0.18) : Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      icon,
+                      size: 18,
+                      color: selected ? accent : colors.textSecondary,
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 2),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? accent : colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

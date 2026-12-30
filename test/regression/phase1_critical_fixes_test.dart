@@ -37,6 +37,7 @@ class _StalledEngineAdapter implements PlayerEngineAdapter {
       StreamController<List<MediaTrackOption>>.broadcast();
   final _subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final _embeddedSubCtrl = StreamController<String?>.broadcast();
+  final _playlistPosCtrl = StreamController<int>.broadcast();
 
   @override
   Stream<bool> get playingStream => _playingCtrl.stream;
@@ -62,6 +63,8 @@ class _StalledEngineAdapter implements PlayerEngineAdapter {
   @override
   Stream<String?> get embeddedSubtitleStream => _embeddedSubCtrl.stream;
   @override
+  Stream<int> get playlistPositionStream => _playlistPosCtrl.stream;
+  @override
   get videoController => null;
 
   @override
@@ -70,9 +73,10 @@ class _StalledEngineAdapter implements PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   }) async {
     _durationCtrl.add(const Duration(seconds: 10));
-    _playingCtrl.add(true);
+    _playingCtrl.add(autoPlay);
     _positionCtrl.add(startPosition ?? Duration.zero);
   }
 
@@ -85,7 +89,13 @@ class _StalledEngineAdapter implements PlayerEngineAdapter {
   @override
   Future<void> setRate(double speed) async {}
   @override
+  Future<void> setPitch(double pitch) async {}
+  @override
   Future<void> setVolume(double volumePercent) async {}
+  @override
+  Future<void> setGaplessAudio(bool enabled) async {}
+  @override
+  Future<void> preloadNextUri(String? uri) async {}
   @override
   Future<void> selectAudioTrack(String trackId) async {}
   @override
@@ -108,6 +118,7 @@ class _StalledEngineAdapter implements PlayerEngineAdapter {
     await _audioTracksCtrl.close();
     await _subTracksCtrl.close();
     await _embeddedSubCtrl.close();
+    await _playlistPosCtrl.close();
   }
 }
 
@@ -321,34 +332,31 @@ void main() {
     expect(ep1History!.lastPositionMs, 15000);
   });
 
-  testWidgets('C5: Import from Files button is accessible on iOS Home & Folders',
+  testWidgets(
+      'C5: Android-only Home & Folders render cleanly without legacy iOS Import button',
       (tester) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-    try {
-      await tester.pumpWidget(
-        _wrapApp(
-          HomeLibraryScreen(
-            language: AppLanguage.english,
-            onToggleLanguage: (_) {},
-          ),
+    await tester.pumpWidget(
+      _wrapApp(
+        HomeLibraryScreen(
+          language: AppLanguage.english,
+          onToggleLanguage: (_) {},
         ),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.byTooltip('Import from Files'), findsOneWidget);
+    expect(find.byTooltip('Import from Files'), findsNothing);
+    expect(tester.takeException(), isNull);
 
-      await tester.pumpWidget(
-        _wrapApp(FoldersScreen(onOpenVault: () {}, onOpenPlaylists: () {})),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpWidget(
+      _wrapApp(FoldersScreen(onOpenVault: () {}, onOpenPlaylists: () {})),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
 
-      expect(find.text('Import from Files'), findsWidgets);
-      expect(tester.takeException(), isNull);
-    } finally {
-      debugDefaultTargetPlatformOverride = null;
-    }
+    expect(find.text('Import from Files'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('C6 & C7: Next Episode pill is tappable and seekbar preview card shows on scrub',

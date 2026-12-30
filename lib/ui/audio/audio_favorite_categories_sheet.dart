@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/oh_theme.dart';
 import '../../data/store/extended_metadata_store.dart';
+import '../../l10n/app_localizations.dart';
 
 /// Bottom sheet for toggling Favorite status and assigning Favorite Categories
 /// (with inline category creation) for one or more audio tracks.
@@ -24,6 +25,7 @@ class AudioFavoriteCategoriesSheet extends ConsumerStatefulWidget {
     if (contentUris.isEmpty) return Future<void>.value();
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => AudioFavoriteCategoriesSheet(
@@ -96,16 +98,22 @@ class _AudioFavoriteCategoriesSheetState
     final notifier = ref.read(extendedMetadataProvider.notifier);
     if (widget.contentUris.length == 1) {
       final uri = widget.contentUris.first;
-      notifier.setAudioFavoriteCategories(
-        uri,
-        _selectedCatIds.toList(),
-        markFavorite: _isFavorite,
-      );
-      if (!_isFavorite && _selectedCatIds.isEmpty) {
+      if (!_isFavorite) {
+        notifier.setAudioFavoriteCategories(
+          uri,
+          const [],
+          markFavorite: false,
+        );
         final cur = ref.read(extendedMetadataProvider).audioFor(uri);
         if (cur.isFavorite) {
           notifier.toggleAudioFavorite(uri);
         }
+      } else {
+        notifier.setAudioFavoriteCategories(
+          uri,
+          _selectedCatIds.toList(),
+          markFavorite: true,
+        );
       }
     } else {
       if (_selectedCatIds.isEmpty) {
@@ -124,6 +132,7 @@ class _AudioFavoriteCategoriesSheetState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final oh = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final isRtl = Directionality.of(context) == TextDirection.rtl;
@@ -132,12 +141,13 @@ class _AudioFavoriteCategoriesSheetState
     );
     final isBatch = widget.contentUris.length > 1;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: oh.surfaceCard,
+    return Material(
+      color: oh.surfaceCard,
+      shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border(top: BorderSide(color: oh.borderHairline)),
+        side: BorderSide(color: oh.borderHairline),
       ),
+      clipBehavior: Clip.antiAlias,
       child: SafeArea(
         top: false,
         child: Padding(
@@ -171,7 +181,7 @@ class _AudioFavoriteCategoriesSheetState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          isRtl ? 'المفضلة والتصنيفات' : 'Favorites & Categories',
+                          l10n.audioFavoriteCategoriesTitle,
                           style: TextStyle(
                             color: oh.textPrimary,
                             fontSize: 16,
@@ -181,9 +191,9 @@ class _AudioFavoriteCategoriesSheetState
                         if (widget.title != null || isBatch)
                           Text(
                             isBatch
-                                ? (isRtl
-                                    ? '${widget.contentUris.length} مقاطع محددة'
-                                    : '${widget.contentUris.length} selected tracks')
+                                ? l10n.fileOpSelectedCount(
+                                    widget.contentUris.length,
+                                  )
                                 : widget.title!,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -199,7 +209,7 @@ class _AudioFavoriteCategoriesSheetState
                     onPressed: () => setState(() => _creating = !_creating),
                     icon: Icon(Icons.add_rounded, size: 18, color: accent),
                     label: Text(
-                      isRtl ? 'تصنيف جديد' : 'New',
+                      l10n.audioFavoritesNewCategory,
                       style: TextStyle(
                         color: accent,
                         fontWeight: FontWeight.w700,
@@ -211,17 +221,23 @@ class _AudioFavoriteCategoriesSheetState
               if (!isBatch) ...[
                 const SizedBox(height: 10),
                 SwitchListTile.adaptive(
+                  key: const ValueKey('fav_cat_mark_favorite_switch'),
                   contentPadding: EdgeInsets.zero,
                   value: _isFavorite,
                   activeTrackColor: accent,
                   title: Text(
-                    isRtl ? 'في المفضلة' : 'Mark as Favorite',
+                    l10n.audioAddFavorite,
                     style: TextStyle(
                       color: oh.textPrimary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  onChanged: (v) => setState(() => _isFavorite = v),
+                  onChanged: (v) => setState(() {
+                    _isFavorite = v;
+                    if (!v) {
+                      _selectedCatIds.clear();
+                    }
+                  }),
                 ),
               ],
               if (_creating) ...[
@@ -253,35 +269,42 @@ class _AudioFavoriteCategoriesSheetState
                         onSubmitted: (_) => _createCategory(),
                       ),
                       const SizedBox(height: 10),
-                      Row(
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.spaceBetween,
                         children: [
-                          for (final hex in _colorOptions) ...[
-                            GestureDetector(
-                              onTap: () =>
-                                  setState(() => _selectedColorHex = hex),
-                              child: Container(
-                                width: 24,
-                                height: 24,
-                                margin: const EdgeInsetsDirectional.only(end: 8),
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Color(
-                                    int.parse(
-                                      'FF${hex.replaceFirst('#', '')}',
-                                      radix: 16,
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final hex in _colorOptions)
+                                GestureDetector(
+                                  onTap: () =>
+                                      setState(() => _selectedColorHex = hex),
+                                  child: Container(
+                                    width: 26,
+                                    height: 26,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: Color(
+                                        int.parse(
+                                          'FF${hex.replaceFirst('#', '')}',
+                                          radix: 16,
+                                        ),
+                                      ),
+                                      border: Border.all(
+                                        color: _selectedColorHex == hex
+                                            ? oh.textPrimary
+                                            : Colors.transparent,
+                                        width: 2.5,
+                                      ),
                                     ),
                                   ),
-                                  border: Border.all(
-                                    color: _selectedColorHex == hex
-                                        ? Colors.white
-                                        : Colors.transparent,
-                                    width: 2,
-                                  ),
                                 ),
-                              ),
-                            ),
-                          ],
-                          const Spacer(),
+                            ],
+                          ),
                           FilledButton(
                             onPressed: _createCategory,
                             style: FilledButton.styleFrom(
@@ -293,7 +316,7 @@ class _AudioFavoriteCategoriesSheetState
                                 vertical: 8,
                               ),
                             ),
-                            child: Text(isRtl ? 'إضافة' : 'Add'),
+                            child: Text(l10n.applyBtn),
                           ),
                         ],
                       ),
@@ -364,6 +387,7 @@ class _AudioFavoriteCategoriesSheetState
                 ),
               const SizedBox(height: 14),
               FilledButton(
+                key: const ValueKey('fav_cat_save_btn'),
                 style: FilledButton.styleFrom(
                   backgroundColor: accent,
                   foregroundColor: OHTheme.contrastSafeOnColor(accent),
@@ -374,7 +398,7 @@ class _AudioFavoriteCategoriesSheetState
                 ),
                 onPressed: _save,
                 child: Text(
-                  isRtl ? 'حفظ' : 'Save',
+                  l10n.audioLyricsSaveAction,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

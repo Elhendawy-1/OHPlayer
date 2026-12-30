@@ -189,8 +189,10 @@ void main() {
         expect(find.text('Podcasts'), findsOneWidget);
         expect(find.text('Classical'), findsOneWidget);
 
-        // Open Manage Audio Folders -> exclude Podcasts folder
-        await tester.tap(find.byTooltip('Manage Audio Folders'));
+        // Open Manage Audio Folders via compact header More menu -> exclude Podcasts folder
+        await tester.tap(find.byKey(const ValueKey('audio_header_more_btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Manage Audio Folders'));
         await tester.pumpAndSettle();
         final podcastTile = find.ancestor(
           of: find.text('Podcasts'),
@@ -213,7 +215,10 @@ void main() {
         expect(find.text('Symphony No. 9'), findsOneWidget);
 
         // Switch to Audio Playlists tab -> Create a new Audio Playlist
-        await tester.tap(find.text('Audio Playlists'));
+        final playlistsTab = find.text('Audio Playlists');
+        await tester.ensureVisible(playlistsTab);
+        await tester.pumpAndSettle();
+        await tester.tap(playlistsTab);
         await tester.pumpAndSettle();
         await tester.tap(find.text('New Audio Playlist'));
         await tester.pumpAndSettle();

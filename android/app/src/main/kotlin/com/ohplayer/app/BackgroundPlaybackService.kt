@@ -18,9 +18,11 @@ import android.media.AudioManager
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.Process
 import android.os.SystemClock
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
@@ -48,11 +50,19 @@ class BackgroundPlaybackService : Service() {
     private var noisyReceiverRegistered: Boolean = false
 
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val artworkExecutor = Executors.newSingleThreadExecutor()
+    private val artworkExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread({
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
+            runnable.run()
+        }, "oh-bg-art").apply {
+            isDaemon = true
+        }
+    }
 
     private var currentTitle: String = "OH Player"
     private var currentArtist: String = ""
     private var currentAlbum: String = ""
+    private var currentUri: String = ""
     private var currentMediaType: String = "audio"
     private var currentIsPlaying: Boolean = false
     private var currentPositionMs: Long = 0L
@@ -61,8 +71,16 @@ class BackgroundPlaybackService : Service() {
     private var currentHasPrev: Boolean = true
     private var currentHasNext: Boolean = true
     private var currentArtworkUri: String = ""
-    private var cachedArtworkUri: String = ""
+    private var currentCustomCoverPath: String = ""
+    private var cachedArtworkKey: String = ""
     private var cachedArtworkBitmap: Bitmap? = null
+
+    private var isFavorite: Boolean = defaultIsFavorite
+    private var shuffleEnabled: Boolean = defaultShuffleEnabled
+    private var repeatMode: String = defaultRepeatMode
+    private var showFavoriteAction: Boolean = defaultShowFavoriteAction
+    private var showShuffleAction: Boolean = defaultShowShuffleAction
+    private var showRepeatAction: Boolean = defaultShowRepeatAction
 
     private val becomingNoisyReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -205,6 +223,14 @@ class BackgroundPlaybackService : Service() {
                 override fun onStop() {
                     stopServiceCleanly(notifyDart = true)
                 }
+
+                override fun onCustomAction(action: String?, extras: Bundle?) {
+                    when (action) {
+                        CUSTOM_ACTION_FAVORITE -> handleToggleFavorite()
+                        CUSTOM_ACTION_SHUFFLE -> handleToggleShuffle()
+                        CUSTOM_ACTION_REPEAT -> handleCycleRepeat()
+                    }
+                }
             })
             isActive = true
         }
@@ -213,6 +239,7 @@ class BackgroundPlaybackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ensureNotificationChannel()
+        val startedInForeground = intent?.getBooleanExtra(EXTRA_STARTED_FOREGROUND, false) == true
         when (intent?.action) {
             ACTION_TOGGLE_PLAY -> {
                 if (currentIsPlaying) {
@@ -223,32 +250,111 @@ class BackgroundPlaybackService : Service() {
                     currentIsPlaying = true
                 }
                 emitRichCommand("togglePlayPause")
-                updateSessionAndNotification()
+                if (isRunning) {
+                    updateSessionAndNotification()
+                } else if (startedInForeground) {
+                    promoteToForeground()
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
                 return START_STICKY
             }
             ACTION_PLAY -> {
                 requestAudioFocusIfNeeded()
                 currentIsPlaying = true
                 emitRichCommand("play")
-                updateSessionAndNotification()
+                if (isRunning) {
+                    updateSessionAndNotification()
+                } else if (startedInForeground) {
+                    promoteToForeground()
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
                 return START_STICKY
             }
             ACTION_PAUSE -> {
                 resumeOnFocusGain = false
                 currentIsPlaying = false
                 emitRichCommand("pause")
-                updateSessionAndNotification()
+                if (isRunning) {
+                    updateSessionAndNotification()
+                } else if (startedInForeground) {
+                    promoteToForeground()
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
                 return START_STICKY
             }
             ACTION_PREV -> {
+                if (isRunning || startedInForeground) {
+                    promoteToForeground()
+                }
                 emitRichCommand("previous")
+                if (!isRunning && startedInForeground) {
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
                 return START_STICKY
             }
             ACTION_NEXT -> {
+                if (isRunning || startedInForeground) {
+                    promoteToForeground()
+                }
                 emitRichCommand("next")
+                if (!isRunning && startedInForeground) {
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
                 return START_STICKY
             }
+            ACTION_TOGGLE_FAVORITE -> {
+                if (isRunning || startedInForeground) {
+                    promoteToForeground()
+                }
+                handleToggleFavorite()
+                if (!isRunning && startedInForeground) {
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
+                return START_STICKY
+            }
+            ACTION_TOGGLE_SHUFFLE -> {
+                if (isRunning || startedInForeground) {
+                    promoteToForeground()
+                }
+                handleToggleShuffle()
+                if (!isRunning && startedInForeground) {
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
+                return START_STICKY
+            }
+            ACTION_CYCLE_REPEAT -> {
+                if (isRunning || startedInForeground) {
+                    promoteToForeground()
+                }
+                handleCycleRepeat()
+                if (!isRunning && startedInForeground) {
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
+                return START_STICKY
+            }
+            ACTION_UPDATE_CUSTOM_ACTIONS -> {
+                val changed = applyCustomActionExtras(intent)
+                if (isRunning && changed) {
+                    updateSessionAndNotification()
+                } else if (!isRunning && startedInForeground) {
+                    promoteToForeground()
+                    stopServiceCleanly(notifyDart = false)
+                    return START_NOT_STICKY
+                }
+                return if (isRunning) START_STICKY else START_NOT_STICKY
+            }
             ACTION_STOP -> {
+                if (startedInForeground) {
+                    promoteToForeground()
+                }
                 stopServiceCleanly(notifyDart = true)
                 return START_NOT_STICKY
             }
@@ -265,9 +371,13 @@ class BackgroundPlaybackService : Service() {
                 updateMediaMetadata()
                 updatePlaybackState()
                 promoteToForeground()
-                maybeLoadArtworkAsync(currentArtworkUri, currentMediaType)
+                syncAudioWidgetIfNeeded()
+                maybeLoadArtworkAsync(currentArtworkUri, currentCustomCoverPath, currentMediaType)
             }
             else -> {
+                if (startedInForeground) {
+                    promoteToForeground()
+                }
                 if (!isRunning) {
                     stopSelf()
                     return START_NOT_STICKY
@@ -315,12 +425,135 @@ class BackgroundPlaybackService : Service() {
             val nextArt = intent.getStringExtra(EXTRA_ARTWORK_URI).orEmpty()
             if (nextArt != currentArtworkUri) {
                 currentArtworkUri = nextArt
-                if (nextArt.isBlank()) {
-                    cachedArtworkUri = ""
-                    cachedArtworkBitmap = null
-                }
             }
         }
+        if (intent.hasExtra(EXTRA_CUSTOM_COVER_PATH)) {
+            val nextCover = intent.getStringExtra(EXTRA_CUSTOM_COVER_PATH).orEmpty().trim()
+            if (nextCover != currentCustomCoverPath) {
+                currentCustomCoverPath = nextCover
+            }
+        }
+        if (currentArtworkUri.isBlank() && currentCustomCoverPath.isBlank()) {
+            cachedArtworkKey = ""
+            cachedArtworkBitmap = null
+        }
+        if (intent.hasExtra(EXTRA_URI)) {
+            currentUri = intent.getStringExtra(EXTRA_URI).orEmpty()
+        }
+        applyCustomActionExtras(intent)
+    }
+
+    private fun applyCustomActionExtras(intent: Intent): Boolean {
+        var changed = false
+        if (intent.hasExtra(EXTRA_IS_FAVORITE)) {
+            val next = intent.getBooleanExtra(EXTRA_IS_FAVORITE, isFavorite)
+            if (next != isFavorite) changed = true
+            isFavorite = next
+            defaultIsFavorite = isFavorite
+        }
+        if (intent.hasExtra(EXTRA_SHUFFLE_ENABLED)) {
+            val next = intent.getBooleanExtra(EXTRA_SHUFFLE_ENABLED, shuffleEnabled)
+            if (next != shuffleEnabled) changed = true
+            shuffleEnabled = next
+            defaultShuffleEnabled = shuffleEnabled
+        }
+        if (intent.hasExtra(EXTRA_REPEAT_MODE)) {
+            val next = normalizeRepeatMode(intent.getStringExtra(EXTRA_REPEAT_MODE))
+            if (next != repeatMode) changed = true
+            repeatMode = next
+            defaultRepeatMode = repeatMode
+        }
+        if (intent.hasExtra(EXTRA_SHOW_FAVORITE)) {
+            val next = intent.getBooleanExtra(EXTRA_SHOW_FAVORITE, showFavoriteAction)
+            if (next != showFavoriteAction) changed = true
+            showFavoriteAction = next
+            defaultShowFavoriteAction = showFavoriteAction
+        }
+        if (intent.hasExtra(EXTRA_SHOW_SHUFFLE)) {
+            val next = intent.getBooleanExtra(EXTRA_SHOW_SHUFFLE, showShuffleAction)
+            if (next != showShuffleAction) changed = true
+            showShuffleAction = next
+            defaultShowShuffleAction = showShuffleAction
+        }
+        if (intent.hasExtra(EXTRA_SHOW_REPEAT)) {
+            val next = intent.getBooleanExtra(EXTRA_SHOW_REPEAT, showRepeatAction)
+            if (next != showRepeatAction) changed = true
+            showRepeatAction = next
+            defaultShowRepeatAction = showRepeatAction
+        }
+        return changed
+    }
+
+    private fun handleToggleFavorite() {
+        isFavorite = !isFavorite
+        defaultIsFavorite = isFavorite
+        emitRichCommand(
+            command = "toggleFavorite",
+            extras = mapOf("isFavorite" to isFavorite)
+        )
+        if (isRunning) {
+            updateSessionAndNotification()
+        } else {
+            syncAudioWidgetIfNeeded()
+        }
+    }
+
+    private fun handleToggleShuffle() {
+        shuffleEnabled = !shuffleEnabled
+        defaultShuffleEnabled = shuffleEnabled
+        emitRichCommand(
+            command = "toggleShuffle",
+            extras = mapOf("shuffleEnabled" to shuffleEnabled)
+        )
+        if (isRunning) {
+            updateSessionAndNotification()
+        } else {
+            syncAudioWidgetIfNeeded()
+        }
+    }
+
+    private fun handleCycleRepeat() {
+        repeatMode = when (repeatMode) {
+            "off" -> "all"
+            "all" -> "one"
+            else -> "off"
+        }
+        defaultRepeatMode = repeatMode
+        emitRichCommand(
+            command = "cycleRepeat",
+            extras = mapOf("repeatMode" to repeatMode)
+        )
+        if (isRunning) {
+            updateSessionAndNotification()
+        } else {
+            syncAudioWidgetIfNeeded()
+        }
+    }
+
+    private fun normalizeRepeatMode(raw: String?): String = when (raw?.lowercase()) {
+        "all" -> "all"
+        "one" -> "one"
+        else -> "off"
+    }
+
+    private fun syncAudioWidgetIfNeeded() {
+        if (currentMediaType != "audio") return
+        if (!OHAudioWidgetProvider.hasPinnedWidgets(applicationContext)) return
+        val effectiveUri = currentUri.ifBlank { currentArtworkUri }
+        OHAudioWidgetProvider.syncFromService(
+            context = applicationContext,
+            uri = effectiveUri,
+            title = currentTitle,
+            artist = currentArtist,
+            album = currentAlbum,
+            isPlaying = currentIsPlaying,
+            isFavorite = isFavorite,
+            shuffleEnabled = shuffleEnabled,
+            repeatMode = repeatMode,
+            positionMs = currentPositionMs,
+            durationMs = currentDurationMs,
+            customCoverPath = currentCustomCoverPath.ifBlank { null }
+        )
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -353,6 +586,7 @@ class BackgroundPlaybackService : Service() {
         resumeOnFocusGain = false
         unregisterNoisyReceiver()
         abandonAudioFocus()
+        syncAudioWidgetIfNeeded()
         if (notifyDart) {
             emitRichCommand("stop")
         }
@@ -499,11 +733,40 @@ class BackgroundPlaybackService : Service() {
             PlaybackStateCompat.STATE_PAUSED
         }
         val speed = if (currentIsPlaying) currentSpeed else 0f
-        val state = PlaybackStateCompat.Builder()
+        val stateBuilder = PlaybackStateCompat.Builder()
             .setActions(actions)
             .setState(stateCode, currentPositionMs, speed, SystemClock.elapsedRealtime())
-            .build()
-        session.setPlaybackState(state)
+
+        if (currentMediaType == "audio") {
+            if (showFavoriteAction) {
+                stateBuilder.addCustomAction(
+                    PlaybackStateCompat.CustomAction.Builder(
+                        CUSTOM_ACTION_FAVORITE,
+                        getString(R.string.notif_action_favorite),
+                        if (isFavorite) R.drawable.ic_media_fav_on else R.drawable.ic_media_fav_off
+                    ).build()
+                )
+            }
+            if (showShuffleAction) {
+                stateBuilder.addCustomAction(
+                    PlaybackStateCompat.CustomAction.Builder(
+                        CUSTOM_ACTION_SHUFFLE,
+                        getString(R.string.notif_action_shuffle),
+                        R.drawable.ic_media_shuffle
+                    ).build()
+                )
+            }
+            if (showRepeatAction) {
+                stateBuilder.addCustomAction(
+                    PlaybackStateCompat.CustomAction.Builder(
+                        CUSTOM_ACTION_REPEAT,
+                        getString(R.string.notif_action_repeat),
+                        R.drawable.ic_media_repeat
+                    ).build()
+                )
+            }
+        }
+        session.setPlaybackState(stateBuilder.build())
     }
 
     private fun updateSessionAndNotification() {
@@ -516,6 +779,7 @@ class BackgroundPlaybackService : Service() {
         updateMediaMetadata()
         updatePlaybackState()
         promoteToForeground()
+        syncAudioWidgetIfNeeded()
     }
 
     private fun buildServicePendingIntent(actionName: String, reqCode: Int): PendingIntent {
@@ -592,11 +856,59 @@ class BackgroundPlaybackService : Service() {
                 getString(R.string.notif_action_next),
                 nextPending
             )
-            .addAction(
+
+        if (currentMediaType == "audio") {
+            val customActions = ArrayList<Triple<Int, String, PendingIntent>>(3)
+            if (showFavoriteAction) {
+                customActions.add(
+                    Triple(
+                        if (isFavorite) R.drawable.ic_media_fav_on else R.drawable.ic_media_fav_off,
+                        getString(R.string.notif_action_favorite),
+                        buildServicePendingIntent(ACTION_TOGGLE_FAVORITE, 5)
+                    )
+                )
+            }
+            if (showShuffleAction) {
+                customActions.add(
+                    Triple(
+                        R.drawable.ic_media_shuffle,
+                        getString(R.string.notif_action_shuffle),
+                        buildServicePendingIntent(ACTION_TOGGLE_SHUFFLE, 6)
+                    )
+                )
+            }
+            if (showRepeatAction) {
+                customActions.add(
+                    Triple(
+                        R.drawable.ic_media_repeat,
+                        getString(R.string.notif_action_repeat),
+                        buildServicePendingIntent(ACTION_CYCLE_REPEAT, 7)
+                    )
+                )
+            }
+
+            // Respect Android's 5-action notification limit cleanly alongside Prev / PlayPause / Next
+            val maxCustom = 2
+            var addedCount = 0
+            for (actionSpec in customActions) {
+                if (addedCount >= maxCustom) break
+                builder.addAction(actionSpec.first, actionSpec.second, actionSpec.third)
+                addedCount++
+            }
+            if (3 + addedCount < 5) {
+                builder.addAction(
+                    R.drawable.ic_media_stop,
+                    getString(R.string.notif_action_stop),
+                    stopPending
+                )
+            }
+        } else {
+            builder.addAction(
                 R.drawable.ic_media_stop,
                 getString(R.string.notif_action_stop),
                 stopPending
             )
+        }
 
         cachedArtworkBitmap?.takeIf { !it.isRecycled }?.let { bmp ->
             builder.setLargeIcon(bmp)
@@ -615,23 +927,111 @@ class BackgroundPlaybackService : Service() {
         }
     }
 
-    private fun maybeLoadArtworkAsync(uriString: String, mediaType: String) {
-        if (uriString.isBlank() || uriString == cachedArtworkUri) return
-        val normalized = normalizeLocalUri(uriString)
-        if (!UriSafetyGuard.isPlayableOrReadableUri(applicationContext, normalized)) return
+    private fun maybeLoadArtworkAsync(uriString: String, customCoverPath: String, mediaType: String) {
+        val coverKey = buildArtworkCacheKey(uriString, customCoverPath)
+        if (coverKey.isBlank() || coverKey == cachedArtworkKey) return
 
         runCatching {
             artworkExecutor.execute {
-                val bmp = decodeBoundedArtwork(normalized, mediaType)
+                val customBmp = decodeCustomCoverBitmap(customCoverPath, maxSide = 256)
+                val bmp = customBmp ?: run {
+                    if (uriString.isBlank()) return@run null
+                    val normalized = normalizeLocalUri(uriString)
+                    if (!UriSafetyGuard.isPlayableOrReadableUri(applicationContext, normalized)) {
+                        return@run null
+                    }
+                    decodeBoundedArtwork(normalized, mediaType)
+                }
                 mainHandler.post {
-                    if (!isRunning || currentArtworkUri != uriString) return@post
-                    cachedArtworkUri = uriString
+                    if (!isRunning ||
+                        buildArtworkCacheKey(currentArtworkUri, currentCustomCoverPath) != coverKey
+                    ) {
+                        bmp?.recycle()
+                        return@post
+                    }
+                    cachedArtworkKey = coverKey
                     cachedArtworkBitmap = bmp
                     updateMediaMetadata()
                     promoteToForeground()
                 }
             }
         }
+    }
+
+    private fun buildArtworkCacheKey(uriString: String, customCoverPath: String): String {
+        val cleanCover = customCoverPath.trim()
+        val coverStamp = if (cleanCover.isNotEmpty()) {
+            val f = resolveReadableCoverFile(cleanCover)
+            if (f != null) "$cleanCover@${f.lastModified()}_${f.length()}" else cleanCover
+        } else ""
+        val cleanUri = uriString.trim()
+        return if (cleanUri.isEmpty() && coverStamp.isEmpty()) "" else "$cleanUri|$coverStamp"
+    }
+
+    private fun resolveReadableCoverFile(rawPath: String): File? {
+        val trimmed = rawPath.trim()
+        if (trimmed.isEmpty() ||
+            UriSafetyGuard.hasControlChars(trimmed) ||
+            UriSafetyGuard.hasTraversalSegment(trimmed)
+        ) {
+            return null
+        }
+        val path = if (trimmed.startsWith("file://", ignoreCase = true)) {
+            runCatching { Uri.parse(trimmed).path }.getOrNull().orEmpty()
+        } else trimmed
+        if (path.isEmpty()) return null
+        val file = File(path)
+        if (!file.exists() || !file.isFile || !file.canRead()) return null
+        val allowed = UriSafetyGuard.isSafeExternalFilePath(applicationContext, path) ||
+            UriSafetyGuard.isInsideCacheDir(applicationContext, path) ||
+            isInsideAppAudioCoversDir(path)
+        return if (allowed) file else null
+    }
+
+    private fun isInsideAppAudioCoversDir(rawPath: String): Boolean {
+        val targetCanonical = UriSafetyGuard.canonicalOrNull(rawPath) ?: return false
+        val coversRoots = buildList {
+            UriSafetyGuard.canonicalOrNull(File(applicationContext.filesDir, "audio_covers").absolutePath)
+                ?.let { add(it) }
+            applicationContext.getExternalFilesDir(null)?.let { ext ->
+                UriSafetyGuard.canonicalOrNull(File(ext, "audio_covers").absolutePath)?.let { add(it) }
+            }
+        }
+        return coversRoots.any { root -> targetCanonical.startsWith("$root/") }
+    }
+
+    private fun decodeCustomCoverBitmap(rawPath: String, maxSide: Int): Bitmap? {
+        val trimmed = rawPath.trim()
+        if (trimmed.isEmpty()) return null
+        if (trimmed.startsWith("content://", ignoreCase = true)) {
+            if (!UriSafetyGuard.isPlayableOrReadableUri(applicationContext, trimmed)) return null
+            val bytes = runCatching {
+                contentResolver.openInputStream(Uri.parse(trimmed))?.use { it.readBytes() }
+            }.getOrNull() ?: return null
+            if (bytes.isEmpty()) return null
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+            val decodeOpts = BitmapFactory.Options().apply {
+                inSampleSize = computeInSampleSize(opts.outWidth, opts.outHeight, maxSide)
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            return runCatching {
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
+            }.getOrNull()?.let { scaleDownIfNeeded(it, maxSide) }
+        }
+
+        val file = resolveReadableCoverFile(trimmed) ?: return null
+        val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, opts)
+        if (opts.outWidth <= 0 || opts.outHeight <= 0) return null
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = computeInSampleSize(opts.outWidth, opts.outHeight, maxSide)
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return runCatching {
+            BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+        }.getOrNull()?.let { scaleDownIfNeeded(it, maxSide) }
     }
 
     private fun normalizeLocalUri(raw: String): String {
@@ -738,21 +1138,99 @@ class BackgroundPlaybackService : Service() {
         const val ACTION_PREV = "com.ohplayer.app.ACTION_PREV_BG"
         const val ACTION_NEXT = "com.ohplayer.app.ACTION_NEXT_BG"
         const val ACTION_STOP = "com.ohplayer.app.ACTION_STOP_BG"
+        const val ACTION_TOGGLE_FAVORITE = "com.ohplayer.app.ACTION_TOGGLE_FAVORITE"
+        const val ACTION_TOGGLE_SHUFFLE = "com.ohplayer.app.ACTION_TOGGLE_SHUFFLE"
+        const val ACTION_CYCLE_REPEAT = "com.ohplayer.app.ACTION_CYCLE_REPEAT"
+        const val ACTION_UPDATE_CUSTOM_ACTIONS = "com.ohplayer.app.ACTION_UPDATE_CUSTOM_ACTIONS"
+
+        const val CUSTOM_ACTION_FAVORITE = "com.ohplayer.app.CUSTOM_FAVORITE"
+        const val CUSTOM_ACTION_SHUFFLE = "com.ohplayer.app.CUSTOM_SHUFFLE"
+        const val CUSTOM_ACTION_REPEAT = "com.ohplayer.app.CUSTOM_REPEAT"
 
         const val EXTRA_TITLE = "title"
         const val EXTRA_ARTIST = "artist"
         const val EXTRA_ALBUM = "album"
+        const val EXTRA_URI = "uri"
         const val EXTRA_MEDIA_TYPE = "mediaType"
         const val EXTRA_IS_PLAYING = "isPlaying"
         const val EXTRA_POSITION_MS = "positionMs"
         const val EXTRA_DURATION_MS = "durationMs"
         const val EXTRA_SPEED = "speed"
         const val EXTRA_ARTWORK_URI = "artworkUri"
+        const val EXTRA_CUSTOM_COVER_PATH = "customCoverPath"
+        const val EXTRA_STARTED_FOREGROUND = "startedForeground"
         const val EXTRA_HAS_PREV = "hasPrev"
         const val EXTRA_HAS_NEXT = "hasNext"
+        const val EXTRA_IS_FAVORITE = "isFavorite"
+        const val EXTRA_SHUFFLE_ENABLED = "shuffleEnabled"
+        const val EXTRA_REPEAT_MODE = "repeatMode"
+        const val EXTRA_SHOW_FAVORITE = "showFavorite"
+        const val EXTRA_SHOW_SHUFFLE = "showShuffle"
+        const val EXTRA_SHOW_REPEAT = "showRepeat"
 
         @Volatile
         var isRunning: Boolean = false
+
+        @Volatile
+        var defaultIsFavorite: Boolean = false
+
+        @Volatile
+        var defaultShuffleEnabled: Boolean = false
+
+        @Volatile
+        var defaultRepeatMode: String = "off"
+
+        @Volatile
+        var defaultShowFavoriteAction: Boolean = true
+
+        @Volatile
+        var defaultShowShuffleAction: Boolean = true
+
+        @Volatile
+        var defaultShowRepeatAction: Boolean = false
+
+        fun updateCustomActionConfig(
+            context: Context,
+            isFavorite: Boolean,
+            shuffleEnabled: Boolean,
+            repeatMode: String,
+            showFavorite: Boolean,
+            showShuffle: Boolean,
+            showRepeat: Boolean
+        ): Boolean {
+            val normalizedRepeat = when (repeatMode.lowercase()) {
+                "all" -> "all"
+                "one" -> "one"
+                else -> "off"
+            }
+            val changed = defaultIsFavorite != isFavorite ||
+                defaultShuffleEnabled != shuffleEnabled ||
+                defaultRepeatMode != normalizedRepeat ||
+                defaultShowFavoriteAction != showFavorite ||
+                defaultShowShuffleAction != showShuffle ||
+                defaultShowRepeatAction != showRepeat
+
+            defaultIsFavorite = isFavorite
+            defaultShuffleEnabled = shuffleEnabled
+            defaultRepeatMode = normalizedRepeat
+            defaultShowFavoriteAction = showFavorite
+            defaultShowShuffleAction = showShuffle
+            defaultShowRepeatAction = showRepeat
+
+            if (isRunning && changed) {
+                val intent = Intent(context, BackgroundPlaybackService::class.java).apply {
+                    action = ACTION_UPDATE_CUSTOM_ACTIONS
+                    putExtra(EXTRA_IS_FAVORITE, defaultIsFavorite)
+                    putExtra(EXTRA_SHUFFLE_ENABLED, defaultShuffleEnabled)
+                    putExtra(EXTRA_REPEAT_MODE, defaultRepeatMode)
+                    putExtra(EXTRA_SHOW_FAVORITE, defaultShowFavoriteAction)
+                    putExtra(EXTRA_SHOW_SHUFFLE, defaultShowShuffleAction)
+                    putExtra(EXTRA_SHOW_REPEAT, defaultShowRepeatAction)
+                }
+                runCatching { context.startService(intent) }
+            }
+            return true
+        }
 
         @Volatile
         var commandListener: ((String) -> Unit)? = null

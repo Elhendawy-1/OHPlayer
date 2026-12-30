@@ -11,6 +11,7 @@ class WhatsNewSheet extends StatelessWidget {
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const WhatsNewSheet(),
@@ -27,36 +28,46 @@ class WhatsNewSheet extends StatelessWidget {
     final items = isAr
         ? const [
             (
-              Icons.play_circle_filled_rounded,
-              'متابعة المشاهدة الفورية عند الخروج',
-              'يظهر آخر فيديو شاهدته فوراً في صف «متابعة المشاهدة» بمجرد الخروج من المشغّل، مع حفظ لحظي وحماية كاملة للوضع المتخفي والخزنة الخاصة.',
+              Icons.library_music_rounded,
+              'مكتبة صوت احترافية: الفنانون والألبومات والأنواع والقوائم الذكية',
+              'فصل تلقائي للفنانين المتعددين وفرز ذكي، وقوائم تلقائية (الأكثر استماعاً، المضاف حديثاً، لم يُشغّل)، وعرض هرمي لمجلدات الصوت وتخصيص كامل للتبويبات.',
             ),
             (
-              Icons.headphones_rounded,
-              'شريط الصوتيات المصغّر الدائم في كل التبويبات',
-              'يتحرك شريط الصوتيات معك فوق شريط التنقل السفلي في الرئيسية والمجلدات والصوتيات والإعدادات، ويظل متاحاً عند الإيقاف المؤقت حتى تغلقه بنفسك.',
+              Icons.lyrics_rounded,
+              'كلمات متزامنة .lrc مع محرر وتكرار الأسطر A–B',
+              'عرض كلمات مضمّنة أو ملفات .lrc مع تمرير تلقائي، والضغط على أي سطر للانتقال، وختم التوقيت المباشر، وتحديد أسطر A–B للتكرار.',
             ),
             (
-              Icons.rocket_launch_rounded,
-              'تنزيل تحديثات فائق السرعة + خيار المتصفح',
-              'محرك تنزيل متعدد المسارات (HTTP Range) مباشرة من GitHub مع إيقاف واستئناف وتحقق SHA-256، وزر بديل للتنزيل عبر المتصفح.',
+              Icons.content_cut_rounded,
+              'محرر الوسوم+ وعارض الغلاف وقص الصوت الاحترافي',
+              'تعديل وسوم مقطع واحد أو عدة مقاطع دفعة واحدة، تكبير وحفظ غلاف الألبوم، وقص الصوت بمخطط موجي وتلاشي الدخول والخروج بصيغتي M4A وWAV.',
+            ),
+            (
+              Icons.widgets_rounded,
+              'ويدجت الصوت وأزرار الإشعارات والاختصارات المثبّتة',
+              'تحكّم بالمفضلة والعشوائي والتكرار من الإشعارات وويدجت الشاشة الرئيسية، وثبّت اختصارات مباشرة لمجلداتك وقوائمك المفضلة.',
             ),
           ]
         : const [
             (
-              Icons.play_circle_filled_rounded,
-              'Instant Continue Watching on Exit',
-              'Your latest watched video appears immediately as #1 in Continue Watching on exit, with instant persistence and strict Incognito & Vault isolation.',
+              Icons.library_music_rounded,
+              'Pro Audio Library: Artists, Albums, Genres & Smart Playlists',
+              'Multi-artist splitting, smart article-aware sorting, 4 auto playlists, hierarchical audio folder tree, and customizable audio tabs.',
             ),
             (
-              Icons.headphones_rounded,
-              'Persistent Global Audio Mini-Player',
-              'Stays anchored above the bottom bar across Home, Folders, Audio & Settings—even while paused—until you close, swipe away, or play a video.',
+              Icons.lyrics_rounded,
+              'Synced .lrc Lyrics, Live Stamper & Line A–B Repeat',
+              'Auto-scrolling embedded and sidecar .lrc lyrics with tap-to-seek, timing offset, Tap-to-Sync editor, and line-based A–B looping.',
             ),
             (
-              Icons.rocket_launch_rounded,
-              'High-Speed Parallel Updates & Browser Fallback',
-              'Multi-connection HTTP Range downloader directly from GitHub with pause/resume, SHA-256 verification, and a one-tap Download in Browser option.',
+              Icons.content_cut_rounded,
+              'Tag Editor+, Cover Viewer & Waveform Audio Cutter',
+              'Single and batch ID3 tag editing, pinch-to-zoom album artwork viewer, and precision waveform audio trimming with M4A/WAV fade export.',
+            ),
+            (
+              Icons.widgets_rounded,
+              'Audio Home Widget, Notification Controls & Shortcuts',
+              'Customize Favorite, Shuffle & Repeat notification buttons, control audio from the OLED home widget, and pin folder/playlist shortcuts.',
             ),
           ];
 

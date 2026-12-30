@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -94,7 +93,7 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
 
   void _onControllerUpdated() {
     final st = widget.controller.state;
-    if (!kIsWeb && _lastWakelockPlaying != st.isPlaying) {
+    if (_lastWakelockPlaying != st.isPlaying) {
       _lastWakelockPlaying = st.isPlaying;
       WakelockPlus.toggle(enable: st.isPlaying).catchError((_) {});
     }
@@ -130,7 +129,7 @@ class _FloatingMiniPlayerState extends State<FloatingMiniPlayer>
     _hideTimer?.cancel();
     widget.controller.removeListener(_onControllerUpdated);
     // Avoid disabling wakelock when handing playback directly to fullscreen PlayerScreen.
-    if (!kIsWeb && !_isExpandingToFullscreen && _lastWakelockPlaying == true) {
+    if (!_isExpandingToFullscreen && _lastWakelockPlaying == true) {
       WakelockPlus.toggle(enable: false).catchError((_) {});
     }
     WidgetsBinding.instance.removeObserver(this);

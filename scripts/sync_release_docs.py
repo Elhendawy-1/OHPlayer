@@ -57,7 +57,10 @@ def update_json_feed(path: Path, version: str, tag: str, digest: str | None) -> 
     if data.get("version") != version:
         data["notesEn"] = "Playback and interface improvements."
         data["notesAr"] = "تحسينات في التشغيل والواجهة."
-    if version == "4.3.0":
+    if version == "4.4.0":
+        data["notesEn"] = "Pro Audio Library (Artists, Albums, Genres, Smart Playlists & Multi-Queues), Spotify-style Live Lyrics with tap-to-seek and hideable cover overlay, Tag Editor+, Waveform Audio Cutter, and Home Screen Audio Widget."
+        data["notesAr"] = "مكتبة صوت احترافية (الفنانون، الألبومات، التصنيفات، القوائم الذكية، وقوائم الانتظار المتعددة)، كلمات متزامنة مباشرة بأسلوب سبوتيفاي مع خيار الإخفاء عن الغلاف، محرر الوسوم+، قص الصوت بالموجات، وويدجت الصوت للشاشة الرئيسية."
+    elif version == "4.3.0":
         data["notesEn"] = "Instant Continue Watching on exit, a persistent Global Audio Mini-Player across all main tabs, and a faster multi-connection Range update downloader with a Download in Browser option."
         data["notesAr"] = "ظهور فوري للفيديو في متابعة المشاهدة عند الخروج، شريط صوتيات مصغّر دائم فوق شريط التنقل في كل التبويبات الرئيسية، وتنزيل تحديثات أسرع متعدد المسارات مع خيار التنزيل عبر المتصفح."
     elif version == "4.2.0":

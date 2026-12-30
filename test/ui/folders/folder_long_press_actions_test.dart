@@ -43,6 +43,10 @@ class _FakeFolderBridge extends OHPlatformBridge {
   Stream<Map<String, dynamic>> get events => const Stream.empty();
 
   @override
+  Future<List<Map<String, dynamic>>> getExternalStorageVolumes() async =>
+      const [];
+
+  @override
   Future<List<Map<String, dynamic>>> getTargetFolders() async => const [
         {
           'path': '/storage/emulated/0/Movies',

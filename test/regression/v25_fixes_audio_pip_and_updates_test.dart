@@ -14,8 +14,7 @@ import 'package:oh_player/data/db/in_memory_oh_store.dart';
 import 'package:oh_player/data/media/media_source_service.dart';
 import 'package:oh_player/data/media/video_models.dart';
 import 'package:oh_player/data/prefs/user_preferences.dart';
-import 'package:oh_player/data/update/app_update_io_stub.dart'
-    if (dart.library.io) 'package:oh_player/data/update/app_update_io.dart';
+import 'package:oh_player/data/update/app_update_io.dart';
 import 'package:oh_player/data/update/app_update_service.dart';
 import 'package:oh_player/l10n/app_localizations.dart';
 import 'package:oh_player/main.dart';

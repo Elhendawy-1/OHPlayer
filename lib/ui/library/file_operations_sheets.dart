@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -541,14 +540,20 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
     return _normPath(path) == _normPath(parent);
   }
 
-  TargetFolderOption get _currentDirectory {
+  String _volumeDisplayName(StorageVolumeInfo vol, AppLocalizations? l10n) {
+    if (vol.name.trim().isNotEmpty) return vol.name;
+    return l10n?.internalStorageLabel ?? '';
+  }
+
+  TargetFolderOption _currentDirectory([AppLocalizations? l10n]) {
     if (_breadcrumbStack.isNotEmpty) return _breadcrumbStack.last;
     final vol = _volumes[_activeVolumeIndex];
     final tree = vol.treeUri.trim().isNotEmpty ? vol.treeUri : null;
+    final displayName = _volumeDisplayName(vol, l10n);
     return TargetFolderOption(
       path: vol.path,
-      displayName: vol.name,
-      relativePath: vol.name,
+      displayName: displayName,
+      relativePath: displayName,
       treeUri: tree,
       isExternal: vol.isRemovable || !vol.isPrimary,
     );
@@ -559,7 +564,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
     super.initState();
     _initVolumes();
     if (widget._isBrowserMode) {
-      _loadDirectory(_currentDirectory);
+      _loadDirectory(_currentDirectory());
     }
   }
 
@@ -570,7 +575,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
       final defaultRootPath = _inferDefaultRootPath();
       _volumes = [
         StorageVolumeInfo(
-          name: 'Internal Storage',
+          name: '',
           path: defaultRootPath,
           isPrimary: true,
           isRemovable: false,
@@ -648,7 +653,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
       _creatingFolder = false;
       _nameController.clear();
     });
-    _loadDirectory(_currentDirectory);
+    _loadDirectory(_currentDirectory());
   }
 
   void _enterSubfolder(TargetFolderOption folder) {
@@ -668,7 +673,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
       _breadcrumbStack.removeLast();
       _selectedTarget = null;
     });
-    _loadDirectory(_currentDirectory);
+    _loadDirectory(_currentDirectory());
   }
 
   void _jumpToBreadcrumb(int stackIndex) {
@@ -680,7 +685,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
       }
       _selectedTarget = null;
     });
-    _loadDirectory(_currentDirectory);
+    _loadDirectory(_currentDirectory());
   }
 
   Future<void> _handleCreateFolderInCurrent() async {
@@ -689,7 +694,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
     if (clean.isEmpty || _isCreatingAsync) return;
 
     final creator = widget.onCreateFolderInCurrent;
-    final parent = _currentDirectory;
+    final parent = _currentDirectory(l10n);
     if (creator == null) {
       Navigator.pop(context);
       widget.onCreateFolderAndMove(parent.path, clean);
@@ -759,19 +764,10 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
   }
 
   String _defaultLegacyParent() {
-    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    if (isIos) {
-      for (final f in widget.folders) {
-        if (f.displayName == 'OH Player' || f.relativePath == 'OH Player') {
-          return f.path;
-        }
-      }
-    } else {
-      for (final f in widget.folders) {
-        if (f.displayName.toLowerCase() == 'movies' &&
-            f.relativePath.toLowerCase() == 'movies') {
-          return f.path;
-        }
+    for (final f in widget.folders) {
+      if (f.displayName.toLowerCase() == 'movies' &&
+          f.relativePath.toLowerCase() == 'movies') {
+        return f.path;
       }
     }
     return '';
@@ -779,16 +775,29 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget._isBrowserMode) {
-      return _buildBrowserSheet(context);
-    }
-    return _buildLegacySheet(context);
+    final media = MediaQuery.of(context);
+    final topInset = media.padding.top > media.viewPadding.top
+        ? media.padding.top
+        : media.viewPadding.top;
+    final availableHeight = media.size.height - topInset - 24.0;
+    final maxRatioHeight = media.size.height * 0.88;
+    final maxSheetHeight =
+        (availableHeight < maxRatioHeight ? availableHeight : maxRatioHeight)
+            .clamp(240.0, media.size.height);
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxSheetHeight),
+      child: widget._isBrowserMode
+          ? _buildBrowserSheet(context)
+          : _buildLegacySheet(context),
+    );
   }
 
   Widget _buildBrowserSheet(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
-    final currentDir = _currentDirectory;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
+    final currentDir = _currentDirectory(l10n);
     final effectiveTarget = _selectedTarget ?? currentDir;
     final canConfirmTarget = effectiveTarget.path.isNotEmpty &&
         !_isBlockedSubtree(effectiveTarget.path) &&
@@ -836,9 +845,9 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                   IconButton(
                     tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                     onPressed: _stepBack,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back_rounded,
-                      color: OHPalette.textPrimary,
+                      color: oh.textPrimary,
                     ),
                   ),
                 Expanded(
@@ -850,7 +859,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              color: OHPalette.textPrimary,
+                              color: oh.textPrimary,
                               fontWeight: FontWeight.w700,
                             ),
                       ),
@@ -861,8 +870,8 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                           widget.subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textSecondary,
+                          style: TextStyle(
+                            color: oh.textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -906,21 +915,21 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                       selected: selected,
                       onSelected: (_) => _switchVolume(idx),
                       selectedColor: accent.withValues(alpha: 0.2),
-                      backgroundColor: OHPalette.surfaceElevated,
+                      backgroundColor: oh.surfaceElevated,
                       side: BorderSide(
-                        color: selected ? accent : OHPalette.borderHairline,
+                        color: selected ? accent : oh.borderHairline,
                       ),
                       avatar: Icon(
                         vol.isPrimary
                             ? Icons.phone_android_rounded
                             : Icons.usb_rounded,
                         size: 15,
-                        color: selected ? accent : OHPalette.textSecondary,
+                        color: selected ? accent : oh.textSecondary,
                       ),
                       label: Text(
-                        vol.name,
+                        _volumeDisplayName(vol, l10n),
                         style: TextStyle(
-                          color: selected ? accent : OHPalette.textPrimary,
+                          color: selected ? accent : oh.textPrimary,
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                         ),
@@ -939,7 +948,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                 scrollDirection: Axis.horizontal,
                 children: [
                   _PathChip(
-                    label: _volumes[_activeVolumeIndex].name,
+                    label: _volumeDisplayName(_volumes[_activeVolumeIndex], l10n),
                     active: _breadcrumbStack.isEmpty,
                     accent: accent,
                     onTap: () => _jumpToBreadcrumb(-1),
@@ -948,11 +957,9 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: Icon(
-                        Directionality.of(context) == TextDirection.rtl
-                            ? Icons.chevron_left_rounded
-                            : Icons.chevron_right_rounded,
+                        Icons.chevron_right_rounded,
                         size: 16,
-                        color: OHPalette.textMuted,
+                        color: oh.textMuted,
                       ),
                     ),
                     _PathChip(
@@ -977,20 +984,20 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                       autofocus: true,
                       enabled: !_isCreatingAsync,
                       onSubmitted: (_) => _handleCreateFolderInCurrent(),
-                      style: const TextStyle(color: OHPalette.textPrimary),
+                      style: TextStyle(color: oh.textPrimary),
                       decoration: InputDecoration(
                         hintText: l10n.fileOpFolderNameHint,
-                        hintStyle: const TextStyle(color: OHPalette.textMuted),
+                        hintStyle: TextStyle(color: oh.textMuted),
                         filled: true,
-                        fillColor: OHPalette.surfaceElevated,
+                        fillColor: oh.surfaceElevated,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 10,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: OHPalette.borderHairline,
+                          borderSide: BorderSide(
+                            color: oh.borderHairline,
                           ),
                         ),
                       ),
@@ -1000,7 +1007,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                   FilledButton(
                     style: FilledButton.styleFrom(
                       backgroundColor: accent,
-                      foregroundColor: Colors.black,
+                      foregroundColor: onAccent,
                       minimumSize: const Size(0, 48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -1010,12 +1017,12 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                         ? null
                         : _handleCreateFolderInCurrent,
                     child: _isCreatingAsync
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.black,
+                              color: onAccent,
                             ),
                           )
                         : Text(
@@ -1031,8 +1038,8 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
               const SizedBox(height: 8),
               Text(
                 _errorText == 'load_failed' ? l10n.fileOpFailed : _errorText!,
-                style: const TextStyle(
-                  color: OHPalette.cinemaRed,
+                style: TextStyle(
+                  color: oh.danger,
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
@@ -1052,7 +1059,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                 child: Center(
                   child: Text(
                     l10n.fileOpNoFolders,
-                    style: const TextStyle(color: OHPalette.textMuted),
+                    style: TextStyle(color: oh.textMuted),
                   ),
                 ),
               )
@@ -1062,7 +1069,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                   shrinkWrap: true,
                   itemCount: _children.length,
                   separatorBuilder: (_, _) =>
-                      const Divider(color: OHPalette.borderHairline, height: 1),
+                      Divider(color: oh.borderHairline, height: 1),
                   itemBuilder: (ctx, idx) {
                     final folder = _children[idx];
                     final isSelected = _selectedTarget != null &&
@@ -1089,29 +1096,29 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: isSelected ? accent : OHPalette.textPrimary,
+                          color: isSelected ? accent : oh.textPrimary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       subtitle: Text(
-                        folder.relativePath.isNotEmpty
-                            ? folder.relativePath
-                            : folder.path,
+                        Formatters.ltrIsolate(
+                          folder.relativePath.isNotEmpty
+                              ? folder.relativePath
+                              : folder.path,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: OHPalette.textMuted,
+                        style: TextStyle(
+                          color: oh.textMuted,
                           fontSize: 12,
                         ),
                       ),
                       trailing: IconButton(
-                        tooltip: l10n.folderViewTree,
+                        tooltip: l10n.folderOpenSubfolder,
                         onPressed: () => _enterSubfolder(folder),
                         icon: Icon(
-                          Directionality.of(context) == TextDirection.rtl
-                              ? Icons.chevron_left_rounded
-                              : Icons.chevron_right_rounded,
-                          color: OHPalette.textSecondary,
+                          Icons.chevron_right_rounded,
+                          color: oh.textSecondary,
                         ),
                       ),
                       onTap: () {
@@ -1130,9 +1137,9 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
             FilledButton.icon(
               style: FilledButton.styleFrom(
                 backgroundColor: accent,
-                foregroundColor: Colors.black,
-                disabledBackgroundColor: OHPalette.surfaceElevated,
-                disabledForegroundColor: OHPalette.textMuted,
+                foregroundColor: onAccent,
+                disabledBackgroundColor: oh.surfaceElevated,
+                disabledForegroundColor: oh.textMuted,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -1164,6 +1171,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
   Widget _buildLegacySheet(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final visibleFolders = _filterVisibleFolders(widget.folders);
     final defaultParent = _defaultLegacyParent();
 
@@ -1211,7 +1219,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                                 ? l10n.fileOpCopyToFolderTitle
                                 : l10n.fileOpMoveToFolderTitle),
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              color: OHPalette.textPrimary,
+                              color: oh.textPrimary,
                               fontWeight: FontWeight.w700,
                             ),
                       ),
@@ -1222,8 +1230,8 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                           widget.subtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textSecondary,
+                          style: TextStyle(
+                            color: oh.textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -1258,20 +1266,20 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                     child: TextField(
                       controller: _nameController,
                       autofocus: true,
-                      style: const TextStyle(color: OHPalette.textPrimary),
+                      style: TextStyle(color: oh.textPrimary),
                       decoration: InputDecoration(
                         hintText: l10n.fileOpFolderNameHint,
-                        hintStyle: const TextStyle(color: OHPalette.textMuted),
+                        hintStyle: TextStyle(color: oh.textMuted),
                         filled: true,
-                        fillColor: OHPalette.surfaceElevated,
+                        fillColor: oh.surfaceElevated,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 10,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: OHPalette.borderHairline,
+                          borderSide: BorderSide(
+                            color: oh.borderHairline,
                           ),
                         ),
                       ),
@@ -1280,8 +1288,8 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                   const SizedBox(width: 8),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: OHPalette.pureWhite,
-                      foregroundColor: Colors.black,
+                      backgroundColor: accent,
+                      foregroundColor: onAccent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -1309,7 +1317,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                 child: Center(
                   child: Text(
                     l10n.fileOpNoFolders,
-                    style: const TextStyle(color: OHPalette.textMuted),
+                    style: TextStyle(color: oh.textMuted),
                   ),
                 ),
               )
@@ -1319,7 +1327,7 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                   shrinkWrap: true,
                   itemCount: visibleFolders.length,
                   separatorBuilder: (_, _) =>
-                      const Divider(color: OHPalette.borderHairline, height: 1),
+                      Divider(color: oh.borderHairline, height: 1),
                   itemBuilder: (ctx, idx) {
                     final folder = visibleFolders[idx];
                     return ListTile(
@@ -1329,24 +1337,24 @@ class _MoveToFolderBottomSheetState extends State<MoveToFolderBottomSheet> {
                         folder.displayName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: OHPalette.textPrimary,
+                        style: TextStyle(
+                          color: oh.textPrimary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       subtitle: Text(
-                        folder.relativePath,
+                        Formatters.ltrIsolate(folder.relativePath),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: OHPalette.textMuted,
+                        style: TextStyle(
+                          color: oh.textMuted,
                           fontSize: 12,
                         ),
                       ),
                       trailing: Text(
-                        '${folder.videoCount}',
-                        style: const TextStyle(
-                          color: OHPalette.textSecondary,
+                        Formatters.ltrIsolate('${folder.videoCount}'),
+                        style: TextStyle(
+                          color: oh.textSecondary,
                           fontSize: 12,
                         ),
                       ),
@@ -1378,6 +1386,7 @@ class _PathChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final oh = context.ohColors;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
@@ -1387,18 +1396,18 @@ class _PathChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: active
               ? accent.withValues(alpha: 0.16)
-              : OHPalette.surfaceElevated,
+              : oh.surfaceElevated,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active
                 ? accent.withValues(alpha: 0.5)
-                : OHPalette.borderHairline,
+                : oh.borderHairline,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active ? accent : OHPalette.textSecondary,
+            color: active ? accent : oh.textSecondary,
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
           ),
@@ -1453,7 +1462,9 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final oh = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final count = widget.conflictingNames.length;
     final bodyText = count <= 1
         ? l10n.conflictDialogBody(
@@ -1462,10 +1473,10 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
         : l10n.conflictDialogBatchBody(count);
 
     return AlertDialog(
-      backgroundColor: OHPalette.surfaceCard,
+      backgroundColor: oh.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: OHPalette.borderHairline),
+        side: BorderSide(color: oh.borderHairline),
       ),
       title: Row(
         children: [
@@ -1474,8 +1485,8 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
           Expanded(
             child: Text(
               l10n.conflictDialogTitle,
-              style: const TextStyle(
-                color: OHPalette.textPrimary,
+              style: TextStyle(
+                color: oh.textPrimary,
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
               ),
@@ -1490,8 +1501,8 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
           children: [
             Text(
               bodyText,
-              style: const TextStyle(
-                color: OHPalette.textSecondary,
+              style: TextStyle(
+                color: oh.textSecondary,
                 fontSize: 13.5,
                 height: 1.4,
               ),
@@ -1501,9 +1512,9 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: OHPalette.surfaceElevated,
+                  color: oh.surfaceElevated,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: OHPalette.borderHairline),
+                  border: Border.all(color: oh.borderHairline),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1512,11 +1523,11 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Text(
-                          name,
+                          Formatters.ltrIsolate(name),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textPrimary,
+                          style: TextStyle(
+                            color: oh.textPrimary,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -1524,9 +1535,9 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
                       ),
                     if (count > 4)
                       Text(
-                        '+${count - 4}',
-                        style: const TextStyle(
-                          color: OHPalette.textMuted,
+                        Formatters.ltrIsolate('+${count - 4}'),
+                        style: TextStyle(
+                          color: oh.textMuted,
                           fontSize: 11.5,
                         ),
                       ),
@@ -1552,8 +1563,8 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
                       Expanded(
                         child: Text(
                           l10n.conflictApplyToAll,
-                          style: const TextStyle(
-                            color: OHPalette.textSecondary,
+                          style: TextStyle(
+                            color: oh.textSecondary,
                             fontSize: 12.5,
                           ),
                         ),
@@ -1567,7 +1578,7 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: accent,
-                foregroundColor: Colors.black,
+                foregroundColor: onAccent,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -1582,8 +1593,8 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
             const SizedBox(height: 8),
             OutlinedButton(
               style: OutlinedButton.styleFrom(
-                foregroundColor: OHPalette.textPrimary,
-                side: const BorderSide(color: OHPalette.borderHairline),
+                foregroundColor: oh.textPrimary,
+                side: BorderSide(color: oh.borderHairline),
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -1598,9 +1609,9 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
             const SizedBox(height: 8),
             OutlinedButton(
               style: OutlinedButton.styleFrom(
-                foregroundColor: OHPalette.cinemaRed,
+                foregroundColor: oh.danger,
                 side: BorderSide(
-                  color: OHPalette.cinemaRed.withValues(alpha: 0.45),
+                  color: oh.danger.withValues(alpha: 0.45),
                 ),
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
@@ -1621,7 +1632,7 @@ class _FileConflictDialogState extends State<_FileConflictDialog> {
           onPressed: () => _choose(FileConflictPolicy.cancel),
           child: Text(
             l10n.fileOpCancel,
-            style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(color: oh.textSecondary),
           ),
         ),
       ],
@@ -1641,6 +1652,7 @@ Future<MediaSortConfig?> showMediaSortSheet(
 }) {
   return showModalBottomSheet<MediaSortConfig>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -1704,7 +1716,9 @@ class _MediaSortSheetState extends State<_MediaSortSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final oh = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
 
     return OhBottomSheetContainer(
       title: widget.title ?? l10n.librarySortTitle,
@@ -1784,7 +1798,7 @@ class _MediaSortSheetState extends State<_MediaSortSheet> {
                               _fieldIcon(field),
                               size: 20,
                               color:
-                                  selected ? accent : OHPalette.textSecondary,
+                                  selected ? accent : oh.textSecondary,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -1795,7 +1809,7 @@ class _MediaSortSheetState extends State<_MediaSortSheet> {
                                 style: TextStyle(
                                   color: selected
                                       ? accent
-                                      : OHPalette.textPrimary,
+                                      : oh.textPrimary,
                                   fontSize: 14,
                                   fontWeight: selected
                                       ? FontWeight.w700
@@ -1825,7 +1839,7 @@ class _MediaSortSheetState extends State<_MediaSortSheet> {
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: accent,
-                foregroundColor: Colors.black,
+                foregroundColor: onAccent,
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -1922,6 +1936,7 @@ Future<void> showFolderInfoSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -1947,6 +1962,7 @@ class _FolderInfoSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final oh = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
 
     return OhBottomSheetContainer(
@@ -1968,14 +1984,15 @@ class _FolderInfoSheet extends StatelessWidget {
               child: Center(
                 child: Text(
                   l10n.fileOpFailed,
-                  style: const TextStyle(color: OHPalette.textSecondary),
+                  style: TextStyle(color: oh.textSecondary),
                 ),
               ),
             );
           }
 
           final stats = snapshot.data ?? const FolderStatsInfo();
-          final sizeStr = Formatters.formatFileSize(stats.totalSizeBytes);
+          final sizeStr =
+              Formatters.ltrIsolate(Formatters.formatFileSize(stats.totalSizeBytes));
 
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -1986,9 +2003,9 @@ class _FolderInfoSheet extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: OHPalette.surfaceElevated,
+                    color: oh.surfaceElevated,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: OHPalette.borderHairline),
+                    border: Border.all(color: oh.borderHairline),
                   ),
                   child: Column(
                     children: [
@@ -1998,21 +2015,21 @@ class _FolderInfoSheet extends StatelessWidget {
                         value: folderName,
                         accent: accent,
                       ),
-                      const Divider(height: 18, color: OHPalette.borderHairline),
+                      Divider(height: 18, color: oh.borderHairline),
                       _FolderStatRow(
                         icon: Icons.movie_outlined,
                         label: l10n.recycleBinTypeVideo,
                         value: l10n.videosCountPlural(stats.videoCount),
                         accent: accent,
                       ),
-                      const Divider(height: 18, color: OHPalette.borderHairline),
+                      Divider(height: 18, color: oh.borderHairline),
                       _FolderStatRow(
                         icon: Icons.audiotrack_rounded,
                         label: l10n.recycleBinTypeAudio,
                         value: l10n.audioTracksCountPlural(stats.audioCount),
                         accent: accent,
                       ),
-                      const Divider(height: 18, color: OHPalette.borderHairline),
+                      Divider(height: 18, color: oh.borderHairline),
                       _FolderStatRow(
                         icon: Icons.perm_media_outlined,
                         label: l10n.catAll,
@@ -2023,7 +2040,7 @@ class _FolderInfoSheet extends StatelessWidget {
                         ),
                         accent: accent,
                       ),
-                      const Divider(height: 18, color: OHPalette.borderHairline),
+                      Divider(height: 18, color: oh.borderHairline),
                       _FolderStatRow(
                         icon: Icons.storage_rounded,
                         label: l10n.mediaInfoFileSize,
@@ -2038,9 +2055,9 @@ class _FolderInfoSheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: OHPalette.surfaceElevated,
+                      color: oh.surfaceElevated,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: OHPalette.borderHairline),
+                      border: Border.all(color: oh.borderHairline),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2050,8 +2067,8 @@ class _FolderInfoSheet extends StatelessWidget {
                             Expanded(
                               child: Text(
                                 l10n.mediaInfoPath,
-                                style: const TextStyle(
-                                  color: OHPalette.textMuted,
+                                style: TextStyle(
+                                  color: oh.textMuted,
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -2083,8 +2100,8 @@ class _FolderInfoSheet extends StatelessWidget {
                         ),
                         Text(
                           Formatters.ltrIsolate(path),
-                          style: const TextStyle(
-                            color: OHPalette.textPrimary,
+                          style: TextStyle(
+                            color: oh.textPrimary,
                             fontSize: 12,
                             height: 1.35,
                           ),
@@ -2117,14 +2134,15 @@ class _FolderStatRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final oh = context.ohColors;
     return Row(
       children: [
         Icon(icon, size: 18, color: accent),
         const SizedBox(width: 10),
         Text(
           label,
-          style: const TextStyle(
-            color: OHPalette.textSecondary,
+          style: TextStyle(
+            color: oh.textSecondary,
             fontSize: 13,
           ),
         ),
@@ -2135,8 +2153,8 @@ class _FolderStatRow extends StatelessWidget {
             textAlign: TextAlign.end,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: OHPalette.textPrimary,
+            style: TextStyle(
+              color: oh.textPrimary,
               fontSize: 13,
               fontWeight: FontWeight.w700,
             ),
@@ -2160,30 +2178,31 @@ class DeleteVideosConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final oh = context.ohColors;
     return AlertDialog(
-      backgroundColor: OHPalette.surfaceCard,
+      backgroundColor: oh.surfaceCard,
       title: Text(
         l10n.fileOpDeleteConfirmTitle,
-        style: const TextStyle(
-          color: OHPalette.textPrimary,
+        style: TextStyle(
+          color: oh.textPrimary,
           fontWeight: FontWeight.w700,
         ),
       ),
       content: Text(
         l10n.fileOpDeleteConfirmBody(count),
-        style: const TextStyle(color: OHPalette.textSecondary),
+        style: TextStyle(color: oh.textSecondary),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: Text(
             l10n.fileOpCancel,
-            style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(color: oh.textSecondary),
           ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: OHPalette.cinemaRed,
+            backgroundColor: oh.danger,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),

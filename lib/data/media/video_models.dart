@@ -382,6 +382,11 @@ class AudioItem {
     this.dateModifiedSec = 0,
     this.albumId = 0,
     this.mimeType = '',
+    this.albumArtist = '',
+    this.genre = '',
+    this.year = 0,
+    this.trackNumber = 0,
+    this.comment = '',
   });
 
   final int id;
@@ -399,6 +404,11 @@ class AudioItem {
   final int dateModifiedSec;
   final int albumId;
   final String mimeType;
+  final String albumArtist;
+  final String genre;
+  final int year;
+  final int trackNumber;
+  final String comment;
 
   AudioItem copyWith({
     int? id,
@@ -416,6 +426,11 @@ class AudioItem {
     int? dateModifiedSec,
     int? albumId,
     String? mimeType,
+    String? albumArtist,
+    String? genre,
+    int? year,
+    int? trackNumber,
+    String? comment,
   }) {
     return AudioItem(
       id: id ?? this.id,
@@ -433,6 +448,11 @@ class AudioItem {
       dateModifiedSec: dateModifiedSec ?? this.dateModifiedSec,
       albumId: albumId ?? this.albumId,
       mimeType: mimeType ?? this.mimeType,
+      albumArtist: albumArtist ?? this.albumArtist,
+      genre: genre ?? this.genre,
+      year: year ?? this.year,
+      trackNumber: trackNumber ?? this.trackNumber,
+      comment: comment ?? this.comment,
     );
   }
 
@@ -453,6 +473,15 @@ class AudioItem {
       dateModifiedSec: (map['dateModifiedSec'] as num?)?.toInt() ?? 0,
       albumId: (map['albumId'] as num?)?.toInt() ?? 0,
       mimeType: map['mimeType'] as String? ?? '',
+      albumArtist: map['albumArtist'] as String? ?? '',
+      genre: map['genre'] as String? ?? '',
+      year: (map['year'] as num?)?.toInt() ??
+          int.tryParse(map['year']?.toString() ?? '') ??
+          0,
+      trackNumber: (map['trackNumber'] as num?)?.toInt() ??
+          int.tryParse(map['trackNumber']?.toString() ?? '') ??
+          0,
+      comment: map['comment'] as String? ?? '',
     );
   }
 }

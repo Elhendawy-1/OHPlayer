@@ -1,17 +1,40 @@
+import 'dart:async';
 import 'dart:collection';
+import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 import '../../core/platform/oh_platform_bridge.dart';
 
-/// Byte-budgeted LRU thumbnail cache with memory-pressure eviction support.
+class _QueuedVideoThumbJob {
+  _QueuedVideoThumbJob({
+    required this.key,
+    required this.uri,
+    required this.timeMs,
+    required this.width,
+    required this.height,
+    required this.gen,
+    required this.completer,
+  });
+
+  final String key;
+  final String uri;
+  final int timeMs;
+  final int width;
+  final int height;
+  final int gen;
+  final Completer<Uint8List?> completer;
+}
+
+/// Byte-budgeted LRU thumbnail cache with memory-pressure eviction and bounded
+/// LIFO concurrency so fast scrolling never saturates Android's thumbnail
+/// decoder pool.
 class VideoThumbnailProvider {
   VideoThumbnailProvider(
     this._bridge, {
     int maxBytes = defaultMaxBytes,
     int maxEntries = defaultMaxEntries,
+    this.maxConcurrent = 3,
   })  : _maxBytes = maxBytes,
         _maxEntries = maxEntries;
 
@@ -20,15 +43,19 @@ class VideoThumbnailProvider {
   static const int defaultMaxBytes = 24 * 1024 * 1024; // 24 MB cap
   static const int defaultMaxEntries = 140;
   static const int _maxFailedEntries = 500;
+  static const int _maxPendingBacklog = 24;
   static const Duration _failureTtl = Duration(seconds: 30);
 
   final int _maxBytes;
   final int _maxEntries;
+  final int maxConcurrent;
 
   final LinkedHashMap<String, Uint8List> _memoryCache =
       LinkedHashMap<String, Uint8List>();
   final Map<String, DateTime> _failedKeys = <String, DateTime>{};
   final Map<String, Future<Uint8List?>> _inFlight = {};
+  final List<_QueuedVideoThumbJob> _pendingQueue = <_QueuedVideoThumbJob>[];
+  int _activeLoads = 0;
   int _currentBytes = 0;
   int _generation = 0;
 
@@ -110,7 +137,7 @@ class VideoThumbnailProvider {
     int width = 480,
     int height = 270,
   }) {
-    if (kIsWeb || contentUri.isEmpty || contentUri.startsWith('qa://')) {
+    if (contentUri.isEmpty || contentUri.startsWith('qa://')) {
       return Future.value(null);
     }
     final key = _cacheKey(
@@ -133,42 +160,83 @@ class VideoThumbnailProvider {
       _memoryCache[key] = cached;
       return Future.value(cached);
     }
+    final existing = _inFlight[key];
+    if (existing != null) return existing;
+
     final gen = _generation;
-    return _inFlight.putIfAbsent(key, () async {
-      try {
-        Uint8List? bytes;
-        if (contentUri.startsWith('ph://')) {
-          final id = contentUri.substring(5);
-          final entity = await AssetEntity.fromId(id);
-          bytes = await entity?.thumbnailDataWithSize(
-            ThumbnailSize(width, height),
-          );
-        } else {
-          bytes = await _bridge.getVideoThumbnail(
-            uri: contentUri,
-            timeMs: timeMs,
-            width: width,
-            height: height,
-          );
-        }
-        if (gen != _generation) return null;
-        if (bytes != null && bytes.isNotEmpty) {
-          _putCache(key, bytes);
-        } else {
-          if (_failedKeys.length >= _maxFailedEntries) {
-            _failedKeys.clear();
-          }
-          _failedKeys[key] = DateTime.now();
-        }
-        return bytes;
-      } catch (_) {
-        return null;
-      } finally {
-        if (gen == _generation) {
-          _inFlight.remove(key);
-        }
+    final completer = Completer<Uint8List?>();
+    final future = completer.future;
+    _inFlight[key] = future;
+
+    _pendingQueue.add(
+      _QueuedVideoThumbJob(
+        key: key,
+        uri: contentUri,
+        timeMs: timeMs,
+        width: width,
+        height: height,
+        gen: gen,
+        completer: completer,
+      ),
+    );
+    while (_pendingQueue.length > _maxPendingBacklog) {
+      final stale = _pendingQueue.removeAt(0);
+      _inFlight.remove(stale.key);
+      if (!stale.completer.isCompleted) {
+        stale.completer.complete(null);
       }
-    });
+    }
+    _pumpQueue();
+    return future;
+  }
+
+  void _pumpQueue() {
+    while (_activeLoads < maxConcurrent && _pendingQueue.isNotEmpty) {
+      // LIFO: serve currently visible rows first during fast flings.
+      final job = _pendingQueue.removeLast();
+      if (job.gen != _generation) {
+        _inFlight.remove(job.key);
+        if (!job.completer.isCompleted) job.completer.complete(null);
+        continue;
+      }
+      _activeLoads++;
+      _bridge
+          .getVideoThumbnail(
+            uri: job.uri,
+            timeMs: job.timeMs,
+            width: job.width,
+            height: job.height,
+          )
+          .then((bytes) {
+            if (job.gen != _generation) {
+              if (!job.completer.isCompleted) job.completer.complete(null);
+              return;
+            }
+            if (bytes != null && bytes.isNotEmpty) {
+              _putCache(job.key, bytes);
+            } else {
+              if (_failedKeys.length >= _maxFailedEntries) {
+                _failedKeys.clear();
+              }
+              _failedKeys[job.key] = DateTime.now();
+            }
+            if (!job.completer.isCompleted) {
+              job.completer.complete(bytes);
+            }
+          })
+          .catchError((Object _) {
+            if (!job.completer.isCompleted) {
+              job.completer.complete(null);
+            }
+          })
+          .whenComplete(() {
+            if (job.gen == _generation) {
+              _inFlight.remove(job.key);
+            }
+            _activeLoads--;
+            _pumpQueue();
+          });
+    }
   }
 
   void clear() => clearAll();
@@ -180,6 +248,12 @@ class VideoThumbnailProvider {
     _memoryCache.clear();
     _currentBytes = 0;
     _failedKeys.clear();
+    for (final job in _pendingQueue) {
+      if (!job.completer.isCompleted) {
+        job.completer.complete(null);
+      }
+    }
+    _pendingQueue.clear();
     _inFlight.clear();
   }
 }

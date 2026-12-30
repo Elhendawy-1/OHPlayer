@@ -28,6 +28,7 @@ class _ManualPlayerEngine implements PlayerEngineAdapter {
   final audioTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final embeddedSubCtrl = StreamController<String?>.broadcast();
+  final playlistPosCtrl = StreamController<int>.broadcast();
 
   double openedSpeed = 1.0;
   String? selectedAudioTrackId;
@@ -57,6 +58,8 @@ class _ManualPlayerEngine implements PlayerEngineAdapter {
   @override
   Stream<String?> get embeddedSubtitleStream => embeddedSubCtrl.stream;
   @override
+  Stream<int> get playlistPositionStream => playlistPosCtrl.stream;
+  @override
   VideoController? get videoController => null;
 
   @override
@@ -65,9 +68,10 @@ class _ManualPlayerEngine implements PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   }) async {
     openedSpeed = speed;
-    playingCtrl.add(true);
+    playingCtrl.add(autoPlay);
     durationCtrl.add(const Duration(seconds: 120));
   }
 
@@ -88,7 +92,13 @@ class _ManualPlayerEngine implements PlayerEngineAdapter {
   @override
   Future<void> setRate(double speed) async {}
   @override
+  Future<void> setPitch(double pitch) async {}
+  @override
   Future<void> setVolume(double volumePercent) async {}
+  @override
+  Future<void> setGaplessAudio(bool enabled) async {}
+  @override
+  Future<void> preloadNextUri(String? uri) async {}
 
   @override
   Future<void> selectAudioTrack(String trackId) async {
@@ -124,6 +134,7 @@ class _ManualPlayerEngine implements PlayerEngineAdapter {
     await audioTracksCtrl.close();
     await subTracksCtrl.close();
     await embeddedSubCtrl.close();
+    await playlistPosCtrl.close();
   }
 }
 

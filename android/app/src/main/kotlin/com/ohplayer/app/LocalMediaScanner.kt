@@ -8,6 +8,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.util.LruCache
 import android.util.Size
 import androidx.documentfile.provider.DocumentFile
 import java.io.ByteArrayOutputStream
@@ -15,6 +16,17 @@ import java.io.File
 import java.util.Locale
 
 class LocalMediaScanner(private val context: Context) {
+
+    // 12 MB native thumbnail cache (including zero-byte negative miss sentinels)
+    // prevents repeated disk/MediaMetadataRetriever parses when scrolling large
+    // (2,000+ track) audio libraries.
+    private val audioArtworkCache = object : LruCache<String, ByteArray>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: ByteArray): Int = value.size.coerceAtLeast(1)
+    }
+
+    fun clearAudioArtworkCache() {
+        audioArtworkCache.evictAll()
+    }
 
     fun scanLocalVideos(): List<Map<String, Any>> {
         val items = mutableListOf<Map<String, Any>>()
@@ -316,6 +328,8 @@ class LocalMediaScanner(private val context: Context) {
             add(MediaStore.Audio.Media.ARTIST)
             add(MediaStore.Audio.Media.ALBUM)
             add(MediaStore.Audio.Media.ALBUM_ID)
+            add(MediaStore.Audio.Media.YEAR)
+            add(MediaStore.Audio.Media.TRACK)
             add(MediaStore.Audio.Media.DURATION)
             add(MediaStore.Audio.Media.SIZE)
             add(MediaStore.Audio.Media.MIME_TYPE)
@@ -328,6 +342,10 @@ class LocalMediaScanner(private val context: Context) {
                 add(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
                 add(MediaStore.MediaColumns.RELATIVE_PATH)
                 add(MediaStore.MediaColumns.VOLUME_NAME)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                add(MediaStore.Audio.Media.GENRE)
+                add(MediaStore.Audio.Media.ALBUM_ARTIST)
             }
         }.toTypedArray()
 
@@ -353,6 +371,14 @@ class LocalMediaScanner(private val context: Context) {
                 val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val albumIdCol = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
+                val yearCol = cursor.getColumnIndex(MediaStore.Audio.Media.YEAR)
+                val trackCol = cursor.getColumnIndex(MediaStore.Audio.Media.TRACK)
+                val genreCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    cursor.getColumnIndex(MediaStore.Audio.Media.GENRE)
+                } else -1
+                val albumArtistCol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ARTIST)
+                } else -1
                 val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.SIZE)
                 val mimeCol = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
@@ -406,6 +432,14 @@ class LocalMediaScanner(private val context: Context) {
                         ?.takeIf { it != "<unknown>" && it.isNotBlank() }
                         ?: "Local Audio"
                     val albumId = if (albumIdCol >= 0) cursor.getLong(albumIdCol).coerceAtLeast(0L) else 0L
+                    val year = if (yearCol >= 0) cursor.getInt(yearCol).coerceAtLeast(0) else 0
+                    val trackNumber = if (trackCol >= 0) (cursor.getInt(trackCol).coerceAtLeast(0) % 1000) else 0
+                    val genre = if (genreCol >= 0) {
+                        cursor.getString(genreCol)?.takeIf { it != "<unknown>" && it.isNotBlank() } ?: ""
+                    } else ""
+                    val albumArtist = if (albumArtistCol >= 0) {
+                        cursor.getString(albumArtistCol)?.takeIf { it != "<unknown>" && it.isNotBlank() } ?: ""
+                    } else ""
                     val dateAddedSec = if (dateAddedCol >= 0) cursor.getLong(dateAddedCol).coerceAtLeast(0L) else 0L
                     val dateModifiedSec = if (dateModCol >= 0) cursor.getLong(dateModCol).coerceAtLeast(0L) else 0L
                     val mimeType = (if (mimeCol >= 0) cursor.getString(mimeCol) else null)
@@ -424,6 +458,10 @@ class LocalMediaScanner(private val context: Context) {
                         "title" to title,
                         "artist" to artist,
                         "album" to album,
+                        "albumArtist" to albumArtist,
+                        "genre" to genre,
+                        "year" to year,
+                        "trackNumber" to trackNumber,
                         "albumId" to albumId,
                         "durationMs" to durationMs,
                         "sizeBytes" to sizeBytes,
@@ -541,6 +579,10 @@ class LocalMediaScanner(private val context: Context) {
                         "title" to displayName.substringBeforeLast('.'),
                         "artist" to "Unknown Artist",
                         "album" to folderName,
+                        "albumArtist" to "",
+                        "genre" to "",
+                        "year" to 0,
+                        "trackNumber" to 0,
                         "albumId" to 0L,
                         "durationMs" to durationMs,
                         "sizeBytes" to sizeBytes,
@@ -708,13 +750,53 @@ class LocalMediaScanner(private val context: Context) {
     }
 
     /**
-     * Extracts embedded album artwork via [MediaMetadataRetriever] and falls back
-     * on API 29+ to [android.content.ContentResolver.loadThumbnail] using [albumId].
-     * Downscales to max 512px and encodes as JPEG bytes.
+     * Extracts embedded album artwork via [MediaMetadataRetriever] using 2-pass
+     * `inSampleSize` decoding (never allocating huge multi-megabyte bitmaps for
+     * list thumbnails) and falls back on API 29+ to [ContentResolver.loadThumbnail].
+     * Results are cached in a 12 MB native [LruCache] keyed by `(uri, maxDim)`.
      */
-    fun getAudioArtwork(uriString: String, albumId: Long = 0L): ByteArray? {
+    fun getAudioArtwork(uriString: String, albumId: Long = 0L, maxDim: Int = 512): ByteArray? {
+        val safeMaxDim = maxDim.coerceIn(96, 1024)
+        val isListThumb = safeMaxDim <= 256
+        val albumThumbKey = if (albumId > 0L) "album::$albumId::$safeMaxDim" else null
+        val cacheKey = if (uriString.isNotBlank()) "$uriString::$safeMaxDim" else (albumThumbKey ?: "album::0::$safeMaxDim")
+        audioArtworkCache.get(cacheKey)?.let { cached ->
+            return if (cached.isEmpty()) null else cached
+        }
+        // For compact list thumbnails (<=256px), reuse shared album thumbnail
+        // from RAM or Android's pre-indexed MediaStore thumbnail cache first so
+        // scrolling large multi-track albums on budget phones avoids spawning
+        // slow per-file MediaMetadataRetriever Binder IPC calls.
+        if (isListThumb && albumThumbKey != null) {
+            audioArtworkCache.get(albumThumbKey)?.let { cachedAlbum ->
+                if (cachedAlbum.isNotEmpty()) {
+                    audioArtworkCache.put(cacheKey, cachedAlbum)
+                    return cachedAlbum
+                }
+            }
+        }
+
         var bitmap: Bitmap? = null
-        if (uriString.isNotBlank()) {
+        var loadedFromAlbumMediaStore = false
+
+        if (isListThumb && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && albumId > 0L) {
+            runCatching {
+                val albumArtUri = ContentUris.withAppendedId(
+                    MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
+                    albumId
+                )
+                bitmap = context.contentResolver.loadThumbnail(
+                    albumArtUri,
+                    Size(safeMaxDim, safeMaxDim),
+                    null
+                )
+                if (bitmap != null) {
+                    loadedFromAlbumMediaStore = true
+                }
+            }
+        }
+
+        if (bitmap == null && uriString.isNotBlank()) {
             val retriever = MediaMetadataRetriever()
             try {
                 val uri = Uri.parse(uriString)
@@ -725,7 +807,14 @@ class LocalMediaScanner(private val context: Context) {
                 }
                 val embedded = retriever.embeddedPicture
                 if (embedded != null && embedded.isNotEmpty()) {
-                    bitmap = BitmapFactory.decodeByteArray(embedded, 0, embedded.size)
+                    // Fast-path: if embedded bytes are already a compact JPEG
+                    // within safeMaxDim, return directly without Bitmap decode
+                    // + JPEG re-encode overhead.
+                    if (isCompactJpegWithin(embedded, safeMaxDim)) {
+                        audioArtworkCache.put(cacheKey, embedded)
+                        return embedded
+                    }
+                    bitmap = decodeSampledBitmap(embedded, safeMaxDim)
                 }
             } catch (_: Throwable) {
                 // Fall back to loadThumbnail below
@@ -733,19 +822,26 @@ class LocalMediaScanner(private val context: Context) {
                 runCatching { retriever.release() }
             }
         }
-        if (bitmap == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && albumId > 0L) {
+        if (bitmap == null && !isListThumb && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && albumId > 0L) {
             runCatching {
                 val albumArtUri = ContentUris.withAppendedId(
                     MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
                     albumId
                 )
-                bitmap = context.contentResolver.loadThumbnail(albumArtUri, Size(512, 512), null)
+                bitmap = context.contentResolver.loadThumbnail(
+                    albumArtUri,
+                    Size(safeMaxDim, safeMaxDim),
+                    null
+                )
             }
         }
-        val bmp = bitmap ?: return null
-        val maxDim = 512
-        val scaled = if (bmp.width > maxDim || bmp.height > maxDim) {
-            val ratio = minOf(maxDim.toFloat() / bmp.width, maxDim.toFloat() / bmp.height)
+        val bmp = bitmap
+        if (bmp == null) {
+            audioArtworkCache.put(cacheKey, NO_ARTWORK_SENTINEL)
+            return null
+        }
+        val scaled = if (bmp.width > safeMaxDim || bmp.height > safeMaxDim) {
+            val ratio = minOf(safeMaxDim.toFloat() / bmp.width, safeMaxDim.toFloat() / bmp.height)
             val targetW = (bmp.width * ratio).toInt().coerceAtLeast(1)
             val targetH = (bmp.height * ratio).toInt().coerceAtLeast(1)
             Bitmap.createScaledBitmap(bmp, targetW, targetH, true).also {
@@ -754,9 +850,10 @@ class LocalMediaScanner(private val context: Context) {
         } else {
             bmp
         }
-        return try {
+        val jpegQuality = if (safeMaxDim <= 256) 78 else 85
+        val encoded = try {
             ByteArrayOutputStream().use { out ->
-                scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                scaled.compress(Bitmap.CompressFormat.JPEG, jpegQuality, out)
                 out.toByteArray()
             }
         } catch (_: Throwable) {
@@ -764,6 +861,48 @@ class LocalMediaScanner(private val context: Context) {
         } finally {
             scaled.recycle()
         }
+        if (encoded != null && encoded.isNotEmpty()) {
+            audioArtworkCache.put(cacheKey, encoded)
+            if (loadedFromAlbumMediaStore && albumThumbKey != null) {
+                audioArtworkCache.put(albumThumbKey, encoded)
+            }
+            return encoded
+        }
+        audioArtworkCache.put(cacheKey, NO_ARTWORK_SENTINEL)
+        return null
+    }
+
+    private fun isCompactJpegWithin(bytes: ByteArray, maxDim: Int): Boolean {
+        if (bytes.size > 64 * 1024 || bytes.size < 4) return false
+        // JPEG SOI marker (0xFF 0xD8)
+        if ((bytes[0].toInt() and 0xFF) != 0xFF || (bytes[1].toInt() and 0xFF) != 0xD8) {
+            return false
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        return bounds.outWidth > 0 &&
+            bounds.outHeight > 0 &&
+            bounds.outWidth <= maxDim &&
+            bounds.outHeight <= maxDim
+    }
+
+    private fun decodeSampledBitmap(bytes: ByteArray, maxDim: Int): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val rawW = bounds.outWidth
+        val rawH = bounds.outHeight
+        if (rawW <= 0 || rawH <= 0) {
+            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        }
+        var sampleSize = 1
+        while (rawW / (sampleSize * 2) >= maxDim && rawH / (sampleSize * 2) >= maxDim) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.RGB_565
+        }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
     }
 
     private fun subtitleMatchScore(subFileName: String, rawBase: String, normBase: String): Int {
@@ -889,6 +1028,7 @@ class LocalMediaScanner(private val context: Context) {
     }
 
     companion object {
+        private val NO_ARTWORK_SENTINEL = ByteArray(0)
         val ALL_VIDEO_EXTENSIONS = setOf(
             "mp4", "mkv", "avi", "mov", "webm", "flv", "ts", "m2ts",
             "mts", "wmv", "3gp", "3g2", "m4v", "vob", "rmvb", "rm",

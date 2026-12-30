@@ -2788,4 +2788,1007 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get settingsAppearanceTitle => 'المظهر واللون والتخطيط';
+
+  @override
+  String get audioQueuesTitle => 'قوائم انتظار الصوت';
+
+  @override
+  String get audioManageQueues => 'إدارة القوائم';
+
+  @override
+  String get audioNewQueue => 'قائمة جديدة';
+
+  @override
+  String get audioQueueNameHint => 'اسم القائمة';
+
+  @override
+  String get audioQueueSwitch => 'تبديل';
+
+  @override
+  String get audioQueueRename => 'إعادة تسمية';
+
+  @override
+  String get audioQueueMergeInto => 'دمج في...';
+
+  @override
+  String get audioQueueReplaceWith => 'استبدال بـ...';
+
+  @override
+  String get audioQueueDelete => 'حذف';
+
+  @override
+  String get audioQueueDeleteConfirmTitle => 'حذف القائمة؟';
+
+  @override
+  String audioQueueDeleteConfirmBody(String name) {
+    return 'هل تريد حذف القائمة \"$name\"؟';
+  }
+
+  @override
+  String get audioQueueLimitReached => 'تم الوصول للحد الأقصى (20/20 قائمة)';
+
+  @override
+  String audioQueueCountBadge(int count, int max) {
+    return '$count/$max';
+  }
+
+  @override
+  String get audioQueueActiveBadge => 'نشطة';
+
+  @override
+  String get audioQueueEmptyTracks => 'لا توجد مقاطع في هذه القائمة';
+
+  @override
+  String audioQueueLastPlayedAt(String title, String position) {
+    return 'آخر تشغيل: $title · $position';
+  }
+
+  @override
+  String get audioQueueMergeTargetTitle => 'دمج في قائمة';
+
+  @override
+  String get audioQueueReplaceTargetTitle => 'استبدال بقائمة';
+
+  @override
+  String audioQueueMergedNotice(String name) {
+    return 'تم الدمج في \"$name\"';
+  }
+
+  @override
+  String audioQueueReplacedNotice(String name) {
+    return 'تم استبدال \"$name\"';
+  }
+
+  @override
+  String audioQueueCreatedNotice(String name) {
+    return 'تم إنشاء القائمة \"$name\"';
+  }
+
+  @override
+  String get audioQueueNoOtherQueues => 'أنشئ قائمة أخرى أولًا';
+
+  @override
+  String get audioTuneTitle => 'ضبط الصوت ومعادلة المستوى';
+
+  @override
+  String get audioTransitionSectionTitle => 'التشغيل المتصل والتلاشي المتداخل';
+
+  @override
+  String get audioGaplessTitle => 'تشغيل بدون فجوات (Gapless)';
+
+  @override
+  String get audioGaplessHint => 'انتقال سلس بدون صمت بين المقاطع المتتالية';
+
+  @override
+  String get audioCrossfadeTitle => 'مدة التلاشي المتداخل (Crossfade)';
+
+  @override
+  String get audioCrossfadeHint =>
+      'مزج نهاية المقطع بسلاسة مع بداية المقطع التالي';
+
+  @override
+  String get audioCrossfadeOff => 'إيقاف';
+
+  @override
+  String audioCrossfadeSeconds(int seconds) {
+    return '$seconds ث';
+  }
+
+  @override
+  String get audioAbRepeatTitle => 'تكرار A–B';
+
+  @override
+  String get audioAbSetA => 'تحديد A';
+
+  @override
+  String get audioAbSetB => 'تحديد B';
+
+  @override
+  String get audioAbClear => 'مسح A–B';
+
+  @override
+  String audioAbBadgeRange(String start, String end) {
+    return 'A $start ← B $end';
+  }
+
+  @override
+  String get audioSleepCustomDuration => 'مدة مخصصة';
+
+  @override
+  String get audioSleepHoursLabel => 'ساعات';
+
+  @override
+  String get audioSleepMinutesLabel => 'دقائق';
+
+  @override
+  String get audioSleepAfterTracks => 'إيقاف بعد عدد مقاطع';
+
+  @override
+  String get audioSleepTracksLabel => 'مقاطع';
+
+  @override
+  String audioSleepTrackCountUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مقطع',
+      many: '$count مقطعًا',
+      few: '$count مقاطع',
+      two: 'مقطعان',
+      one: 'مقطع واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioSleepWhenTimerEnds => 'عند انتهاء المؤقت';
+
+  @override
+  String get audioSleepActionPause => 'إيقاف مؤقت للتشغيل';
+
+  @override
+  String get audioSleepActionStopService => 'إيقاف وإغلاق خدمة الصوت';
+
+  @override
+  String audioSleepRemainingLabel(String value) {
+    return 'المتبقي: $value';
+  }
+
+  @override
+  String get audioSpeedPitchTitle => 'السرعة والطبقة وسرعة المجلد';
+
+  @override
+  String get audioSpeedLabel => 'سرعة التشغيل';
+
+  @override
+  String get audioPitchLabel => 'طبقة الصوت (Pitch)';
+
+  @override
+  String audioPitchSemitones(String semitones) {
+    return '$semitones نصف نغمة';
+  }
+
+  @override
+  String get audioPitchReset => 'إعادة ضبط 1.0x';
+
+  @override
+  String get audioFolderSpeedSectionTitle => 'سرعة المجلد';
+
+  @override
+  String audioFolderSpeedSave(String folder) {
+    return 'حفظ السرعة لمجلد \"$folder\"';
+  }
+
+  @override
+  String get audioFolderSpeedClear => 'مسح سرعة المجلد';
+
+  @override
+  String get audioFolderSpeedActiveBadge => 'سرعة المجلد';
+
+  @override
+  String get audioFolderSpeedSetBtn => 'سرعة المجلد';
+
+  @override
+  String audioFolderSpeedDialogTitle(String folder) {
+    return 'سرعة مجلد \"$folder\"';
+  }
+
+  @override
+  String get audioFolderSpeedDefaultOption => 'افتراضي التطبيق';
+
+  @override
+  String get audioDefaultSpeedTitle => 'سرعة الصوت الافتراضية';
+
+  @override
+  String get audioDefaultSpeedHint =>
+      'تُطبّق عند عدم وجود سرعة مخصصة للمجلد أو المقطع';
+
+  @override
+  String get audioNormalizationTitle => 'معادلة مستوى الصوت (ReplayGain)';
+
+  @override
+  String get audioNormalizationHint =>
+      'توحيد مستوى الصوت بين المقاطع الهادئة والمرتفعة';
+
+  @override
+  String get audioNormModeOff => 'إيقاف';
+
+  @override
+  String get audioNormModeTrack => 'المقطع';
+
+  @override
+  String get audioNormModeAlbum => 'الألبوم';
+
+  @override
+  String get audioReplayGainPreamp => 'تضخيم ReplayGain المسبق';
+
+  @override
+  String get audioReplayGainFallback => 'كسب احتياطي (بدون وسوم)';
+
+  @override
+  String get audioAutoAnalyzeLoudness => 'تحليل مستوى الصوت تلقائيًا';
+
+  @override
+  String get audioAutoAnalyzeLoudnessHint =>
+      'قياس متوسط جهارة الصوت تلقائيًا عند غياب وسوم ReplayGain';
+
+  @override
+  String get audioPreventClipping => 'منع التشويه (Clipping)';
+
+  @override
+  String get audioPreventClippingHint =>
+      'تقييد الكسب لتجنب التشويه عند القمم الصوتية العالية';
+
+  @override
+  String get audioNormBadgeOff => 'المعادلة: إيقاف';
+
+  @override
+  String get audioNormBadgeAnalyzing => 'جارٍ تحليل مستوى الصوت...';
+
+  @override
+  String audioNormBadgeReplayGain(String gain) {
+    return 'ReplayGain $gain';
+  }
+
+  @override
+  String get watchStatsTabVideo => 'إحصائيات الفيديو';
+
+  @override
+  String get watchStatsTabAudio => 'إحصائيات الصوت';
+
+  @override
+  String get audioStatsTitle => 'إحصائيات الاستماع للصوت';
+
+  @override
+  String get audioStatsTotalTime => 'وقت الاستماع الفعلي';
+
+  @override
+  String get audioStatsSubtitle =>
+      'وقت التشغيل الفعلي للصوت (باستثناء الإيقاف والتقديم)';
+
+  @override
+  String get audioStatsPlayCount => 'مرات التشغيل';
+
+  @override
+  String audioStatsPlaysUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مرة',
+      few: '$count مرات',
+      two: 'مرتان',
+      one: 'مرة واحدة',
+      zero: '0 تشغيل',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioStatsTracksPlayed => 'المقاطع المُشغّلة';
+
+  @override
+  String get audioStatsTopTracks => 'الأكثر استماعاً';
+
+  @override
+  String get audioStatsTopFolders => 'أكثر المجلدات استماعاً';
+
+  @override
+  String get audioStatsFilterWeek => 'أسبوع';
+
+  @override
+  String get audioStatsFilterMonth => 'شهر';
+
+  @override
+  String get audioStatsFilterYear => 'سنة';
+
+  @override
+  String get audioStatsFilterAll => 'الكل';
+
+  @override
+  String get audioStatsExportCsv => 'تصدير CSV';
+
+  @override
+  String get audioStatsExportSuccess => 'تم تصدير إحصائيات الصوت بصيغة CSV';
+
+  @override
+  String get audioStatsExportFailed => 'تعذر تصدير إحصائيات الصوت';
+
+  @override
+  String get audioStatsEmpty =>
+      'استمع إلى المقاطع الصوتية لبناء إحصائياتك المحلية';
+
+  @override
+  String audioStatsHoursSuffix(String hours) {
+    return '$hours س';
+  }
+
+  @override
+  String get audioFavoriteAdd => 'إضافة إلى المفضلة';
+
+  @override
+  String get audioFavoriteRemove => 'إزالة من المفضلة';
+
+  @override
+  String get audioFavoritesEmpty =>
+      'لا توجد مقاطع مفضلة بعد. اضغط على أيقونة القلب بجانب أي مقطع لإضافته هنا.';
+
+  @override
+  String get audioFavoritesCategoryEmpty =>
+      'لا توجد مقاطع مفضلة في هذا التصنيف بعد.';
+
+  @override
+  String get audioFavoritesAllChip => 'الكل';
+
+  @override
+  String get audioFavoritesManageCategories => 'إدارة التصنيفات';
+
+  @override
+  String get audioFavoritesNewCategory => 'تصنيف جديد';
+
+  @override
+  String updateAvailableToast(String version) {
+    return 'يتوفر تحديث جديد v$version';
+  }
+
+  @override
+  String get audioTabArtists => 'الفنانون';
+
+  @override
+  String get audioTabAlbums => 'الألبومات';
+
+  @override
+  String get audioTabGenres => 'الأنواع';
+
+  @override
+  String get audioTabFavorites => 'المفضلة';
+
+  @override
+  String get audioSplitArtistsTitle => 'فصل أسماء الفنانين المتعددين';
+
+  @override
+  String get audioSplitArtistsSubtitle =>
+      'عرض الفنانين المشاركين بشكل منفصل في تبويب الفنانين';
+
+  @override
+  String get audioArtistDelimitersLabel => 'فواصل أسماء الفنانين';
+
+  @override
+  String get audioIgnoreArticlesTitle => 'تجاهل أدوات التعريف عند الفرز';
+
+  @override
+  String get audioIgnoreArticlesSubtitle =>
+      'الفرز مع تجاهل \"ال\" و\"The\" و\"A\" و\"An\" في بداية الاسم';
+
+  @override
+  String get audioTagBrowseEmpty => 'لا توجد عناصر مطابقة';
+
+  @override
+  String audioArtistsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count فنان',
+      many: '$count فنانًا',
+      few: '$count فنانين',
+      two: 'فنانان',
+      one: 'فنان واحد',
+      zero: '0 فنان',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String audioAlbumsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ألبوم',
+      many: '$count ألبومًا',
+      few: '$count ألبومات',
+      two: 'ألبومان',
+      one: 'ألبوم واحد',
+      zero: '0 ألبوم',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String audioGenresCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count نوع',
+      many: '$count نوعًا',
+      few: '$count أنواع',
+      two: 'نوعان',
+      one: 'نوع واحد',
+      zero: '0 نوع',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String audioTracksCountSimple(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مقطع',
+      many: '$count مقطعًا',
+      few: '$count مقاطع',
+      two: 'مقطعان',
+      one: 'مقطع واحد',
+      zero: '0 مقطع',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioAutoPlaylistsSection => 'قوائم تلقائية';
+
+  @override
+  String get audioSmartMostPlayed => 'الأكثر استماعًا';
+
+  @override
+  String get audioSmartRecentlyPlayed => 'تم تشغيله مؤخرًا';
+
+  @override
+  String get audioSmartRecentlyAdded => 'المضاف حديثًا';
+
+  @override
+  String get audioSmartNeverPlayed => 'لم يُشغّل من قبل';
+
+  @override
+  String get audioSmartSaveAsPlaylist => 'حفظ كقائمة تشغيل';
+
+  @override
+  String audioSmartSavedNotice(String name) {
+    return 'تم حفظ \"$name\" في قوائم الصوت';
+  }
+
+  @override
+  String get audioSmartEmptyState =>
+      'لا توجد مقاطع مطابقة لهذه القائمة الذكية بعد';
+
+  @override
+  String get audioLyricsTitle => 'الكلمات';
+
+  @override
+  String get audioLyricsSyncedBadge => 'متزامنة .lrc';
+
+  @override
+  String get audioLyricsPlainBadge => 'نص عادي';
+
+  @override
+  String get audioLyricsEmpty =>
+      'لم يتم العثور على كلمات لهذا المقطع. اضغط تحرير لإضافة الكلمات أو مزامنتها.';
+
+  @override
+  String get audioLyricsEditAction => 'تحرير الكلمات';
+
+  @override
+  String get audioLyricsSaveAction => 'حفظ';
+
+  @override
+  String get audioLyricsExportLrc => 'تصدير .lrc';
+
+  @override
+  String get audioLyricsSavedNotice => 'تم حفظ الكلمات';
+
+  @override
+  String get audioLyricsStampNow => 'ختم الوقت الآن';
+
+  @override
+  String audioLyricsOffsetLabel(String offset) {
+    return 'الإزاحة: $offset';
+  }
+
+  @override
+  String get audioLyricsAbSelectMode => 'تكرار الأسطر A–B';
+
+  @override
+  String get audioLyricsAbPickStart => 'اختر سطر البداية (A)';
+
+  @override
+  String get audioLyricsAbPickEnd => 'اختر سطر النهاية (B)';
+
+  @override
+  String audioLyricsAbActiveLines(int start, int end) {
+    return 'تكرار الأسطر $start–$end';
+  }
+
+  @override
+  String get audioLyricsAbClear => 'مسح A–B';
+
+  @override
+  String get audioLyricsTapToSeekHint => 'اضغط على أي سطر للانتقال إليه';
+
+  @override
+  String get mediaActionEditTags => 'تعديل الوسوم';
+
+  @override
+  String get mediaActionCutAudio => 'قص الصوت';
+
+  @override
+  String get mediaActionViewCover => 'عرض الغلاف';
+
+  @override
+  String get mediaActionPinShortcut => 'تثبيت اختصار على الشاشة الرئيسية';
+
+  @override
+  String get audioTagEditorTitle => 'تعديل وسوم الصوت';
+
+  @override
+  String audioTagBatchTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'تعديل الوسوم ($count مقطع)',
+      many: 'تعديل الوسوم ($count مقطعًا)',
+      few: 'تعديل الوسوم ($count مقاطع)',
+      two: 'تعديل الوسوم (مقطعان)',
+      one: 'تعديل الوسوم (مقطع واحد)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioTagKeepExisting => 'الإبقاء على القيمة الحالية';
+
+  @override
+  String get audioTagFieldTitle => 'العنوان';
+
+  @override
+  String get audioTagFieldArtist => 'الفنان';
+
+  @override
+  String get audioTagFieldAlbum => 'الألبوم';
+
+  @override
+  String get audioTagFieldAlbumArtist => 'فنان الألبوم';
+
+  @override
+  String get audioTagFieldGenre => 'النوع';
+
+  @override
+  String get audioTagFieldYear => 'السنة';
+
+  @override
+  String get audioTagFieldTrackNo => 'رقم المقطع';
+
+  @override
+  String get audioTagFieldComment => 'ملاحظة';
+
+  @override
+  String get audioTagChangeCover => 'تغيير الغلاف';
+
+  @override
+  String get audioTagRemoveCover => 'إزالة الغلاف';
+
+  @override
+  String get audioTagSaveSuccessFile => 'تم حفظ الوسوم داخل الملف الصوتي';
+
+  @override
+  String get audioTagSaveSuccessLibrary => 'تم تحديث الوسوم في المكتبة';
+
+  @override
+  String get audioCoverViewerTitle => 'غلاف الألبوم';
+
+  @override
+  String get audioCoverSaveGallery => 'حفظ في المعرض';
+
+  @override
+  String get audioCoverSavedGallery => 'تم حفظ الغلاف في المعرض';
+
+  @override
+  String get audioCoverNoArtwork => 'لا يوجد غلاف مضمّن لهذا المقطع';
+
+  @override
+  String get audioCutterTitle => 'قص الصوت';
+
+  @override
+  String get audioCutterStartLabel => 'البداية';
+
+  @override
+  String get audioCutterEndLabel => 'النهاية';
+
+  @override
+  String get audioCutterSelectedDuration => 'المدة المحددة';
+
+  @override
+  String get audioCutterPreviewSelection => 'معاينة التحديد';
+
+  @override
+  String get audioCutterStopPreview => 'إيقاف المعاينة';
+
+  @override
+  String get audioCutterFadeIn => 'تلاشي الدخول';
+
+  @override
+  String get audioCutterFadeOut => 'تلاشي الخروج';
+
+  @override
+  String get audioCutterFormatLabel => 'صيغة التصدير';
+
+  @override
+  String get audioCutterOutputName => 'اسم الملف الناتج';
+
+  @override
+  String get audioCutterExportAction => 'تصدير المقطع';
+
+  @override
+  String get audioCutterExporting => 'جارٍ تصدير المقطع الصوتي...';
+
+  @override
+  String audioCutterExportSuccess(String path) {
+    return 'تم حفظ المقطع في $path';
+  }
+
+  @override
+  String get audioCutterExportFailed => 'تعذر تصدير المقطع الصوتي';
+
+  @override
+  String get audioCutterInvalidRange =>
+      'يجب أن لا تقل مدة التحديد عن 0.5 ثانية';
+
+  @override
+  String get audioFoldersFlatView => 'عرض مسطح';
+
+  @override
+  String get audioFoldersTreeView => 'عرض هرمي';
+
+  @override
+  String get audioFolderRenameTitle => 'إعادة تسمية مجلد الصوت';
+
+  @override
+  String get audioFolderRenameHint => 'اسم المجلد';
+
+  @override
+  String audioFolderRenamedSuccess(String name) {
+    return 'تمت إعادة تسمية المجلد إلى \"$name\"';
+  }
+
+  @override
+  String audioFolderSubfoldersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مجلد فرعي',
+      many: '$count مجلدًا فرعيًا',
+      few: '$count مجلدات فرعية',
+      two: 'مجلدان فرعيان',
+      one: 'مجلد فرعي واحد',
+      zero: '0 مجلد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioCustomizeTabsTitle => 'تخصيص قسم الصوت';
+
+  @override
+  String get audioCustomizeTabsSubtitle =>
+      'رتّب أو أخفِ التبويبات وقواعد الوسوم وأزرار الإشعارات';
+
+  @override
+  String get audioCustomizeTabsReset => 'استعادة الافتراضي';
+
+  @override
+  String get audioCustomizeTabsMinOneError =>
+      'يجب إبقاء تبويب واحد على الأقل ظاهرًا';
+
+  @override
+  String get audioCustomizeNotificationTitle => 'إشعار الوسائط وشاشة القفل';
+
+  @override
+  String get audioNotifShowFavorite => 'إظهار زر المفضلة';
+
+  @override
+  String get audioNotifShowShuffle => 'إظهار زر التشغيل العشوائي';
+
+  @override
+  String get audioNotifShowRepeat => 'إظهار زر التكرار';
+
+  @override
+  String get selectionInvert => 'عكس التحديد';
+
+  @override
+  String audioShortcutPinned(String label) {
+    return 'تم تثبيت الاختصار \"$label\" على الشاشة الرئيسية';
+  }
+
+  @override
+  String get audioShortcutUnsupported =>
+      'تثبيت الاختصارات غير مدعوم في واجهة هذا الجهاز';
+
+  @override
+  String get actionOpenWith => 'فتح بواسطة...';
+
+  @override
+  String recycleBinDeletePrompt(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'نقل $count عنصر إلى سلة المحذوفات؟',
+      many: 'نقل $count عنصرًا إلى سلة المحذوفات؟',
+      few: 'نقل $count عناصر إلى سلة المحذوفات؟',
+      two: 'نقل عنصرين إلى سلة المحذوفات؟',
+      one: 'نقل عنصر واحد إلى سلة المحذوفات؟',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get folderOpenSubfolder => 'فتح المجلد';
+
+  @override
+  String get playlistRemoveItem => 'إزالة من القائمة';
+
+  @override
+  String get extStorageForwardTooltip => 'للأمام';
+
+  @override
+  String get unknownAlbumLabel => 'ألبوم غير معروف';
+
+  @override
+  String get unknownGenreLabel => 'نوع غير معروف';
+
+  @override
+  String get backgroundTasksTitle => 'المهام في الخلفية';
+
+  @override
+  String backgroundTasksActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مهمة نشطة',
+      many: '$count مهمة نشطة',
+      few: '$count مهام نشطة',
+      two: 'مهمتان نشطتان',
+      one: 'مهمة واحدة نشطة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backgroundTasksTotalCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مهمة',
+      many: '$count مهمة',
+      few: '$count مهام',
+      two: 'مهمتان',
+      one: 'مهمة واحدة',
+      zero: 'لا توجد مهام',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backgroundTasksEmpty => 'لا توجد مهام في الخلفية بعد.';
+
+  @override
+  String get backgroundTasksClearCompleted => 'مسح المكتملة';
+
+  @override
+  String get taskStatusActive => 'نشطة';
+
+  @override
+  String taskEtaSeconds(int seconds) {
+    return 'متبقي $seconds ث';
+  }
+
+  @override
+  String taskEtaMinutesSeconds(int minutes, int seconds) {
+    return 'متبقي $minutes د $seconds ث';
+  }
+
+  @override
+  String get deviceGalleryTrash => 'سلة النظام';
+
+  @override
+  String get ohPlayerTrash => 'سلة محذوفات OH Player';
+
+  @override
+  String get deleteForeverAction => 'حذف نهائي';
+
+  @override
+  String get internalStorageLabel => 'التخزين الداخلي';
+
+  @override
+  String get folderNoMediaFiles => 'لا توجد ملفات وسائط في هذا المجلد';
+
+  @override
+  String get playlistsLogicalHint =>
+      'قوائم التشغيل تنظّم اختصارات فقط — ملفاتك الأصلية لا تتأثر.';
+
+  @override
+  String get audioAddFavorite => 'إضافة إلى المفضلة';
+
+  @override
+  String get audioRemoveFavorite => 'إزالة من المفضلة';
+
+  @override
+  String get audioSetCustomCover => 'تعيين غلاف مخصص';
+
+  @override
+  String get audioFavoriteCategoriesTitle => 'تصنيفات المفضلة';
+
+  @override
+  String get audioWriteTagsToFile => 'كتابة الوسوم داخل الملف الصوتي';
+
+  @override
+  String get audioWriteTagsToFileSubtitle =>
+      'يحدّث وسوم ID3 المضمّنة عندما يكون الملف قابلًا للكتابة';
+
+  @override
+  String get audioLyricsEditorHint =>
+      'الصق أو اكتب الكلمات (يدعم طوابع الوقت [mm:ss.xx])';
+
+  @override
+  String get audioCutterErrorRange => 'نطاق القص المحدد غير صالح';
+
+  @override
+  String get audioCutterErrorProcess => 'تعذر معالجة هذا الملف الصوتي';
+
+  @override
+  String get audioCutterErrorSave => 'تعذر حفظ الملف الصوتي المصدّر';
+
+  @override
+  String get audioCoverSaveFailed => 'تعذر حفظ الغلاف في المعرض';
+
+  @override
+  String get audioNotifMaxTwoHint =>
+      'تعرض إشعارات الوسائط في أندرويد زرّين إضافيين كحد أقصى بجانب السابق / التشغيل / التالي.';
+
+  @override
+  String get audioCreateQueueButton => 'إنشاء قائمة';
+
+  @override
+  String audioSleepRemainingTracks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'متبقي $count مقطع',
+      many: 'متبقي $count مقطعًا',
+      few: 'متبقي $count مقاطع',
+      two: 'متبقي مقطعان',
+      one: 'متبقي مقطع واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get lyricsSidecarExportFailed =>
+      'تم الحفظ في التطبيق — تعذر كتابة ملف .lrc على التخزين';
+
+  @override
+  String get backupRestoreSectionTitle => 'النسخ الاحتياطي والاستعادة محليًا';
+
+  @override
+  String get backupExportTitle => 'تصدير نسخة احتياطية (.ohbackup)';
+
+  @override
+  String get backupExportSubtitle =>
+      'حفظ الإعدادات والقوائم والعلامات والوسوم والكلمات وقوائم الصوت دون إنترنت';
+
+  @override
+  String get backupRestoreTitle => 'استعادة نسخة احتياطية';
+
+  @override
+  String get backupRestoreSubtitle =>
+      'استيراد ملف .ohbackup محفوظ من ذاكرة الجهاز';
+
+  @override
+  String get backupExportSuccess => 'تم تصدير النسخة الاحتياطية بنجاح';
+
+  @override
+  String get backupRestoreSuccess => 'تمت استعادة النسخة الاحتياطية بنجاح';
+
+  @override
+  String get backupInvalidError =>
+      'الملف المختار ليس نسخة احتياطية صالحة لـ OH Player';
+
+  @override
+  String get backupUnsupportedVersionError =>
+      'تم إنشاء هذه النسخة بإصدار أحدث من OH Player';
+
+  @override
+  String get settingsAudioCustomizeTitle => 'تخصيص تبويبات وأزرار الصوت';
+
+  @override
+  String get settingsAudioCustomizeSubtitle =>
+      'ترتيب التبويبات وفصل الفنانين وأزرار إشعار الوسائط';
+
+  @override
+  String get audioHomeWidgetTitle => 'ويدجت مشغّل الصوت للشاشة الرئيسية';
+
+  @override
+  String get audioHomeWidgetSubtitle =>
+      'تحكّم في التشغيل والمفضلة مباشرة من الشاشة الرئيسية';
+
+  @override
+  String get addAudioWidgetAction => 'إضافة ويدجت الصوت';
+
+  @override
+  String get historyClearedNotice => 'تم مسح سجل المشاهدة';
+
+  @override
+  String get appearanceResetNotice => 'تمت استعادة المظهر للافتراضي';
+
+  @override
+  String get layoutResetNotice => 'تمت استعادة التخطيط للافتراضي';
+
+  @override
+  String get skipSilenceResetNotice =>
+      'تمت استعادة إعدادات تخطي الصمت للافتراضي';
+
+  @override
+  String get actionBarMinOneNotice =>
+      'يجب إبقاء زر واحد على الأقل مفعّلًا في شريط الأدوات';
+
+  @override
+  String get invalidHexColorError =>
+      'أدخل كود لون Hex صحيحًا من 6 خانات (مثل #2563EB)';
+
+  @override
+  String get fieldRequiredError => 'يرجى إدخال قيمة';
+
+  @override
+  String get audioConsoleTune => 'الضبط';
+
+  @override
+  String get audioConsolePitch => 'النغمة';
+
+  @override
+  String get audioConsoleSleep => 'النوم';
+
+  @override
+  String get audioConsoleTags => 'الوسوم';
+
+  @override
+  String get audioConsoleCut => 'قص';
+
+  @override
+  String get updatePerformanceRecommendationShort =>
+      'يُفضّل التحديث للحصول على أفضل أداء وتجربة استخدام';
+
+  @override
+  String get updatePerformanceRecommendation =>
+      'للحصول على أفضل أداء وتشغيل أكثر سلاسة وأحدث التحسينات، نوصي بالتحديث إلى أحدث إصدار.';
+
+  @override
+  String get audioLyricsExpandTooltip => 'توسيع الكلمات';
+
+  @override
+  String get audioLyricsHideTooltip => 'إخفاء الكلمات عن الغلاف';
+
+  @override
+  String get audioLyricsShowTooltip => 'إظهار الكلمات المباشرة على الغلاف';
+
+  @override
+  String get audioLyricsShowBadge => 'إظهار الكلمات';
+
+  @override
+  String get audioLyricsLiveBadge => 'مباشر';
 }

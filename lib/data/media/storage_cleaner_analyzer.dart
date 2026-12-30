@@ -54,7 +54,7 @@ Future<StorageCleanerReport> analyzeStorageCleanerInIsolate(
   int maxLargestCount = 25,
   int isolateThreshold = 200,
 }) async {
-  if (videos.isEmpty || videos.length < isolateThreshold || kIsWeb) {
+  if (videos.isEmpty || videos.length < isolateThreshold) {
     return StorageCleanerAnalyzer.analyze(
       videos,
       maxLargestCount: maxLargestCount,

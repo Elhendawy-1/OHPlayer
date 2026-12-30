@@ -139,6 +139,7 @@ class _SpuriousZeroOnResumeEngine implements PlayerEngineAdapter {
   final audioTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final embeddedSubCtrl = StreamController<String?>.broadcast();
+  final playlistPosCtrl = StreamController<int>.broadcast();
 
   @override
   Stream<bool> get playingStream => playingCtrl.stream;
@@ -163,6 +164,8 @@ class _SpuriousZeroOnResumeEngine implements PlayerEngineAdapter {
   @override
   Stream<String?> get embeddedSubtitleStream => embeddedSubCtrl.stream;
   @override
+  Stream<int> get playlistPositionStream => playlistPosCtrl.stream;
+  @override
   VideoController? get videoController => null;
 
   @override
@@ -171,9 +174,10 @@ class _SpuriousZeroOnResumeEngine implements PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   }) async {
     durationCtrl.add(const Duration(seconds: 180));
-    playingCtrl.add(true);
+    playingCtrl.add(autoPlay);
     // Simulate libmpv emitting 0ms before completing the initial start seek.
     positionCtrl.add(Duration.zero);
   }
@@ -187,7 +191,13 @@ class _SpuriousZeroOnResumeEngine implements PlayerEngineAdapter {
   @override
   Future<void> setRate(double speed) async {}
   @override
+  Future<void> setPitch(double pitch) async {}
+  @override
   Future<void> setVolume(double volumePercent) async {}
+  @override
+  Future<void> setGaplessAudio(bool enabled) async {}
+  @override
+  Future<void> preloadNextUri(String? uri) async {}
   @override
   Future<void> selectAudioTrack(String trackId) async {}
   @override
@@ -211,6 +221,7 @@ class _SpuriousZeroOnResumeEngine implements PlayerEngineAdapter {
     await audioTracksCtrl.close();
     await subTracksCtrl.close();
     await embeddedSubCtrl.close();
+    await playlistPosCtrl.close();
   }
 }
 

@@ -213,6 +213,22 @@ enum AudioSoundMode {
   }
 }
 
+enum AudioNormalizationMode {
+  off('off'),
+  track('track'),
+  album('album');
+
+  const AudioNormalizationMode(this.key);
+  final String key;
+
+  static AudioNormalizationMode fromKey(String? key) {
+    return AudioNormalizationMode.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => AudioNormalizationMode.off,
+    );
+  }
+}
+
 enum DecoderMode {
   autoHwPlus('auto_hw_plus'),
   hardware('hw'),
@@ -233,38 +249,17 @@ enum DecoderMode {
         DecoderMode.hardware => DecoderMode.autoHwPlus,
       };
 
-  String mpvHwdecForPlatform({required bool isIos, required bool isAndroid}) {
-    return switch (this) {
-      DecoderMode.autoHwPlus => 'auto-safe',
-      DecoderMode.hardware =>
-        isIos ? 'videotoolbox' : (isAndroid ? 'mediacodec-copy' : 'auto'),
-      DecoderMode.software => 'no',
-    };
-  }
+  String? get explicitMpvHwdec => switch (this) {
+        DecoderMode.autoHwPlus => null,
+        DecoderMode.hardware => 'mediacodec-copy',
+        DecoderMode.software => 'no',
+      };
 
-  String? explicitMpvHwdecForPlatform({
-    required bool isIos,
-    required bool isAndroid,
-  }) {
-    if (this == DecoderMode.autoHwPlus) return null;
-    return mpvHwdecForPlatform(isIos: isIos, isAndroid: isAndroid);
-  }
-
-  String? get explicitMpvHwdec {
-    if (kIsWeb) return null;
-    return explicitMpvHwdecForPlatform(
-      isIos: defaultTargetPlatform == TargetPlatform.iOS,
-      isAndroid: defaultTargetPlatform == TargetPlatform.android,
-    );
-  }
-
-  String get mpvHwdec {
-    if (kIsWeb) return 'auto-safe';
-    return mpvHwdecForPlatform(
-      isIos: defaultTargetPlatform == TargetPlatform.iOS,
-      isAndroid: defaultTargetPlatform == TargetPlatform.android,
-    );
-  }
+  String get mpvHwdec => switch (this) {
+        DecoderMode.autoHwPlus => 'auto-safe',
+        DecoderMode.hardware => 'mediacodec-copy',
+        DecoderMode.software => 'no',
+      };
 
   static DecoderMode fromKey(String? key) {
     return DecoderMode.values.firstWhere(
@@ -329,7 +324,7 @@ enum FlipMode {
 class AppConstants {
   const AppConstants._();
 
-  static const String currentAppVersion = '4.3.0';
+  static const String currentAppVersion = '4.4.0';
   static const int defaultSkipBackwardSeconds = 10;
   static const int defaultSkipForwardSeconds = 10;
   static const int minSkipSeconds = 1;

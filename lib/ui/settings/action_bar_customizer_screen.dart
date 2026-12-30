@@ -6,6 +6,7 @@ import '../../core/config/player_action_config.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
+import '../components/oh_dialogs.dart';
 
 class ActionBarCustomizerScreen extends ConsumerWidget {
   const ActionBarCustomizerScreen({
@@ -18,7 +19,9 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final prefs =
         ref.watch(userPreferencesProvider).value ?? const UserPreferences();
     final notifier = ref.read(userPreferencesProvider.notifier);
@@ -29,7 +32,7 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
     final allOrdered = [...enabledButtons, ...disabledButtons];
 
     return ColoredBox(
-      color: OHPalette.trueBlack,
+      color: colors.background,
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -40,10 +43,12 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
               child: Row(
                 children: [
                   IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
                     onPressed: onBack,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back_rounded,
-                      color: OHPalette.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   Expanded(
@@ -73,7 +78,7 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
               margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: OHPalette.surfaceCard,
+                color: colors.surfaceCard,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: accent.withValues(alpha: 0.45)),
               ),
@@ -101,10 +106,9 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: OHPalette.surfaceElevated,
+                            color: colors.surfaceElevated,
                             borderRadius: BorderRadius.circular(8),
-                            border:
-                                Border.all(color: OHPalette.borderHairline),
+                            border: Border.all(color: colors.borderHairline),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -112,14 +116,14 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                               Icon(
                                 _iconFor(btn),
                                 size: 14,
-                                color: Colors.white,
+                                color: colors.textPrimary,
                               ),
                               const SizedBox(width: 4),
                               Text(
                                 _labelFor(btn, l10n),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.white,
+                                  color: colors.textPrimary,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -131,9 +135,9 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                   const SizedBox(height: 10),
                   Text(
                     l10n.customizerTipBanner,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: OHPalette.textSecondary,
+                      color: colors.textSecondary,
                       height: 1.4,
                     ),
                   ),
@@ -162,7 +166,7 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                   if (idx == allOrdered.length) {
                     return OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: OHPalette.borderHairline),
+                        side: BorderSide(color: colors.borderHairline),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -178,7 +182,7 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                       ),
                       label: Text(
                         l10n.resetDefault,
-                        style: const TextStyle(color: OHPalette.textPrimary),
+                        style: TextStyle(color: colors.textPrimary),
                       ),
                     );
                   }
@@ -188,13 +192,13 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                   final enabledIdx = enabledButtons.indexOf(btn);
 
                   return Material(
-                    color: OHPalette.surfaceCard,
+                    color: colors.surfaceCard,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
                       side: BorderSide(
                         color: isEnabled
-                            ? OHPalette.borderHairline
-                            : OHPalette.surfaceElevated,
+                            ? colors.borderHairline
+                            : colors.surfaceElevated,
                       ),
                     ),
                     child: InkWell(
@@ -213,7 +217,7 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                             Icon(
                               _iconFor(btn),
                               size: 18,
-                              color: isEnabled ? accent : OHPalette.textMuted,
+                              color: isEnabled ? accent : colors.textMuted,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -228,23 +232,24 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
                                       color: isEnabled
-                                          ? OHPalette.textPrimary
-                                          : OHPalette.textMuted,
+                                          ? colors.textPrimary
+                                          : colors.textMuted,
                                     ),
                                   ),
                                   Text(
                                     _descFor(btn, l10n),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 10,
-                                      color: OHPalette.textSecondary,
+                                      color: colors.textSecondary,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                             IconButton(
+                              tooltip: _labelFor(btn, l10n),
                               constraints: const BoxConstraints(
                                 minWidth: 44,
                                 minHeight: 44,
@@ -252,14 +257,15 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                               padding: EdgeInsets.zero,
                               onPressed: () =>
                                   _showButtonInfo(context, btn, l10n, accent),
-                              icon: const Icon(
+                              icon: Icon(
                                 Icons.info_outline_rounded,
                                 size: 18,
-                                color: OHPalette.textMuted,
+                                color: colors.textMuted,
                               ),
                             ),
                             if (isEnabled) ...[
                               IconButton(
+                                tooltip: l10n.sortDirectionAsc,
                                 constraints: const BoxConstraints(
                                   minWidth: 44,
                                   minHeight: 44,
@@ -280,11 +286,12 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                                   Icons.arrow_upward_rounded,
                                   size: 18,
                                   color: enabledIdx > 0
-                                      ? OHPalette.textPrimary
-                                      : OHPalette.textMuted,
+                                      ? colors.textPrimary
+                                      : colors.textMuted,
                                 ),
                               ),
                               IconButton(
+                                tooltip: l10n.sortDirectionDesc,
                                 constraints: const BoxConstraints(
                                   minWidth: 44,
                                   minHeight: 44,
@@ -307,8 +314,8 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                                   Icons.arrow_downward_rounded,
                                   size: 18,
                                   color: enabledIdx < enabledButtons.length - 1
-                                      ? OHPalette.textPrimary
-                                      : OHPalette.textMuted,
+                                      ? colors.textPrimary
+                                      : colors.textMuted,
                                 ),
                               ),
                             ],
@@ -317,7 +324,7 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                               child: Switch(
                                 value: isEnabled,
                                 activeTrackColor: accent,
-                                activeThumbColor: Colors.black,
+                                activeThumbColor: onAccent,
                                 onChanged: (checked) {
                                   final next = List<PlayerActionButton>.of(
                                     enabledButtons,
@@ -325,7 +332,16 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
                                   if (checked) {
                                     if (!next.contains(btn)) next.add(btn);
                                   } else {
-                                    if (next.length > 1) next.remove(btn);
+                                    if (next.length > 1) {
+                                      next.remove(btn);
+                                    } else {
+                                      showOhSnackBar(
+                                        context,
+                                        l10n.actionBarMinOneNotice,
+                                        icon: Icons.info_outline_rounded,
+                                      );
+                                      return;
+                                    }
                                   }
                                   notifier.setActionBarButtons(next);
                                 },
@@ -351,21 +367,22 @@ class ActionBarCustomizerScreen extends ConsumerWidget {
     AppLocalizations l10n,
     Color accent,
   ) {
+    final colors = context.ohColors;
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: OHPalette.surfaceCard,
+        backgroundColor: colors.surfaceCard,
         icon: Icon(_iconFor(btn), color: accent),
         title: Text(
           _labelFor(btn, l10n),
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
+          style: TextStyle(
+            color: colors.textPrimary,
             fontWeight: FontWeight.w700,
           ),
         ),
         content: Text(
           _descFor(btn, l10n),
-          style: const TextStyle(color: OHPalette.textSecondary),
+          style: TextStyle(color: colors.textSecondary),
         ),
         actions: [
           TextButton(

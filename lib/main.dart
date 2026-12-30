@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -20,11 +18,7 @@ void main() {
   imageCache.maximumSize = 150;
   imageCache.maximumSizeBytes = 48 << 20; // 48 MiB
 
-  if (kIsWeb) {
-    SemanticsBinding.instance.ensureSemantics();
-  } else {
-    MediaKit.ensureInitialized();
-  }
+  MediaKit.ensureInitialized();
   runApp(const ProviderScope(child: OHPlayerApp()));
 }
 

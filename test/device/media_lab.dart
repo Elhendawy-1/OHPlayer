@@ -24,6 +24,7 @@ class QuietPlayer extends MpvPlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1,
+    bool autoPlay = true,
   }) async {
     await setVolume(0);
     await super.open(
@@ -31,6 +32,7 @@ class QuietPlayer extends MpvPlayerEngineAdapter {
       decoderMode: decoderMode,
       startPosition: startPosition,
       speed: speed,
+      autoPlay: autoPlay,
     );
   }
 }

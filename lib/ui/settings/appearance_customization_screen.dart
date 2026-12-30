@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/app_config.dart';
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
+import '../../core/util/formatters.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
+import '../components/oh_dialogs.dart';
 
 /// Dedicated Appearance & Layout Customization screen (Section 28).
 class AppearanceCustomizationScreen extends ConsumerStatefulWidget {
@@ -23,6 +25,7 @@ class _AppearanceCustomizationScreenState
   double _saturation = 0.70;
   double _lightness = 0.65;
   bool _initializedFromPrefs = false;
+  String? _hexError;
 
   @override
   void dispose() {
@@ -36,6 +39,7 @@ class _AppearanceCustomizationScreenState
     _saturation = hsl.saturation;
     _lightness = hsl.lightness;
     _hexController.text = _toHexString(color);
+    _hexError = null;
   }
 
   static String _toHexString(Color color) {
@@ -253,7 +257,7 @@ class _AppearanceCustomizationScreenState
                         border: Border.all(color: c.borderHairline),
                       ),
                       child: Text(
-                        contrastLabel,
+                        Formatters.ltrIsolate(contrastLabel),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -269,11 +273,12 @@ class _AppearanceCustomizationScreenState
                   value: _hue,
                   min: 0,
                   max: 360,
-                  valueLabel: '${_hue.round()}°',
+                  valueLabel: Formatters.ltrIsolate('${_hue.round()}°'),
                   accent: customColor,
                   onChanged: (v) {
                     setState(() {
                       _hue = v;
+                      _hexError = null;
                       final next = HSLColor.fromAHSL(
                         1.0,
                         _hue,
@@ -289,11 +294,14 @@ class _AppearanceCustomizationScreenState
                   value: _saturation,
                   min: 0,
                   max: 1,
-                  valueLabel: '${(_saturation * 100).round()}%',
+                  valueLabel: Formatters.ltrIsolate(
+                    '${(_saturation * 100).round()}%',
+                  ),
                   accent: customColor,
                   onChanged: (v) {
                     setState(() {
                       _saturation = v;
+                      _hexError = null;
                       final next = HSLColor.fromAHSL(
                         1.0,
                         _hue,
@@ -309,11 +317,14 @@ class _AppearanceCustomizationScreenState
                   value: _lightness,
                   min: 0.15,
                   max: 0.90,
-                  valueLabel: '${(_lightness * 100).round()}%',
+                  valueLabel: Formatters.ltrIsolate(
+                    '${(_lightness * 100).round()}%',
+                  ),
                   accent: customColor,
                   onChanged: (v) {
                     setState(() {
                       _lightness = v;
+                      _hexError = null;
                       final next = HSLColor.fromAHSL(
                         1.0,
                         _hue,
@@ -326,15 +337,22 @@ class _AppearanceCustomizationScreenState
                 ),
                 const SizedBox(height: 8),
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: TextField(
                         key: const ValueKey('custom_accent_hex_field'),
                         controller: _hexController,
                         style: TextStyle(color: c.textPrimary, fontSize: 13),
+                        onChanged: (_) {
+                          if (_hexError != null) {
+                            setState(() => _hexError = null);
+                          }
+                        },
                         decoration: InputDecoration(
                           labelText: l10n.colorHexLabel,
                           labelStyle: TextStyle(color: c.textSecondary),
+                          errorText: _hexError,
                           isDense: true,
                           filled: true,
                           fillColor: c.surfaceElevated,
@@ -349,6 +367,10 @@ class _AppearanceCustomizationScreenState
                             final col = Color(parsed);
                             setState(() => _syncFromColor(col));
                             _applyCustomColor(col, notifier);
+                          } else {
+                            setState(
+                              () => _hexError = l10n.invalidHexColorError,
+                            );
                           }
                         },
                       ),
@@ -363,10 +385,14 @@ class _AppearanceCustomizationScreenState
                         ),
                       ),
                       onPressed: () {
-                        final parsed = _parseHex(_hexController.text);
-                        final col = parsed != null
-                            ? Color(parsed)
-                            : customColor;
+                        final raw = _hexController.text.trim();
+                        final parsed = _parseHex(raw);
+                        if (raw.isNotEmpty && parsed == null) {
+                          setState(() => _hexError = l10n.invalidHexColorError);
+                          return;
+                        }
+                        final col =
+                            parsed != null ? Color(parsed) : customColor;
                         setState(() => _syncFromColor(col));
                         _applyCustomColor(col, notifier);
                       },
@@ -540,8 +566,8 @@ class _AppearanceCustomizationScreenState
                   initialValue:
                       const [
                         'home',
-                        'library',
                         'folders',
+                        'audio',
                         'playlists',
                       ].contains(prefs.defaultLandingTab)
                       ? prefs.defaultLandingTab
@@ -560,12 +586,12 @@ class _AppearanceCustomizationScreenState
                   items: [
                     DropdownMenuItem(value: 'home', child: Text(l10n.navHome)),
                     DropdownMenuItem(
-                      value: 'library',
-                      child: Text(l10n.layoutLibrary),
-                    ),
-                    DropdownMenuItem(
                       value: 'folders',
                       child: Text(l10n.navFolders),
+                    ),
+                    DropdownMenuItem(
+                      value: 'audio',
+                      child: Text(l10n.navAudio),
                     ),
                     DropdownMenuItem(
                       value: 'playlists',
@@ -629,9 +655,14 @@ class _AppearanceCustomizationScreenState
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  onPressed: () {
-                    notifier.resetAppearanceDefaults();
+                  onPressed: () async {
+                    await notifier.resetAppearanceDefaults();
+                    ref
+                        .read(platformBridgeProvider)
+                        .setWidgetAccentColor(OHPalette.galaxyBlue.toARGB32());
+                    if (!context.mounted) return;
                     setState(() => _syncFromColor(OHPalette.galaxyBlue));
+                    showOhSnackBar(context, l10n.appearanceResetNotice);
                   },
                   icon: Icon(Icons.palette_outlined, color: accent, size: 17),
                   label: Text(
@@ -655,7 +686,11 @@ class _AppearanceCustomizationScreenState
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  onPressed: notifier.resetLayoutDefaults,
+                  onPressed: () async {
+                    await notifier.resetLayoutDefaults();
+                    if (!context.mounted) return;
+                    showOhSnackBar(context, l10n.layoutResetNotice);
+                  },
                   icon: Icon(Icons.dashboard_outlined, color: accent, size: 17),
                   label: Text(
                     l10n.layoutResetBtn,
@@ -932,17 +967,20 @@ class _HslSlider extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              activeTrackColor: accent,
-              thumbColor: accent,
-              inactiveTrackColor: c.surfaceElevated,
-            ),
-            child: Slider(
-              value: value.clamp(min, max),
-              min: min,
-              max: max,
-              onChanged: onChanged,
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                activeTrackColor: accent,
+                thumbColor: accent,
+                inactiveTrackColor: c.surfaceElevated,
+              ),
+              child: Slider(
+                value: value.clamp(min, max),
+                min: min,
+                max: max,
+                onChanged: onChanged,
+              ),
             ),
           ),
         ),

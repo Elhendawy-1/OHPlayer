@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/audio_widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_oled_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="12dp">
+
+    <!-- Square OLED Album Art Frame -->
+    <FrameLayout
+        android:id="@+id/audio_widget_art_container"
+        android:layout_width="76dp"
+        android:layout_height="76dp"
+        android:background="@drawable/widget_thumb_placeholder">
+
+        <ImageView
+            android:id="@+id/audio_widget_art_placeholder"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_widget_audio_wave" />
+
+        <ImageView
+            android:id="@+id/audio_widget_art"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/widget_audio_badge_label"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Track Metadata + Progress + Transport Controls -->
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <!-- Header Row: Brand + Track Title + Favorite Toggle -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:id="@+id/audio_widget_info_container"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/audio_widget_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/widget_audio_empty_title"
+                    android:textAlignment="viewStart"
+                    android:textColor="#FFF8FAFC"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/audio_widget_artist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/widget_audio_empty_artist"
+                    android:textAlignment="viewStart"
+                    android:textColor="#FFA0AAC0"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Favorite Heart Toggle -->
+            <FrameLayout
+                android:id="@+id/audio_widget_fav_button"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/widget_secondary_circle_bg"
+                android:contentDescription="@string/notif_action_favorite">
+
+                <ImageView
+                    android:id="@+id/audio_widget_fav_icon"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_media_fav_off" />
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Slim OLED Progress Bar -->
+        <ProgressBar
+            android:id="@+id/audio_widget_progress"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="3dp"
+            android:layout_marginTop="7dp"
+            android:max="100"
+            android:progress="0"
+            android:progressDrawable="@drawable/widget_progress_drawable" />
+
+        <!-- Transport Controls Row (LTR order for standard media prev/play/next) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/audio_widget_prev_button"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/widget_secondary_circle_bg"
+                android:contentDescription="@string/notif_action_prev">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_media_prev" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/audio_widget_play_pause_button"
+                android:layout_width="38dp"
+                android:layout_height="32dp"
+                android:layout_marginStart="8dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/widget_cta_pill_bg"
+                android:contentDescription="@string/notif_action_play">
+
+                <ImageView
+                    android:id="@+id/audio_widget_play_pause_icon"
+                    android:layout_width="17dp"
+                    android:layout_height="17dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_widget_play_dark" />
+            </FrameLayout>
+
+            <FrameLayout
+                android:id="@+id/audio_widget_next_button"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@drawable/widget_secondary_circle_bg"
+                android:contentDescription="@string/notif_action_next">
+
+                <ImageView
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_media_next" />
+            </FrameLayout>
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1"
+                android:importantForAccessibility="no" />
+
+            <TextView
+                android:id="@+id/audio_widget_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_percent_chip_bg"
+                android:paddingStart="7dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="7dp"
+                android:paddingBottom="2dp"
+                android:text="@string/widget_audio_badge_label"
+                android:textColor="#FF4C9AFF"
+                android:textSize="9.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

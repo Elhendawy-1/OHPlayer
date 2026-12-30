@@ -499,6 +499,23 @@ class _AudioSubtitleBottomSheetState extends State<AudioSubtitleBottomSheet> {
     );
   }
 
+  void _openDarkModal(
+    BuildContext context,
+    WidgetBuilder builder,
+  ) {
+    final darkTheme = Theme.of(context);
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Theme(
+        data: darkTheme,
+        child: builder(ctx),
+      ),
+    );
+  }
+
   Widget _buildAudioTab(
     BuildContext context,
     AppLocalizations l10n,
@@ -611,7 +628,7 @@ class _AudioSubtitleBottomSheetState extends State<AudioSubtitleBottomSheet> {
             Switch(
               value: st.skipSilenceEnabled,
               activeTrackColor: accent,
-              activeThumbColor: Colors.black,
+              activeThumbColor: OHTheme.contrastSafeOnColor(accent),
               onChanged: widget.onToggleSkipSilence,
             ),
           ],
@@ -619,7 +636,10 @@ class _AudioSubtitleBottomSheetState extends State<AudioSubtitleBottomSheet> {
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
-            onPressed: () => SkipSilenceSettingsSheet.show(context),
+            onPressed: () => _openDarkModal(
+              context,
+              (_) => const SkipSilenceSettingsSheet(),
+            ),
             icon: Icon(Icons.tune_rounded, size: 16, color: accent),
             label: Text(
               l10n.skipSilenceSettingsTitle,
@@ -763,7 +783,9 @@ class _SelectChip extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 12,
-            color: selected ? Colors.black : OHPalette.textPrimary,
+            color: selected
+                ? OHTheme.contrastSafeOnColor(accent)
+                : OHPalette.textPrimary,
             fontWeight: FontWeight.w700,
           ),
         ),

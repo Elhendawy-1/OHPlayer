@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -44,6 +45,19 @@ double _toDouble(dynamic value, [double fallback = 0.0]) {
   if (value is num) return value.toDouble();
   if (value is String) return double.tryParse(value) ?? fallback;
   return fallback;
+}
+
+double? _toNullableDouble(dynamic value) {
+  if (value == null) return null;
+  if (value is num) {
+    final d = value.toDouble();
+    return d.isFinite ? d : null;
+  }
+  if (value is String) {
+    final d = double.tryParse(value);
+    return (d != null && d.isFinite) ? d : null;
+  }
+  return null;
 }
 
 bool _toBool(dynamic value, [bool fallback = false]) {
@@ -1094,6 +1108,426 @@ class NativeClipExportResult {
   }
 }
 
+@immutable
+class AudioLoudnessScanResult {
+  const AudioLoudnessScanResult({
+    this.hasReplayGainTag = false,
+    this.tagTrackGainDb,
+    this.tagAlbumGainDb,
+    this.measuredRmsDbfs = -18.0,
+    this.peakDbfs = -0.5,
+    this.recommendedGainDb = 0.0,
+  });
+
+  final bool hasReplayGainTag;
+  final double? tagTrackGainDb;
+  final double? tagAlbumGainDb;
+  final double measuredRmsDbfs;
+  final double peakDbfs;
+  final double recommendedGainDb;
+
+  Map<String, dynamic> toJson() => {
+        'hasReplayGainTag': hasReplayGainTag,
+        'tagTrackGainDb': tagTrackGainDb,
+        'tagAlbumGainDb': tagAlbumGainDb,
+        'measuredRmsDbfs': measuredRmsDbfs,
+        'peakDbfs': peakDbfs,
+        'recommendedGainDb': recommendedGainDb,
+      };
+
+  factory AudioLoudnessScanResult.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    return AudioLoudnessScanResult(
+      hasReplayGainTag: _toBool(map['hasReplayGainTag']),
+      tagTrackGainDb: _toNullableDouble(map['tagTrackGainDb']),
+      tagAlbumGainDb: _toNullableDouble(map['tagAlbumGainDb']),
+      measuredRmsDbfs: _toDouble(map['measuredRmsDbfs'], -18.0),
+      peakDbfs: _toDouble(map['peakDbfs'], -0.5),
+      recommendedGainDb: _toDouble(map['recommendedGainDb'], 0.0),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AudioLoudnessScanResult &&
+            other.hasReplayGainTag == hasReplayGainTag &&
+            other.tagTrackGainDb == tagTrackGainDb &&
+            other.tagAlbumGainDb == tagAlbumGainDb &&
+            other.measuredRmsDbfs == measuredRmsDbfs &&
+            other.peakDbfs == peakDbfs &&
+            other.recommendedGainDb == recommendedGainDb);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        hasReplayGainTag,
+        tagTrackGainDb,
+        tagAlbumGainDb,
+        measuredRmsDbfs,
+        peakDbfs,
+        recommendedGainDb,
+      );
+}
+
+@immutable
+class AudioLyricsReadResult {
+  const AudioLyricsReadResult({
+    this.found = false,
+    this.text = '',
+    this.source = 'none',
+    this.sidecarPath = '',
+  });
+
+  final bool found;
+  final String text;
+  final String source;
+  final String sidecarPath;
+
+  factory AudioLyricsReadResult.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    final text = map['text']?.toString() ?? '';
+    return AudioLyricsReadResult(
+      found: _toBool(map['found'], text.trim().isNotEmpty),
+      text: text,
+      source: map['source']?.toString() ?? 'none',
+      sidecarPath: map['sidecarPath']?.toString() ?? '',
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AudioLyricsReadResult &&
+            other.found == found &&
+            other.text == text &&
+            other.source == source &&
+            other.sidecarPath == sidecarPath);
+  }
+
+  @override
+  int get hashCode => Object.hash(found, text, source, sidecarPath);
+}
+
+@immutable
+class SidecarLyricsWriteResult {
+  const SidecarLyricsWriteResult({
+    this.success = false,
+    this.writtenToFile = false,
+    this.path = '',
+    this.error,
+  });
+
+  final bool success;
+  final bool writtenToFile;
+  final String path;
+  final String? error;
+
+  factory SidecarLyricsWriteResult.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    return SidecarLyricsWriteResult(
+      success: _toBool(map['success']),
+      writtenToFile: _toBool(map['writtenToFile']),
+      path: map['path']?.toString() ?? '',
+      error: map['error']?.toString(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is SidecarLyricsWriteResult &&
+            other.success == success &&
+            other.writtenToFile == writtenToFile &&
+            other.path == path &&
+            other.error == error);
+  }
+
+  @override
+  int get hashCode => Object.hash(success, writtenToFile, path, error);
+}
+
+@immutable
+class AudioTagWriteResult {
+  const AudioTagWriteResult({
+    this.success = false,
+    this.writtenToFile = false,
+    this.updatedMediaStore = false,
+    this.error,
+  });
+
+  final bool success;
+  final bool writtenToFile;
+  final bool updatedMediaStore;
+  final String? error;
+
+  factory AudioTagWriteResult.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    return AudioTagWriteResult(
+      success: _toBool(map['success']),
+      writtenToFile: _toBool(map['writtenToFile']),
+      updatedMediaStore: _toBool(map['updatedMediaStore']),
+      error: map['error']?.toString(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AudioTagWriteResult &&
+            other.success == success &&
+            other.writtenToFile == writtenToFile &&
+            other.updatedMediaStore == updatedMediaStore &&
+            other.error == error);
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(success, writtenToFile, updatedMediaStore, error);
+}
+
+@immutable
+class AudioWaveformResult {
+  const AudioWaveformResult({
+    this.success = false,
+    this.peaks = const <double>[],
+    this.durationMs = 0,
+  });
+
+  final bool success;
+  final List<double> peaks;
+  final int durationMs;
+
+  /// Deterministic smooth waveform envelope used on web and when native
+  /// waveform decoding is unavailable.
+  factory AudioWaveformResult.fallback(
+    String seed, {
+    int sampleCount = 72,
+    int durationMs = 0,
+  }) {
+    final count = sampleCount.clamp(24, 160);
+    var hash = 0x811c9dc5;
+    for (final unit in seed.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7fffffff;
+    }
+    final phaseA = (hash % 360) * (math.pi / 180.0);
+    final phaseB = ((hash >> 8) % 360) * (math.pi / 180.0);
+    final peaks = List<double>.generate(
+      count,
+      (i) {
+        final t = count > 1 ? i / (count - 1) : 0.0;
+        final envelope = 0.45 + 0.55 * math.sin(t * math.pi);
+        final wave1 = (math.sin(t * math.pi * 6.0 + phaseA) + 1.0) * 0.5;
+        final wave2 = (math.cos(t * math.pi * 15.0 + phaseB) + 1.0) * 0.5;
+        final wave3 =
+            (math.sin(t * math.pi * 29.0 + phaseA * 0.5) + 1.0) * 0.5;
+        final combined = (0.14 +
+                (0.50 * wave1 + 0.30 * wave2 + 0.20 * wave3) *
+                    envelope *
+                    0.82)
+            .clamp(0.08, 0.98);
+        return double.parse(combined.toStringAsFixed(3));
+      },
+      growable: false,
+    );
+    return AudioWaveformResult(
+      success: true,
+      peaks: peaks,
+      durationMs: durationMs,
+    );
+  }
+
+  factory AudioWaveformResult.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    final rawPeaks = map['peaks'];
+    final peaks = rawPeaks is List
+        ? rawPeaks
+            .map((e) => _toDouble(e, 0.0).clamp(0.0, 1.0))
+            .toList(growable: false)
+        : const <double>[];
+    return AudioWaveformResult(
+      success: _toBool(map['success'], peaks.isNotEmpty),
+      peaks: peaks,
+      durationMs: _toInt(map['durationMs']),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AudioWaveformResult &&
+            other.success == success &&
+            listEquals(other.peaks, peaks) &&
+            other.durationMs == durationMs);
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(success, Object.hashAll(peaks), durationMs);
+}
+
+@immutable
+class AudioCutResult {
+  const AudioCutResult({
+    this.success = false,
+    this.outputUri,
+    this.outputPath,
+    this.sizeBytes = 0,
+    this.durationMs = 0,
+    this.error,
+  });
+
+  final bool success;
+  final String? outputUri;
+  final String? outputPath;
+  final int sizeBytes;
+  final int durationMs;
+  final String? error;
+
+  factory AudioCutResult.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    return AudioCutResult(
+      success: _toBool(map['success']),
+      outputUri: map['outputUri']?.toString(),
+      outputPath: map['outputPath']?.toString(),
+      sizeBytes: _toInt(map['sizeBytes']),
+      durationMs: _toInt(map['durationMs']),
+      error: map['error']?.toString(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AudioCutResult &&
+            other.success == success &&
+            other.outputUri == outputUri &&
+            other.outputPath == outputPath &&
+            other.sizeBytes == sizeBytes &&
+            other.durationMs == durationMs &&
+            other.error == error);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        success,
+        outputUri,
+        outputPath,
+        sizeBytes,
+        durationMs,
+        error,
+      );
+}
+
+@immutable
+class AudioShortcutResult {
+  const AudioShortcutResult({
+    this.supported = false,
+    this.requested = false,
+    this.error,
+  });
+
+  final bool supported;
+  final bool requested;
+  final String? error;
+
+  factory AudioShortcutResult.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    return AudioShortcutResult(
+      supported: _toBool(map['supported']),
+      requested: _toBool(map['requested']),
+      error: map['error']?.toString(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AudioShortcutResult &&
+            other.supported == supported &&
+            other.requested == requested &&
+            other.error == error);
+  }
+
+  @override
+  int get hashCode => Object.hash(supported, requested, error);
+}
+
+@immutable
+class AudioFolderRenameResult {
+  const AudioFolderRenameResult({
+    this.success = false,
+    this.renamedOnDisk = false,
+    this.newPath,
+    this.error,
+  });
+
+  final bool success;
+  final bool renamedOnDisk;
+  final String? newPath;
+  final String? error;
+
+  factory AudioFolderRenameResult.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    return AudioFolderRenameResult(
+      success: _toBool(map['success']),
+      renamedOnDisk: _toBool(map['renamedOnDisk']),
+      newPath: map['newPath']?.toString(),
+      error: map['error']?.toString(),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AudioFolderRenameResult &&
+            other.success == success &&
+            other.renamedOnDisk == renamedOnDisk &&
+            other.newPath == newPath &&
+            other.error == error);
+  }
+
+  @override
+  int get hashCode => Object.hash(success, renamedOnDisk, newPath, error);
+}
+
+@immutable
+class AudioShortcutLaunch {
+  const AudioShortcutLaunch({
+    required this.targetType,
+    required this.targetId,
+    this.label = '',
+  });
+
+  final String targetType;
+  final String targetId;
+  final String label;
+
+  bool get isEmpty => targetType.isEmpty && targetId.isEmpty;
+
+  factory AudioShortcutLaunch.fromMap(Map<dynamic, dynamic> raw) {
+    final map = _toStringKeyMap(raw);
+    return AudioShortcutLaunch(
+      targetType: map['targetType']?.toString() ?? '',
+      targetId: map['targetId']?.toString() ?? '',
+      label: map['label']?.toString() ?? '',
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other is AudioShortcutLaunch &&
+            other.targetType == targetType &&
+            other.targetId == targetId &&
+            other.label == label);
+  }
+
+  @override
+  int get hashCode => Object.hash(targetType, targetId, label);
+}
+
 // ---------------------------------------------------------------------------
 // Strongly-Typed EventChannel Payloads
 // ---------------------------------------------------------------------------
@@ -1267,7 +1701,7 @@ class OHPlatformBridge {
   int get activeSecureScreenTokenCount => _secureScreenTokens.length;
 
   Stream<Map<String, dynamic>> get events {
-    if (kIsWeb || _disposed) {
+    if (_disposed) {
       return const Stream<Map<String, dynamic>>.empty();
     }
     if (_eventController == null) {
@@ -1316,6 +1750,11 @@ class OHPlatformBridge {
       .map(IncomingMediaPayload.fromMap)
       .where((p) => !p.isEmpty);
 
+  Stream<AudioShortcutLaunch> get shortcutLaunchEvents => events
+      .where((e) => e['type'] == 'shortcut_launch')
+      .map(AudioShortcutLaunch.fromMap)
+      .where((e) => !e.isEmpty);
+
   void dispose() {
     _disposed = true;
     unawaited(_nativeEventSub?.cancel());
@@ -1325,7 +1764,7 @@ class OHPlatformBridge {
   }
 
   Future<bool> isAndroidEmulator() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
     try {
       return await _channel.invokeMethod<bool>('isAndroidEmulator') ?? false;
     } catch (_) {
@@ -1334,7 +1773,6 @@ class OHPlatformBridge {
   }
 
   Future<DeviceCapabilities> getDeviceCapabilities() async {
-    if (kIsWeb) return DeviceCapabilities.fallback();
     try {
       final res = await _channel
           .invokeMethod<Map<dynamic, dynamic>>('getDeviceCapabilities');
@@ -1346,7 +1784,6 @@ class OHPlatformBridge {
   }
 
   Future<void> setSecureScreen(bool enabled) async {
-    if (kIsWeb) return;
     try {
       await _channel
           .invokeMethod<void>('setSecureScreen', {'enabled': enabled});
@@ -1371,7 +1808,7 @@ class OHPlatformBridge {
   }
 
   Future<String?> resolveUriDisplayName(String uri) async {
-    if (kIsWeb || uri.trim().isEmpty) return null;
+    if (uri.trim().isEmpty) return null;
     try {
       final name = await _channel.invokeMethod<String>(
         'resolveUriDisplayName',
@@ -1383,7 +1820,7 @@ class OHPlatformBridge {
   }
 
   Future<List<String>> getDeviceAbis() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+    if (defaultTargetPlatform != TargetPlatform.android) {
       return const ['arm64-v8a'];
     }
     try {
@@ -1396,7 +1833,7 @@ class OHPlatformBridge {
   }
 
   Future<bool> canInstallPackages() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
     try {
       return await _channel.invokeMethod<bool>('canInstallPackages') ?? false;
     } catch (_) {
@@ -1405,7 +1842,7 @@ class OHPlatformBridge {
   }
 
   Future<bool> openInstallUnknownAppsSettings() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
     try {
       return await _channel
               .invokeMethod<bool>('openInstallUnknownAppsSettings') ??
@@ -1416,8 +1853,7 @@ class OHPlatformBridge {
   }
 
   Future<bool> installDownloadedApk(String filePath) async {
-    if (kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.android ||
+    if (defaultTargetPlatform != TargetPlatform.android ||
         filePath.trim().isEmpty) {
       return false;
     }
@@ -1433,14 +1869,12 @@ class OHPlatformBridge {
   }
 
   Future<void> setKidsLock(bool enabled) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('setKidsLock', {'enabled': enabled});
     } catch (_) {}
   }
 
   Future<void> setHdrMode({required bool forceSdr}) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('setHdrMode', {'forceSdr': forceSdr});
     } catch (_) {}
@@ -1450,9 +1884,6 @@ class OHPlatformBridge {
     int aspectWidth = 16,
     int aspectHeight = 9,
   }) async {
-    if (kIsWeb) {
-      return {'supported': false, 'fallback': 'in_app_mini_player'};
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'enterPip',
@@ -1470,7 +1901,6 @@ class OHPlatformBridge {
     int aspectWidth = 16,
     int aspectHeight = 9,
   }) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('setAutoPip', {
         'enabled': enabled,
@@ -1489,7 +1919,6 @@ class OHPlatformBridge {
     int skipForwardSeconds = 10,
     String title = '',
   }) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('updatePipState', {
         'isPlaying': isPlaying,
@@ -1510,7 +1939,6 @@ class OHPlatformBridge {
     int durationMs = 0,
     bool moveToBack = false,
   }) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('startBackgroundAudio', {
         'title': title,
@@ -1537,7 +1965,6 @@ class OHPlatformBridge {
     bool hasNext = false,
     bool moveToBack = false,
   }) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('startBackgroundAudio', {
         'title': title,
@@ -1562,7 +1989,6 @@ class OHPlatformBridge {
     required int positionMs,
     required int durationMs,
   }) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('updateNowPlaying', {
         'title': title,
@@ -1586,8 +2012,9 @@ class OHPlatformBridge {
     String artworkUri = '',
     bool hasPrev = false,
     bool hasNext = false,
+    bool? isFavorite,
+    String? customCoverPath,
   }) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('updateNowPlaying', {
         'title': title,
@@ -1601,12 +2028,13 @@ class OHPlatformBridge {
         'artworkUri': artworkUri,
         'hasPrev': hasPrev,
         'hasNext': hasNext,
+        'isFavorite': ?isFavorite,
+        'customCoverPath': ?customCoverPath,
       });
     } catch (_) {}
   }
 
   Future<void> stopBackgroundAudio() async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('stopBackgroundAudio');
     } catch (_) {}
@@ -1619,7 +2047,7 @@ class OHPlatformBridge {
     int audioTrackIndex = 1,
     Map<String, Object>? config,
   }) async {
-    if (kIsWeb || analysisId.isEmpty || uri.isEmpty) return;
+    if (analysisId.isEmpty || uri.isEmpty) return;
     try {
       await _channel.invokeMethod<void>('startSilenceAnalysis', {
         'analysisId': analysisId,
@@ -1632,12 +2060,42 @@ class OHPlatformBridge {
   }
 
   Future<void> cancelSilenceAnalysis(String analysisId) async {
-    if (kIsWeb || analysisId.isEmpty) return;
+    if (analysisId.isEmpty) return;
     try {
       await _channel.invokeMethod<void>('cancelSilenceAnalysis', {
         'analysisId': analysisId,
       });
     } catch (_) {}
+  }
+
+  // --- Audio Loudness & ReplayGain Analysis ---
+
+  Future<AudioLoudnessScanResult?> analyzeAudioLoudness(
+    String uri, {
+    double targetDbfs = -18.0,
+  }) async {
+    final trimmed = uri.trim();
+    if (trimmed.isEmpty || defaultTargetPlatform != TargetPlatform.android) {
+      return null;
+    }
+    try {
+      final safeTarget = targetDbfs.isFinite ? targetDbfs : -18.0;
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'analyzeAudioLoudness',
+        {
+          'uri': trimmed,
+          'targetDbfs': safeTarget,
+        },
+      );
+      if (res == null) return null;
+      return AudioLoudnessScanResult.fromMap(res);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<String?> trimVideoClip({
@@ -1646,7 +2104,7 @@ class OHPlatformBridge {
     required int endMs,
     required String outputPath,
   }) async {
-    if (kIsWeb || uri.isEmpty || outputPath.isEmpty) return null;
+    if (uri.isEmpty || outputPath.isEmpty) return null;
     try {
       return await _channel.invokeMethod<String>('trimVideoClip', {
         'uri': uri,
@@ -1664,7 +2122,6 @@ class OHPlatformBridge {
     required String outputFileName,
   }) async {
     if (uri.isEmpty || outputFileName.isEmpty) return null;
-    if (kIsWeb) return 'qa://audio/$outputFileName';
     try {
       return await _channel.invokeMethod<String>('extractAudioTrack', {
         'uri': uri,
@@ -1682,7 +2139,7 @@ class OHPlatformBridge {
     int fps = 8,
     int maxWidth = 360,
   }) async {
-    if (kIsWeb || uri.isEmpty) return const [];
+    if (uri.isEmpty) return const [];
     try {
       final res = await _channel.invokeMethod<List<dynamic>>(
         'extractClipFrames',
@@ -1712,7 +2169,7 @@ class OHPlatformBridge {
     int fps = 0,
     String? exportId,
   }) async {
-    if (kIsWeb || uri.trim().isEmpty || outputPath.trim().isEmpty) {
+    if (uri.trim().isEmpty || outputPath.trim().isEmpty) {
       return const NativeClipExportResult(
         success: false,
         errorCode: 'unsupported',
@@ -1765,7 +2222,7 @@ class OHPlatformBridge {
     String quality = 'medium',
     String? exportId,
   }) async {
-    if (kIsWeb || uri.trim().isEmpty || outputPath.trim().isEmpty) {
+    if (uri.trim().isEmpty || outputPath.trim().isEmpty) {
       return const NativeClipExportResult(
         success: false,
         errorCode: 'unsupported',
@@ -1816,7 +2273,7 @@ class OHPlatformBridge {
     String quality = 'medium',
     String? exportId,
   }) async {
-    if (kIsWeb || uri.trim().isEmpty) {
+    if (uri.trim().isEmpty) {
       return const NativeClipExportResult(
         success: false,
         errorCode: 'unsupported',
@@ -1869,13 +2326,6 @@ class OHPlatformBridge {
         errorMessage: 'Source URI and output filename are required',
       );
     }
-    if (kIsWeb) {
-      return NativeClipExportResult(
-        success: true,
-        exportId: exportId ?? 'qa_audio',
-        outputUri: 'qa://audio/$outputFileName',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'extractAudioTrackV2',
@@ -1907,7 +2357,6 @@ class OHPlatformBridge {
   }
 
   Future<bool> cancelClipExport({String? exportId}) async {
-    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'cancelClipExport',
@@ -1920,7 +2369,6 @@ class OHPlatformBridge {
   }
 
   Future<String> getAudioOutputName() async {
-    if (kIsWeb) return 'Speaker';
     try {
       final name = await _channel.invokeMethod<String>('getAudioOutputName');
       if (name != null && name.trim().isNotEmpty) return name.trim();
@@ -1929,7 +2377,6 @@ class OHPlatformBridge {
   }
 
   Future<String?> getInitialExternalUri() async {
-    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod<String>('getInitialExternalUri');
     } catch (_) {
@@ -1938,7 +2385,6 @@ class OHPlatformBridge {
   }
 
   Future<List<String>> getInitialExternalUriQueue() async {
-    if (kIsWeb) return const [];
     try {
       final res = await _channel
           .invokeMethod<List<dynamic>>('getInitialExternalUriQueue');
@@ -1950,7 +2396,6 @@ class OHPlatformBridge {
   }
 
   Future<IncomingMediaPayload?> getInitialExternalPayload() async {
-    if (kIsWeb) return null;
     try {
       final res = await _channel
           .invokeMethod<Map<dynamic, dynamic>>('getInitialExternalPayload');
@@ -1963,7 +2408,6 @@ class OHPlatformBridge {
   }
 
   Future<String?> getInitialQuickAction() async {
-    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod<String>('getInitialQuickAction');
     } catch (_) {
@@ -1978,7 +2422,7 @@ class OHPlatformBridge {
     required int durationMs,
     String folderName = '',
   }) async {
-    if (kIsWeb || uri.trim().isEmpty) return;
+    if (uri.trim().isEmpty) return;
     try {
       await _channel.invokeMethod<void>('updateContinueWatchingWidget', {
         'uri': uri,
@@ -1995,7 +2439,6 @@ class OHPlatformBridge {
     int maxItems = 5,
     int? accentColorInt,
   }) async {
-    if (kIsWeb) return false;
     final safeMax = maxItems.clamp(1, 10);
     final payload = items.take(safeMax).map((e) => e.toJson()).toList();
     try {
@@ -2011,7 +2454,6 @@ class OHPlatformBridge {
   }
 
   Future<bool> clearContinueWatchingWidget() async {
-    if (kIsWeb) return false;
     try {
       await _channel.invokeMethod<void>('clearContinueWatchingWidget');
       return true;
@@ -2021,7 +2463,6 @@ class OHPlatformBridge {
   }
 
   Future<bool> setWidgetMaxItems(int maxItems) async {
-    if (kIsWeb) return false;
     try {
       await _channel.invokeMethod<void>('setWidgetMaxItems', {
         'maxItems': maxItems.clamp(1, 10),
@@ -2033,7 +2474,6 @@ class OHPlatformBridge {
   }
 
   Future<void> setWidgetAccentColor(int colorInt) async {
-    if (kIsWeb) return;
     try {
       await _channel.invokeMethod<void>('setWidgetAccentColor', {
         'colorInt': colorInt,
@@ -2042,7 +2482,6 @@ class OHPlatformBridge {
   }
 
   Future<bool> pinContinueWatchingWidget() async {
-    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod<bool>('pinContinueWatchingWidget') ??
           false;
@@ -2052,16 +2491,6 @@ class OHPlatformBridge {
   }
 
   Future<List<Map<String, dynamic>>> getExternalStorageVolumes() async {
-    if (kIsWeb) {
-      return const [
-        {
-          'name': 'USB Flash Drive (OTG)',
-          'path': '/storage/USB-OTG',
-          'isRemovable': true,
-          'isPrimary': false,
-        },
-      ];
-    }
     try {
       final res = await _channel
           .invokeMethod<List<dynamic>>('getExternalStorageVolumes');
@@ -2081,7 +2510,6 @@ class OHPlatformBridge {
   }
 
   Future<SafTreeGrantInfo?> requestSafTreeAccess({String? volumeUuid}) async {
-    if (kIsWeb) return null;
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'requestSafTreeAccess',
@@ -2096,7 +2524,7 @@ class OHPlatformBridge {
   }
 
   Future<bool> releaseSafTreeAccess(String treeUri) async {
-    if (kIsWeb || treeUri.trim().isEmpty) return false;
+    if (treeUri.trim().isEmpty) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'releaseSafTreeAccess',
@@ -2109,7 +2537,6 @@ class OHPlatformBridge {
   }
 
   Future<List<SafTreeGrantInfo>> listPersistedSafTrees() async {
-    if (kIsWeb) return const [];
     try {
       final res =
           await _channel.invokeMethod<List<dynamic>>('listPersistedSafTrees');
@@ -2128,7 +2555,6 @@ class OHPlatformBridge {
     bool allowMultiple = false,
     List<String>? mimeTypes,
   }) async {
-    if (kIsWeb) return const [];
     try {
       final res = await _channel.invokeMethod<List<dynamic>>(
         'pickDocumentZeroCopy',
@@ -2150,38 +2576,6 @@ class OHPlatformBridge {
 
   Future<List<Map<String, dynamic>>> browseDirectory(String path) async {
     if (path.trim().isEmpty) return const [];
-    if (kIsWeb) {
-      if (path == '/storage/USB-OTG') {
-        return const [
-          {
-            'name': 'Trips 4K',
-            'path': '/storage/USB-OTG/Trips 4K',
-            'contentUri': 'file:///storage/USB-OTG/Trips%204K',
-            'isDirectory': true,
-            'sizeBytes': 0,
-            'modifiedAtSec': 1700000000,
-          },
-          {
-            'name': 'Direct_USB_Sample.mkv',
-            'path': '/storage/USB-OTG/Direct_USB_Sample.mkv',
-            'contentUri': 'qa://video/usb_direct.mkv',
-            'isDirectory': false,
-            'sizeBytes': 420000000,
-            'modifiedAtSec': 1700001000,
-          },
-        ];
-      }
-      return const [
-        {
-          'name': 'Sunset_Clip_4K.mp4',
-          'path': '/storage/USB-OTG/Trips 4K/Sunset_Clip_4K.mp4',
-          'contentUri': 'qa://video/sunset_4k.mp4',
-          'isDirectory': false,
-          'sizeBytes': 185000000,
-          'modifiedAtSec': 1700002000,
-        },
-      ];
-    }
     try {
       final res = await _channel.invokeMethod<List<dynamic>>(
         'browseDirectory',
@@ -2206,10 +2600,6 @@ class OHPlatformBridge {
     if (dirPath.trim().isEmpty && (treeUri == null || treeUri.trim().isEmpty)) {
       return const [];
     }
-    if (kIsWeb) {
-      final raw = await browseDirectory(dirPath);
-      return raw.map(DirectoryEntryInfo.fromMap).toList();
-    }
     try {
       final res = await _channel.invokeMethod<List<dynamic>>(
         'browseDirectory',
@@ -2232,7 +2622,7 @@ class OHPlatformBridge {
   }
 
   Future<StreamableUriInfo?> inspectStreamableUri(String uri) async {
-    if (kIsWeb || uri.trim().isEmpty) return null;
+    if (uri.trim().isEmpty) return null;
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'inspectStreamableUri',
@@ -2245,35 +2635,7 @@ class OHPlatformBridge {
     }
   }
 
-  Future<String?> getIosDocumentsDirectory() async {
-    if (kIsWeb) return null;
-    try {
-      return await _channel.invokeMethod<String>('getIosDocumentsDirectory');
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<Map<String, int>> getIosPhotosSizes(List<String> assetIds) async {
-    if (kIsWeb || assetIds.isEmpty) return const {};
-    try {
-      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
-        'getIosPhotosSizes',
-        {'ids': assetIds},
-      );
-      if (res == null) return const {};
-      return {
-        for (final entry in res.entries)
-          if (entry.value is num)
-            entry.key.toString(): (entry.value as num).toInt(),
-      };
-    } catch (_) {
-      return const {};
-    }
-  }
-
   Future<List<Map<String, dynamic>>> scanLocalVideos() async {
-    if (kIsWeb) return const [];
     try {
       final res =
           await _channel.invokeMethod<List<dynamic>>('scanLocalVideos');
@@ -2288,7 +2650,6 @@ class OHPlatformBridge {
   }
 
   Future<List<Map<String, dynamic>>> scanLocalAudio() async {
-    if (kIsWeb) return const [];
     try {
       final res = await _channel.invokeMethod<List<dynamic>>('scanLocalAudio');
       if (res == null) return const [];
@@ -2302,7 +2663,6 @@ class OHPlatformBridge {
   }
 
   Future<Map<String, dynamic>?> findSidecarSubtitle(String title) async {
-    if (kIsWeb) return null;
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'findSidecarSubtitle',
@@ -2319,7 +2679,6 @@ class OHPlatformBridge {
     String? filePath,
     String? parentTreeUri,
   }) async {
-    if (kIsWeb) return null;
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'findSidecarSubtitle',
@@ -2341,7 +2700,6 @@ class OHPlatformBridge {
     int width = 480,
     int height = 270,
   }) async {
-    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod<Uint8List>(
         'getVideoThumbnail',
@@ -2358,7 +2716,6 @@ class OHPlatformBridge {
   }
 
   Future<Uint8List?> readUriBytes(String uri) async {
-    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod<Uint8List>(
         'readUriBytes',
@@ -2370,28 +2727,6 @@ class OHPlatformBridge {
   }
 
   Future<List<Map<String, dynamic>>> getTargetFolders() async {
-    if (kIsWeb) {
-      return const [
-        {
-          'path': '/storage/emulated/0/Movies',
-          'displayName': 'Movies',
-          'relativePath': 'Movies',
-          'videoCount': 0,
-        },
-        {
-          'path': '/storage/emulated/0/Download',
-          'displayName': 'Download',
-          'relativePath': 'Download',
-          'videoCount': 0,
-        },
-        {
-          'path': '/storage/emulated/0/DCIM',
-          'displayName': 'DCIM',
-          'relativePath': 'DCIM',
-          'videoCount': 0,
-        },
-      ];
-    }
     try {
       final res =
           await _channel.invokeMethod<List<dynamic>>('getTargetFolders');
@@ -2409,19 +2744,6 @@ class OHPlatformBridge {
     required String parentPath,
     required String folderName,
   }) async {
-    if (kIsWeb) {
-      final base = parentPath.trim().isEmpty
-          ? '/storage/emulated/0/Movies'
-          : parentPath.trim().replaceAll(RegExp(r'/+$'), '');
-      final clean = folderName.trim();
-      if (clean.isEmpty) return null;
-      return {
-        'path': '$base/$clean',
-        'displayName': clean,
-        'relativePath': clean,
-        'videoCount': 0,
-      };
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'createVideoFolder',
@@ -2439,26 +2761,6 @@ class OHPlatformBridge {
     String? parentTreeUri,
     String? parentDocumentId,
   }) async {
-    if (kIsWeb) {
-      final clean = folderName.trim();
-      if (clean.isEmpty) {
-        return const NativeFolderCreateResult(
-          success: false,
-          errorCode: 'invalid_name',
-          errorMessage: 'Folder name cannot be empty',
-        );
-      }
-      final base = parentPath.trim().isEmpty
-          ? '/storage/emulated/0/Movies'
-          : parentPath.trim().replaceAll(RegExp(r'/+$'), '');
-      return NativeFolderCreateResult(
-        success: true,
-        path: '$base/$clean',
-        treeUri: parentTreeUri ?? '',
-        displayName: clean,
-        relativePath: clean,
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'createFolder',
@@ -2496,7 +2798,7 @@ class OHPlatformBridge {
     String? targetTreeUri,
     String? targetDocumentId,
   }) async {
-    if (kIsWeb || items.isEmpty) {
+    if (items.isEmpty) {
       return const FileConflictCheckResult(hasConflicts: false);
     }
     try {
@@ -2539,12 +2841,6 @@ class OHPlatformBridge {
     bool includeSidecars = true,
     String? opId,
   }) async {
-    if (kIsWeb) {
-      return NativeFileBatchResult(
-        success: true,
-        succeededCount: items.length,
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'copyFiles',
@@ -2591,12 +2887,6 @@ class OHPlatformBridge {
     bool includeSidecars = true,
     String? opId,
   }) async {
-    if (kIsWeb) {
-      return NativeFileBatchResult(
-        success: true,
-        succeededCount: items.length,
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'moveVideos',
@@ -2644,17 +2934,6 @@ class OHPlatformBridge {
     String? sourceDocumentId,
     String conflictPolicy = 'keepBoth',
   }) async {
-    if (kIsWeb) {
-      final base = targetParentPath.trim().replaceAll(RegExp(r'/+$'), '');
-      final newPath = base.isEmpty
-          ? '/storage/emulated/0/Movies/$folderName'
-          : '$base/$folderName';
-      return NativeFileBatchResult(
-        success: true,
-        succeededCount: 1,
-        newFolderPath: newPath,
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'moveFolder',
@@ -2698,7 +2977,6 @@ class OHPlatformBridge {
     String? treeUri,
     String? documentId,
   }) async {
-    if (kIsWeb) return const FolderStatsInfo();
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'getFolderStats',
@@ -2718,7 +2996,6 @@ class OHPlatformBridge {
   }
 
   Future<bool> cancelFileOperation({String? opId}) async {
-    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'cancelFileOperation',
@@ -2736,19 +3013,6 @@ class OHPlatformBridge {
     required String targetParentPath,
     required List<Map<String, String>> items,
   }) async {
-    if (kIsWeb) {
-      final base = targetParentPath.trim().replaceAll(RegExp(r'/+$'), '');
-      final newPath = base.isEmpty
-          ? '/storage/emulated/0/Movies/$folderName'
-          : '$base/$folderName';
-      return {
-        'success': true,
-        'succeededCount': items.length,
-        'failedCount': 0,
-        'newFolderPath': newPath,
-        'movedUriMap': <String, String>{},
-      };
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'moveFolder',
@@ -2775,13 +3039,6 @@ class OHPlatformBridge {
     required List<Map<String, String>> items,
     required String targetDirPath,
   }) async {
-    if (kIsWeb) {
-      return {
-        'succeededCount': items.length,
-        'failedCount': 0,
-        'movedUriMap': <String, String>{},
-      };
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'moveVideos',
@@ -2801,13 +3058,6 @@ class OHPlatformBridge {
   Future<Map<String, dynamic>> deleteVideos({
     required List<Map<String, String>> items,
   }) async {
-    if (kIsWeb) {
-      return {
-        'succeededCount': items.length,
-        'failedCount': 0,
-        'deletedUris': items.map((e) => e['contentUri'] ?? '').toList(),
-      };
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'deleteVideos',
@@ -2830,14 +3080,6 @@ class OHPlatformBridge {
     required String newDisplayName,
     String? filePath,
   }) async {
-    if (kIsWeb) {
-      return (
-        success: false,
-        newUri: null,
-        newPath: null,
-        errorMessage: 'alias_only',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'renameVideo',
@@ -2877,13 +3119,6 @@ class OHPlatformBridge {
     String? filePath,
     String? treeUri,
   }) async {
-    if (kIsWeb) {
-      return const NativeRenameResult(
-        success: false,
-        errorCode: 'alias_only',
-        errorMessage: 'Native rename unavailable on web',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'renameVideo',
@@ -2919,9 +3154,6 @@ class OHPlatformBridge {
     required String folderPath,
     required String newFolderName,
   }) async {
-    if (kIsWeb) {
-      return (success: false, newPath: null, errorMessage: 'alias_only');
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'renameFolder',
@@ -2947,13 +3179,6 @@ class OHPlatformBridge {
     String? treeUri,
     String? folderDocumentUri,
   }) async {
-    if (kIsWeb) {
-      return const NativeRenameResult(
-        success: false,
-        errorCode: 'alias_only',
-        errorMessage: 'Native folder rename unavailable on web',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'renameFolder',
@@ -2992,14 +3217,6 @@ class OHPlatformBridge {
     required bool deleteDirectory,
     required List<Map<String, String>> items,
   }) async {
-    if (kIsWeb) {
-      return (
-        success: true,
-        deletedCount: items.length,
-        failedCount: 0,
-        errorMessage: null,
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'deleteFolder',
@@ -3039,13 +3256,6 @@ class OHPlatformBridge {
     required List<Map<String, dynamic>> items,
     String? opId,
   }) async {
-    if (kIsWeb) {
-      return const NativeRecycleMoveResult(
-        success: false,
-        errorCode: 'unsupported',
-        errorMessage: 'Native Recycle Bin staging unavailable on web',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'moveToRecycleBin',
@@ -3084,13 +3294,6 @@ class OHPlatformBridge {
     String? fallbackDir,
     String? opId,
   }) async {
-    if (kIsWeb) {
-      return const NativeRecycleRestoreResult(
-        success: false,
-        errorCode: 'unsupported',
-        errorMessage: 'Native Recycle Bin restore unavailable on web',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'restoreFromRecycleBin',
@@ -3128,13 +3331,6 @@ class OHPlatformBridge {
   Future<NativeRecycleDeleteResult> permanentlyDeleteStaged(
     List<String> stagedPaths,
   ) async {
-    if (kIsWeb) {
-      return const NativeRecycleDeleteResult(
-        success: false,
-        errorCode: 'unsupported',
-        errorMessage: 'Native Recycle Bin delete unavailable on web',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'permanentlyDeleteStaged',
@@ -3169,13 +3365,6 @@ class OHPlatformBridge {
     List<String> activeStagedPaths = const [],
     bool sweepOrphans = false,
   }) async {
-    if (kIsWeb) {
-      return const NativeRecyclePurgeResult(
-        success: false,
-        errorCode: 'unsupported',
-        errorMessage: 'Native Recycle Bin purge unavailable on web',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'purgeExpiredRecycleBin',
@@ -3215,13 +3404,6 @@ class OHPlatformBridge {
     required List<Map<String, String>> items,
     String chooserTitle = 'Share',
   }) async {
-    if (kIsWeb) {
-      return const NativeShareResult(
-        success: false,
-        errorCode: 'unsupported',
-        errorMessage: 'Native Sharesheet unavailable on web',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'shareMedia',
@@ -3258,13 +3440,6 @@ class OHPlatformBridge {
     String chooserTitle = 'Share Archive',
     String? opId,
   }) async {
-    if (kIsWeb) {
-      return const NativeShareZipResult(
-        success: false,
-        errorCode: 'unsupported',
-        errorMessage: 'Native ZIP sharing unavailable on web',
-      );
-    }
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'shareFolderAsZip',
@@ -3299,12 +3474,16 @@ class OHPlatformBridge {
 
   // --- Audio Artwork & Dynamic System Accent ---
 
-  Future<Uint8List?> getAudioArtwork(String uri, {int albumId = 0}) async {
-    if (kIsWeb || uri.isEmpty) return null;
+  Future<Uint8List?> getAudioArtwork(
+    String uri, {
+    int albumId = 0,
+    int maxDim = 512,
+  }) async {
+    if (uri.isEmpty) return null;
     try {
       return await _channel.invokeMethod<Uint8List>(
         'getAudioArtwork',
-        {'uri': uri, 'albumId': albumId},
+        {'uri': uri, 'albumId': albumId, 'maxDim': maxDim},
       );
     } on MissingPluginException {
       return null;
@@ -3314,7 +3493,6 @@ class OHPlatformBridge {
   }
 
   Future<int?> getSystemDynamicAccentColor() async {
-    if (kIsWeb) return null;
     try {
       return await _channel.invokeMethod<int>('getSystemDynamicAccentColor');
     } on MissingPluginException {
@@ -3327,7 +3505,7 @@ class OHPlatformBridge {
   // --- Native MediaStore Trash (API 30+) ---
 
   Future<bool> isMediaStoreTrashSupported(String uri) async {
-    if (kIsWeb || uri.isEmpty) return false;
+    if (uri.isEmpty) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'isMediaStoreTrashSupported',
@@ -3342,7 +3520,7 @@ class OHPlatformBridge {
   }
 
   Future<Map<String, String>> queryNativeTrashState(List<String> uris) async {
-    if (kIsWeb || uris.isEmpty) return const {};
+    if (uris.isEmpty) return const {};
     try {
       final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
         'queryNativeTrashState',
@@ -3360,7 +3538,7 @@ class OHPlatformBridge {
     required List<String> uris,
     bool trashed = true,
   }) async {
-    if (kIsWeb || uris.isEmpty) return false;
+    if (uris.isEmpty) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'requestNativeTrash',
@@ -3375,7 +3553,7 @@ class OHPlatformBridge {
   }
 
   Future<bool> requestNativeDelete(List<String> uris) async {
-    if (kIsWeb || uris.isEmpty) return false;
+    if (uris.isEmpty) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'requestNativeDelete',
@@ -3398,7 +3576,6 @@ class OHPlatformBridge {
         !AppUpdateSecurity.isAllowedBrowserUpdateUrl(trimmed)) {
       return false;
     }
-    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'openExternalUrl',
@@ -3418,7 +3595,7 @@ class OHPlatformBridge {
     required String fileName,
     String sha256 = '',
   }) async {
-    if (kIsWeb || url.isEmpty) return false;
+    if (url.isEmpty) return false;
     try {
       return await _channel.invokeMethod<bool>(
             'startUpdateDownload',
@@ -3438,7 +3615,6 @@ class OHPlatformBridge {
   }
 
   Future<bool> pauseUpdateDownload() async {
-    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod<bool>('pauseUpdateDownload') ?? false;
     } on MissingPluginException {
@@ -3454,7 +3630,6 @@ class OHPlatformBridge {
     String? fileName,
     String? sha256,
   }) async {
-    if (kIsWeb) return false;
     try {
       final args = <String, dynamic>{
         if (url != null && url.isNotEmpty) 'url': url,
@@ -3475,13 +3650,499 @@ class OHPlatformBridge {
   }
 
   Future<bool> cancelUpdateDownload() async {
-    if (kIsWeb) return false;
     try {
       return await _channel.invokeMethod<bool>('cancelUpdateDownload') ?? false;
     } on MissingPluginException {
       return false;
     } on PlatformException {
       return false;
+    }
+  }
+
+  /// Displays a lightweight Android system notification when a newer app
+  /// version is available. Safe no-op returning `false` on non-Android hosts
+  /// or when notifications are disabled.
+  Future<bool> showUpdateAvailableNotification({
+    required String version,
+    required String title,
+    required String body,
+    bool isUrgent = false,
+  }) async {
+    if (defaultTargetPlatform != TargetPlatform.android ||
+        version.trim().isEmpty) {
+      return false;
+    }
+    try {
+      return await _channel.invokeMethod<bool>(
+            'showUpdateAvailableNotification',
+            {
+              'version': version.trim(),
+              'title': title,
+              'body': body,
+              'isUrgent': isUrgent,
+            },
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // --- Pro Audio: Lyrics, Tag Editor+, Audio Cutter, Widget & Shortcuts ---
+
+  Future<AudioLyricsReadResult> readAudioLyrics(
+    String uri, {
+    String filePath = '',
+  }) async {
+    final trimmedUri = uri.trim();
+    final trimmedPath = filePath.trim();
+    if (trimmedUri.isEmpty && trimmedPath.isEmpty) {
+      return const AudioLyricsReadResult();
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'readAudioLyrics',
+        {
+          'uri': trimmedUri,
+          'filePath': trimmedPath,
+        },
+      );
+      if (res != null) return AudioLyricsReadResult.fromMap(res);
+    } on MissingPluginException {
+      return const AudioLyricsReadResult();
+    } on PlatformException {
+      return const AudioLyricsReadResult();
+    } catch (_) {}
+    return const AudioLyricsReadResult();
+  }
+
+  Future<SidecarLyricsWriteResult> writeSidecarLyrics({
+    required String filePath,
+    required String content,
+  }) async {
+    final trimmedPath = filePath.trim();
+    if (trimmedPath.isEmpty) {
+      return const SidecarLyricsWriteResult(
+        success: false,
+        writtenToFile: false,
+        error: 'invalid_path',
+      );
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'writeSidecarLyrics',
+        {
+          'filePath': trimmedPath,
+          'content': content,
+        },
+      );
+      if (res != null) return SidecarLyricsWriteResult.fromMap(res);
+    } on MissingPluginException {
+      return const SidecarLyricsWriteResult(
+        success: false,
+        writtenToFile: false,
+        error: 'unsupported',
+      );
+    } on PlatformException catch (e) {
+      return SidecarLyricsWriteResult(
+        success: false,
+        writtenToFile: false,
+        error: e.message ?? e.code,
+      );
+    } catch (e) {
+      return SidecarLyricsWriteResult(
+        success: false,
+        writtenToFile: false,
+        error: e.toString(),
+      );
+    }
+    return const SidecarLyricsWriteResult(
+      success: false,
+      writtenToFile: false,
+      error: 'null_response',
+    );
+  }
+
+  Future<AudioTagWriteResult> writeAudioTags({
+    required String uri,
+    String filePath = '',
+    String? title,
+    String? artist,
+    String? album,
+    String? albumArtist,
+    String? genre,
+    int? year,
+    int? trackNumber,
+    String? comment,
+    String? coverPath,
+    bool clearCover = false,
+  }) async {
+    final trimmedUri = uri.trim();
+    final trimmedPath = filePath.trim();
+    if (trimmedUri.isEmpty && trimmedPath.isEmpty) {
+      return const AudioTagWriteResult(
+        success: false,
+        error: 'invalid_uri',
+      );
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'writeAudioTags',
+        {
+          'uri': trimmedUri,
+          'filePath': trimmedPath,
+          'title': ?title,
+          'artist': ?artist,
+          'album': ?album,
+          'albumArtist': ?albumArtist,
+          'genre': ?genre,
+          'year': ?year,
+          'trackNumber': ?trackNumber,
+          'comment': ?comment,
+          'coverPath': ?coverPath,
+          'clearCover': clearCover,
+        },
+      );
+      if (res != null) return AudioTagWriteResult.fromMap(res);
+    } on MissingPluginException {
+      return const AudioTagWriteResult(
+        success: false,
+        error: 'unsupported',
+      );
+    } on PlatformException catch (e) {
+      return AudioTagWriteResult(
+        success: false,
+        error: e.message ?? e.code,
+      );
+    } catch (e) {
+      return AudioTagWriteResult(
+        success: false,
+        error: e.toString(),
+      );
+    }
+    return const AudioTagWriteResult(
+      success: false,
+      error: 'null_response',
+    );
+  }
+
+  Future<AudioWaveformResult> extractAudioWaveform(
+    String uri, {
+    int sampleCount = 72,
+  }) async {
+    final trimmedUri = uri.trim();
+    final safeCount = sampleCount.clamp(24, 160);
+    if (trimmedUri.isEmpty) {
+      return AudioWaveformResult.fallback(
+        trimmedUri,
+        sampleCount: safeCount,
+      );
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'extractAudioWaveform',
+        {
+          'uri': trimmedUri,
+          'sampleCount': safeCount,
+        },
+      );
+      if (res != null) {
+        final parsed = AudioWaveformResult.fromMap(res);
+        if (parsed.peaks.isNotEmpty) return parsed;
+        return AudioWaveformResult.fallback(
+          trimmedUri,
+          sampleCount: safeCount,
+          durationMs: parsed.durationMs,
+        );
+      }
+    } on MissingPluginException {
+      return AudioWaveformResult.fallback(
+        trimmedUri,
+        sampleCount: safeCount,
+      );
+    } on PlatformException {
+      return AudioWaveformResult.fallback(
+        trimmedUri,
+        sampleCount: safeCount,
+      );
+    } catch (_) {}
+    return AudioWaveformResult.fallback(
+      trimmedUri,
+      sampleCount: safeCount,
+    );
+  }
+
+  Future<AudioCutResult> cutAudioFile({
+    required String uri,
+    required int startMs,
+    required int endMs,
+    required String outputName,
+    String format = 'm4a',
+    int fadeInMs = 0,
+    int fadeOutMs = 0,
+  }) async {
+    final trimmedUri = uri.trim();
+    final safeFormat = format.trim().toLowerCase() == 'wav' ? 'wav' : 'm4a';
+    final safeFadeIn = fadeInMs < 0 ? 0 : fadeInMs;
+    final safeFadeOut = fadeOutMs < 0 ? 0 : fadeOutMs;
+    if (trimmedUri.isEmpty || startMs < 0 || endMs <= startMs) {
+      return const AudioCutResult(
+        success: false,
+        error: 'invalid_range',
+      );
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'cutAudioFile',
+        {
+          'uri': trimmedUri,
+          'startMs': startMs,
+          'endMs': endMs,
+          'outputName': outputName.trim(),
+          'format': safeFormat,
+          'fadeInMs': safeFadeIn,
+          'fadeOutMs': safeFadeOut,
+        },
+      );
+      if (res != null) return AudioCutResult.fromMap(res);
+    } on MissingPluginException {
+      return const AudioCutResult(
+        success: false,
+        error: 'unsupported',
+      );
+    } on PlatformException catch (e) {
+      return AudioCutResult(
+        success: false,
+        error: e.message ?? e.code,
+      );
+    } catch (e) {
+      return AudioCutResult(
+        success: false,
+        error: e.toString(),
+      );
+    }
+    return const AudioCutResult(
+      success: false,
+      error: 'null_response',
+    );
+  }
+
+  Future<bool> updateAudioNotificationActions({
+    required bool isFavorite,
+    required bool shuffleEnabled,
+    required String repeatMode,
+    required bool showFavorite,
+    required bool showShuffle,
+    required bool showRepeat,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>(
+            'updateAudioNotificationActions',
+            {
+              'isFavorite': isFavorite,
+              'shuffleEnabled': shuffleEnabled,
+              'repeatMode': repeatMode,
+              'showFavorite': showFavorite,
+              'showShuffle': showShuffle,
+              'showRepeat': showRepeat,
+            },
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> updateAudioWidget({
+    required String uri,
+    required String title,
+    required String artist,
+    required String album,
+    required bool isPlaying,
+    required bool isFavorite,
+    required bool shuffleEnabled,
+    required String repeatMode,
+    required int positionMs,
+    required int durationMs,
+    String? customCoverPath,
+  }) async {
+    try {
+      return await _channel.invokeMethod<bool>(
+            'updateAudioWidget',
+            {
+              'uri': uri,
+              'title': title,
+              'artist': artist,
+              'album': album,
+              'isPlaying': isPlaying,
+              'isFavorite': isFavorite,
+              'shuffleEnabled': shuffleEnabled,
+              'repeatMode': repeatMode,
+              'positionMs': positionMs < 0 ? 0 : positionMs,
+              'durationMs': durationMs < 0 ? 0 : durationMs,
+              'customCoverPath': ?customCoverPath,
+            },
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> requestPinAudioWidget() async {
+    try {
+      return await _channel.invokeMethod<bool>('requestPinAudioWidget') ??
+          false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<Map<String, dynamic>?> consumePendingWidgetFavorite() async {
+    try {
+      final res = await _channel
+          .invokeMethod<Map<dynamic, dynamic>>('consumePendingWidgetFavorite');
+      if (res == null) return null;
+      return _toStringKeyMap(res);
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<AudioShortcutResult> pinAudioShortcut({
+    required String shortcutId,
+    required String label,
+    required String targetType,
+    required String targetId,
+  }) async {
+    final trimmedId = shortcutId.trim();
+    final trimmedLabel = label.trim();
+    if (trimmedId.isEmpty || trimmedLabel.isEmpty) {
+      return const AudioShortcutResult(
+        supported: false,
+        requested: false,
+        error: 'invalid_args',
+      );
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'pinAudioShortcut',
+        {
+          'shortcutId': trimmedId,
+          'label': trimmedLabel,
+          'targetType': targetType.trim(),
+          'targetId': targetId.trim(),
+        },
+      );
+      if (res != null) return AudioShortcutResult.fromMap(res);
+    } on MissingPluginException {
+      return const AudioShortcutResult(
+        supported: false,
+        requested: false,
+        error: 'unsupported',
+      );
+    } on PlatformException catch (e) {
+      return AudioShortcutResult(
+        supported: false,
+        requested: false,
+        error: e.message ?? e.code,
+      );
+    } catch (e) {
+      return AudioShortcutResult(
+        supported: false,
+        requested: false,
+        error: e.toString(),
+      );
+    }
+    return const AudioShortcutResult(
+      supported: false,
+      requested: false,
+      error: 'null_response',
+    );
+  }
+
+  Future<AudioFolderRenameResult> renameAudioFolder({
+    required String folderPath,
+    required String newName,
+  }) async {
+    final trimmedPath = folderPath.trim();
+    final trimmedName = newName.trim();
+    if (trimmedPath.isEmpty || trimmedName.isEmpty) {
+      return const AudioFolderRenameResult(
+        success: false,
+        renamedOnDisk: false,
+        error: 'invalid_args',
+      );
+    }
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'renameAudioFolder',
+        {
+          'folderPath': trimmedPath,
+          'newName': trimmedName,
+        },
+      );
+      if (res != null) return AudioFolderRenameResult.fromMap(res);
+    } on MissingPluginException {
+      return const AudioFolderRenameResult(
+        success: false,
+        renamedOnDisk: false,
+        error: 'alias_only',
+      );
+    } on PlatformException catch (e) {
+      return AudioFolderRenameResult(
+        success: false,
+        renamedOnDisk: false,
+        error: e.message ?? e.code,
+      );
+    } catch (e) {
+      return AudioFolderRenameResult(
+        success: false,
+        renamedOnDisk: false,
+        error: e.toString(),
+      );
+    }
+    return const AudioFolderRenameResult(
+      success: false,
+      renamedOnDisk: false,
+      error: 'null_response',
+    );
+  }
+
+  Future<AudioShortcutLaunch?> getInitialShortcutLaunch() async {
+    try {
+      final res = await _channel.invokeMethod<Map<dynamic, dynamic>>(
+        'getInitialShortcutLaunch',
+      );
+      if (res == null) return null;
+      final parsed = AudioShortcutLaunch.fromMap(res);
+      return parsed.isEmpty ? null : parsed;
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    } catch (_) {
+      return null;
     }
   }
 

@@ -160,9 +160,9 @@ jobs:
 
             [**Download for Android · تحميل للأندرويد**](https://github.com/${{ github.repository }}/releases/download/${{ needs.build-android.outputs.release_tag }}/OH-Player-Universal.apk)
 
-            One universal installer for ARMv7, ARM64 and x86_64. Instant Continue Watching on video exit, a persistent Global Audio Mini-Player above the bottom bar across all main tabs, and a faster multi-connection Range update downloader with a Download in Browser fallback.
+            One universal installer for ARMv7, ARM64 and x86_64. Pro Audio Library (Artists, Albums, Genres, Smart Playlists & Multi-Queues), Spotify-style Live Lyrics with tap-to-seek and hideable cover overlay, Tag Editor+, Waveform Audio Cutter, Home Screen Audio Widget, Continue Watching, and a faster multi-connection Range update downloader.
 
-            ملف تثبيت واحد شامل لكل الأجهزة المدعومة. ظهور فوري للفيديو في «متابعة المشاهدة» عند الخروج، وشريط صوتيات مصغّر دائم فوق شريط التنقل في كل التبويبات الرئيسية، ومحرك تنزيل تحديثات أسرع متعدد المسارات مع خيار التنزيل عبر المتصفح.
+            ملف تثبيت واحد شامل لكل الأجهزة المدعومة. مكتبة صوت احترافية (الفنانون، الألبومات، التصنيفات، القوائم الذكية، وقوائم الانتظار المتعددة)، كلمات متزامنة مباشرة بأسلوب سبوتيفاي مع خيار الإخفاء عن الغلاف، محرر الوسوم+، قص الصوت بالموجات، وويدجت الصوت للشاشة الرئيسية، مع متابعة المشاهدة وتنزيل تحديثات أسرع متعدد المسارات.
 
             **Android 8.0+ · Direct GitHub Updates · 100% Offline Local Playback · Zero Ads**
           fail_on_unmatched_files: true

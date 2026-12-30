@@ -8,7 +8,6 @@ import 'package:gal/gal.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/platform/oh_platform_bridge.dart';
@@ -64,10 +63,7 @@ class PlayerController extends ChangeNotifier {
         _customEngineFactory = engineFactory,
         _requestNotificationPermission = requestNotificationPermission,
         _bridge = platformBridge ?? OHPlatformBridge(),
-        _hardware = hardwareController ??
-            (kIsWeb
-                ? NoopSystemHardwareController()
-                : DeviceSystemHardwareController()),
+        _hardware = hardwareController ?? DeviceSystemHardwareController(),
         _state = PlayerUiState(
           controlsVisible: false,
           title: args.title,
@@ -224,14 +220,6 @@ class PlayerController extends ChangeNotifier {
   PlayerEngineAdapter _createEngineForMode(DecoderMode mode) {
     final custom = _customEngineFactory;
     if (custom != null) return custom(mode);
-    if (kIsWeb || _currentContentUri.startsWith('qa://')) {
-      return QaPreviewPlayerEngineAdapter(
-        initialDuration: Duration(
-          milliseconds:
-              args.initialDurationMs > 0 ? args.initialDurationMs : 25000,
-        ),
-      );
-    }
     return MpvPlayerEngineAdapter(
       initialDecoder: mode,
       useMediaCodecEmbed: _isAndroidEmulator && mode != DecoderMode.software,
@@ -674,17 +662,7 @@ class PlayerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String> _resolvePlayableUri(String rawUri) async {
-    if (!kIsWeb && rawUri.startsWith('ph://')) {
-      try {
-        final id = rawUri.substring(5);
-        final entity = await AssetEntity.fromId(id);
-        final file = await entity?.file;
-        if (file != null) return file.path;
-      } catch (_) {}
-    }
-    return rawUri;
-  }
+  Future<String> _resolvePlayableUri(String rawUri) async => rawUri;
 
   VideoItem? _findNextEpisodeFor(String uri) {
     if (args.playlistVideos.isEmpty) return null;
@@ -1616,11 +1594,9 @@ class PlayerController extends ChangeNotifier {
         await _requestNotificationPermission();
         return;
       }
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-        final status = await Permission.notification.status;
-        if (!status.isGranted) {
-          await Permission.notification.request();
-        }
+      final status = await Permission.notification.status;
+      if (!status.isGranted) {
+        await Permission.notification.request();
       }
     } catch (_) {
     } finally {
@@ -1972,13 +1948,6 @@ class PlayerController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (kIsWeb) {
-      _state = _state.copyWith(
-        lastScreenshotFeedback: ScreenshotFeedback.captured,
-      );
-      notifyListeners();
-      return;
-    }
     try {
       var albumGranted =
           await Gal.hasAccess(toAlbum: true) || await Gal.requestAccess(toAlbum: true);
@@ -2038,18 +2007,6 @@ class PlayerController extends ChangeNotifier {
     );
     notifyListeners();
 
-    if (kIsWeb) {
-      _state = _state.copyWith(
-        isExportingClip: false,
-        clearActiveClipExportId: true,
-        clipExportProgressPercent: 100,
-        lastClipExportStatus: ClipExportStatus.saved,
-        lastClipExportFormat: effectiveOptions.format,
-      );
-      notifyListeners();
-      return;
-    }
-
     File? tempFile;
     var keepTempForShare = false;
     try {
@@ -2072,10 +2029,8 @@ class PlayerController extends ChangeNotifier {
         return;
       }
 
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        await _ensureNotificationPermission();
-        if (_disposed || _exportCancelledLocally) return;
-      }
+      await _ensureNotificationPermission();
+      if (_disposed || _exportCancelledLocally) return;
 
       final range = ClipExportService.computeRangeForOptions(
         options: effectiveOptions,
@@ -2378,13 +2333,10 @@ class PlayerController extends ChangeNotifier {
 
   Future<void> _loadChaptersFromEngine(PlayerEngineAdapter engine) async {
     final raw = await engine.getMpvProperty('chapter-list');
-    var parsed = ChapterExtractor.parseMpvChapterListJson(
+    final parsed = ChapterExtractor.parseMpvChapterListJson(
       raw,
       _state.durationMs,
     );
-    if (parsed.isEmpty && (kIsWeb || _currentContentUri.startsWith('qa://'))) {
-      parsed = ChapterExtractor.buildDemoChapters(_state.durationMs);
-    }
     if (!_disposed && parsed.isNotEmpty) {
       _state = _state.copyWith(chapters: parsed);
       notifyListeners();
@@ -2445,7 +2397,7 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _tryAutoLoadSidecarSubtitle() async {
-    if (kIsWeb || args.isVaultPlayback || _parsedExternalCues.isNotEmpty) return;
+    if (args.isVaultPlayback || _parsedExternalCues.isNotEmpty) return;
     try {
       final lookupName = (_currentDisplayName?.trim().isNotEmpty == true)
           ? _currentDisplayName!.trim()
@@ -2870,7 +2822,6 @@ class PlayerController extends ChangeNotifier {
   }
 
   Future<void> _refreshBattery() async {
-    if (kIsWeb) return;
     try {
       final level = await Battery().batteryLevel;
       if (!_disposed && level >= 0 && level <= 100) {

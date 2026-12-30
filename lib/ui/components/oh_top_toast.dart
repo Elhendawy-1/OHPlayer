@@ -13,6 +13,7 @@ VoidCallback? _activeTopToastCancel;
 void showOhTopToast(
   BuildContext context,
   String message, {
+  String? subtitle,
   String? actionLabel,
   VoidCallback? onAction,
   Duration duration = const Duration(seconds: 3),
@@ -52,6 +53,7 @@ void showOhTopToast(
   entry = OverlayEntry(
     builder: (ctx) => _OhTopToastCard(
       message: message,
+      subtitle: subtitle,
       accent: accent,
       icon: icon ?? Icons.check_circle_rounded,
       actionLabel: actionLabel,
@@ -86,6 +88,7 @@ void _dismissActiveTopToastImmediate() {
 class _OhTopToastCard extends StatefulWidget {
   const _OhTopToastCard({
     required this.message,
+    this.subtitle,
     required this.accent,
     required this.icon,
     required this.duration,
@@ -96,6 +99,7 @@ class _OhTopToastCard extends StatefulWidget {
   });
 
   final String message;
+  final String? subtitle;
   final Color accent;
   final IconData icon;
   final Duration duration;
@@ -214,16 +218,37 @@ class _OhTopToastCardState extends State<_OhTopToastCard>
               ),
               const SizedBox(width: 10),
               Flexible(
-                child: Text(
-                  widget.message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: OHPalette.textPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    height: 1.25,
-                  ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      widget.message,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: OHPalette.textPrimary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        height: 1.25,
+                      ),
+                    ),
+                    if (widget.subtitle != null &&
+                        widget.subtitle!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        widget.subtitle!,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: OHPalette.textPrimary.withValues(alpha: 0.72),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                          height: 1.25,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               if (widget.actionLabel != null && widget.onAction != null) ...[

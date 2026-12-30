@@ -5,8 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:oh_player/core/platform/oh_platform_bridge.dart';
 import 'package:oh_player/data/db/in_memory_oh_store.dart';
 import 'package:oh_player/data/db/oh_data_store.dart';
-import 'package:oh_player/data/update/app_update_io_stub.dart'
-    if (dart.library.io) 'package:oh_player/data/update/app_update_io.dart';
+import 'package:oh_player/data/update/app_update_io.dart';
 import 'package:oh_player/data/update/app_update_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

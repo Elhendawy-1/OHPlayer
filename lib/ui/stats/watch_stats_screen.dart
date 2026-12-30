@@ -7,9 +7,20 @@ import '../../data/stats/watch_stats_analyzer.dart';
 import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../library/library_notifier.dart';
+import 'audio_stats_tab.dart';
 
 class WatchStatsScreen extends ConsumerWidget {
-  const WatchStatsScreen({super.key});
+  const WatchStatsScreen({
+    super.key,
+    this.initialTabIndex = 0,
+    this.csvExporterOverride,
+  });
+
+  final int initialTabIndex;
+
+  @visibleForTesting
+  final Future<bool> Function(String csv, String fileName)?
+      csvExporterOverride;
 
   String _formatHoursMinutes(int totalSeconds, AppLocalizations l10n) {
     if (totalSeconds <= 0) return l10n.watchStatsUnitSecs(0);
@@ -30,6 +41,92 @@ class WatchStatsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
+    final accent = Theme.of(context).colorScheme.primary;
+    final safeInitialIndex = initialTabIndex.clamp(0, 1);
+
+    return DefaultTabController(
+      length: 2,
+      initialIndex: safeInitialIndex,
+      child: Scaffold(
+        backgroundColor: colors.background,
+        appBar: AppBar(
+          backgroundColor: colors.background,
+          title: Text(
+            l10n.watchStatsTitle,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          bottom: TabBar(
+            indicatorColor: accent,
+            labelColor: accent,
+            unselectedLabelColor: colors.textSecondary,
+            dividerColor: colors.borderHairline,
+            tabs: [
+              Tab(
+                key: const ValueKey('watch_stats_tab_video'),
+                height: 44,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.ondemand_video_rounded, size: 18),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        l10n.watchStatsTabVideo,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Tab(
+                key: const ValueKey('watch_stats_tab_audio'),
+                height: 44,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.headphones_rounded, size: 18),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        l10n.watchStatsTabAudio,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _VideoStatsTabBody(
+              formatHoursMinutes: _formatHoursMinutes,
+            ),
+            AudioStatsTab(
+              csvExporterOverride: csvExporterOverride,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _VideoStatsTabBody extends ConsumerWidget {
+  const _VideoStatsTabBody({
+    required this.formatHoursMinutes,
+  });
+
+  final String Function(int totalSeconds, AppLocalizations l10n)
+      formatHoursMinutes;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
     final accent = Theme.of(context).colorScheme.primary;
     final lib = ref.watch(libraryProvider);
     final ext = ref.watch(watchStatsMetadataProvider);
@@ -42,18 +139,9 @@ class WatchStatsScreen extends ConsumerWidget {
 
     final totalWatchedSec = stats.totalWatchedMs ~/ 1000;
 
-    return Scaffold(
-      backgroundColor: context.ohColors.background,
-      appBar: AppBar(
-        backgroundColor: context.ohColors.background,
-        title: Text(
-          l10n.watchStatsTitle,
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-        ),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-        children: [
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: [
           // Hero Watch Time Card
           Container(
             padding: const EdgeInsets.all(20),
@@ -76,7 +164,7 @@ class WatchStatsScreen extends ConsumerWidget {
                 const SizedBox(height: 6),
                 Text(
                   Formatters.ltrIsolate(
-                    _formatHoursMinutes(totalWatchedSec, l10n),
+                    formatHoursMinutes(totalWatchedSec, l10n),
                   ),
                   style: TextStyle(
                     color: accent,
@@ -113,7 +201,7 @@ class WatchStatsScreen extends ConsumerWidget {
                   icon: Icons.bolt_rounded,
                   label: l10n.watchStatsTimeSaved,
                   value: Formatters.ltrIsolate(
-                    _formatHoursMinutes(stats.timeSavedSec, l10n),
+                    formatHoursMinutes(stats.timeSavedSec, l10n),
                   ),
                   color: OHPalette.warmGold,
                 ),
@@ -273,7 +361,7 @@ class WatchStatsScreen extends ConsumerWidget {
                     ),
                     trailing: Text(
                       Formatters.ltrIsolate(
-                        _formatHoursMinutes(folder.watchedMs ~/ 1000, l10n),
+                        formatHoursMinutes(folder.watchedMs ~/ 1000, l10n),
                       ),
                       style: TextStyle(
                         color: accent,
@@ -285,7 +373,6 @@ class WatchStatsScreen extends ConsumerWidget {
                 ),
               ),
         ],
-      ),
     );
   }
 }
@@ -316,12 +403,17 @@ class _KpiTile extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(height: 6),
-          Text(
-            value,
-            style: TextStyle(
-              color: context.ohColors.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: context.ohColors.textPrimary,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           const SizedBox(height: 2),

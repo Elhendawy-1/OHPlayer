@@ -1,7 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image/image.dart' as img;
@@ -9,14 +9,82 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../core/theme/oh_theme.dart';
+import '../../data/store/audio_customization_store.dart';
 import '../../data/store/extended_metadata_store.dart';
+import '../../l10n/app_localizations.dart';
+
+Uint8List? _decodeAndResizeCoverIsolate(Uint8List rawBytes) {
+  final decoded = img.decodeImage(rawBytes);
+  if (decoded == null) return null;
+  final resized = (decoded.width > 800 || decoded.height > 800)
+      ? img.copyResize(
+          decoded,
+          width: decoded.width >= decoded.height ? 800 : null,
+          height: decoded.height > decoded.width ? 800 : null,
+        )
+      : decoded;
+  return Uint8List.fromList(img.encodeJpg(resized, quality: 86));
+}
+
+/// Copies and downscales a picked cover image into the permanent app
+/// `audio_covers/` directory with a unique timestamped filename, deleting any
+/// previous custom cover file and evicting Flutter's `ImageCache` so the new
+/// artwork renders immediately across every view.
+Future<String?> persistPermanentAudioCover({
+  required String sourcePath,
+  required String contentUri,
+  String? previousCoverPath,
+}) async {
+  final trimmedSrc = sourcePath.trim();
+  if (trimmedSrc.isEmpty) return null;
+  final srcFile = File(trimmedSrc);
+  if (!srcFile.existsSync()) return null;
+
+  final docsDir = await getApplicationDocumentsDirectory();
+  final coversDir = Directory(p.join(docsDir.path, 'audio_covers'));
+  if (!coversDir.existsSync()) {
+    await coversDir.create(recursive: true);
+  }
+
+  final bytes = await srcFile.readAsBytes();
+  final resizedBytes = await compute(_decodeAndResizeCoverIsolate, bytes);
+  final outPath = p.join(
+    coversDir.path,
+    'cover_${contentUri.hashCode.abs()}_${DateTime.now().millisecondsSinceEpoch}.jpg',
+  );
+  if (resizedBytes != null) {
+    await File(outPath).writeAsBytes(resizedBytes, flush: true);
+  } else {
+    await srcFile.copy(outPath);
+  }
+
+  if (previousCoverPath != null &&
+      previousCoverPath.trim().isNotEmpty &&
+      previousCoverPath.trim() != outPath) {
+    final prevFile = File(previousCoverPath.trim());
+    try {
+      await FileImage(prevFile).evict();
+    } catch (_) {}
+    try {
+      if (prevFile.existsSync() &&
+          p.isWithin(coversDir.path, prevFile.path)) {
+        await prevFile.delete();
+      }
+    } catch (_) {}
+  }
+
+  try {
+    await FileImage(File(outPath)).evict();
+  } catch (_) {}
+  return outPath;
+}
 
 /// Reusable widget that displays an audio track's artwork in priority order:
-/// 1. User-selected custom cover image file
+/// 1. User-selected custom cover image file (from `AudioExtraMeta` or `AudioTagOverride`)
 /// 2. User-selected gradient preset
 /// 3. Embedded album art bytes
 /// 4. Clean OLED music icon badge
-class AudioArtworkWidget extends StatelessWidget {
+class AudioArtworkWidget extends ConsumerWidget {
   const AudioArtworkWidget({
     super.key,
     required this.contentUri,
@@ -26,6 +94,8 @@ class AudioArtworkWidget extends StatelessWidget {
     this.iconSize,
     this.accentColor,
     this.audioMeta,
+    this.customCoverPathOverride,
+    this.resolveOverridesFromProvider = true,
   });
 
   final String contentUri;
@@ -35,25 +105,63 @@ class AudioArtworkWidget extends StatelessWidget {
   final double? iconSize;
   final Color? accentColor;
   final AudioExtraMeta? audioMeta;
+  final String? customCoverPathOverride;
+  final bool resolveOverridesFromProvider;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final oh = context.ohColors;
     final accent = accentColor ?? Theme.of(context).colorScheme.primary;
     final effectiveIconSize = iconSize ?? (size * 0.46).clamp(16.0, 96.0);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final rawPixels = (size * dpr).round();
+    final decodeDim = rawPixels <= 144
+        ? 144
+        : (rawPixels <= 256
+            ? 256
+            : (rawPixels <= 512 ? 512 : 768));
 
-    final customPath = audioMeta?.customCoverPath;
+    final tagOverrideCover = resolveOverridesFromProvider
+        ? ref.watch(
+            audioCustomizationProvider.select(
+              (s) => s.tagOverrideFor(contentUri)?.customCoverPath,
+            ),
+          )
+        : null;
+    final extCover = audioMeta?.customCoverPath ??
+        (resolveOverridesFromProvider
+            ? ref.watch(
+                extendedMetadataProvider.select(
+                  (s) => s.audioFor(contentUri).customCoverPath,
+                ),
+              )
+            : null);
+
+    final customPath = (customCoverPathOverride?.trim().isNotEmpty == true)
+        ? customCoverPathOverride!.trim()
+        : (extCover?.trim().isNotEmpty == true
+            ? extCover!.trim()
+            : (tagOverrideCover?.trim().isNotEmpty == true
+                ? tagOverrideCover!.trim()
+                : null));
     if (customPath != null && customPath.isNotEmpty) {
       final file = File(customPath);
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Image.file(
-            file,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => _fallback(oh, accent, effectiveIconSize),
+      return RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(borderRadius),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Image.file(
+              file,
+              key: ValueKey('audio_cover_file_$customPath'),
+              fit: BoxFit.cover,
+              cacheWidth: decodeDim,
+              filterQuality: FilterQuality.low,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) =>
+                  _fallback(oh, accent, effectiveIconSize),
+            ),
           ),
         ),
       );
@@ -83,16 +191,21 @@ class AudioArtworkWidget extends StatelessWidget {
     }
 
     if (embeddedBytes != null && embeddedBytes!.isNotEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(borderRadius),
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Image.memory(
-            embeddedBytes!,
-            fit: BoxFit.cover,
-            gaplessPlayback: true,
-            errorBuilder: (_, _, _) => _fallback(oh, accent, effectiveIconSize),
+      return RepaintBoundary(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(borderRadius),
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Image.memory(
+              embeddedBytes!,
+              fit: BoxFit.cover,
+              cacheWidth: decodeDim,
+              filterQuality: FilterQuality.low,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) =>
+                  _fallback(oh, accent, effectiveIconSize),
+            ),
           ),
         ),
       );
@@ -146,6 +259,7 @@ class AudioCoverPickerSheet extends ConsumerStatefulWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => AudioCoverPickerSheet(
@@ -164,6 +278,7 @@ class _AudioCoverPickerSheetState extends ConsumerState<AudioCoverPickerSheet> {
   bool _isSaving = false;
 
   Future<void> _pickImage() async {
+    final l10n = AppLocalizations.of(context);
     final isRtl = Directionality.of(context) == TextDirection.rtl;
     setState(() => _isSaving = true);
     try {
@@ -177,40 +292,41 @@ class _AudioCoverPickerSheetState extends ConsumerState<AudioCoverPickerSheet> {
         return;
       }
 
-      final bytes = await File(srcPath).readAsBytes();
-      final decoded = img.decodeImage(bytes);
-      final docsDir = await getApplicationDocumentsDirectory();
-      final coversDir = Directory(p.join(docsDir.path, 'audio_covers'));
-      if (!coversDir.existsSync()) {
-        await coversDir.create(recursive: true);
-      }
-      final outPath = p.join(
-        coversDir.path,
-        'cover_${widget.contentUri.hashCode.abs()}.jpg',
+      final prevCover = ref
+          .read(extendedMetadataProvider)
+          .audioFor(widget.contentUri)
+          .customCoverPath;
+      final outPath = await persistPermanentAudioCover(
+        sourcePath: srcPath,
+        contentUri: widget.contentUri,
+        previousCoverPath: prevCover,
       );
-      if (decoded != null) {
-        final resized = (decoded.width > 800 || decoded.height > 800)
-            ? img.copyResize(
-                decoded,
-                width: decoded.width >= decoded.height ? 800 : null,
-                height: decoded.height > decoded.width ? 800 : null,
-              )
-            : decoded;
-        await File(outPath).writeAsBytes(img.encodeJpg(resized, quality: 86));
-      } else {
-        await File(srcPath).copy(outPath);
+      if (outPath == null || outPath.isEmpty) {
+        if (mounted) setState(() => _isSaving = false);
+        return;
       }
 
       ref.read(extendedMetadataProvider.notifier).setAudioCustomCover(
             widget.contentUri,
             filePath: outPath,
           );
+      final existingTagOv = ref
+          .read(audioCustomizationProvider)
+          .tagOverrideFor(widget.contentUri);
+      if (existingTagOv != null) {
+        ref.read(audioCustomizationProvider.notifier).saveSingleTagOverride(
+              existingTagOv.copyWith(customCoverPath: outPath),
+            );
+      }
       if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isRtl ? 'تم تعيين خلفية المقطع الصوتي' : 'Custom audio cover saved',
+            l10n?.audioSetCustomCover ??
+                (isRtl
+                    ? 'تم تعيين خلفية المقطع الصوتي'
+                    : 'Custom audio cover saved'),
           ),
         ),
       );
@@ -220,7 +336,8 @@ class _AudioCoverPickerSheetState extends ConsumerState<AudioCoverPickerSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isRtl ? 'تعذر حفظ الصورة' : 'Failed to save cover image',
+            l10n?.audioCoverSaveFailed ??
+                (isRtl ? 'تعذر حفظ الصورة' : 'Failed to save cover image'),
           ),
         ),
       );
@@ -393,9 +510,27 @@ class _AudioCoverPickerSheetState extends ConsumerState<AudioCoverPickerSheet> {
                     ),
                   ),
                   onPressed: () {
+                    final prevPath = ref
+                        .read(extendedMetadataProvider)
+                        .audioFor(widget.contentUri)
+                        .customCoverPath;
+                    if (prevPath != null && prevPath.isNotEmpty) {
+                      FileImage(File(prevPath)).evict();
+                    }
                     ref
                         .read(extendedMetadataProvider.notifier)
                         .setAudioCustomCover(widget.contentUri, clear: true);
+                    final existingOv = ref
+                        .read(audioCustomizationProvider)
+                        .tagOverrideFor(widget.contentUri);
+                    if (existingOv != null &&
+                        existingOv.customCoverPath != null) {
+                      ref
+                          .read(audioCustomizationProvider.notifier)
+                          .saveSingleTagOverride(
+                            existingOv.copyWith(clearCustomCoverPath: true),
+                          );
+                    }
                     Navigator.of(context).pop();
                   },
                   icon: const Icon(Icons.refresh_rounded, size: 18),

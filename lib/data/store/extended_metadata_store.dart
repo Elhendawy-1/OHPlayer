@@ -276,6 +276,29 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
     state = state.copyWith(incognitoMode: enabled);
   }
 
+  AudioExtraMeta _mergeMigratedAudioMeta(
+    AudioExtraMeta oldAudio,
+    AudioExtraMeta? existingTarget,
+    String newUri,
+  ) {
+    if (existingTarget == null) {
+      return oldAudio.copyWith(contentUri: newUri);
+    }
+    final mergedCategories = <String>{
+      ...existingTarget.favoriteCategoryIds,
+      ...oldAudio.favoriteCategoryIds,
+    }.toList();
+    return AudioExtraMeta(
+      contentUri: newUri,
+      customCoverPath: oldAudio.customCoverPath ?? existingTarget.customCoverPath,
+      customGradientId: oldAudio.customCoverPath != null
+          ? null
+          : (oldAudio.customGradientId ?? existingTarget.customGradientId),
+      isFavorite: oldAudio.isFavorite || existingTarget.isFavorite,
+      favoriteCategoryIds: mergedCategories,
+    );
+  }
+
   void migrateVideoUri(String oldUri, String newUri) {
     if (oldUri == newUri || oldUri.isEmpty || newUri.isEmpty) return;
     var changed = false;
@@ -295,8 +318,24 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
       );
       changed = true;
     }
+    final nextAudioMeta = Map<String, AudioExtraMeta>.of(state.audioMeta);
+    final oldAudio = nextAudioMeta.remove(oldUri);
+    if (oldAudio != null) {
+      nextAudioMeta[newUri] = _mergeMigratedAudioMeta(
+        oldAudio,
+        nextAudioMeta[newUri],
+        newUri,
+      );
+      changed = true;
+    }
     if (changed) {
-      _commit(state.copyWith(videos: nextVideos, subtitleIndex: nextSubs));
+      _commit(
+        state.copyWith(
+          videos: nextVideos,
+          subtitleIndex: nextSubs,
+          audioMeta: nextAudioMeta,
+        ),
+      );
     }
   }
 
@@ -308,17 +347,42 @@ class ExtendedMetadataNotifier extends Notifier<ExtendedMetadataState> {
       ..remove(contentUri);
     final nextSubs = Map<String, SubtitleSearchDoc>.of(state.subtitleIndex)
       ..remove(contentUri);
+    final nextAudioMeta = Map<String, AudioExtraMeta>.of(state.audioMeta)
+      ..remove(contentUri);
     if (nextVideos.length != state.videos.length ||
         nextTrash.length != state.trash.length ||
-        nextSubs.length != state.subtitleIndex.length) {
+        nextSubs.length != state.subtitleIndex.length ||
+        nextAudioMeta.length != state.audioMeta.length) {
       _commit(
         state.copyWith(
           videos: nextVideos,
           trash: nextTrash,
           subtitleIndex: nextSubs,
+          audioMeta: nextAudioMeta,
         ),
       );
     }
+  }
+
+  void migrateAudioUri(String oldUri, String newUri) {
+    if (oldUri == newUri || oldUri.isEmpty || newUri.isEmpty) return;
+    final nextAudioMeta = Map<String, AudioExtraMeta>.of(state.audioMeta);
+    final oldAudio = nextAudioMeta.remove(oldUri);
+    if (oldAudio == null) return;
+    nextAudioMeta[newUri] = _mergeMigratedAudioMeta(
+      oldAudio,
+      nextAudioMeta[newUri],
+      newUri,
+    );
+    _commit(state.copyWith(audioMeta: nextAudioMeta));
+  }
+
+  void deleteAudioExtra(String contentUri) {
+    if (contentUri.isEmpty) return;
+    if (!state.audioMeta.containsKey(contentUri)) return;
+    final nextAudioMeta = Map<String, AudioExtraMeta>.of(state.audioMeta)
+      ..remove(contentUri);
+    _commit(state.copyWith(audioMeta: nextAudioMeta));
   }
 
   void removeFolderExtra(String folderId) {

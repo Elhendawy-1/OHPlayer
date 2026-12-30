@@ -12,13 +12,17 @@ import '../../core/util/formatters.dart';
 import '../../data/media/video_file_operation_math.dart';
 import '../../data/media/video_models.dart';
 import '../../data/playlists/smart_playlists_builder.dart';
+import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_playback_notifier.dart';
 import '../components/media_actions/media_action_system.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
+import '../folders/folder_settings_sheet.dart';
 import '../library/file_operations_sheets.dart';
 import '../library/library_notifier.dart';
+import '../library/media_action_coordinator.dart';
+import '../navigation/oh_main_shell.dart';
 
 enum _CollectionsSectionFilter { all, playlists, folders, smart }
 
@@ -46,21 +50,48 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
   String _detailQuery = '';
 
   static const String _kSelectionOwnerId = 'playlists_screen';
+  static const String _kBackHandlerId = 'playlists';
+
+  late final ShellBackRegistryNotifier _backRegistry;
+  late final ActiveSelectionHostNotifier _selectionHost;
 
   @override
   void initState() {
     super.initState();
+    _backRegistry = ref.read(shellBackRegistryProvider.notifier);
+    _selectionHost = ref.read(activeSelectionHostProvider.notifier);
     _selectionCtrl.addListener(_syncSelectionHost);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _backRegistry.register(_kBackHandlerId, _handleShellBack);
+      }
+    });
+  }
+
+  bool _handleShellBack() {
+    if (!mounted) return false;
+    if (_selectionCtrl.isSelectionMode) {
+      _selectionCtrl.exit();
+      return true;
+    }
+    final state = ref.read(libraryProvider);
+    final inDetail = state.selectedPlaylistId != null ||
+        _selectedFolderId != null ||
+        _selectedSmartKind != null;
+    if (inDetail) {
+      _exitDetail(ref.read(libraryProvider.notifier));
+      return true;
+    }
+    return false;
   }
 
   void _syncSelectionHost() {
     if (!mounted) return;
-    final host = ref.read(activeSelectionHostProvider.notifier);
     if (!_selectionCtrl.isSelectionMode) {
-      host.clearOverlay(_kSelectionOwnerId);
+      _selectionHost.clearOverlay(_kSelectionOwnerId);
       return;
     }
-    host.setOverlay(
+    _selectionHost.setOverlay(
       ActiveSelectionOverlay(
         ownerId: _kSelectionOwnerId,
         selectedCount: _selectionCtrl.count,
@@ -72,6 +103,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
 
   @override
   void dispose() {
+    _backRegistry.unregister(_kBackHandlerId, _handleShellBack);
+    _selectionHost.clearOverlay(_kSelectionOwnerId);
     _selectionCtrl.removeListener(_syncSelectionHost);
     _selectionCtrl.dispose();
     _detailSearchCtrl.dispose();
@@ -195,6 +228,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     TargetFolderOption? chosen;
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => MoveToFolderBottomSheet(
@@ -334,24 +369,24 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
       case MediaAction.play:
         notifier.playVideoQueue(items, startIndex: index);
       case MediaAction.playNext:
-        notifier.playVideoQueue(items, startIndex: index);
+        final ordered = <VideoItem>[
+          video,
+          for (var i = 0; i < items.length; i++)
+            if (i != index) items[i],
+        ];
+        notifier.playVideoQueue(ordered, startIndex: 0);
       case MediaAction.playAsAudio:
         await ref.read(audioPlaybackProvider.notifier).playVideoAsAudio(video);
         if (mounted) showOhSnackBar(context, l10n.audioPlayingVideoNotice);
+      case MediaAction.extractAudio:
+        await MediaActionCoordinator.extractAudio(context, ref, video);
       case MediaAction.favorite:
         await notifier.toggleFavorite(video.contentUri);
       case MediaAction.addToPlaylist:
-        await showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          backgroundColor: OHPalette.surfaceCard,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-          ),
-          builder: (_) => AddToPlaylistBottomSheet(
-            contentUris: [video.contentUri],
-            headerSubtitle: video.title,
-          ),
+        await MediaActionCoordinator.openAddToPlaylistSheet(
+          context,
+          [video.contentUri],
+          headerSubtitle: video.title,
         );
       case MediaAction.share:
         await notifier.shareVideos([video]);
@@ -359,6 +394,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         await _transferVideos([video], isCopy: false, notifier: notifier);
       case MediaAction.copy:
         await _transferVideos([video], isCopy: true, notifier: notifier);
+      case MediaAction.moveToVault:
+        MediaActionCoordinator.moveToVaultGuarded(context, ref, video);
       case MediaAction.rename:
         final nextName = await OhTextInputDialog.show(
           context,
@@ -371,6 +408,15 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         if (!mounted || nextName == null || nextName.trim().isEmpty) return;
         await notifier.renameVideo(video, nextName.trim());
       case MediaAction.delete:
+        final ok = await OhConfirmDialog.show(
+          context,
+          title: l10n.fileOpDeleteConfirmTitle,
+          message: l10n.recycleBinDeletePrompt(1),
+          confirmLabel: l10n.fileOpDelete,
+          cancelLabel: l10n.cancelBtn,
+          isDanger: true,
+        );
+        if (!mounted || !ok) return;
         await notifier.deleteVideos([video]);
         if (mounted) {
           showOhSnackBar(context, l10n.recycleBinMovedNotice(1));
@@ -396,56 +442,157 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
   ) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => OhBottomSheetContainer(
-        title: l10n.mediaInfoTitle,
-        subtitle: video.title,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: OHPalette.surfaceElevated,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: OHPalette.borderHairline),
-            ),
-            child: Column(
-              children: [
-                _DetailInfoRow(
-                  label: l10n.mediaInfoFolder,
-                  value: video.folderName,
-                ),
-                const Divider(height: 16, color: OHPalette.borderHairline),
-                _DetailInfoRow(
-                  label: l10n.mediaInfoResolution,
-                  value: Formatters.ltrIsolate(
-                    '${video.width}×${video.height}',
-                  ),
-                ),
-                const Divider(height: 16, color: OHPalette.borderHairline),
-                _DetailInfoRow(
-                  label: l10n.mediaInfoDuration,
-                  value: Formatters.ltrIsolate(
-                    Formatters.formatDurationMs(video.durationMs),
-                  ),
-                ),
-                const Divider(height: 16, color: OHPalette.borderHairline),
-                _DetailInfoRow(
-                  label: l10n.mediaInfoFileSize,
-                  value: Formatters.formatFileSize(video.sizeBytes),
-                ),
-                if (video.filePath.isNotEmpty) ...[
-                  const Divider(height: 16, color: OHPalette.borderHairline),
+      builder: (ctx) {
+        final c = ctx.ohColors;
+        return OhBottomSheetContainer(
+          title: l10n.mediaInfoTitle,
+          subtitle: video.title,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: c.surfaceElevated,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: c.borderHairline),
+              ),
+              child: Column(
+                children: [
                   _DetailInfoRow(
-                    label: l10n.mediaInfoPath,
-                    value: video.filePath,
+                    label: l10n.mediaInfoFolder,
+                    value: video.folderName,
                   ),
+                  Divider(height: 16, color: c.borderHairline),
+                  _DetailInfoRow(
+                    label: l10n.mediaInfoResolution,
+                    value: Formatters.ltrIsolate(
+                      '${video.width}×${video.height}',
+                    ),
+                  ),
+                  Divider(height: 16, color: c.borderHairline),
+                  _DetailInfoRow(
+                    label: l10n.mediaInfoDuration,
+                    value: Formatters.ltrIsolate(
+                      Formatters.formatDurationMs(video.durationMs),
+                    ),
+                  ),
+                  Divider(height: 16, color: c.borderHairline),
+                  _DetailInfoRow(
+                    label: l10n.mediaInfoFileSize,
+                    value: Formatters.ltrIsolate(
+                      Formatters.formatFileSize(video.sizeBytes),
+                    ),
+                  ),
+                  if (video.filePath.isNotEmpty) ...[
+                    Divider(height: 16, color: c.borderHairline),
+                    _DetailInfoRow(
+                      label: l10n.mediaInfoPath,
+                      value: Formatters.ltrIsolate(video.filePath),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
+        );
+      },
+    );
+  }
+
+  Future<void> _transferFolder(
+    FolderSummary folder,
+    LibraryNotifier notifier, {
+    required bool isCopy,
+  }) async {
+    final l10n = AppLocalizations.of(context)!;
+    final sourceDirPath = await notifier.resolveFolderDirectoryPath(
+      folder.folderId,
+      folder.folderName,
+    );
+    final targetFolders = await notifier.loadTargetFolders();
+    final volumes =
+        await ref.read(platformBridgeProvider).getExternalStorageVolumesTyped();
+    if (!mounted) return;
+    String? parentDir;
+    if (!isCopy && sourceDirPath != null && sourceDirPath.isNotEmpty) {
+      final norm =
+          sourceDirPath.replaceAll('\\', '/').replaceAll(RegExp(r'/+$'), '');
+      final idx = norm.lastIndexOf('/');
+      if (idx > 0) parentDir = norm.substring(0, idx);
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => MoveToFolderBottomSheet(
+        title: isCopy ? l10n.fileOpCopyToFolderTitle : l10n.folderMoveToTitle,
+        subtitle: folder.folderName,
+        folders: targetFolders,
+        isCopyMode: isCopy,
+        storageVolumes: volumes,
+        excludeSubtreePath: sourceDirPath,
+        excludeExactParentPath: parentDir,
+        loadChildren: (dirPath, treeUri) =>
+            MediaActionCoordinator.loadSubfoldersForPicker(
+          bridge: ref.read(platformBridgeProvider),
+          fallbackFolders: targetFolders,
+          dirPath: dirPath,
+          treeUri: treeUri,
         ),
+        onCreateFolderInCurrent: (parentPath, parentTreeUri, name) async {
+          final res = await ref.read(platformBridgeProvider).createFolder(
+                parentPath: parentPath,
+                folderName: name,
+                parentTreeUri: parentTreeUri,
+              );
+          final createdPath = res.path.isNotEmpty ? res.path : res.documentUri;
+          if (!res.success || createdPath.isEmpty) return null;
+          return TargetFolderOption(
+            path: createdPath,
+            displayName: res.displayName.isNotEmpty ? res.displayName : name,
+            relativePath: res.relativePath.isNotEmpty
+                ? res.relativePath
+                : VideoFileOperationMath.formatRelativeDisplayPath(createdPath),
+            treeUri: res.treeUri.isNotEmpty ? res.treeUri : parentTreeUri,
+            isExternal: parentTreeUri != null && parentTreeUri.isNotEmpty,
+          );
+        },
+        onConfirm: (dest) {
+          if (isCopy) {
+            notifier.copyFolder(folder, dest.path, targetTreeUri: dest.treeUri);
+          } else {
+            notifier.moveFolder(folder, dest.path);
+          }
+        },
+        onSelectFolder: (dest) {
+          if (isCopy) {
+            notifier.copyFolder(folder, dest.path, targetTreeUri: dest.treeUri);
+          } else {
+            notifier.moveFolder(folder, dest.path);
+          }
+        },
+        onCreateFolderAndMove: (parent, name) async {
+          if (isCopy) {
+            final created = await notifier.createFolderInParent(parent, name);
+            if (created != null) {
+              await notifier.copyFolder(
+                folder,
+                created.dirPath.isNotEmpty ? created.dirPath : created.folderId,
+              );
+            }
+          } else {
+            await notifier.moveFolder(
+              folder,
+              parent,
+              createSubfolderName: name,
+            );
+          }
+        },
       ),
     );
   }
@@ -455,11 +602,23 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     LibraryNotifier notifier,
     AppLocalizations l10n,
   ) async {
+    final extNotifier = ref.read(extendedMetadataProvider.notifier);
+    final extra = ref.read(extendedMetadataProvider).folderFor(folder.folderId);
+    final actions = actionsForContext(
+      MediaActionContext.folder,
+      isPinned: extra.isPinned,
+      isHidden: folder.isExcluded,
+      allowVault: false,
+    ).where((a) => a != MediaAction.pinShortcut).toList();
+
     await showMediaActionsSheet(
       context,
       title: folder.folderName,
       subtitle: l10n.videosCountPlural(folder.videoCount),
       actionContext: MediaActionContext.folder,
+      actions: actions,
+      isPinned: extra.isPinned,
+      isHidden: folder.isExcluded,
       allowVault: false,
       onAction: (action) async {
         final folderVideos = ref
@@ -474,18 +633,11 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
             }
           case MediaAction.addToPlaylist:
             if (folderVideos.isEmpty) return;
-            await showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: OHPalette.surfaceCard,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-              ),
-              builder: (_) => AddToPlaylistBottomSheet(
-                contentUris: folderVideos.map((v) => v.contentUri).toList(),
-                suggestedNewName: folder.folderName,
-                headerSubtitle: folder.folderName,
-              ),
+            await MediaActionCoordinator.openAddToPlaylistSheet(
+              context,
+              folderVideos.map((v) => v.contentUri).toList(),
+              suggestedNewName: folder.folderName,
+              headerSubtitle: folder.folderName,
             );
           case MediaAction.share:
             final choice = await showFolderShareChoiceSheet(
@@ -499,15 +651,43 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 asZip: choice == FolderShareChoice.zipArchive,
               );
             }
-          case MediaAction.fileInfo:
-            await showFolderInfoSheet(
+          case MediaAction.move:
+            await _transferFolder(folder, notifier, isCopy: false);
+          case MediaAction.copy:
+            await _transferFolder(folder, notifier, isCopy: true);
+          case MediaAction.pinFolder:
+            extNotifier.setFolderPinned(folder.folderId, !extra.isPinned);
+          case MediaAction.hideFolder:
+            await notifier.toggleFolderExcluded(folder);
+          case MediaAction.folderSettings:
+            if (!mounted) return;
+            await FolderSettingsSheet.show(
               context,
-              folderName: folder.folderName,
-              path: folder.dirPath,
-              statsFuture: ref
-                  .read(platformBridgeProvider)
-                  .getFolderStats(folderPath: folder.dirPath),
+              folder: folder,
+              onToggleExcluded: () => notifier.toggleFolderExcluded(folder),
+              onSkipIntroChanged: (sec) => notifier.updateFolderSkipIntro(
+                folder.folderId,
+                folder.folderName,
+                sec ?? 0,
+              ),
+              onRenameFolder: (newName) async {
+                final res = await notifier.renameFolder(folder, newName);
+                if (mounted && res.ok) {
+                  showOhSnackBar(
+                    context,
+                    res.usedAlias
+                        ? l10n.folderRenamedAlias
+                        : l10n.folderRenamedSuccess,
+                  );
+                }
+              },
+              onDeleteFolder: (deleteDir) => notifier.deleteFolderWithData(
+                folder,
+                deleteDirectory: deleteDir,
+              ),
             );
+          case MediaAction.fileInfo:
+            await MediaActionCoordinator.showFolderInfo(context, ref, folder);
           case MediaAction.rename:
             final name = await OhTextInputDialog.show(
               context,
@@ -520,9 +700,39 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
             if (!mounted || name == null || name.trim().isEmpty) return;
             await notifier.renameFolder(folder, name.trim());
           case MediaAction.delete:
+            if (folder.videoCount == 0) {
+              final ok = await OhConfirmDialog.show(
+                context,
+                title: l10n.folderDeleteTitle,
+                message: l10n.folderDeleteEmptyConfirmMsg(folder.folderName),
+                confirmLabel: l10n.folderDelete,
+                cancelLabel: l10n.cancelBtn,
+                isDanger: true,
+              );
+              if (!mounted || !ok) return;
+              await notifier.deleteFolderWithData(
+                folder,
+                deleteDirectory: true,
+              );
+              return;
+            }
+            final sizeLabel = Formatters.ltrIsolate(
+              Formatters.formatFileSize(folder.totalSizeBytes),
+            );
+            final choice = await OhDangerDoubleConfirmDialog.show(
+              context,
+              title: l10n.folderDeleteTitle,
+              summary: l10n.folderDeleteSummary(folder.videoCount, sizeLabel),
+              emptyOnlyLabel: l10n.folderDeleteEmptyOnly,
+              deleteAllLabel: l10n.folderDeleteAll,
+              cancelLabel: l10n.cancelBtn,
+              acknowledgeLabel: l10n.folderDeleteAck,
+              requireAcknowledge: folder.videoCount >= 3,
+            );
+            if (!mounted || choice == FolderDeleteChoice.cancel) return;
             await notifier.deleteFolderWithData(
               folder,
-              deleteDirectory: true,
+              deleteDirectory: choice == FolderDeleteChoice.deleteAll,
             );
           default:
             break;
@@ -563,9 +773,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
       );
     }
 
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final chevronIcon =
-        isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
+    const chevronIcon = Icons.chevron_right_rounded;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
 
     // Unified Video Collections Hub View
     final c = context.ohColors;
@@ -580,6 +789,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
             Row(
               children: [
                 IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                   onPressed: widget.onBack,
                   icon: Icon(
                     Icons.arrow_back_rounded,
@@ -602,8 +812,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: OHPalette.surfaceCard,
-                    side: const BorderSide(color: OHPalette.borderHairline),
+                    backgroundColor: c.surfaceCard,
+                    side: BorderSide(color: c.borderHairline),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(50),
                     ),
@@ -618,8 +828,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                   icon: Icon(Icons.add_rounded, color: accent, size: 17),
                   label: Text(
                     l10n.playlistCreateNew,
-                    style: const TextStyle(
-                      color: OHPalette.textPrimary,
+                    style: TextStyle(
+                      color: c.textPrimary,
                       fontWeight: FontWeight.w600,
                       fontSize: 12,
                     ),
@@ -689,7 +899,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: OHPalette.surfaceCard,
+                      color: c.surfaceCard,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: accent.withValues(alpha: 0.35)),
                     ),
@@ -733,8 +943,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                     : '${l10n.videosCountPlural(favVideos.length)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(favDurationMs))}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: OHPalette.textSecondary,
+                                style: TextStyle(
+                                  color: c.textSecondary,
                                   fontSize: 12,
                                 ),
                               ),
@@ -745,7 +955,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                           ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: accent,
-                              foregroundColor: Colors.black,
+                              foregroundColor: onAccent,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(50),
                               ),
@@ -769,15 +979,14 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                             width: 32,
                             height: 32,
                             decoration: BoxDecoration(
-                              color: OHPalette.surfaceElevated,
+                              color: c.surfaceElevated,
                               shape: BoxShape.circle,
-                              border:
-                                  Border.all(color: OHPalette.borderHairline),
+                              border: Border.all(color: c.borderHairline),
                             ),
                             child: Icon(
                               chevronIcon,
                               size: 18,
-                              color: OHPalette.textSecondary,
+                              color: c.textSecondary,
                             ),
                           ),
                       ],
@@ -806,12 +1015,14 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                               ),
                         ),
                         const SizedBox(width: 8),
-                        _StatPill(text: '${state.playlists.length}'),
+                        _StatPill(
+                          text: Formatters.ltrIsolate('${state.playlists.length}'),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Logical collections — files are never moved on disk',
+                      l10n.playlistsLogicalHint,
                       style: TextStyle(
                         fontSize: 11.5,
                         color: c.textSecondary,
@@ -836,10 +1047,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Material(
-                      color: OHPalette.surfaceCard,
+                      color: c.surfaceCard,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(18),
-                        side: const BorderSide(color: OHPalette.borderHairline),
+                        side: BorderSide(color: c.borderHairline),
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(18),
@@ -858,17 +1069,16 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                       child: pl.coverUri == null
                                           ? DecoratedBox(
                                               decoration: BoxDecoration(
-                                                color: OHPalette.surfaceElevated,
+                                                color: c.surfaceElevated,
                                                 borderRadius:
                                                     BorderRadius.circular(12),
                                                 border: Border.all(
-                                                  color:
-                                                      OHPalette.borderHairline,
+                                                  color: c.borderHairline,
                                                 ),
                                               ),
-                                              child: const Icon(
+                                              child: Icon(
                                                 Icons.queue_music_rounded,
-                                                color: OHPalette.textMuted,
+                                                color: c.textMuted,
                                                 size: 24,
                                               ),
                                             )
@@ -892,7 +1102,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
-                                        '${pl.videoCount}',
+                                        Formatters.ltrIsolate('${pl.videoCount}'),
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 10,
@@ -912,8 +1122,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                       pl.name,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: OHPalette.textPrimary,
+                                      style: TextStyle(
+                                        color: c.textPrimary,
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -925,8 +1135,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                           : '${l10n.videosCountPlural(pl.videoCount)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(pl.totalDurationMs))}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: OHPalette.textSecondary,
+                                      style: TextStyle(
+                                        color: c.textSecondary,
                                         fontSize: 12,
                                       ),
                                     ),
@@ -944,10 +1154,11 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                   ),
                                 ),
                               PopupMenuButton<String>(
-                                color: OHPalette.surfaceElevated,
-                                icon: const Icon(
+                                tooltip: l10n.actionMore,
+                                color: c.surfaceElevated,
+                                icon: Icon(
                                   Icons.more_vert_rounded,
-                                  color: OHPalette.textSecondary,
+                                  color: c.textSecondary,
                                   size: 20,
                                 ),
                                 onSelected: (action) {
@@ -972,18 +1183,14 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                     value: 'rename',
                                     child: Text(
                                       l10n.playlistRename,
-                                      style: const TextStyle(
-                                        color: OHPalette.textPrimary,
-                                      ),
+                                      style: TextStyle(color: c.textPrimary),
                                     ),
                                   ),
                                   PopupMenuItem(
                                     value: 'delete',
                                     child: Text(
                                       l10n.playlistDelete,
-                                      style: const TextStyle(
-                                        color: OHPalette.cinemaRed,
-                                      ),
+                                      style: TextStyle(color: c.danger),
                                     ),
                                   ),
                                 ],
@@ -1011,7 +1218,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                           ),
                     ),
                     const SizedBox(width: 8),
-                    _StatPill(text: '${smartPlaylists.length}'),
+                    _StatPill(
+                      text: Formatters.ltrIsolate('${smartPlaylists.length}'),
+                    ),
                   ],
                 ),
               ),
@@ -1020,10 +1229,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
-                    color: OHPalette.surfaceCard,
+                    color: c.surfaceCard,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: const BorderSide(color: OHPalette.borderHairline),
+                      side: BorderSide(color: c.borderHairline),
                     ),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(16),
@@ -1057,19 +1266,19 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                     _smartPlaylistTitle(sp.kind, l10n),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: OHPalette.textPrimary,
+                                    style: TextStyle(
+                                      color: c.textPrimary,
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${l10n.videosCountPlural(sp.videos.length)} · ${Formatters.formatFileSize(sp.totalSizeBytes)}',
+                                    '${l10n.videosCountPlural(sp.videos.length)} · ${Formatters.ltrIsolate(Formatters.formatFileSize(sp.totalSizeBytes))}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: OHPalette.textSecondary,
+                                    style: TextStyle(
+                                      color: c.textSecondary,
                                       fontSize: 11.5,
                                     ),
                                   ),
@@ -1086,7 +1295,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                   color: accent,
                                 ),
                               ),
-                            Icon(chevronIcon, color: OHPalette.textMuted),
+                            Icon(chevronIcon, color: c.textMuted),
                           ],
                         ),
                       ),
@@ -1110,7 +1319,11 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                           ),
                     ),
                     const SizedBox(width: 8),
-                    _StatPill(text: '${state.visibleFolders.length}'),
+                    _StatPill(
+                      text: Formatters.ltrIsolate(
+                        '${state.visibleFolders.length}',
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1127,10 +1340,10 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Material(
-                      color: OHPalette.surfaceCard,
+                      color: c.surfaceCard,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(color: OHPalette.borderHairline),
+                        side: BorderSide(color: c.borderHairline),
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
@@ -1148,11 +1361,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                 width: 44,
                                 height: 44,
                                 decoration: BoxDecoration(
-                                  color: OHPalette.surfaceElevated,
+                                  color: c.surfaceElevated,
                                   borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: OHPalette.borderHairline,
-                                  ),
+                                  border: Border.all(color: c.borderHairline),
                                 ),
                                 child: Icon(
                                   Icons.folder_rounded,
@@ -1169,19 +1380,19 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                       folder.folderName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: OHPalette.textPrimary,
+                                      style: TextStyle(
+                                        color: c.textPrimary,
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      '${l10n.videosCountPlural(folder.videoCount)} · ${Formatters.formatFileSize(folder.totalSizeBytes)}',
+                                      '${l10n.videosCountPlural(folder.videoCount)} · ${Formatters.ltrIsolate(Formatters.formatFileSize(folder.totalSizeBytes))}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: OHPalette.textSecondary,
+                                      style: TextStyle(
+                                        color: c.textSecondary,
                                         fontSize: 11.5,
                                       ),
                                     ),
@@ -1192,9 +1403,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                 tooltip: l10n.actionMore,
                                 onPressed: () =>
                                     _showFolderActions(folder, notifier, l10n),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.more_vert_rounded,
-                                  color: OHPalette.textSecondary,
+                                  color: c.textSecondary,
                                   size: 20,
                                 ),
                               ),
@@ -1281,6 +1492,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     final totalDurationMs =
         items.fold<int>(0, (sum, v) => sum + v.durationMs);
 
+    final colors = context.ohColors;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return ListenableBuilder(
       listenable: _selectionCtrl,
       builder: (context, _) {
@@ -1293,18 +1506,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
             if (_selectionCtrl.isSelected(v.contentUri)) v,
         ];
 
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) {
-            if (didPop) return;
-            if (inSelection) {
-              _selectionCtrl.exit();
-            } else {
-              _exitDetail(notifier);
-            }
-          },
-          child: ColoredBox(
-            color: OHPalette.trueBlack,
+        return ColoredBox(
+            color: colors.background,
             child: SafeArea(
               bottom: false,
               child: Stack(
@@ -1331,19 +1534,22 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                           child: Row(
                             children: [
                               IconButton(
+                                tooltip: MaterialLocalizations.of(context)
+                                    .backButtonTooltip,
                                 onPressed: () => _exitDetail(notifier),
-                                icon: const Icon(
+                                icon: Icon(
                                   Icons.arrow_back_rounded,
-                                  color: OHPalette.textPrimary,
+                                  color: colors.textPrimary,
                                 ),
                               ),
                               const Spacer(),
                               if (activePlaylist != null)
                                 PopupMenuButton<String>(
-                                  color: OHPalette.surfaceElevated,
-                                  icon: const Icon(
+                                  tooltip: l10n.actionMore,
+                                  color: colors.surfaceElevated,
+                                  icon: Icon(
                                     Icons.more_vert_rounded,
-                                    color: OHPalette.textSecondary,
+                                    color: colors.textSecondary,
                                   ),
                                   onSelected: (action) {
                                     if (action == 'rename') {
@@ -1367,8 +1573,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                       value: 'rename',
                                       child: Text(
                                         l10n.playlistRename,
-                                        style: const TextStyle(
-                                          color: OHPalette.textPrimary,
+                                        style: TextStyle(
+                                          color: colors.textPrimary,
                                         ),
                                       ),
                                     ),
@@ -1376,8 +1582,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                       value: 'delete',
                                       child: Text(
                                         l10n.playlistDelete,
-                                        style: const TextStyle(
-                                          color: OHPalette.cinemaRed,
+                                        style: TextStyle(
+                                          color: colors.danger,
                                         ),
                                       ),
                                     ),
@@ -1399,12 +1605,12 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                     Container(
                                       padding: const EdgeInsets.all(18),
                                       decoration: BoxDecoration(
-                                        color: OHPalette.surfaceCard,
+                                        color: colors.surfaceCard,
                                         borderRadius: BorderRadius.circular(20),
                                         border: Border.all(
                                           color: isFavDetail
                                               ? accent.withValues(alpha: 0.35)
-                                              : OHPalette.borderHairline,
+                                              : colors.borderHairline,
                                         ),
                                       ),
                                       child: Column(
@@ -1521,8 +1727,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                                     style: ElevatedButton
                                                         .styleFrom(
                                                       backgroundColor: accent,
-                                                      foregroundColor:
-                                                          Colors.black,
+                                                      foregroundColor: onAccent,
                                                       minimumSize:
                                                           const Size(0, 48),
                                                       shape:
@@ -1556,9 +1761,9 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                                     style: OutlinedButton
                                                         .styleFrom(
                                                       foregroundColor:
-                                                          OHPalette.textPrimary,
-                                                      side: const BorderSide(
-                                                        color: OHPalette
+                                                          colors.textPrimary,
+                                                      side: BorderSide(
+                                                        color: colors
                                                             .borderHairline,
                                                       ),
                                                       minimumSize:
@@ -1602,20 +1807,20 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                         controller: _detailSearchCtrl,
                                         onChanged: (v) =>
                                             setState(() => _detailQuery = v),
-                                        style: const TextStyle(
-                                          color: OHPalette.textPrimary,
+                                        style: TextStyle(
+                                          color: colors.textPrimary,
                                         ),
                                         decoration: InputDecoration(
                                           hintText: l10n.searchHint,
-                                          hintStyle: const TextStyle(
-                                            color: OHPalette.textMuted,
+                                          hintStyle: TextStyle(
+                                            color: colors.textMuted,
                                           ),
-                                          prefixIcon: const Icon(
+                                          prefixIcon: Icon(
                                             Icons.search_rounded,
-                                            color: OHPalette.textSecondary,
+                                            color: colors.textSecondary,
                                           ),
                                           filled: true,
-                                          fillColor: OHPalette.surfaceCard,
+                                          fillColor: colors.surfaceCard,
                                           contentPadding:
                                               const EdgeInsets.symmetric(
                                             vertical: 10,
@@ -1623,15 +1828,15 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                           border: OutlineInputBorder(
                                             borderRadius:
                                                 BorderRadius.circular(14),
-                                            borderSide: const BorderSide(
-                                              color: OHPalette.borderHairline,
+                                            borderSide: BorderSide(
+                                              color: colors.borderHairline,
                                             ),
                                           ),
                                           enabledBorder: OutlineInputBorder(
                                             borderRadius:
                                                 BorderRadius.circular(14),
-                                            borderSide: const BorderSide(
-                                              color: OHPalette.borderHairline,
+                                            borderSide: BorderSide(
+                                              color: colors.borderHairline,
                                             ),
                                           ),
                                         ),
@@ -1744,6 +1949,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                           subtitle: video.folderName,
                                           actionContext: MediaActionContext
                                               .playlistVideo,
+                                          allowOpenWith: false,
                                           isFavorite: state.favoriteUris
                                               .contains(video.contentUri),
                                           onAction: (act) => _handleVideoAction(
@@ -1832,6 +2038,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                                         actionContext: activeFolder != null
                                             ? MediaActionContext.video
                                             : MediaActionContext.playlistVideo,
+                                        allowOpenWith: false,
                                         isFavorite: state.favoriteUris
                                             .contains(video.contentUri),
                                         onAction: (act) => _handleVideoAction(
@@ -1913,25 +2120,25 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                           notifier: notifier,
                         ),
                         onAddToPlaylist: () async {
-                          await showModalBottomSheet<void>(
-                            context: context,
-                            isScrollControlled: true,
-                            backgroundColor: OHPalette.surfaceCard,
-                            shape: const RoundedRectangleBorder(
-                              borderRadius: BorderRadius.vertical(
-                                top: Radius.circular(22),
-                              ),
-                            ),
-                            builder: (_) => AddToPlaylistBottomSheet(
-                              contentUris: selectedVideos
-                                  .map((v) => v.contentUri)
-                                  .toList(),
-                            ),
+                          await MediaActionCoordinator.openAddToPlaylistSheet(
+                            context,
+                            selectedVideos.map((v) => v.contentUri).toList(),
                           );
                           _selectionCtrl.exit();
                         },
                         onVault: () {},
                         onDelete: () async {
+                          if (selectedVideos.isEmpty) return;
+                          final ok = await OhConfirmDialog.show(
+                            context,
+                            title: l10n.fileOpDeleteConfirmTitle,
+                            message:
+                                l10n.recycleBinDeletePrompt(selectedVideos.length),
+                            confirmLabel: l10n.fileOpDelete,
+                            cancelLabel: l10n.cancelBtn,
+                            isDanger: true,
+                          );
+                          if (!context.mounted || !ok) return;
                           await notifier.deleteVideos(selectedVideos);
                           _selectionCtrl.exit();
                           if (context.mounted) {
@@ -1946,7 +2153,6 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                 ],
               ),
             ),
-          ),
         );
       },
     );
@@ -1968,26 +2174,28 @@ class _FilterChipPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.ohColors;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return Material(
-      color: selected ? accent : OHPalette.surfaceCard,
+      color: selected ? accent : c.surfaceCard,
       borderRadius: BorderRadius.circular(50),
       child: InkWell(
         borderRadius: BorderRadius.circular(50),
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 38),
+          constraints: const BoxConstraints(minHeight: 40),
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(50),
             border: Border.all(
-              color: selected ? accent : OHPalette.borderHairline,
+              color: selected ? accent : c.borderHairline,
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Colors.black : OHPalette.textPrimary,
+              color: selected ? onAccent : c.textPrimary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -2006,14 +2214,15 @@ class _DetailInfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.ohColors;
     return Row(
       children: [
         Expanded(
           flex: 2,
           child: Text(
             label,
-            style: const TextStyle(
-              color: OHPalette.textSecondary,
+            style: TextStyle(
+              color: c.textSecondary,
               fontSize: 12.5,
             ),
           ),
@@ -2024,8 +2233,8 @@ class _DetailInfoRow extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: const TextStyle(
-              color: OHPalette.textPrimary,
+            style: TextStyle(
+              color: c.textPrimary,
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
@@ -2043,17 +2252,18 @@ class _StatPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.ohColors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
-        color: OHPalette.surfaceElevated,
+        color: c.surfaceElevated,
         borderRadius: BorderRadius.circular(50),
-        border: Border.all(color: OHPalette.borderHairline),
+        border: Border.all(color: c.borderHairline),
       ),
       child: Text(
         text,
-        style: const TextStyle(
-          color: OHPalette.textSecondary,
+        style: TextStyle(
+          color: c.textSecondary,
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
         ),
@@ -2081,12 +2291,14 @@ class _EmptyStateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.ohColors;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: OHPalette.surfaceCard,
+        color: c.surfaceCard,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: OHPalette.borderHairline),
+        border: Border.all(color: c.borderHairline),
       ),
       child: Column(
         children: [
@@ -2094,9 +2306,9 @@ class _EmptyStateCard extends StatelessWidget {
             width: 54,
             height: 54,
             decoration: BoxDecoration(
-              color: OHPalette.surfaceElevated,
+              color: c.surfaceElevated,
               borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: OHPalette.borderHairline),
+              border: Border.all(color: c.borderHairline),
             ),
             child: Icon(icon, size: 26, color: accent),
           ),
@@ -2112,8 +2324,8 @@ class _EmptyStateCard extends StatelessWidget {
           Text(
             subtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: OHPalette.textSecondary,
+            style: TextStyle(
+              color: c.textSecondary,
               fontSize: 12.5,
               height: 1.35,
             ),
@@ -2122,8 +2334,8 @@ class _EmptyStateCard extends StatelessWidget {
             const SizedBox(height: 16),
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
-                backgroundColor: OHPalette.pureWhite,
-                foregroundColor: Colors.black,
+                backgroundColor: accent,
+                foregroundColor: onAccent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -2178,17 +2390,15 @@ class _QueueVideoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    final idxLabel = index.toString().padLeft(2, '0');
+    final c = context.ohColors;
+    final idxLabel = Formatters.ltrIsolate(index.toString().padLeft(2, '0'));
     return Material(
-      color: isSelected
-          ? accent.withValues(alpha: 0.18)
-          : OHPalette.surfaceCard,
+      color: isSelected ? accent.withValues(alpha: 0.18) : c.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: isSelected
-              ? accent.withValues(alpha: 0.65)
-              : OHPalette.borderHairline,
+          color:
+              isSelected ? accent.withValues(alpha: 0.65) : c.borderHairline,
         ),
       ),
       child: InkWell(
@@ -2206,7 +2416,7 @@ class _QueueVideoRow extends StatelessWidget {
                     isSelected
                         ? Icons.check_circle_rounded
                         : Icons.radio_button_unchecked_rounded,
-                    color: isSelected ? accent : OHPalette.textMuted,
+                    color: isSelected ? accent : c.textMuted,
                     size: 22,
                   ),
                 )
@@ -2216,11 +2426,11 @@ class _QueueVideoRow extends StatelessWidget {
                   child: Text(
                     idxLabel,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: OHPalette.textMuted,
+                    style: TextStyle(
+                      color: c.textMuted,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()],
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -2272,8 +2482,8 @@ class _QueueVideoRow extends StatelessWidget {
                       video.title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: OHPalette.textPrimary,
+                      style: TextStyle(
+                        color: c.textPrimary,
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
@@ -2284,8 +2494,8 @@ class _QueueVideoRow extends StatelessWidget {
                       video.folderName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: OHPalette.textSecondary,
+                      style: TextStyle(
+                        color: c.textSecondary,
                         fontSize: 11.5,
                       ),
                     ),
@@ -2295,39 +2505,40 @@ class _QueueVideoRow extends StatelessWidget {
               if (!inSelection) ...[
                 if (canRemove)
                   IconButton(
-                    tooltip: l10n.playlistDelete,
+                    tooltip: l10n.playlistRemoveItem,
                     constraints:
-                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                        const BoxConstraints(minWidth: 40, minHeight: 44),
+                    padding: EdgeInsets.zero,
                     onPressed: onRemove,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
                       size: 18,
-                      color: OHPalette.textSecondary,
+                      color: c.textSecondary,
                     ),
                   ),
+                IconButton(
+                  tooltip: l10n.actionMore,
+                  constraints:
+                      const BoxConstraints(minWidth: 40, minHeight: 44),
+                  padding: EdgeInsets.zero,
+                  onPressed: onMore,
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    size: 20,
+                    color: c.textSecondary,
+                  ),
+                ),
                 if (canReorder && dragIndex != null)
                   ReorderableDragStartListener(
                     index: dragIndex!,
-                    child: const SizedBox(
-                      width: 40,
+                    child: SizedBox(
+                      width: 36,
                       height: 44,
                       child: Icon(
                         Icons.drag_handle_rounded,
                         size: 20,
-                        color: OHPalette.textMuted,
+                        color: c.textMuted,
                       ),
-                    ),
-                  )
-                else
-                  IconButton(
-                    tooltip: l10n.actionMore,
-                    constraints:
-                        const BoxConstraints(minWidth: 44, minHeight: 44),
-                    onPressed: onMore,
-                    icon: const Icon(
-                      Icons.more_vert_rounded,
-                      size: 20,
-                      color: OHPalette.textSecondary,
                     ),
                   ),
               ],
@@ -2382,7 +2593,9 @@ class _AddToPlaylistBottomSheetState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final c = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final playlists = ref.watch(libraryProvider).playlists;
     final notifier = ref.read(libraryProvider.notifier);
 
@@ -2404,7 +2617,7 @@ class _AddToPlaylistBottomSheetState
                 height: 4,
                 margin: const EdgeInsets.only(bottom: 12),
                 decoration: BoxDecoration(
-                  color: OHPalette.borderHairline,
+                  color: c.borderHairline,
                   borderRadius: BorderRadius.circular(50),
                 ),
               ),
@@ -2418,7 +2631,7 @@ class _AddToPlaylistBottomSheetState
                       Text(
                         l10n.playlistAddBtn,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                              color: OHPalette.textPrimary,
+                              color: c.textPrimary,
                               fontWeight: FontWeight.w700,
                             ),
                       ),
@@ -2429,8 +2642,8 @@ class _AddToPlaylistBottomSheetState
                           widget.headerSubtitle!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textSecondary,
+                          style: TextStyle(
+                            color: c.textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -2440,8 +2653,8 @@ class _AddToPlaylistBottomSheetState
                 ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: OHPalette.surfaceElevated,
-                    side: const BorderSide(color: OHPalette.borderHairline),
+                    backgroundColor: c.surfaceElevated,
+                    side: BorderSide(color: c.borderHairline),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(50),
                     ),
@@ -2455,8 +2668,8 @@ class _AddToPlaylistBottomSheetState
                   icon: Icon(Icons.add_rounded, color: accent, size: 16),
                   label: Text(
                     l10n.playlistCreateNew,
-                    style: const TextStyle(
-                      color: OHPalette.textPrimary,
+                    style: TextStyle(
+                      color: c.textPrimary,
                       fontWeight: FontWeight.w600,
                       fontSize: 11.5,
                     ),
@@ -2472,21 +2685,19 @@ class _AddToPlaylistBottomSheetState
                     child: TextField(
                       controller: _nameCtrl,
                       autofocus: true,
-                      style: const TextStyle(color: OHPalette.textPrimary),
+                      style: TextStyle(color: c.textPrimary),
                       decoration: InputDecoration(
                         hintText: l10n.playlistNameHint,
-                        hintStyle: const TextStyle(color: OHPalette.textMuted),
+                        hintStyle: TextStyle(color: c.textMuted),
                         filled: true,
-                        fillColor: OHPalette.surfaceElevated,
+                        fillColor: c.surfaceElevated,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14,
                           vertical: 10,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: OHPalette.borderHairline,
-                          ),
+                          borderSide: BorderSide(color: c.borderHairline),
                         ),
                       ),
                     ),
@@ -2495,7 +2706,7 @@ class _AddToPlaylistBottomSheetState
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: accent,
-                      foregroundColor: Colors.black,
+                      foregroundColor: onAccent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -2529,7 +2740,7 @@ class _AddToPlaylistBottomSheetState
                 child: Center(
                   child: Text(
                     l10n.playlistEmptyTitle,
-                    style: const TextStyle(color: OHPalette.textMuted),
+                    style: TextStyle(color: c.textMuted),
                   ),
                 ),
               )
@@ -2542,10 +2753,10 @@ class _AddToPlaylistBottomSheetState
                   itemBuilder: (ctx, idx) {
                     final pl = playlists[idx];
                     return Material(
-                      color: OHPalette.surfaceElevated,
+                      color: c.surfaceElevated,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
-                        side: const BorderSide(color: OHPalette.borderHairline),
+                        side: BorderSide(color: c.borderHairline),
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
@@ -2589,13 +2800,15 @@ class _AddToPlaylistBottomSheetState
                                   pl.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: OHPalette.textPrimary,
+                                  style: TextStyle(
+                                    color: c.textPrimary,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
-                              _StatPill(text: '${pl.videoCount}'),
+                              _StatPill(
+                                text: Formatters.ltrIsolate('${pl.videoCount}'),
+                              ),
                             ],
                           ),
                         ),

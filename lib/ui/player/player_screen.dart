@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -92,9 +91,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
     super.initState();
     _mountedPlayerCount++;
     WidgetsBinding.instance.addObserver(this);
-    if (!kIsWeb) {
-      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    }
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _clockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted && _controller.state.controlsVisible) {
         _clockTick.value++;
@@ -176,25 +173,23 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
         });
       });
     }
-    if (!kIsWeb) {
-      if (_lastWakelockPlaying != st.isPlaying) {
-        _lastWakelockPlaying = st.isPlaying;
-        WakelockPlus.toggle(enable: st.isPlaying).catchError((_) {});
-      }
-      if (st.hasVideoDimensions &&
-          !_hasAutoOriented &&
-          !_userManuallyOriented) {
-        _hasAutoOriented = true;
-        if (st.videoWidth > st.videoHeight) {
-          SystemChrome.setPreferredOrientations(const [
-            DeviceOrientation.landscapeLeft,
-            DeviceOrientation.landscapeRight,
-          ]);
-        } else {
-          SystemChrome.setPreferredOrientations(const [
-            DeviceOrientation.portraitUp,
-          ]);
-        }
+    if (_lastWakelockPlaying != st.isPlaying) {
+      _lastWakelockPlaying = st.isPlaying;
+      WakelockPlus.toggle(enable: st.isPlaying).catchError((_) {});
+    }
+    if (st.hasVideoDimensions &&
+        !_hasAutoOriented &&
+        !_userManuallyOriented) {
+      _hasAutoOriented = true;
+      if (st.videoWidth > st.videoHeight) {
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      } else {
+        SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+        ]);
       }
     }
   }
@@ -235,7 +230,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       _controller.dispose();
     }
     _mountedPlayerCount = (_mountedPlayerCount - 1).clamp(0, 1 << 20);
-    if (!kIsWeb && _mountedPlayerCount == 0) {
+    if (_mountedPlayerCount == 0) {
       if (!_transferredToMiniPlayer) {
         WakelockPlus.disable().catchError((_) {});
       }
@@ -247,7 +242,6 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
 
   void _toggleOrientation() {
     _userManuallyOriented = true;
-    if (kIsWeb) return;
     final isLandscape =
         MediaQuery.of(context).orientation == Orientation.landscape;
     if (isLandscape) {
@@ -284,12 +278,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['srt', 'vtt', 'ass', 'ssa'],
-        withData: kIsWeb,
       );
       if (!mounted || result == null || result.files.isEmpty) return;
       final picked = result.files.single;
       Uint8List? bytes = picked.bytes;
-      if (bytes == null && !kIsWeb && picked.path != null) {
+      if (bytes == null && picked.path != null) {
         bytes = await SubtitlePathGuard.readBoundedBytes(
           File(picked.path!).openRead(),
         );
@@ -317,17 +310,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
   }
 
   void _toggleBackgroundAudio(AppLocalizations l10n) {
-    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     if (_controller.state.isBackgroundAudioActive) {
       unawaited(_controller.stopBackgroundAudio());
-      if (isIos) {
-        _controller.showTransientNotice(l10n.bgAudioDisabledNotice);
-      }
     } else {
       unawaited(_controller.enterBackgroundAudio());
-      if (isIos) {
-        _controller.showTransientNotice(l10n.bgAudioEnabledNotice);
-      }
     }
   }
 
@@ -621,7 +607,17 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
             st.skipPickerDirection == null &&
             !st.showSpeedSheet;
 
-        return PopScope(
+        final prefs = ref.watch(userPreferencesProvider).value ??
+            const UserPreferences();
+        final playerDarkTheme = OHTheme.amoled(
+          prefs.accentPreset,
+          customAccentHex: prefs.customAccentHex,
+          highContrastMode: prefs.highContrastMode,
+        );
+
+        return Theme(
+          data: playerDarkTheme,
+          child: PopScope(
           canPop: canPop,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) {
@@ -1173,6 +1169,9 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                     child: Row(
                                       children: [
                                         IconButton(
+                                          tooltip: MaterialLocalizations.of(
+                                            context,
+                                          ).backButtonTooltip,
                                           onPressed: () =>
                                               Navigator.of(context).pop(),
                                           icon: const Icon(
@@ -1296,6 +1295,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
                                               LockMode.kidsLock,
                                             ),
                                             child: IconButton(
+                                              tooltip: l10n.actionLock,
                                               onPressed:
                                                   _controller.cycleLockMode,
                                               icon: const Icon(
@@ -2129,6 +2129,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen>
               },
             ),
           ),
+        ),
         );
       },
     );
@@ -2198,7 +2199,7 @@ class _CinemaActionItem extends StatelessWidget {
   }
 }
 
-/// Sleek SMPTE-inspired cinema frame used only during Web QA (`qa://` URIs)
+/// Sleek SMPTE-inspired cinema frame used only during widget tests (`qa://` URIs)
 /// where native libmpv surface rendering is unavailable.
 class QaCinemaPreviewFrame extends StatelessWidget {
   const QaCinemaPreviewFrame({super.key, required this.fit});

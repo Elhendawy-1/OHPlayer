@@ -81,6 +81,20 @@ class SelectionState {
     );
   }
 
+  /// Selects every non-empty ID in [visibleIds] that is not currently
+  /// selected, deselects currently selected IDs, and keeps
+  /// `isSelectionMode: true`.
+  SelectionState invertSelection(Iterable<String> visibleIds) {
+    final next = <String>{
+      for (final id in visibleIds)
+        if (id.isNotEmpty && !selectedIds.contains(id)) id,
+    };
+    return SelectionState(
+      isSelectionMode: true,
+      selectedIds: Set<String>.unmodifiable(next),
+    );
+  }
+
   SelectionState exit() => idle;
 
   SelectionState pruneMissing(Set<String> validIds) {
@@ -149,6 +163,10 @@ class SelectionController extends ChangeNotifier {
 
   /// Clears selected IDs while keeping `isSelectionMode = true`.
   void deselectAll() => _apply(_state.deselectAll());
+
+  /// Inverts selection over [visibleIds] while keeping `isSelectionMode = true`.
+  void invertSelection(Iterable<String> visibleIds) =>
+      _apply(_state.invertSelection(visibleIds));
 
   /// Explicitly exits selection mode and clears all selected IDs.
   void exit() => _apply(_state.exit());

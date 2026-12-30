@@ -15,16 +15,26 @@ class AudioBookmarksSheet extends ConsumerWidget {
   const AudioBookmarksSheet({
     super.key,
     required this.track,
+    this.followActiveTrack = false,
   });
 
   final AudioItem track;
+  final bool followActiveTrack;
 
-  static Future<void> show(BuildContext context, {required AudioItem track}) {
+  static Future<void> show(
+    BuildContext context, {
+    required AudioItem track,
+    bool followActiveTrack = false,
+  }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => AudioBookmarksSheet(track: track),
+      builder: (_) => AudioBookmarksSheet(
+        track: track,
+        followActiveTrack: followActiveTrack,
+      ),
     );
   }
 
@@ -61,10 +71,14 @@ class AudioBookmarksSheet extends ConsumerWidget {
     final accent = Theme.of(context).colorScheme.primary;
     final notifier = ref.read(audioPlaybackProvider.notifier);
     final store = ref.read(dataStoreProvider);
+    final effectiveTrack = followActiveTrack
+        ? (ref.watch(audioPlaybackProvider.select((s) => s.activeTrack)) ??
+            track)
+        : track;
 
     return OhBottomSheetContainer(
       title: l10n.audioBookmarksTitle,
-      subtitle: track.title,
+      subtitle: effectiveTrack.title,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -92,7 +106,7 @@ class AudioBookmarksSheet extends ConsumerWidget {
                   onSave: (name) {
                     // Store empty string when blank so default label localizes dynamically on read.
                     store.addBookmark(
-                      contentUri: track.contentUri,
+                      contentUri: effectiveTrack.contentUri,
                       positionMs: frozenPosMs,
                       label: name.trim(),
                     );
@@ -111,7 +125,7 @@ class AudioBookmarksSheet extends ConsumerWidget {
           ),
           Flexible(
             child: StreamBuilder<List<VideoBookmark>>(
-              stream: store.watchBookmarksForVideo(track.contentUri),
+              stream: store.watchBookmarksForVideo(effectiveTrack.contentUri),
               builder: (context, snapshot) {
                 final items = snapshot.data ?? const [];
                 if (items.isEmpty) {
@@ -135,100 +149,112 @@ class AudioBookmarksSheet extends ConsumerWidget {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, index) {
                     final b = items[index];
-                    return GestureDetector(
-                      onTap: () {
-                        notifier.seekTo(b.positionMs);
-                        Navigator.of(context).pop();
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: oh.surfaceElevated,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: oh.borderHairline),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: accent.withValues(alpha: 0.4),
+                    return Material(
+                      color: oh.surfaceElevated,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: oh.borderHairline),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () {
+                          notifier.seekTo(b.positionMs);
+                          Navigator.of(context).pop();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
                                 ),
-                              ),
-                              child: Text(
-                                Formatters.ltrIsolate(
-                                  Formatters.formatDurationMs(b.positionMs),
-                                ),
-                                style: TextStyle(
-                                  color: accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                BookmarkLabelFormatter.resolveSavedLabel(
-                                  BookmarkLabelFormatter.editableInitialName(
-                                    b.label,
+                                decoration: BoxDecoration(
+                                  color: accent.withValues(alpha: 0.15),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: 0.4),
                                   ),
-                                  l10n.bookmarkDefaultScene,
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: oh.textPrimary,
-                                  fontSize: 13,
+                                child: Text(
+                                  Formatters.ltrIsolate(
+                                    Formatters.formatDurationMs(b.positionMs),
+                                  ),
+                                  style: TextStyle(
+                                    color: accent,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () => _showBookmarkDialog(
-                                context: context,
-                                title: l10n.bookmarkRenameTitle,
-                                positionMs: b.positionMs,
-                                initialName:
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  BookmarkLabelFormatter.resolveSavedLabel(
                                     BookmarkLabelFormatter.editableInitialName(
-                                  b.label,
+                                      b.label,
+                                    ),
+                                    l10n.bookmarkDefaultScene,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: oh.textPrimary,
+                                    fontSize: 13,
+                                  ),
                                 ),
-                                l10n: l10n,
-                                accent: accent,
-                                onSave: (name) {
-                                  if (name.trim().isNotEmpty) {
-                                    store.renameBookmark(b.id, name.trim());
-                                  }
-                                },
                               ),
-                              icon: Icon(
-                                Icons.edit_rounded,
-                                size: 16,
-                                color: oh.textSecondary,
+                              IconButton(
+                                tooltip: l10n.bookmarkRenameTitle,
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                onPressed: () => _showBookmarkDialog(
+                                  context: context,
+                                  title: l10n.bookmarkRenameTitle,
+                                  positionMs: b.positionMs,
+                                  initialName: BookmarkLabelFormatter
+                                      .editableInitialName(b.label),
+                                  l10n: l10n,
+                                  accent: accent,
+                                  onSave: (name) {
+                                    if (name.trim().isNotEmpty) {
+                                      store.renameBookmark(b.id, name.trim());
+                                    }
+                                  },
+                                ),
+                                icon: Icon(
+                                  Icons.edit_rounded,
+                                  size: 17,
+                                  color: oh.textSecondary,
+                                ),
                               ),
-                            ),
-                            IconButton(
-                              visualDensity: VisualDensity.compact,
-                              icon: Icon(
-                                Icons.delete_outline_rounded,
-                                color: oh.textSecondary,
-                                size: 18,
+                              IconButton(
+                                tooltip: l10n.fileOpDelete,
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                icon: Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: oh.textSecondary,
+                                  size: 18,
+                                ),
+                                onPressed: () => store.deleteBookmark(b.id),
                               ),
-                              onPressed: () => store.deleteBookmark(b.id),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     );

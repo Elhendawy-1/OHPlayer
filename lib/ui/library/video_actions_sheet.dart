@@ -68,6 +68,7 @@ class VideoActionsBottomSheet extends StatefulWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -121,6 +122,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final maxHeight = MediaQuery.of(context).size.height * 0.78;
     final v = widget.video;
@@ -134,11 +136,11 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Container(
-        decoration: const BoxDecoration(
-          color: OHPalette.surfaceCard,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: colors.surfaceCard,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
-            top: BorderSide(color: OHPalette.borderHairline),
+            top: BorderSide(color: colors.borderHairline),
           ),
         ),
         child: SafeArea(
@@ -155,7 +157,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: OHPalette.borderHairline.withValues(alpha: 0.35),
+                      color: colors.textMuted.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -187,8 +189,8 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                               v.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: OHPalette.textPrimary,
+                              style: TextStyle(
+                                color: colors.textPrimary,
                                 fontSize: 15,
                                 height: 1.25,
                                 fontWeight: FontWeight.w700,
@@ -200,8 +202,8 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                                 Formatters.ltrIsolate(metaParts.join('  •  ')),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: OHPalette.textMuted,
+                                style: TextStyle(
+                                  color: colors.textMuted,
                                   fontSize: 11.5,
                                 ),
                               ),
@@ -223,7 +225,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                 ),
 
                 const SizedBox(height: 14),
-                const Divider(color: OHPalette.borderHairline, height: 1),
+                Divider(color: colors.borderHairline, height: 1),
                 const SizedBox(height: 10),
 
                 // Primary Action 1: Play / Resume
@@ -247,7 +249,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                         : l10n.favoriteAdd,
                     accent: accent,
                     iconColor:
-                        widget.isFavorite ? accent : OHPalette.textPrimary,
+                        widget.isFavorite ? accent : colors.textPrimary,
                     onTap: () => _run(widget.onToggleFavorite),
                   ),
                 ],
@@ -264,7 +266,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                 // Progressive Disclosure Toggle
                 if (_hasSecondary) ...[
                   const SizedBox(height: 6),
-                  const Divider(color: OHPalette.borderHairline, height: 1),
+                  Divider(color: colors.borderHairline, height: 1),
                   const SizedBox(height: 4),
                   InkWell(
                     borderRadius: BorderRadius.circular(14),
@@ -281,7 +283,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                             size: 20,
                             color: _expanded
                                 ? accent
-                                : OHPalette.textSecondary,
+                                : colors.textSecondary,
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -294,7 +296,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                                 fontWeight: FontWeight.w600,
                                 color: _expanded
                                     ? accent
-                                    : OHPalette.textSecondary,
+                                    : colors.textSecondary,
                               ),
                             ),
                           ),
@@ -305,7 +307,7 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                             size: 20,
                             color: _expanded
                                 ? accent
-                                : OHPalette.textSecondary,
+                                : colors.textSecondary,
                           ),
                         ],
                       ),
@@ -322,9 +324,9 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                       margin: const EdgeInsets.only(top: 4),
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       decoration: BoxDecoration(
-                        color: OHPalette.surfaceCard,
+                        color: colors.surfaceElevated,
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: OHPalette.borderHairline),
+                        border: Border.all(color: colors.borderHairline),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -390,20 +392,20 @@ class _VideoActionsBottomSheetState extends State<VideoActionsBottomSheet> {
                               onTap: () => _run(widget.onMoveToFolder),
                             ),
                           if (widget.onDelete != null) ...[
-                            const Padding(
-                              padding: EdgeInsets.symmetric(
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 4,
                               ),
                               child: Divider(
-                                color: OHPalette.borderHairline,
+                                color: colors.borderHairline,
                                 height: 1,
                               ),
                             ),
                             _SecondarySheetRow(
                               icon: Icons.delete_outline_rounded,
                               label: l10n.fileOpDelete,
-                              color: OHPalette.cinemaRed,
+                              color: colors.danger,
                               onTap: () => _run(widget.onDelete),
                             ),
                           ],
@@ -440,6 +442,7 @@ class _PrimarySheetRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Material(
       color: emphasized
           ? accent.withValues(alpha: 0.14)
@@ -461,7 +464,11 @@ class _PrimarySheetRow extends StatelessWidget {
                     color: accent,
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, size: 18, color: Colors.black),
+                  child: Icon(
+                    icon,
+                    size: 18,
+                    color: OHTheme.contrastSafeOnColor(accent),
+                  ),
                 )
               else
                 SizedBox(
@@ -469,7 +476,7 @@ class _PrimarySheetRow extends StatelessWidget {
                   child: Icon(
                     icon,
                     size: 21,
-                    color: iconColor ?? OHPalette.textPrimary,
+                    color: iconColor ?? colors.textPrimary,
                   ),
                 ),
               const SizedBox(width: 12),
@@ -479,7 +486,7 @@ class _PrimarySheetRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14.5,
                     fontWeight: emphasized ? FontWeight.w700 : FontWeight.w500,
-                    color: emphasized ? accent : OHPalette.textPrimary,
+                    color: emphasized ? accent : colors.textPrimary,
                   ),
                 ),
               ),
@@ -506,7 +513,7 @@ class _SecondarySheetRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = color ?? OHPalette.textPrimary;
+    final fg = color ?? context.ohColors.textPrimary;
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -561,6 +568,7 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -577,17 +585,18 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final maxHeight = MediaQuery.of(context).size.height * 0.78;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Container(
-        decoration: const BoxDecoration(
-          color: OHPalette.surfaceCard,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: colors.surfaceCard,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
-            top: BorderSide(color: OHPalette.borderHairline),
+            top: BorderSide(color: colors.borderHairline),
           ),
         ),
         child: SafeArea(
@@ -603,7 +612,7 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: OHPalette.borderHairline.withValues(alpha: 0.35),
+                      color: colors.textMuted.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -616,19 +625,21 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
                     Expanded(
                       child: Text(
                         l10n.libraryFilterSortBtn,
-                        style: const TextStyle(
-                          color: OHPalette.textPrimary,
+                        style: TextStyle(
+                          color: colors.textPrimary,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                     IconButton(
+                      tooltip:
+                          MaterialLocalizations.of(context).closeButtonTooltip,
                       visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
-                        color: OHPalette.textSecondary,
+                        color: colors.textSecondary,
                         size: 20,
                       ),
                     ),
@@ -639,8 +650,8 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
                 // Sort section
                 Text(
                   l10n.librarySortTitle,
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: colors.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -703,8 +714,8 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
                 // Filter section
                 Text(
                   l10n.libraryFilterTitle,
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: colors.textSecondary,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
@@ -755,15 +766,15 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
                 ),
 
                 const SizedBox(height: 18),
-                const Divider(color: OHPalette.borderHairline, height: 1),
+                Divider(color: colors.borderHairline, height: 1),
                 const SizedBox(height: 14),
 
                 // Clearly labeled rescan action
                 Material(
-                  color: OHPalette.surfaceCard,
+                  color: colors.surfaceElevated,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: const BorderSide(color: OHPalette.borderHairline),
+                    side: BorderSide(color: colors.borderHairline),
                   ),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(16),
@@ -798,8 +809,8 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
                               children: [
                                 Text(
                                   l10n.libraryRescanTitle,
-                                  style: const TextStyle(
-                                    color: OHPalette.textPrimary,
+                                  style: TextStyle(
+                                    color: colors.textPrimary,
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -807,8 +818,8 @@ class LibraryFilterSortBottomSheet extends StatelessWidget {
                                 const SizedBox(height: 2),
                                 Text(
                                   l10n.libraryRescanHint,
-                                  style: const TextStyle(
-                                    color: OHPalette.textMuted,
+                                  style: TextStyle(
+                                    color: colors.textMuted,
                                     fontSize: 11.5,
                                   ),
                                 ),
@@ -844,24 +855,32 @@ class _OptionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 38),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? accent : OHPalette.surfaceCard,
-          borderRadius: BorderRadius.circular(50),
-          border: Border.all(
-            color: selected ? accent : OHPalette.borderHairline,
+    final colors = context.ohColors;
+    return Material(
+      color: selected ? accent : colors.surfaceElevated,
+      borderRadius: BorderRadius.circular(50),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(50),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(50),
+            border: Border.all(
+              color: selected ? accent : colors.borderHairline,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? Colors.black : OHPalette.textPrimary,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected
+                  ? OHTheme.contrastSafeOnColor(accent)
+                  : colors.textPrimary,
+            ),
           ),
         ),
       ),

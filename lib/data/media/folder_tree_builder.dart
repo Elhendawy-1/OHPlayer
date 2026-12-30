@@ -169,7 +169,7 @@ class FolderTreeNode {
 }
 
 /// Builds a navigable nested folder tree from video/audio file paths and
-/// configured folders, stripping Android/iOS internal & external volume
+/// configured folders, stripping Android internal & external volume
 /// prefixes while guarding against recursive path loops and duplicates.
 abstract final class FolderTreeBuilder {
   FolderTreeBuilder._();
@@ -186,14 +186,6 @@ abstract final class FolderTreeBuilder {
       caseSensitive: false,
     ),
     RegExp(r'^/sdcard/', caseSensitive: false),
-    RegExp(
-      r'^/var/mobile/Containers/Data/Application/[^/]+/Documents/',
-      caseSensitive: false,
-    ),
-    RegExp(
-      r'^/private/var/mobile/Containers/Data/Application/[^/]+/Documents/',
-      caseSensitive: false,
-    ),
   ];
 
   static final RegExp _controlChars = RegExp(r'[\x00-\x1F\x7F]');

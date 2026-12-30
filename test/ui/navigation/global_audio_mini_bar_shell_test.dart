@@ -38,6 +38,7 @@ class _ControlledTestEngine implements PlayerEngineAdapter {
   final audioTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final embeddedSubCtrl = StreamController<String?>.broadcast();
+  final playlistPosCtrl = StreamController<int>.broadcast();
 
   bool isPlaying = false;
   double rate = 1.0;
@@ -65,6 +66,8 @@ class _ControlledTestEngine implements PlayerEngineAdapter {
   @override
   Stream<String?> get embeddedSubtitleStream => embeddedSubCtrl.stream;
   @override
+  Stream<int> get playlistPositionStream => playlistPosCtrl.stream;
+  @override
   VideoController? get videoController => null;
 
   @override
@@ -73,10 +76,11 @@ class _ControlledTestEngine implements PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   }) async {
     rate = speed;
-    isPlaying = true;
-    playingCtrl.add(true);
+    isPlaying = autoPlay;
+    playingCtrl.add(autoPlay);
     durationCtrl.add(const Duration(minutes: 3));
     if (startPosition != null) {
       positionCtrl.add(startPosition);
@@ -106,7 +110,13 @@ class _ControlledTestEngine implements PlayerEngineAdapter {
   }
 
   @override
+  Future<void> setPitch(double pitch) async {}
+  @override
   Future<void> setVolume(double volumePercent) async {}
+  @override
+  Future<void> setGaplessAudio(bool enabled) async {}
+  @override
+  Future<void> preloadNextUri(String? uri) async {}
   @override
   Future<void> selectAudioTrack(String trackId) async {}
   @override
@@ -130,6 +140,7 @@ class _ControlledTestEngine implements PlayerEngineAdapter {
     await audioTracksCtrl.close();
     await subTracksCtrl.close();
     await embeddedSubCtrl.close();
+    await playlistPosCtrl.close();
   }
 }
 
@@ -205,6 +216,8 @@ class _ShellTestBridge extends OHPlatformBridge {
     String artworkUri = '',
     bool hasPrev = false,
     bool hasNext = false,
+    bool? isFavorite,
+    String? customCoverPath,
   }) async {}
 
   @override
@@ -831,21 +844,24 @@ void main() {
           closeTo(GlobalAudioMiniBarLayout.extraScrollClearance, 0.5),
         );
 
-        // Check Folders tab ListView padding also includes reactive clearance
+        // Check Folders tab scroll clearance also expands reactively
         await tester.tap(find.byIcon(Icons.folder_rounded));
         await tester.pumpAndSettle();
-        final foldersListActive = tester.widget<ListView>(
-          find.byType(ListView).first,
-        );
-        final foldersPadActive =
-            (foldersListActive.padding! as EdgeInsets).bottom;
+        final foldersPadActive = (tester
+                .widget<SliverPadding>(
+                  find.byKey(const ValueKey('folders_bottom_clearance_sliver')),
+                )
+                .padding as EdgeInsets)
+            .bottom;
 
         await _cleanupAudio(tester, container);
 
-        final foldersListIdle = tester.widget<ListView>(
-          find.byType(ListView).first,
-        );
-        final foldersPadIdle = (foldersListIdle.padding! as EdgeInsets).bottom;
+        final foldersPadIdle = (tester
+                .widget<SliverPadding>(
+                  find.byKey(const ValueKey('folders_bottom_clearance_sliver')),
+                )
+                .padding as EdgeInsets)
+            .bottom;
         expect(
           foldersPadActive - foldersPadIdle,
           closeTo(GlobalAudioMiniBarLayout.extraScrollClearance, 0.5),

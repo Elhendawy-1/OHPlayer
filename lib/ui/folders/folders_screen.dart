@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +10,7 @@ import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/media/episode_grouper.dart';
 import '../../data/media/storage_cleaner_analyzer.dart';
+import '../../data/media/video_file_operation_math.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
@@ -94,7 +95,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
     final l10n = AppLocalizations.of(context)!;
     final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final hasActiveAudio = ref.watch(
       audioPlaybackProvider.select((s) => s.activeTrack != null),
     );
@@ -124,14 +125,16 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                     IconButton(
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
+                      tooltip:
+                          MaterialLocalizations.of(context).backButtonTooltip,
                       constraints: const BoxConstraints(
                         minWidth: 36,
-                        minHeight: 36,
+                        minHeight: 40,
                       ),
                       onPressed: () => notifier.selectFolder(null),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.arrow_back_rounded,
-                        color: OHPalette.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     Expanded(
@@ -158,8 +161,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(
-                        minWidth: 34,
-                        minHeight: 34,
+                        minWidth: 36,
+                        minHeight: 40,
                       ),
                       tooltip: l10n.librarySortTitle,
                       onPressed: () async {
@@ -171,9 +174,9 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                           notifier.setVideoSortConfig(picked);
                         }
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.swap_vert_rounded,
-                        color: OHPalette.textPrimary,
+                        color: colors.textPrimary,
                         size: 20,
                       ),
                     ),
@@ -181,8 +184,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                       visualDensity: VisualDensity.compact,
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(
-                        minWidth: 34,
-                        minHeight: 34,
+                        minWidth: 36,
+                        minHeight: 40,
                       ),
                       tooltip: l10n.folderInfoTitle,
                       onPressed: () => MediaActionCoordinator.showFolderInfo(
@@ -190,19 +193,19 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                         ref,
                         activeFolder,
                       ),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.info_outline_rounded,
-                        color: OHPalette.textPrimary,
+                        color: colors.textPrimary,
                         size: 20,
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 4),
+                      padding: const EdgeInsetsDirectional.only(end: 2),
                       child: OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: OHPalette.surfaceCard,
-                          side: const BorderSide(
-                            color: OHPalette.borderHairline,
+                          backgroundColor: colors.surfaceCard,
+                          side: BorderSide(
+                            color: colors.borderHairline,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(50),
@@ -211,7 +214,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                             horizontal: 8,
                             vertical: 6,
                           ),
-                          minimumSize: const Size(0, 34),
+                          minimumSize: const Size(0, 36),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         onPressed: () => _openAddVideosSheet(
@@ -227,8 +230,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                         ),
                         label: Text(
                           l10n.folderAddVideos,
-                          style: const TextStyle(
-                            color: OHPalette.textPrimary,
+                          style: TextStyle(
+                            color: colors.textPrimary,
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                           ),
@@ -240,7 +243,7 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                       padding: EdgeInsets.zero,
                       constraints: const BoxConstraints(
                         minWidth: 36,
-                        minHeight: 36,
+                        minHeight: 40,
                       ),
                       tooltip: l10n.folderSettingsTitle,
                       onPressed: () {
@@ -250,9 +253,9 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                           activeFolder,
                         );
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.tune_rounded,
-                        color: OHPalette.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                   ],
@@ -271,41 +274,45 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                       style: Theme.of(context).textTheme.labelMedium,
                     ),
                     for (final sec in const [0, 30, 60, 85])
-                      GestureDetector(
-                        onTap: () => notifier.updateFolderSkipIntro(
-                          state.selectedFolderId!,
-                          state.selectedFolderName ?? '',
-                          sec,
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
+                      Material(
+                        color: state.selectedFolderSkipIntroSec == sec
+                            ? accent
+                            : colors.surfaceCard,
+                        borderRadius: BorderRadius.circular(10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => notifier.updateFolderSkipIntro(
+                            state.selectedFolderId!,
+                            state.selectedFolderName ?? '',
+                            sec,
                           ),
-                          decoration: BoxDecoration(
-                            color: state.selectedFolderSkipIntroSec == sec
-                                ? OHPalette.pureWhite
-                                : OHPalette.surfaceCard,
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                              color: state.selectedFolderSkipIntroSec == sec
-                                  ? OHPalette.pureWhite
-                                  : OHPalette.borderHairline,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
                             ),
-                          ),
-                          child: Text(
-                            sec == 0
-                                ? l10n.skipIntroOff
-                                : Formatters.ltrIsolate('${sec}s'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight:
-                                  state.selectedFolderSkipIntroSec == sec
-                                      ? FontWeight.w700
-                                      : FontWeight.w500,
-                              color: state.selectedFolderSkipIntroSec == sec
-                                  ? Colors.black
-                                  : OHPalette.textPrimary,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: state.selectedFolderSkipIntroSec == sec
+                                    ? accent
+                                    : colors.borderHairline,
+                              ),
+                            ),
+                            child: Text(
+                              sec == 0
+                                  ? l10n.skipIntroOff
+                                  : Formatters.ltrIsolate('${sec}s'),
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight:
+                                    state.selectedFolderSkipIntroSec == sec
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                color: state.selectedFolderSkipIntroSec == sec
+                                    ? onAccent
+                                    : colors.textPrimary,
+                              ),
                             ),
                           ),
                         ),
@@ -330,9 +337,9 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                           margin: const EdgeInsets.symmetric(horizontal: 24),
                           padding: const EdgeInsets.all(24),
                           decoration: BoxDecoration(
-                            color: OHPalette.surfaceCard,
+                            color: colors.surfaceCard,
                             borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: OHPalette.borderHairline),
+                            border: Border.all(color: colors.borderHairline),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -341,16 +348,16 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                                 width: 52,
                                 height: 52,
                                 decoration: BoxDecoration(
-                                  color: OHPalette.surfaceElevated,
+                                  color: colors.surfaceElevated,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                    color: OHPalette.borderHairline,
+                                    color: colors.borderHairline,
                                   ),
                                 ),
-                                child: const Icon(
+                                child: Icon(
                                   Icons.folder_open_rounded,
                                   size: 26,
-                                  color: OHPalette.textMuted,
+                                  color: colors.textMuted,
                                 ),
                               ),
                               const SizedBox(height: 12),
@@ -370,8 +377,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                               const SizedBox(height: 16),
                               ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: OHPalette.pureWhite,
-                                  foregroundColor: Colors.black,
+                                  backgroundColor: accent,
+                                  foregroundColor: onAccent,
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -399,6 +406,8 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                         ),
                       )
                     : ListView.separated(
+                  addAutomaticKeepAlives: false,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(600),
                   padding: EdgeInsets.fromLTRB(
                     20,
                     6,
@@ -498,24 +507,20 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                             video,
                             onOpenVault: widget.onOpenVault,
                           ),
-                          onCopyToFolder: video.contentUri.startsWith('ph://')
-                              ? null
-                              : () => MediaActionCoordinator
-                                  .openTransferVideosSheet(
-                                    context,
-                                    ref,
-                                    [video],
-                                    isCopyMode: true,
-                                  ),
-                          onMoveToFolder: video.contentUri.startsWith('ph://')
-                              ? null
-                              : () => MediaActionCoordinator
-                                  .openTransferVideosSheet(
-                                    context,
-                                    ref,
-                                    [video],
-                                    isCopyMode: false,
-                                  ),
+                          onCopyToFolder: () =>
+                              MediaActionCoordinator.openTransferVideosSheet(
+                            context,
+                            ref,
+                            [video],
+                            isCopyMode: true,
+                          ),
+                          onMoveToFolder: () =>
+                              MediaActionCoordinator.openTransferVideosSheet(
+                            context,
+                            ref,
+                            [video],
+                            isCopyMode: false,
+                          ),
                           onDelete: () => MediaActionCoordinator
                               .confirmDeleteVideosToRecycleBin(
                             context,
@@ -534,202 +539,173 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
       );
     }
 
+    final bottomScrollPad = GlobalAudioMiniBarLayout.scrollBottomClearance(
+      context,
+      hasActiveAudio: hasActiveAudio,
+    );
+
     return ColoredBox(
       color: colors.background,
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            14,
-            20,
-            GlobalAudioMiniBarLayout.scrollBottomClearance(
-              context,
-              hasActiveAudio: hasActiveAudio,
-            ),
-          ),
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.foldersTitle,
-                    style: Theme.of(context).textTheme.headlineLarge,
-                  ),
-                ),
-                if (isIos)
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: accent.withValues(alpha: 0.6)),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(50),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                    ),
-                    onPressed: notifier.importIosFiles,
-                    icon: Icon(
-                      Icons.upload_file_rounded,
-                      size: 16,
-                      color: accent,
-                    ),
-                    label: Text(
-                      l10n.iosImportFiles,
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            // Device Folders Section Header + New Folder pill
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.foldersDeviceSection,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: l10n.librarySortTitle,
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () async {
-                    final picked = await showMediaSortSheet(
-                      context,
-                      current: state.folderSortConfig,
-                    );
-                    if (picked != null) {
-                      notifier.setFolderSortConfig(picked);
-                    }
-                  },
-                  icon: Icon(
-                    Icons.swap_vert_rounded,
-                    color: colors.textSecondary,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 4),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: colors.surfaceCard,
-                    side: BorderSide(color: colors.borderHairline),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(50),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    minimumSize: const Size(0, 36),
-                  ),
-                  onPressed: () => _showCreateFolderDialog(context, notifier),
-                  icon: Icon(
-                    Icons.create_new_folder_outlined,
-                    size: 16,
-                    color: accent,
-                  ),
-                  label: Text(
-                    l10n.folderCreateNew,
-                    style: TextStyle(
-                      color: colors.textPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (state.visibleFolders.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: OHPalette.surfaceCard,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: OHPalette.borderHairline),
-                ),
+        child: CustomScrollView(
+          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+              sliver: SliverToBoxAdapter(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Icon(
-                      Icons.folder_rounded,
-                      size: 34,
-                      color: OHPalette.textMuted,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.folderEmptyTitle,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      isIos ? l10n.iosFilesHint : l10n.folderEmptySubtitle,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyMedium,
-                    ),
-                    if (isIos) ...[
-                      const SizedBox(height: 14),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: OHPalette.pureWhite,
-                          foregroundColor: Colors.black,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.foldersTitle,
+                            style: Theme.of(context).textTheme.headlineLarge,
                           ),
                         ),
-                        onPressed: notifier.importIosFiles,
-                        icon: const Icon(Icons.upload_file_rounded, size: 18),
-                        label: Text(
-                          l10n.iosImportFiles,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    // Device Folders Section Header + New Folder pill
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.foldersDeviceSection,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: l10n.librarySortTitle,
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () async {
+                            final picked = await showMediaSortSheet(
+                              context,
+                              current: state.folderSortConfig,
+                            );
+                            if (picked != null) {
+                              notifier.setFolderSortConfig(picked);
+                            }
+                          },
+                          icon: Icon(
+                            Icons.swap_vert_rounded,
+                            color: colors.textSecondary,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: colors.surfaceCard,
+                            side: BorderSide(color: colors.borderHairline),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(50),
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            minimumSize: const Size(0, 36),
+                          ),
+                          onPressed: () =>
+                              _showCreateFolderDialog(context, notifier),
+                          icon: Icon(
+                            Icons.create_new_folder_outlined,
+                            size: 16,
+                            color: accent,
+                          ),
+                          label: Text(
+                            l10n.folderCreateNew,
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (state.visibleFolders.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: colors.surfaceCard,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: colors.borderHairline),
+                        ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.folder_rounded,
+                              size: 34,
+                              color: colors.textMuted,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              l10n.folderEmptyTitle,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.folderEmptySubtitle,
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: colors.surfaceCard,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: colors.borderHairline),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _FolderViewSegment(
+                                  label: l10n.folderViewFlat,
+                                  selected: !_isTreeView,
+                                  accent: accent,
+                                  onTap: () {
+                                    widget.folderTreeSegments?.value = const [];
+                                    setState(() => _isTreeView = false);
+                                  },
+                                ),
+                                _FolderViewSegment(
+                                  label: l10n.folderViewTree,
+                                  selected: _isTreeView,
+                                  accent: accent,
+                                  onTap: () =>
+                                      setState(() => _isTreeView = true),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
-                    ],
                   ],
                 ),
-              )
-            else ...[
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceCard,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: colors.borderHairline),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _FolderViewSegment(
-                        label: l10n.folderViewFlat,
-                        selected: !_isTreeView,
-                        accent: accent,
-                        onTap: () {
-                          widget.folderTreeSegments?.value = const [];
-                          setState(() => _isTreeView = false);
-                        },
-                      ),
-                      _FolderViewSegment(
-                        label: l10n.folderViewTree,
-                        selected: _isTreeView,
-                        accent: accent,
-                        onTap: () => setState(() => _isTreeView = true),
-                      ),
-                    ],
-                  ),
-                ),
               ),
-              if (_isTreeView)
-                FolderTreeView(
+            ),
+            if (state.visibleFolders.isNotEmpty && _isTreeView)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                sliver: FolderTreeView(
+                  asSliver: true,
                   videos: state.allUnvaultedVideos,
                   folders: state.visibleFolders,
                   segmentsNotifier: widget.folderTreeSegments,
@@ -772,22 +748,20 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                       v,
                       onOpenVault: widget.onOpenVault,
                     ),
-                    onCopyToFolder: v.contentUri.startsWith('ph://')
-                        ? null
-                        : () => MediaActionCoordinator.openTransferVideosSheet(
-                              context,
-                              ref,
-                              [v],
-                              isCopyMode: true,
-                            ),
-                    onMoveToFolder: v.contentUri.startsWith('ph://')
-                        ? null
-                        : () => MediaActionCoordinator.openTransferVideosSheet(
-                              context,
-                              ref,
-                              [v],
-                              isCopyMode: false,
-                            ),
+                    onCopyToFolder: () =>
+                        MediaActionCoordinator.openTransferVideosSheet(
+                      context,
+                      ref,
+                      [v],
+                      isCopyMode: true,
+                    ),
+                    onMoveToFolder: () =>
+                        MediaActionCoordinator.openTransferVideosSheet(
+                      context,
+                      ref,
+                      [v],
+                      isCopyMode: false,
+                    ),
                     onDelete: () => MediaActionCoordinator
                         .confirmDeleteVideosToRecycleBin(
                       context,
@@ -824,10 +798,16 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                       overrideVideos: vids,
                     );
                   },
-                )
-              else
-                ...state.visibleFolders.map(
-                  (folder) {
+                ),
+              )
+            else if (state.visibleFolders.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverList.builder(
+                  addAutomaticKeepAlives: false,
+                  itemCount: state.visibleFolders.length,
+                  itemBuilder: (ctx, idx) {
+                    final folder = state.visibleFolders[idx];
                     final extra = extSlice.folders[folder.folderId] ??
                         FolderExtraConfig(folderId: folder.folderId);
                     return Padding(
@@ -851,35 +831,48 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                     );
                   },
                 ),
-            ],
-            if (state.excludedFolders.isNotEmpty) ...[
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => setState(() => _showHidden = !_showHidden),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        l10n.hiddenFoldersTitle(state.excludedFolders.length),
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                              color: OHPalette.textSecondary,
+              ),
+            if (state.excludedFolders.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverToBoxAdapter(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => setState(() => _showHidden = !_showHidden),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            l10n.hiddenFoldersTitle(
+                              state.excludedFolders.length,
                             ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(color: colors.textSecondary),
+                          ),
+                          Icon(
+                            _showHidden
+                                ? Icons.expand_less_rounded
+                                : Icons.expand_more_rounded,
+                            color: colors.textSecondary,
+                          ),
+                        ],
                       ),
-                      Icon(
-                        _showHidden
-                            ? Icons.expand_less_rounded
-                            : Icons.expand_more_rounded,
-                        color: OHPalette.textSecondary,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-              if (_showHidden)
-                ...state.excludedFolders.map(
-                  (folder) {
+            if (state.excludedFolders.isNotEmpty && _showHidden)
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                sliver: SliverList.builder(
+                  addAutomaticKeepAlives: false,
+                  itemCount: state.excludedFolders.length,
+                  itemBuilder: (ctx, idx) {
+                    final folder = state.excludedFolders[idx];
                     final extra = extSlice.folders[folder.folderId] ??
                         FolderExtraConfig(folderId: folder.folderId);
                     return Padding(
@@ -903,122 +896,140 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
                     );
                   },
                 ),
-            ],
-            const SizedBox(height: 16),
-            Divider(height: 1, color: colors.borderHairline),
-            const SizedBox(height: 18),
-            // Quick Spaces — compact 2-column grid
-            Text(
-              l10n.foldersQuickSpaces,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: colors.textPrimary,
-                  ),
-            ),
-            const SizedBox(height: 10),
-            // Quick Spaces — 2×2 grid + 1 full-width External Storage card
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 2.2,
-              children: [
-                _QuickSpaceTile(
-                  icon: Icons.queue_music_rounded,
-                  iconColor: accent,
-                  title: l10n.playlistsTitle,
-                  badge: '${state.playlists.length}',
-                  onTap: widget.onOpenPlaylists,
-                ),
-                _QuickSpaceTile(
-                  icon: Icons.cleaning_services_rounded,
-                  iconColor: colors.success,
-                  title: l10n.storageCleanerTitle,
-                  badge: Formatters.formatFileSize(_cachedReclaimableBytes),
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const StorageCleanerScreen(),
-                    ),
-                  ),
-                ),
-                _QuickSpaceTile(
-                  icon: Icons.delete_outline_rounded,
-                  iconColor: colors.warning,
-                  title: l10n.foldersRecycleBinTile,
-                  badge: '${state.trashCount}',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const RecycleBinScreen(),
-                    ),
-                  ),
-                ),
-                _QuickSpaceTile(
-                  icon: Icons.lock_outline_rounded,
-                  iconColor: colors.textPrimary,
-                  title: l10n.vaultTitle,
-                  badge: '${state.vaultCount}',
-                  onTap: widget.onOpenVault,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Material(
-              color: colors.surfaceCard,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: colors.borderHairline),
               ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ExternalStorageBrowserScreen(),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: OHPalette.electricCyan.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.usb_rounded,
-                          color: OHPalette.electricCyan,
-                          size: 18,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          l10n.externalStorageTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: colors.textPrimary,
-                            fontSize: 13.5,
+            SliverPadding(
+              key: const ValueKey('folders_bottom_clearance_sliver'),
+              padding: EdgeInsets.fromLTRB(20, 0, 20, bottomScrollPad),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 16),
+                    Divider(height: 1, color: colors.borderHairline),
+                    const SizedBox(height: 18),
+                    // Quick Spaces — compact 2-column grid
+                    Text(
+                      l10n.foldersQuickSpaces,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
+                            color: colors.textPrimary,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    // Quick Spaces — 2×2 grid + 1 full-width External Storage card
+                    GridView(
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                        mainAxisExtent: 88,
+                      ),
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        _QuickSpaceTile(
+                          icon: Icons.queue_music_rounded,
+                          iconColor: accent,
+                          title: l10n.playlistsTitle,
+                          badge: Formatters.ltrIsolate(
+                            '${state.playlists.length}',
+                          ),
+                          onTap: widget.onOpenPlaylists,
+                        ),
+                        _QuickSpaceTile(
+                          icon: Icons.cleaning_services_rounded,
+                          iconColor: colors.success,
+                          title: l10n.storageCleanerTitle,
+                          badge: Formatters.ltrIsolate(
+                            Formatters.formatFileSize(_cachedReclaimableBytes),
+                          ),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const StorageCleanerScreen(),
+                            ),
+                          ),
+                        ),
+                        _QuickSpaceTile(
+                          icon: Icons.delete_outline_rounded,
+                          iconColor: colors.warning,
+                          title: l10n.foldersRecycleBinTile,
+                          badge: Formatters.ltrIsolate('${state.trashCount}'),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const RecycleBinScreen(),
+                            ),
+                          ),
+                        ),
+                        _QuickSpaceTile(
+                          icon: Icons.lock_outline_rounded,
+                          iconColor: colors.textPrimary,
+                          title: l10n.vaultTitle,
+                          badge: Formatters.ltrIsolate('${state.vaultCount}'),
+                          onTap: widget.onOpenVault,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Material(
+                      color: colors.surfaceCard,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(color: colors.borderHairline),
+                      ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const ExternalStorageBrowserScreen(),
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: OHPalette.electricCyan
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(
+                                  Icons.usb_rounded,
+                                  color: OHPalette.electricCyan,
+                                  size: 18,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  l10n.externalStorageTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: colors.textPrimary,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 20,
+                                color: colors.textSecondary,
+                              ),
+                            ],
                           ),
                         ),
                       ),
-                      Icon(
-                        Directionality.of(context) == TextDirection.rtl
-                            ? Icons.chevron_left_rounded
-                            : Icons.chevron_right_rounded,
-                        size: 20,
-                        color: colors.textSecondary,
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1061,10 +1072,12 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
       folderId,
       targetDirPath,
     );
+    final colors = context.ohColors;
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: OHPalette.surfaceCard,
+      backgroundColor: colors.surfaceCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -1144,22 +1157,27 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
         folder,
         choice: choice,
       ),
+      onShowFolderInfo: () => MediaActionCoordinator.showFolderInfo(
+        context,
+        ref,
+        folder,
+      ),
       onCopyFolder: () async {
         final sourceDirPath = await notifier.resolveFolderDirectoryPath(
           folder.folderId,
           folder.folderName,
         );
         final targetFolders = await notifier.loadTargetFolders();
-        final volumes =
-            await ref.read(platformBridgeProvider).getExternalStorageVolumesTyped();
+        final volumes = await ref
+            .read(platformBridgeProvider)
+            .getExternalStorageVolumesTyped();
         if (!context.mounted) return;
         await showModalBottomSheet<void>(
           context: context,
+          useRootNavigator: true,
+          useSafeArea: true,
           isScrollControlled: true,
-          backgroundColor: OHPalette.surfaceCard,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-          ),
+          backgroundColor: Colors.transparent,
           builder: (_) => MoveToFolderBottomSheet(
             title: l10n.fileOpCopyToFolderTitle,
             subtitle: folder.folderName,
@@ -1167,6 +1185,36 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
             isCopyMode: true,
             storageVolumes: volumes,
             excludeSubtreePath: sourceDirPath,
+            loadChildren: (dirPath, treeUri) =>
+                MediaActionCoordinator.loadSubfoldersForPicker(
+              bridge: ref.read(platformBridgeProvider),
+              fallbackFolders: targetFolders,
+              dirPath: dirPath,
+              treeUri: treeUri,
+            ),
+            onCreateFolderInCurrent: (parentPath, parentTreeUri, name) async {
+              final res = await ref.read(platformBridgeProvider).createFolder(
+                    parentPath: parentPath,
+                    folderName: name,
+                    parentTreeUri: parentTreeUri,
+                  );
+              final createdPath =
+                  res.path.isNotEmpty ? res.path : res.documentUri;
+              if (!res.success || createdPath.isEmpty) return null;
+              return TargetFolderOption(
+                path: createdPath,
+                displayName:
+                    res.displayName.isNotEmpty ? res.displayName : name,
+                relativePath: res.relativePath.isNotEmpty
+                    ? res.relativePath
+                    : VideoFileOperationMath.formatRelativeDisplayPath(
+                        createdPath,
+                      ),
+                treeUri:
+                    res.treeUri.isNotEmpty ? res.treeUri : parentTreeUri,
+                isExternal: parentTreeUri != null && parentTreeUri.isNotEmpty,
+              );
+            },
             onConfirm: (dest) => notifier.copyFolder(
               folder,
               dest.path,
@@ -1197,6 +1245,9 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
           folder.folderName,
         );
         final targetFolders = await notifier.loadTargetFolders();
+        final volumes = await ref
+            .read(platformBridgeProvider)
+            .getExternalStorageVolumesTyped();
         if (!context.mounted) return;
         String? parentDir;
         if (sourceDirPath != null && sourceDirPath.isNotEmpty) {
@@ -1210,17 +1261,60 @@ class _FoldersScreenState extends ConsumerState<FoldersScreen> {
         }
         await showModalBottomSheet<void>(
           context: context,
+          useRootNavigator: true,
+          useSafeArea: true,
           isScrollControlled: true,
-          backgroundColor: OHPalette.surfaceCard,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-          ),
+          backgroundColor: Colors.transparent,
           builder: (_) => MoveToFolderBottomSheet(
             title: l10n.folderMoveToTitle,
             subtitle: folder.folderName,
             folders: targetFolders,
+            storageVolumes: volumes,
             excludeSubtreePath: sourceDirPath,
             excludeExactParentPath: parentDir,
+            loadChildren: volumes.isNotEmpty
+                ? (dirPath, treeUri) =>
+                    MediaActionCoordinator.loadSubfoldersForPicker(
+                      bridge: ref.read(platformBridgeProvider),
+                      fallbackFolders: targetFolders,
+                      dirPath: dirPath,
+                      treeUri: treeUri,
+                    )
+                : null,
+            onCreateFolderInCurrent: volumes.isNotEmpty
+                ? (parentPath, parentTreeUri, name) async {
+                    final res =
+                        await ref.read(platformBridgeProvider).createFolder(
+                              parentPath: parentPath,
+                              folderName: name,
+                              parentTreeUri: parentTreeUri,
+                            );
+                    final createdPath =
+                        res.path.isNotEmpty ? res.path : res.documentUri;
+                    if (!res.success || createdPath.isEmpty) return null;
+                    return TargetFolderOption(
+                      path: createdPath,
+                      displayName: res.displayName.isNotEmpty
+                          ? res.displayName
+                          : name,
+                      relativePath: res.relativePath.isNotEmpty
+                          ? res.relativePath
+                          : VideoFileOperationMath.formatRelativeDisplayPath(
+                              createdPath,
+                            ),
+                      treeUri: res.treeUri.isNotEmpty
+                          ? res.treeUri
+                          : parentTreeUri,
+                      isExternal:
+                          parentTreeUri != null && parentTreeUri.isNotEmpty,
+                    );
+                  }
+                : null,
+            onConfirm: (dest) => notifier.moveFolder(
+              folder,
+              dest.path,
+              overrideVideos: overrideVideos,
+            ),
             onSelectFolder: (dest) => notifier.moveFolder(
               folder,
               dest.path,
@@ -1350,25 +1444,28 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return AlertDialog(
-      backgroundColor: OHPalette.surfaceCard,
+      backgroundColor: colors.surfaceCard,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       title: Text(
         l10n.folderCreateNew,
-        style: const TextStyle(color: OHPalette.textPrimary),
+        style: TextStyle(color: colors.textPrimary),
       ),
       content: TextField(
         controller: _ctrl,
         autofocus: true,
-        style: const TextStyle(color: OHPalette.textPrimary),
+        style: TextStyle(color: colors.textPrimary),
         decoration: InputDecoration(
           hintText: l10n.fileOpFolderNameHint,
-          hintStyle: const TextStyle(color: OHPalette.textMuted),
+          hintStyle: TextStyle(color: colors.textMuted),
           filled: true,
-          fillColor: OHPalette.surfaceElevated,
+          fillColor: colors.surfaceElevated,
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(12),
-            borderSide: const BorderSide(color: OHPalette.borderHairline),
+            borderSide: BorderSide(color: colors.borderHairline),
           ),
         ),
         onSubmitted: (_) => _submit(),
@@ -1378,13 +1475,13 @@ class _CreateFolderDialogState extends State<_CreateFolderDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
             l10n.cancelBtn,
-            style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(color: colors.textSecondary),
           ),
         ),
         ElevatedButton(
           style: ElevatedButton.styleFrom(
-            backgroundColor: OHPalette.pureWhite,
-            foregroundColor: Colors.black,
+            backgroundColor: accent,
+            foregroundColor: onAccent,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(10),
             ),
@@ -1548,7 +1645,9 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final maxH = MediaQuery.of(context).size.height * 0.72;
 
     return SafeArea(
@@ -1568,8 +1667,8 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
                       children: [
                         Text(
                           l10n.folderAddVideosTitle,
-                          style: const TextStyle(
-                            color: OHPalette.textPrimary,
+                          style: TextStyle(
+                            color: colors.textPrimary,
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1578,8 +1677,8 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
                           widget.folderName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textSecondary,
+                          style: TextStyle(
+                            color: colors.textSecondary,
                             fontSize: 12,
                           ),
                         ),
@@ -1587,24 +1686,26 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
                     ),
                   ),
                   IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.close_rounded,
-                      color: OHPalette.textSecondary,
+                      color: colors.textSecondary,
                     ),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1, color: OHPalette.borderHairline),
+            Divider(height: 1, color: colors.borderHairline),
             if (widget.candidates.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(28),
                 child: Text(
                   l10n.folderNoMovableVideos,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: colors.textSecondary,
                     fontSize: 13,
                   ),
                 ),
@@ -1624,13 +1725,13 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
                     return Material(
                       color: selected
                           ? accent.withValues(alpha: 0.12)
-                          : OHPalette.surfaceElevated,
+                          : colors.surfaceElevated,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                         side: BorderSide(
                           color: selected
                               ? accent.withValues(alpha: 0.65)
-                              : OHPalette.borderHairline,
+                              : colors.borderHairline,
                         ),
                       ),
                       child: InkWell(
@@ -1667,8 +1768,8 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
                                       video.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: OHPalette.textPrimary,
+                                      style: TextStyle(
+                                        color: colors.textPrimary,
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -1677,8 +1778,8 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
                                       '${video.folderName} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(video.durationMs))}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: OHPalette.textSecondary,
+                                      style: TextStyle(
+                                        color: colors.textSecondary,
                                         fontSize: 11.5,
                                       ),
                                     ),
@@ -1689,7 +1790,7 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
                                 selected
                                     ? Icons.check_circle_rounded
                                     : Icons.radio_button_unchecked_rounded,
-                                color: selected ? accent : OHPalette.textMuted,
+                                color: selected ? accent : colors.textMuted,
                                 size: 22,
                               ),
                             ],
@@ -1707,10 +1808,10 @@ class _AddVideosToFolderSheetState extends State<_AddVideosToFolderSheet> {
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: OHPalette.pureWhite,
-                      foregroundColor: Colors.black,
-                      disabledBackgroundColor: OHPalette.surfaceElevated,
-                      disabledForegroundColor: OHPalette.textMuted,
+                      backgroundColor: accent,
+                      foregroundColor: onAccent,
+                      disabledBackgroundColor: colors.surfaceElevated,
+                      disabledForegroundColor: colors.textMuted,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
@@ -1790,17 +1891,17 @@ class _FolderRowCard extends StatelessWidget {
                   child: folder.coverUri == null
                       ? DecoratedBox(
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0B0C10),
+                            color: colors.surfaceElevated,
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(
-                              color: OHPalette.borderHairline,
+                              color: colors.borderHairline,
                             ),
                           ),
                           child: Center(
                             child: Icon(
                               folderTagIcon(tag),
                               size: 26,
-                              color: OHPalette.textMuted,
+                              color: colors.textMuted,
                             ),
                           ),
                         )
@@ -1850,9 +1951,9 @@ class _FolderRowCard extends StatelessWidget {
                         Formatters.ltrIsolate(
                           Formatters.formatFileSize(folder.totalSizeBytes),
                         ),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
-                          color: OHPalette.textMuted,
+                          color: colors.textMuted,
                         ),
                       ),
                     ],
@@ -1862,9 +1963,9 @@ class _FolderRowCard extends StatelessWidget {
               IconButton(
                 onPressed: onOpenMenu,
                 tooltip: l10n.actionMore,
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_vert_rounded,
-                  color: OHPalette.textSecondary,
+                  color: colors.textSecondary,
                 ),
               ),
             ],

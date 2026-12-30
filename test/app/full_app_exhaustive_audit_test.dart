@@ -12,7 +12,7 @@ import 'package:oh_player/data/db/in_memory_oh_store.dart';
 import 'package:oh_player/data/db/oh_database.dart';
 import 'package:oh_player/data/media/media_source_service.dart';
 import 'package:oh_player/data/media/video_models.dart';
-import 'package:oh_player/data/media/web_qa_media_catalog.dart';
+import '../helpers/test_media_fixtures.dart';
 import 'package:oh_player/data/prefs/user_preferences.dart';
 import 'package:oh_player/data/store/extended_metadata_store.dart';
 import 'package:oh_player/l10n/app_localizations.dart';
@@ -193,11 +193,11 @@ class _AuditMediaSourceService extends MediaSourceService {
 
   @override
   Future<List<VideoItem>> scanLocalVideos() async =>
-      WebQaMediaCatalog.sampleVideos();
+      TestMediaFixtures.sampleVideos();
 
   @override
   Future<List<AudioItem>> scanLocalAudio() async =>
-      WebQaMediaCatalog.sampleAudio();
+      TestMediaFixtures.sampleAudio();
 }
 
 Widget _wrapWithProviders(
@@ -496,7 +496,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Must still show the intentional duplicate copy in WebQaMediaCatalog!
+        // Must still show the intentional duplicate copy in TestMediaFixtures!
         expect(find.text('Duplicates (1)'), findsOneWidget);
         await tester.tap(find.text('Largest'));
         await tester.pumpAndSettle();
@@ -518,7 +518,7 @@ void main() {
         );
         addTearDown(container.dispose);
 
-        final tracks = WebQaMediaCatalog.sampleAudio();
+        final tracks = TestMediaFixtures.sampleAudio();
         final notifier = container.read(audioPlaybackProvider.notifier);
         await notifier.playTrack(
           tracks[0],
@@ -532,12 +532,16 @@ void main() {
         notifier.removeFromQueue(0);
         await Future<void>.delayed(const Duration(milliseconds: 60));
         final afterFirst = container.read(audioPlaybackProvider);
-        expect(afterFirst.queue.length, 2);
+        expect(afterFirst.queue.length, tracks.length - 1);
         expect(afterFirst.currentIndex, 0);
         expect(afterFirst.activeTrack?.contentUri, tracks[1].contentUri);
 
         // Remove remaining tracks down to empty -> should stop & clear activeTrack
-        notifier.removeFromQueue(1);
+        while (container.read(audioPlaybackProvider).queue.length > 1) {
+          notifier.removeFromQueue(
+            container.read(audioPlaybackProvider).queue.length - 1,
+          );
+        }
         notifier.removeFromQueue(0);
         await Future<void>.delayed(const Duration(milliseconds: 60));
         final afterEmpty = container.read(audioPlaybackProvider);
@@ -825,7 +829,12 @@ void main() {
         await tester.tap(find.byIcon(Icons.bookmark_add_rounded));
         await tester.pumpAndSettle();
         expect(find.byType(AudioBookmarksSheet), findsOneWidget);
-        await tester.tap(find.byTooltip('Close'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AudioBookmarksSheet),
+            matching: find.byTooltip('Close'),
+          ),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.text('Skip Silence'));
         await tester.pump();
@@ -931,15 +940,18 @@ void main() {
         await tester.tap(find.byIcon(Icons.arrow_back_rounded));
         await tester.pumpAndSettle();
 
-        // Scroll to Visual Gesture Guide (past floating dock) & test all 5 gesture zones
+        // Open unified Customize Player Gestures tile (right below Customize Action Bar) & test all 5 gesture zones
         await tester.scrollUntilVisible(
-          find.text("What's New"),
-          300,
+          find.text('Customize Player Gestures'),
+          200,
           scrollable: settingsScroll,
         );
-        await tester.drag(settingsScroll, const Offset(0, -140));
+        await Scrollable.ensureVisible(
+          tester.element(find.text('Customize Player Gestures')),
+          alignment: 0.5,
+        );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Visual Gesture Guide'));
+        await tester.tap(find.text('Customize Player Gestures'));
         await tester.pumpAndSettle();
         expect(find.byType(VisualGestureMapSheet), findsOneWidget);
         for (final zone in const [
@@ -952,10 +964,22 @@ void main() {
           await tester.tap(find.text(zone).first);
           await tester.pump();
         }
-        await tester.tap(find.byTooltip('Close'));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(VisualGestureMapSheet),
+            matching: find.byTooltip('Close'),
+          ),
+        );
         await tester.pumpAndSettle();
 
-        // Open What's New modal (already above floating dock)
+        // Scroll to What's New modal (past floating dock) & open it
+        await tester.scrollUntilVisible(
+          find.text("What's New"),
+          300,
+          scrollable: settingsScroll,
+        );
+        await tester.drag(settingsScroll, const Offset(0, -140));
+        await tester.pumpAndSettle();
         await tester.tap(find.text("What's New"));
         await tester.pumpAndSettle();
         expect(find.byType(WhatsNewSheet), findsOneWidget);
@@ -1081,8 +1105,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(container.read(extendedMetadataProvider).trash.length, 1);
 
-        // Delete remaining item forever
-        await tester.tap(find.byTooltip('Delete forever').first);
+        // Delete remaining item forever (confirms via OhConfirmDialog)
+        await tester.tap(find.byTooltip('Delete Forever').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Delete Forever?'), findsOneWidget);
+        await tester.tap(find.text('Delete Forever').last);
         await tester.pumpAndSettle();
         expect(container.read(extendedMetadataProvider).trash, isEmpty);
         expect(tester.takeException(), isNull);

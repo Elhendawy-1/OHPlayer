@@ -28,7 +28,7 @@ class SeekbarThumbnailCache {
   }
 
   Future<Uint8List?> getFrameAt(String uri, int timeMs) async {
-    if (kIsWeb || uri.isEmpty || uri.startsWith('qa://')) return null;
+    if (uri.isEmpty || uri.startsWith('qa://')) return null;
     final key = '$uri:${timeMs ~/ 1000}';
     final cached = _lru.remove(key);
     if (cached != null) {

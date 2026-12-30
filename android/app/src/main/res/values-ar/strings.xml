@@ -29,6 +29,12 @@
     <string name="widget_audio_badge">صوت</string>
     <string name="widget_video_badge">فيديو</string>
 
+    <!-- Audio Player Home Widget -->
+    <string name="widget_audio_desc">ويدجت مشغّل الصوتيات بتصميم OLED مع غلاف الألبوم وزر المفضلة وأزرار التحكم الفوري</string>
+    <string name="widget_audio_badge_label">صوتيات OH</string>
+    <string name="widget_audio_empty_title">مشغّل صوتيات OH</string>
+    <string name="widget_audio_empty_artist">اضغط لفتح مكتبة الصوتيات</string>
+
     <!-- Interactive Picture-in-Picture (PiP) Remote Actions -->
     <string name="pip_action_play">تشغيل</string>
     <string name="pip_action_pause">إيقاف مؤقت</string>
@@ -46,6 +52,9 @@
     <string name="notif_action_pause">إيقاف مؤقت</string>
     <string name="notif_action_next">التالي</string>
     <string name="notif_action_stop">إيقاف</string>
+    <string name="notif_action_favorite">المفضلة</string>
+    <string name="notif_action_shuffle">خلط</string>
+    <string name="notif_action_repeat">تكرار</string>
 
     <!-- Offline Clip & Audio Export Progress Service -->
     <string name="notif_export_channel_name">تصدير المقاطع</string>

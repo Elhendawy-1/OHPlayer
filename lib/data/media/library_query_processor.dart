@@ -160,11 +160,38 @@ class LibraryQueryProcessor {
     MediaSortConfig config, {
     Map<String, VideoHistory> historyMap = const {},
   }) {
-    final sorted = List<AudioItem>.of(items);
-    sorted.sort((a, b) {
+    if (items.length <= 1) return List<AudioItem>.of(items);
+    // Schwartzian precomputation: compute lowercase keys & history lookups O(N)
+    // once instead of O(N log N) times inside sort comparators across 2,796+ tracks.
+    final isMediaType = config.field == MediaSortField.mediaType;
+    final isRecent = config.field == MediaSortField.recentlyPlayed;
+    final keyed = List<
+        ({
+          AudioItem item,
+          String titleLower,
+          String fmtLower,
+          String mimeLower,
+          int playedAt,
+        })>.generate(
+      items.length,
+      (i) {
+        final item = items[i];
+        return (
+          item: item,
+          titleLower: item.title.toLowerCase(),
+          fmtLower: isMediaType ? item.formatBadge.toLowerCase() : '',
+          mimeLower: isMediaType ? item.mimeType.toLowerCase() : '',
+          playedAt: isRecent ? (historyMap[item.contentUri]?.lastPlayedAt ?? 0) : 0,
+        );
+      },
+      growable: false,
+    );
+
+    keyed.sort((ka, kb) {
+      final a = ka.item;
+      final b = kb.item;
       final primary = switch (config.field) {
-        MediaSortField.name =>
-          a.title.toLowerCase().compareTo(b.title.toLowerCase()),
+        MediaSortField.name => ka.titleLower.compareTo(kb.titleLower),
         MediaSortField.dateCreated =>
           _effectiveAudioCreatedSec(a).compareTo(_effectiveAudioCreatedSec(b)),
         MediaSortField.dateModified => _effectiveAudioModifiedSec(a)
@@ -172,29 +199,27 @@ class LibraryQueryProcessor {
         MediaSortField.dateAdded => a.dateAddedSec.compareTo(b.dateAddedSec),
         MediaSortField.size => a.sizeBytes.compareTo(b.sizeBytes),
         MediaSortField.mediaType => () {
-            final fmtCmp = a.formatBadge
-                .toLowerCase()
-                .compareTo(b.formatBadge.toLowerCase());
+            final fmtCmp = ka.fmtLower.compareTo(kb.fmtLower);
             if (fmtCmp != 0) return fmtCmp;
-            return a.mimeType
-                .toLowerCase()
-                .compareTo(b.mimeType.toLowerCase());
+            return ka.mimeLower.compareTo(kb.mimeLower);
           }(),
         MediaSortField.duration => a.durationMs.compareTo(b.durationMs),
         MediaSortField.recentlyPlayed => () {
-            final aPlayed = historyMap[a.contentUri]?.lastPlayedAt ?? 0;
-            final bPlayed = historyMap[b.contentUri]?.lastPlayedAt ?? 0;
-            final cmp = aPlayed.compareTo(bPlayed);
+            final cmp = ka.playedAt.compareTo(kb.playedAt);
             return cmp != 0 ? cmp : a.dateAddedSec.compareTo(b.dateAddedSec);
           }(),
       };
       final directed = _applyDirection(primary, config.direction);
       if (directed != 0) return directed;
-      final nameTie = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      final nameTie = ka.titleLower.compareTo(kb.titleLower);
       if (nameTie != 0) return nameTie;
       return a.id.compareTo(b.id);
     });
-    return sorted;
+    return List<AudioItem>.generate(
+      keyed.length,
+      (i) => keyed[i].item,
+      growable: false,
+    );
   }
 
   static String _folderMediaTypeKey(FolderSummary folder) {

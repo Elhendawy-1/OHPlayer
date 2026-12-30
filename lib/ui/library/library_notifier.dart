@@ -112,7 +112,6 @@ class LibraryState {
     bool? isSelectionMode,
     this.isFileOperationInProgress = false,
     this.fileOpFeedback,
-    this.iosPhotosPermissionDenied = false,
     this.lockedVaultFolders = const [],
     this.lockedVaultFolderVideos = const [],
     this.trashCount = 0,
@@ -158,7 +157,6 @@ class LibraryState {
   final bool? _explicitSelectionMode;
   final bool isFileOperationInProgress;
   final FileOpFeedback? fileOpFeedback;
-  final bool iosPhotosPermissionDenied;
   final List<FolderSummary> lockedVaultFolders;
   final List<VideoItem> lockedVaultFolderVideos;
   final int trashCount;
@@ -214,7 +212,6 @@ class LibraryState {
           isFileOperationInProgress ?? this.isFileOperationInProgress,
       fileOpFeedback:
           clearFileOpFeedback ? null : (fileOpFeedback ?? this.fileOpFeedback),
-      iosPhotosPermissionDenied: iosPhotosPermissionDenied,
       lockedVaultFolders: lockedVaultFolders,
       lockedVaultFolderVideos: lockedVaultFolderVideos,
       trashCount: trashCount,
@@ -349,28 +346,47 @@ class LibraryNotifier extends Notifier<LibraryState> {
     final initialPrefs =
         ref.read(userPreferencesProvider).value ?? const UserPreferences();
     _hideShortClips = initialPrefs.hideShortClips;
+    _isGridView = initialPrefs.defaultLibraryViewGrid;
     _videoSortConfig = initialPrefs.videoSortConfig;
     _folderSortConfig = initialPrefs.folderSortConfig;
     _extSlice = ref.read(extendedLibraryMetadataProvider);
 
-    ref.listen<({bool hideShort, MediaSortConfig videoSort, MediaSortConfig folderSort})>(
+    ref.listen<
+        ({
+          bool hideShort,
+          bool defaultGrid,
+          MediaSortConfig videoSort,
+          MediaSortConfig folderSort,
+        })>(
       userPreferencesProvider.select((asyncVal) {
         final p = asyncVal.value ?? const UserPreferences();
         return (
           hideShort: p.hideShortClips,
+          defaultGrid: p.defaultLibraryViewGrid,
           videoSort: p.videoSortConfig,
           folderSort: p.folderSortConfig,
         );
       }),
-      (_, next) {
-        if (_hideShortClips != next.hideShort ||
-            _videoSortConfig != next.videoSort ||
-            _folderSortConfig != next.folderSort) {
+      (prev, next) {
+        var changed = false;
+        if (_hideShortClips != next.hideShort) {
           _hideShortClips = next.hideShort;
-          _videoSortConfig = next.videoSort;
-          _folderSortConfig = next.folderSort;
-          _recompute();
+          changed = true;
         }
+        if (prev?.defaultGrid != next.defaultGrid &&
+            _isGridView != next.defaultGrid) {
+          _isGridView = next.defaultGrid;
+          changed = true;
+        }
+        if (_videoSortConfig != next.videoSort) {
+          _videoSortConfig = next.videoSort;
+          changed = true;
+        }
+        if (_folderSortConfig != next.folderSort) {
+          _folderSortConfig = next.folderSort;
+          changed = true;
+        }
+        if (changed) _recompute();
       },
     );
 
@@ -395,7 +411,14 @@ class LibraryNotifier extends Notifier<LibraryState> {
     _eventsSub?.cancel();
 
     _historySub = store.watchAllHistory().listen((rows) {
-      _history = rows;
+      // Periodic 15s audio playback history ticks write `mediaType == 'audio'`
+      // rows to `video_histories`. Skip recomputing the entire video library
+      // (and rebuilding OHMainShell) when no video-relevant history row changed.
+      final relevant = _extractVideoRelevantHistory(rows);
+      if (_sameHistoryRows(_history, relevant)) {
+        return;
+      }
+      _history = relevant;
       _recompute();
     });
     _foldersSub = store.watchFolderConfigs().listen((rows) {
@@ -510,14 +533,6 @@ class LibraryNotifier extends Notifier<LibraryState> {
     }
   }
 
-  Future<void> importIosFiles() async {
-    final count = await _mediaService.importFilesToIosDocuments();
-    if (!ref.mounted) return;
-    if (count > 0) {
-      await refreshLibrary();
-    }
-  }
-
   void setCategory(MediaCategory category) {
     _activeCategory = category;
     _selection = SelectionState.idle;
@@ -568,6 +583,11 @@ class LibraryNotifier extends Notifier<LibraryState> {
   void toggleGridView() {
     _isGridView = !_isGridView;
     _recompute();
+    unawaited(
+      ref
+          .read(userPreferencesProvider.notifier)
+          .setDefaultLibraryViewGrid(_isGridView),
+    );
   }
 
   void selectFolder(FolderSummary? folder) {
@@ -931,7 +951,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
         return (ok: true, usedAlias: false);
       }
     }
-    // Seamless alias fallback for protected files (e.g. iOS Photos / Web QA).
+    // Seamless alias fallback for protected Android Scoped Storage / SAF files.
     ref
         .read(extendedMetadataProvider.notifier)
         .setVideoAlias(video.contentUri, clean);
@@ -951,7 +971,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
       folder.folderId,
       folder.folderName,
     );
-    if (!kIsWeb && dirPath != null && dirPath.isNotEmpty) {
+    if (dirPath != null && dirPath.isNotEmpty) {
       final childItems = _rawVideos
           .where((v) => v.folderId == folder.folderId)
           .map(
@@ -1304,7 +1324,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
       return (success: zipRes.success, errorMessage: zipRes.errorMessage);
     }
     if (payload.isEmpty) {
-      return (success: false, errorMessage: 'Folder has no media files');
+      return (success: false, errorMessage: 'folder_no_media_files');
     }
     final res = await _bridge.shareMedia(
       items: payload,
@@ -1374,63 +1394,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
         });
       }
 
-      if (kIsWeb) {
-        final staged = <NativeRecycleStagedEntry>[];
-        for (var i = 0; i < videos.length; i++) {
-          final v = videos[i];
-          final id = 'web_trash_${nowMs}_$i';
-          final snapJson = nativeItems[i]['metadataSnapshotJson'] as String;
-          await migrator.recordMovedToTrash(
-            recycleBinEntry: RecycleBinItemsCompanion.insert(
-              id: id,
-              originalUri: v.contentUri,
-              originalPath: v.filePath,
-              originalParentPath: _parentDirPath(v.filePath),
-              originalFolderName: v.folderName,
-              displayName: v.displayName,
-              itemType: 'video',
-              mimeType: Value(v.mimeType),
-              sizeBytes: Value(v.sizeBytes),
-              durationMs: Value(v.durationMs),
-              storageVolumeId: Value(v.storageVolumeId),
-              stagedPath: '.recycle_bin/$id/${v.displayName}',
-              metadataSnapshotJson: Value(snapJson),
-              deletedAt: nowMs,
-              expiresAt: expiresAtMs,
-            ),
-          );
-          staged.add(
-            NativeRecycleStagedEntry(
-              id: id,
-              originalUri: v.contentUri,
-              originalPath: v.filePath,
-              originalParentPath: _parentDirPath(v.filePath),
-              originalFolderName: v.folderName,
-              displayName: v.displayName,
-              itemType: 'video',
-              stagedPath: '.recycle_bin/$id/${v.displayName}',
-              deletedAt: nowMs,
-              expiresAt: expiresAtMs,
-            ),
-          );
-        }
-        final removedUris = videos.map((v) => v.contentUri).toSet();
-        _rawVideos =
-            _rawVideos.where((v) => !removedUris.contains(v.contentUri)).toList();
-        _selection = SelectionState.idle;
-        _fileOpFeedback = FileOpFeedback(
-          type: FileOpFeedbackType.deleted,
-          extendedKind: ExtendedFileOpKind.trashed,
-          succeeded: videos.length,
-        );
-        return NativeRecycleMoveResult(
-          success: true,
-          stagedEntries: staged,
-          succeededCount: staged.length,
-        );
-      }
-
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      if (defaultTargetPlatform == TargetPlatform.android) {
         final nativeSupported = <VideoItem>[];
         final stagedFallback = <VideoItem>[];
         for (final v in videos) {
@@ -1600,38 +1564,6 @@ class LibraryNotifier extends Notifier<LibraryState> {
       final migrator = _createMigrator();
       final byId = {for (final i in items) i.id: i};
 
-      if (kIsWeb) {
-        final restoredEntries = <NativeRecycleRestoreEntry>[];
-        for (final item in items) {
-          await migrator.relinkRestoredFromTrash(
-            trashedItem: item,
-            restoredUri: item.originalUri,
-            restoredTitle: p.basenameWithoutExtension(item.displayName),
-            restoredFolderName: item.originalFolderName,
-          );
-          restoredEntries.add(
-            NativeRecycleRestoreEntry(
-              id: item.id,
-              oldUri: item.originalUri,
-              newUri: item.originalUri,
-              newPath: item.originalPath,
-              displayName: item.displayName,
-            ),
-          );
-        }
-        _fileOpFeedback = FileOpFeedback(
-          type: FileOpFeedbackType.moved,
-          extendedKind: ExtendedFileOpKind.restored,
-          succeeded: restoredEntries.length,
-        );
-        await refreshLibrary();
-        return NativeRecycleRestoreResult(
-          success: true,
-          restoredEntries: restoredEntries,
-          succeededCount: restoredEntries.length,
-        );
-      }
-
       final nativeItems = items
           .where((i) => i.trashMode == 'native_mediastore')
           .toList();
@@ -1767,7 +1699,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
       var failedCount = 0;
       final deletedPaths = <String>[];
 
-      if (nativeItems.isNotEmpty && !kIsWeb) {
+      if (nativeItems.isNotEmpty) {
         final nativeOk = await _bridge.requestNativeDelete(
           nativeItems.map((i) => i.originalUri).toList(),
         );
@@ -1780,9 +1712,6 @@ class LibraryNotifier extends Notifier<LibraryState> {
         } else {
           failedCount += nativeItems.length;
         }
-      } else if (nativeItems.isNotEmpty) {
-        cleanedItems.addAll(nativeItems);
-        deletedCount += nativeItems.length;
       }
 
       if (stagedItems.isNotEmpty) {
@@ -1790,13 +1719,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
             .map((i) => i.stagedPath)
             .where((s) => s.isNotEmpty)
             .toList();
-        final res = kIsWeb
-            ? NativeRecycleDeleteResult(
-                success: true,
-                deletedCount: stagedItems.length,
-                deletedPaths: stagedPaths,
-              )
-            : await _bridge.permanentlyDeleteStaged(stagedPaths);
+        final res = await _bridge.permanentlyDeleteStaged(stagedPaths);
         if (!ref.mounted) return res;
 
         final deletedSet = res.deletedPaths.toSet();
@@ -1843,7 +1766,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
   }
 
   Future<int> syncNativeTrashStatus() async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return 0;
+    if (defaultTargetPlatform != TargetPlatform.android) return 0;
     final all = await _store.getAllRecycleBinItems();
     final nativeItems =
         all.where((i) => i.trashMode == 'native_mediastore').toList();
@@ -1906,17 +1829,11 @@ class LibraryNotifier extends Notifier<LibraryState> {
         .map((e) => e.stagedPath)
         .toList();
 
-    final res = kIsWeb
-        ? NativeRecyclePurgeResult(
-            success: true,
-            expiredDeletedCount: expired.length,
-            deletedPaths: expiredPaths,
-          )
-        : await _bridge.purgeExpiredRecycleBin(
-            expiredStagedPaths: expiredPaths,
-            activeStagedPaths: activePaths,
-            sweepOrphans: sweepOrphans,
-          );
+    final res = await _bridge.purgeExpiredRecycleBin(
+      expiredStagedPaths: expiredPaths,
+      activeStagedPaths: activePaths,
+      sweepOrphans: sweepOrphans,
+    );
     if (!ref.mounted) return res;
 
     if (expired.isNotEmpty) {
@@ -1942,54 +1859,11 @@ class LibraryNotifier extends Notifier<LibraryState> {
       final targets = overrideVideos ??
           _rawVideos.where((v) => v.folderId == folder.folderId).toList();
       final migrator = _createMigrator();
-      final nowMs = DateTime.now().millisecondsSinceEpoch;
-      final expiresAtMs = VideoFileOperationMath.computeExpiresAtMs(nowMs);
       final dirPath = await resolveFolderDirectoryPath(
             folder.folderId,
             folder.folderName,
           ) ??
           '';
-
-      if (kIsWeb) {
-        final childUris = targets.map((v) => v.contentUri).toList();
-        final id = 'web_folder_trash_$nowMs';
-        await migrator.recordMovedToTrash(
-          recycleBinEntry: RecycleBinItemsCompanion.insert(
-            id: id,
-            originalUri: dirPath.isNotEmpty
-                ? Uri.file(dirPath, windows: false).toString()
-                : folder.folderId,
-            originalPath: dirPath,
-            originalParentPath: _parentDirPath(dirPath),
-            originalFolderName: folder.folderName,
-            displayName: folder.folderName,
-            itemType: 'folder',
-            sizeBytes: Value(folder.totalSizeBytes),
-            stagedPath: '.recycle_bin/$id/${folder.folderName}',
-            deletedAt: nowMs,
-            expiresAt: expiresAtMs,
-          ),
-          childContentUris: childUris,
-        );
-        final removeUris = childUris.toSet();
-        _rawVideos =
-            _rawVideos.where((v) => !removeUris.contains(v.contentUri)).toList();
-        if (deleteDirectory) {
-          await _store.deleteFolderConfig(folder.folderId);
-          ref
-              .read(extendedMetadataProvider.notifier)
-              .removeFolderExtra(folder.folderId);
-        }
-        if (_selectedFolderId == folder.folderId) {
-          _selectedFolderId = null;
-          _selectedFolderName = null;
-        }
-        _fileOpFeedback = FileOpFeedback(
-          type: FileOpFeedbackType.folderDeleted,
-          succeeded: targets.isEmpty ? 1 : targets.length,
-        );
-        return true;
-      }
 
       // Primary Phase 1 path: stage entire folder (or contained videos) into 30-day Recycle Bin
       final childUris = targets.map((v) => v.contentUri).toList();
@@ -2198,34 +2072,6 @@ class LibraryNotifier extends Notifier<LibraryState> {
           _rawVideos.where((v) => v.folderId == folder.folderId).toList();
       final migrator = _createMigrator();
 
-      if (kIsWeb) {
-        final targetUris = targets.map((v) => v.contentUri).toSet();
-        _rawVideos = _rawVideos.map((v) {
-          if (!targetUris.contains(v.contentUri)) return v;
-          return v.copyWith(
-            folderId: destDirPath,
-            folderName: cleanFolderName,
-            filePath: '$destDirPath/${v.displayName}',
-          );
-        }).toList();
-        await migrator.migrateFolderRename(
-          oldFolderId: folder.folderId,
-          newFolderId: destDirPath,
-          newFolderName: cleanFolderName,
-          oldFolderPath: sourceDirPath,
-          newFolderPath: destDirPath,
-        );
-        if (_selectedFolderId == folder.folderId) {
-          _selectedFolderId = destDirPath;
-          _selectedFolderName = cleanFolderName;
-        }
-        _fileOpFeedback = FileOpFeedback(
-          type: FileOpFeedbackType.folderMoved,
-          succeeded: targets.isEmpty ? 1 : targets.length,
-        );
-        return true;
-      }
-
       final payload = targets
           .map(
             (v) => <String, String>{
@@ -2403,18 +2249,12 @@ class LibraryNotifier extends Notifier<LibraryState> {
     String folderName,
   ) async {
     if (folderId.startsWith('/')) return folderId;
-    var hasPhotosAsset = false;
     for (final v in _rawVideos) {
-      if (v.folderId == folderId) {
-        if (v.contentUri.startsWith('ph://')) {
-          hasPhotosAsset = true;
-        } else if (v.filePath.isNotEmpty) {
-          final parent = _parentDirPath(v.filePath);
-          if (parent.isNotEmpty) return parent;
-        }
+      if (v.folderId == folderId && v.filePath.isNotEmpty) {
+        final parent = _parentDirPath(v.filePath);
+        if (parent.isNotEmpty) return parent;
       }
     }
-    if (hasPhotosAsset) return null;
     final folders = await loadTargetFolders();
     final targetLower = folderName.trim().toLowerCase();
     for (final f in folders) {
@@ -2434,7 +2274,6 @@ class LibraryNotifier extends Notifier<LibraryState> {
     final targetLower = targetDirPath?.toLowerCase();
     final candidates = _rawVideos.where((v) {
       if (vaultedUris.contains(v.contentUri)) return false;
-      if (v.contentUri.startsWith('ph://')) return false;
       if (v.folderId == folderId) return false;
       if (targetLower != null && v.filePath.isNotEmpty) {
         if (_parentDirPath(v.filePath).toLowerCase() == targetLower) {
@@ -2546,6 +2385,7 @@ class LibraryNotifier extends Notifier<LibraryState> {
     String? parentTreeUri,
     String? parentDocumentId,
     FileConflictPolicy conflictPolicy = FileConflictPolicy.keepBoth,
+    bool isCopyMode = false,
   }) async {
     final created = await createFolderInParent(
       parentPath,
@@ -2554,12 +2394,23 @@ class LibraryNotifier extends Notifier<LibraryState> {
       parentDocumentId: parentDocumentId,
     );
     if (created == null) return;
-    await moveVideosToFolder(
-      videos,
-      created.dirPath.isNotEmpty ? created.dirPath : created.folderId,
-      targetTreeUri: parentTreeUri,
-      conflictPolicy: conflictPolicy,
-    );
+    final targetPath =
+        created.dirPath.isNotEmpty ? created.dirPath : created.folderId;
+    if (isCopyMode) {
+      await copyVideosToFolder(
+        videos,
+        targetPath,
+        targetTreeUri: parentTreeUri,
+        conflictPolicy: conflictPolicy,
+      );
+    } else {
+      await moveVideosToFolder(
+        videos,
+        targetPath,
+        targetTreeUri: parentTreeUri,
+        conflictPolicy: conflictPolicy,
+      );
+    }
   }
 
   /// Phase 1: Every user Delete action moves items safely into the 30-day
@@ -2602,6 +2453,42 @@ class LibraryNotifier extends Notifier<LibraryState> {
         _recompute();
       }
     }
+  }
+
+  List<VideoHistory> _extractVideoRelevantHistory(List<VideoHistory> rows) {
+    if (rows.isEmpty) return const [];
+    final rawVideoUris = _rawVideos.isEmpty
+        ? null
+        : <String>{for (final v in _rawVideos) v.contentUri};
+    final out = <VideoHistory>[];
+    for (final row in rows) {
+      if (row.mediaType != 'audio' ||
+          (rawVideoUris != null && rawVideoUris.contains(row.contentUri))) {
+        out.add(row);
+      }
+    }
+    return out;
+  }
+
+  static bool _sameHistoryRows(List<VideoHistory> a, List<VideoHistory> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i];
+      final y = b[i];
+      if (x.contentUri != y.contentUri ||
+          x.lastPositionMs != y.lastPositionMs ||
+          x.durationMs != y.durationMs ||
+          x.lastPlayedAt != y.lastPlayedAt ||
+          x.isCompleted != y.isCompleted ||
+          x.savedSpeed != y.savedSpeed ||
+          x.title != y.title ||
+          x.folderName != y.folderName ||
+          x.mediaType != y.mediaType) {
+        return false;
+      }
+    }
+    return true;
   }
 
   void _recompute() {
@@ -2889,7 +2776,6 @@ class LibraryNotifier extends Notifier<LibraryState> {
       isSelectionMode: _selection.isSelectionMode,
       isFileOperationInProgress: _isFileOperationInProgress,
       fileOpFeedback: _fileOpFeedback,
-      iosPhotosPermissionDenied: _mediaService.iosPhotosPermissionDenied,
       lockedVaultFolders: lockedVaultFolders,
       lockedVaultFolderVideos: lockedVaultFolderVideos,
       trashCount: effectiveTrashCount,

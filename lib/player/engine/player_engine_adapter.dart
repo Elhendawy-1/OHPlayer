@@ -20,6 +20,7 @@ abstract class PlayerEngineAdapter {
   Stream<List<MediaTrackOption>> get audioTracksStream;
   Stream<List<MediaTrackOption>> get subtitleTracksStream;
   Stream<String?> get embeddedSubtitleStream;
+  Stream<int> get playlistPositionStream;
 
   VideoController? get videoController;
 
@@ -28,13 +29,17 @@ abstract class PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   });
 
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration position);
   Future<void> setRate(double speed);
+  Future<void> setPitch(double pitch);
   Future<void> setVolume(double volumePercent);
+  Future<void> setGaplessAudio(bool enabled);
+  Future<void> preloadNextUri(String? uri);
   Future<void> selectAudioTrack(String trackId);
   Future<void> selectSubtitleTrack(String? trackId);
   Future<Uint8List?> captureScreenshot();

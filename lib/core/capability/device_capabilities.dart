@@ -1,21 +1,15 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
-
 enum OemVendor {
-  apple,
   samsung,
   xiaomi,
   oppoRealme,
   vivo,
   google,
-  web,
   other;
 
-  static OemVendor fromManufacturer(String manufacturer, {bool isWeb = false}) {
-    if (isWeb) return OemVendor.web;
+  static OemVendor fromManufacturer(String manufacturer) {
     final normalized = manufacturer.trim().toLowerCase();
-    if (normalized.contains('apple')) return OemVendor.apple;
     if (normalized.contains('samsung')) return OemVendor.samsung;
     if (normalized.contains('xiaomi') ||
         normalized.contains('redmi') ||
@@ -78,50 +72,27 @@ class DeviceCapabilities {
   }
 
   factory DeviceCapabilities.fallback() {
-    if (kIsWeb) {
-      return const DeviceCapabilities(
-        refreshRateHz: 60,
-        widthPx: 0,
-        heightPx: 0,
-        supportsHdr: false,
-        supportsHdr10Plus: false,
-        supportsPip: false,
-        isFlagship: false,
-        hasStylus: false,
-        osLabel: 'Web Preview',
-        platformName: 'web',
-        manufacturer: 'Browser',
-        deviceModel: 'Web QA',
-        oemVendor: OemVendor.web,
-        audioEngineLabel: 'Web QA Preview',
-      );
-    }
-    final platform = defaultTargetPlatform;
-    final isAndroid = platform == TargetPlatform.android;
-    final isIos = platform == TargetPlatform.iOS;
-    return DeviceCapabilities(
+    return const DeviceCapabilities(
       refreshRateHz: 60,
       widthPx: 0,
       heightPx: 0,
       supportsHdr: false,
       supportsHdr10Plus: false,
-      supportsPip: isAndroid,
+      supportsPip: true,
       isFlagship: false,
       hasStylus: false,
-      osLabel: platform.name,
-      platformName: isIos ? 'ios' : (isAndroid ? 'android' : platform.name),
-      manufacturer: isIos ? 'Apple' : 'Unknown',
+      osLabel: 'Android',
+      platformName: 'android',
+      manufacturer: 'Unknown',
       deviceModel: 'Unknown',
-      oemVendor: isIos ? OemVendor.apple : OemVendor.other,
+      oemVendor: OemVendor.other,
       audioEngineLabel: 'libmpv + FFmpeg',
     );
   }
 
   factory DeviceCapabilities.fromMap(Map<dynamic, dynamic> map) {
-    final platformName = map['platformName'] as String? ??
-        (kIsWeb ? 'web' : defaultTargetPlatform.name);
-    final manufacturer = map['manufacturer'] as String? ??
-        (platformName == 'ios' ? 'Apple' : 'Unknown');
+    final platformName = map['platformName'] as String? ?? 'android';
+    final manufacturer = map['manufacturer'] as String? ?? 'Unknown';
     final supportsHdr = map['supportsHdr'] as bool? ?? false;
     return DeviceCapabilities(
       refreshRateHz: (map['refreshRateHz'] as num?)?.round() ?? 60,
@@ -132,14 +103,11 @@ class DeviceCapabilities {
       supportsPip: map['supportsPip'] as bool? ?? false,
       isFlagship: map['isFlagship'] as bool? ?? false,
       hasStylus: map['hasStylus'] as bool? ?? false,
-      osLabel: map['osLabel'] as String? ?? platformName,
+      osLabel: map['osLabel'] as String? ?? 'Android',
       platformName: platformName,
       manufacturer: manufacturer,
       deviceModel: map['deviceModel'] as String? ?? 'Unknown',
-      oemVendor: OemVendor.fromManufacturer(
-        manufacturer,
-        isWeb: platformName == 'web',
-      ),
+      oemVendor: OemVendor.fromManufacturer(manufacturer),
       audioEngineLabel:
           map['audioEngineLabel'] as String? ?? 'libmpv + FFmpeg',
     );

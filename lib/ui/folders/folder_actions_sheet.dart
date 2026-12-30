@@ -66,6 +66,7 @@ class FolderActionsBottomSheet extends StatelessWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -112,32 +113,37 @@ class FolderActionsBottomSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.84;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.92;
     final isEmpty = folder.videoCount == 0;
-    final sizeLabel = Formatters.formatFileSize(folder.totalSizeBytes);
+    final sizeLabel = Formatters.ltrIsolate(
+      Formatters.formatFileSize(folder.totalSizeBytes),
+    );
 
     final metaParts = <String>[
       l10n.videosCountPlural(folder.videoCount),
       if (folder.totalDurationMs > 0)
-        Formatters.formatDurationMs(folder.totalDurationMs),
+        Formatters.ltrIsolate(
+          Formatters.formatDurationMs(folder.totalDurationMs),
+        ),
       if (folder.totalSizeBytes > 0) sizeLabel,
     ];
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
       child: Container(
-        decoration: const BoxDecoration(
-          color: OHPalette.surfaceCard,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        decoration: BoxDecoration(
+          color: colors.surfaceCard,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           border: Border(
-            top: BorderSide(color: OHPalette.borderHairline),
+            top: BorderSide(color: colors.borderHairline),
           ),
         ),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -148,12 +154,12 @@ class FolderActionsBottomSheet extends StatelessWidget {
                     width: 36,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: OHPalette.textMuted.withValues(alpha: 0.4),
+                      color: colors.textMuted.withValues(alpha: 0.4),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
 
                 // Compact Folder Header
                 Padding(
@@ -161,8 +167,8 @@ class FolderActionsBottomSheet extends StatelessWidget {
                   child: Row(
                     children: [
                       SizedBox(
-                        width: 64,
-                        height: 42,
+                        width: 60,
+                        height: 38,
                         child: Stack(
                           fit: StackFit.expand,
                           children: [
@@ -171,10 +177,10 @@ class FolderActionsBottomSheet extends StatelessWidget {
                               child: folder.coverUri == null
                                   ? DecoratedBox(
                                       decoration: BoxDecoration(
-                                        color: OHPalette.surfaceElevated,
+                                        color: colors.surfaceElevated,
                                         borderRadius: BorderRadius.circular(10),
                                         border: Border.all(
-                                          color: OHPalette.borderHairline,
+                                          color: colors.borderHairline,
                                         ),
                                       ),
                                       child: Icon(
@@ -222,8 +228,8 @@ class FolderActionsBottomSheet extends StatelessWidget {
                                     folder.folderName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: OHPalette.textPrimary,
+                                    style: TextStyle(
+                                      color: colors.textPrimary,
                                       fontSize: 15.5,
                                       fontWeight: FontWeight.w700,
                                     ),
@@ -245,16 +251,16 @@ class FolderActionsBottomSheet extends StatelessWidget {
                                       vertical: 1.5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: OHPalette.surfaceElevated,
+                                      color: colors.surfaceElevated,
                                       borderRadius: BorderRadius.circular(6),
                                       border: Border.all(
-                                        color: OHPalette.borderHairline,
+                                        color: colors.borderHairline,
                                       ),
                                     ),
                                     child: Text(
                                       l10n.folderHiddenBadge,
-                                      style: const TextStyle(
-                                        color: OHPalette.textSecondary,
+                                      style: TextStyle(
+                                        color: colors.textSecondary,
                                         fontSize: 10,
                                         fontWeight: FontWeight.w600,
                                       ),
@@ -265,11 +271,11 @@ class FolderActionsBottomSheet extends StatelessWidget {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              Formatters.ltrIsolate(metaParts.join('  •  ')),
+                              metaParts.join('  •  '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: OHPalette.textMuted,
+                              style: TextStyle(
+                                color: colors.textMuted,
                                 fontSize: 11.5,
                               ),
                             ),
@@ -279,10 +285,16 @@ class FolderActionsBottomSheet extends StatelessWidget {
                       IconButton(
                         tooltip:
                             MaterialLocalizations.of(context).closeButtonTooltip,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
                         onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.close_rounded,
-                          color: OHPalette.textSecondary,
+                          color: colors.textSecondary,
                           size: 20,
                         ),
                       ),
@@ -290,15 +302,15 @@ class FolderActionsBottomSheet extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 14),
+                const SizedBox(height: 10),
 
                 // Primary Actions Card
                 Material(
-                  color: OHPalette.surfaceCard,
+                  color: colors.surfaceElevated,
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
-                    side: const BorderSide(color: OHPalette.borderHairline),
+                    side: BorderSide(color: colors.borderHairline),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -318,7 +330,7 @@ class FolderActionsBottomSheet extends StatelessWidget {
                             : () => _run(context, onAddToPlaylist),
                       ),
                       if (onShareFolder != null) ...[
-                        const Divider(height: 1, color: OHPalette.borderHairline),
+                        Divider(height: 1, color: colors.borderHairline),
                         _FolderActionRow(
                           icon: Icons.share_rounded,
                           iconColor: accent,
@@ -333,7 +345,7 @@ class FolderActionsBottomSheet extends StatelessWidget {
                         ),
                       ],
                       if (onCopyFolder != null) ...[
-                        const Divider(height: 1, color: OHPalette.borderHairline),
+                        Divider(height: 1, color: colors.borderHairline),
                         _FolderActionRow(
                           icon: Icons.file_copy_outlined,
                           iconColor: OHPalette.electricCyan,
@@ -342,7 +354,7 @@ class FolderActionsBottomSheet extends StatelessWidget {
                           onTap: () => _run(context, onCopyFolder!),
                         ),
                       ],
-                      const Divider(height: 1, color: OHPalette.borderHairline),
+                      Divider(height: 1, color: colors.borderHairline),
                       _FolderActionRow(
                         icon: Icons.drive_file_move_rounded,
                         iconColor: OHPalette.electricCyan,
@@ -351,10 +363,10 @@ class FolderActionsBottomSheet extends StatelessWidget {
                         onTap: () => _run(context, onMoveFolder),
                       ),
                       if (onShowFolderInfo != null) ...[
-                        const Divider(height: 1, color: OHPalette.borderHairline),
+                        Divider(height: 1, color: colors.borderHairline),
                         _FolderActionRow(
                           icon: Icons.info_outline_rounded,
-                          iconColor: OHPalette.textSecondary,
+                          iconColor: colors.textSecondary,
                           title: l10n.folderInfoTitle,
                           subtitle: l10n.folderInfoMediaSummary(
                             folder.videoCount,
@@ -364,10 +376,10 @@ class FolderActionsBottomSheet extends StatelessWidget {
                           onTap: () => _run(context, onShowFolderInfo!),
                         ),
                       ],
-                      const Divider(height: 1, color: OHPalette.borderHairline),
+                      Divider(height: 1, color: colors.borderHairline),
                       _FolderActionRow(
                         icon: Icons.lock_rounded,
-                        iconColor: OHPalette.warmGold,
+                        iconColor: colors.warning,
                         title: l10n.folderActionMoveToVault,
                         subtitle: l10n.folderLockVaultHint,
                         onTap: () => _run(context, onMoveToVault),
@@ -376,7 +388,7 @@ class FolderActionsBottomSheet extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
 
                 // Quick Utilities Row (4 equal tiles)
                 Row(
@@ -428,39 +440,39 @@ class FolderActionsBottomSheet extends StatelessWidget {
                   ],
                 ),
 
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
 
                 // Separated Destructive Card
                 Material(
-                  color: OHPalette.cinemaRed.withValues(alpha: 0.08),
+                  color: colors.danger.withValues(alpha: 0.08),
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                     side: BorderSide(
-                      color: OHPalette.cinemaRed.withValues(alpha: 0.32),
+                      color: colors.danger.withValues(alpha: 0.32),
                     ),
                   ),
                   child: InkWell(
                     onTap: () => _run(context, onDelete),
                     child: Container(
-                      constraints: const BoxConstraints(minHeight: 56),
+                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 11,
+                        vertical: 7,
                       ),
                       child: Row(
                         children: [
                           Container(
-                            width: 36,
-                            height: 36,
+                            width: 34,
+                            height: 34,
                             decoration: BoxDecoration(
-                              color: OHPalette.cinemaRed.withValues(alpha: 0.16),
+                              color: colors.danger.withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.delete_outline_rounded,
-                              color: OHPalette.cinemaRed,
-                              size: 20,
+                              color: colors.danger,
+                              size: 19,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -470,13 +482,13 @@ class FolderActionsBottomSheet extends StatelessWidget {
                               children: [
                                 Text(
                                   l10n.folderDelete,
-                                  style: const TextStyle(
-                                    color: OHPalette.cinemaRed,
-                                    fontSize: 14.5,
+                                  style: TextStyle(
+                                    color: colors.danger,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
+                                const SizedBox(height: 1),
                                 Text(
                                   isEmpty
                                       ? l10n.folderDeleteEmptyFolderHint
@@ -487,9 +499,9 @@ class FolderActionsBottomSheet extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    color: OHPalette.cinemaRed
+                                    color: colors.danger
                                         .withValues(alpha: 0.8),
-                                    fontSize: 11.5,
+                                    fontSize: 11,
                                   ),
                                 ),
                               ],
@@ -528,21 +540,22 @@ class _FolderActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final row = InkWell(
       onTap: enabled ? onTap : null,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 58),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
                 color: iconColor.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Icon(icon, color: iconColor, size: 20),
+              child: Icon(icon, color: iconColor, size: 19),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -553,20 +566,20 @@ class _FolderActionRow extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: OHPalette.textPrimary,
-                      fontSize: 14.5,
+                    style: TextStyle(
+                      color: colors.textPrimary,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 1),
                   Text(
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: OHPalette.textSecondary,
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      color: colors.textSecondary,
+                      fontSize: 11,
                     ),
                   ),
                 ],
@@ -574,10 +587,8 @@ class _FolderActionRow extends StatelessWidget {
             ),
             if (enabled)
               Icon(
-                Directionality.of(context) == TextDirection.rtl
-                    ? Icons.chevron_left_rounded
-                    : Icons.chevron_right_rounded,
-                color: OHPalette.textMuted,
+                Icons.chevron_right_rounded,
+                color: colors.textMuted,
                 size: 18,
               ),
           ],
@@ -609,30 +620,31 @@ class _QuickUtilityTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = highlighted ? accent : OHPalette.textPrimary;
+    final colors = context.ohColors;
+    final fg = highlighted ? accent : colors.textPrimary;
     return Material(
       color: highlighted
           ? accent.withValues(alpha: 0.14)
-          : OHPalette.surfaceCard,
+          : colors.surfaceElevated,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
           color: highlighted
               ? accent.withValues(alpha: 0.45)
-              : OHPalette.borderHairline,
+              : colors.borderHairline,
         ),
       ),
       child: InkWell(
         onTap: onTap,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          constraints: const BoxConstraints(minHeight: 48),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 19, color: fg),
-              const SizedBox(height: 4),
+              Icon(icon, size: 18, color: fg),
+              const SizedBox(height: 3),
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(

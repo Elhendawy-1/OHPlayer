@@ -1,5 +1,7 @@
 package com.ohplayer.app
 
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
@@ -14,6 +16,7 @@ import android.graphics.drawable.Icon
 import android.hardware.display.DisplayManager
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -30,8 +33,13 @@ import android.view.View
 import android.view.WindowManager
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -54,6 +62,8 @@ class MainActivity : FlutterFragmentActivity() {
     private var initialExternalUriQueue: List<String>? = null
     private var initialExternalPayload: Map<String, Any?>? = null
     private var initialQuickAction: String? = null
+    @Volatile
+    private var initialShortcutPayload: Map<String, Any>? = null
     private val bufferedNewIntentEvents = mutableListOf<Map<String, Any?>>()
 
     private var isKidsLockActive: Boolean = false
@@ -76,7 +86,10 @@ class MainActivity : FlutterFragmentActivity() {
     private val legacyFileManager by lazy { VideoFileManager(applicationContext) }
     private val thumbnailEngine by lazy { NativeThumbnailEngine(applicationContext) }
     private val silenceAnalyzer by lazy { NativeSilenceAnalyzer(applicationContext) }
+    private val loudnessAnalyzer by lazy { NativeAudioLoudnessAnalyzer(applicationContext) }
     private val clipExporter by lazy { NativeClipExporter(applicationContext) }
+    private val audioLyricsAndTags by lazy { NativeAudioLyricsAndTags(applicationContext) }
+    private val audioCutter by lazy { NativeAudioCutter(applicationContext) }
 
     private var videoMediaObserver: ContentObserver? = null
     private var audioMediaObserver: ContentObserver? = null
@@ -157,10 +170,18 @@ class MainActivity : FlutterFragmentActivity() {
         private const val REQ_PIP_TOGGLE_PLAY = 4202
         private const val REQ_PIP_FORWARD = 4203
         private const val REQ_PIP_CYCLE_SPEED = 4204
+        private const val REQ_OPEN_UPDATE_SHEET = 4205
+        private const val UPDATE_AVAILABLE_CHANNEL_ID = "oh_app_updates"
+        private const val UPDATE_AVAILABLE_NOTIFICATION_ID = 1005
+        private const val EXTRA_OPEN_UPDATE_SHEET = "oh_open_update_sheet"
         private const val ACTION_PIP_REWIND = "com.ohplayer.app.ACTION_PIP_REWIND"
         private const val ACTION_PIP_TOGGLE_PLAY = "com.ohplayer.app.ACTION_PIP_TOGGLE_PLAY"
         private const val ACTION_PIP_FORWARD = "com.ohplayer.app.ACTION_PIP_FORWARD"
         private const val ACTION_PIP_CYCLE_SPEED = "com.ohplayer.app.ACTION_PIP_CYCLE_SPEED"
+
+        const val EXTRA_SHORTCUT_TYPE = "oh_shortcut_type"
+        const val EXTRA_SHORTCUT_ID = "oh_shortcut_id"
+        const val EXTRA_SHORTCUT_LABEL = "oh_shortcut_label"
     }
 
     private val pipActionReceiver = object : BroadcastReceiver() {
@@ -240,11 +261,30 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         val quickAction = intent.getStringExtra("oh_quick_action")?.takeIf { it.isNotBlank() }
+        val shortcutLaunch = extractShortcutLaunchPayload(intent)
+        val openUpdateSheet = intent.getBooleanExtra(EXTRA_OPEN_UPDATE_SHEET, false)
         val payload = extractIncomingPayload(intent)
-        if (quickAction != null) {
+        if (shortcutLaunch != null) {
+            super.onNewIntent(intent)
+            clearShortcutLaunchExtras(intent)
+            setIntent(intent)
+            dispatchOrBufferNewIntentEvent(
+                mapOf(
+                    "type" to "shortcut_launch",
+                    "targetType" to shortcutLaunch["targetType"],
+                    "targetId" to shortcutLaunch["targetId"],
+                    "label" to shortcutLaunch["label"]
+                )
+            )
+        } else if (quickAction != null) {
             super.onNewIntent(intent)
             setIntent(intent)
             dispatchOrBufferNewIntentEvent(mapOf("type" to "quickAction", "action" to quickAction))
+        } else if (openUpdateSheet) {
+            super.onNewIntent(intent)
+            intent.removeExtra(EXTRA_OPEN_UPDATE_SHEET)
+            setIntent(intent)
+            dispatchOrBufferNewIntentEvent(mapOf("type" to "openUpdateSheet"))
         } else if (payload != null) {
             // Strip intent data before super.onNewIntent so Flutter's deep-link router ignores content:// URIs
             super.onNewIntent(Intent(intent).setData(null))
@@ -277,7 +317,12 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun captureColdStartIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_UPDATE_SHEET, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_UPDATE_SHEET)
+            dispatchOrBufferNewIntentEvent(mapOf("type" to "openUpdateSheet"))
+        }
         initialQuickAction = intent?.getStringExtra("oh_quick_action")?.takeIf { it.isNotBlank() }
+        initialShortcutPayload = extractShortcutLaunchPayload(intent)
         val payload = extractIncomingPayload(intent)
         initialExternalPayload = payload
         @Suppress("UNCHECKED_CAST")
@@ -456,7 +501,7 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                         result.success(null)
                     }
-                    "updateNowPlaying" -> {
+                    "updateNowPlaying", "updateBackgroundNowPlaying" -> {
                         if (BackgroundPlaybackService.isRunning) {
                             val intent = buildBackgroundServiceIntent(BackgroundPlaybackService.ACTION_UPDATE, call)
                             runCatching { startService(intent) }
@@ -878,6 +923,19 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
 
+                    // --- Audio Loudness & ReplayGain Analysis ---
+                    "analyzeAudioLoudness" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val targetDbfs = (call.argument<Number>("targetDbfs")?.toDouble()) ?: -18.0
+                        if (uri.isBlank()) {
+                            result.success(null)
+                        } else {
+                            callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                                loudnessAnalyzer.analyzeLoudness(uri, targetDbfs)
+                            }
+                        }
+                    }
+
                     // --- Clip Export (Legacy + V2 Progress/Cancel/Transcode/Disk-GIF) ---
                     "trimVideoClip" -> {
                         val uri = call.argument<String>("uri").orEmpty()
@@ -1046,8 +1104,154 @@ class MainActivity : FlutterFragmentActivity() {
                     "getAudioArtwork" -> {
                         val uri = call.argument<String>("uri").orEmpty()
                         val albumId = (call.argument<Number>("albumId")?.toLong()) ?: 0L
+                        val maxDim = (call.argument<Number>("maxDim")?.toInt()) ?: 512
                         callExecutor.runAsync(result, callExecutor.thumbnailExecutor) {
-                            mediaScanner.getAudioArtwork(uri, albumId)
+                            mediaScanner.getAudioArtwork(uri, albumId, maxDim)
+                        }
+                    }
+
+                    // --- Pro Audio: Lyrics, Tag Editor+, Audio Cutter, Widget, Notification & Shortcuts ---
+                    "readAudioLyrics" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val filePath = call.argument<String>("filePath").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            audioLyricsAndTags.readAudioLyrics(uri, filePath)
+                        }
+                    }
+                    "writeSidecarLyrics" -> {
+                        val filePath = call.argument<String>("filePath").orEmpty()
+                        val content = call.argument<String>("content").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            audioLyricsAndTags.writeSidecarLyrics(filePath, content)
+                        }
+                    }
+                    "writeAudioTags" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val filePath = call.argument<String>("filePath").orEmpty()
+                        val nestedTags = call.argument<Map<String, Any?>>("tags")
+                        val tagsMap: Map<String, Any?> = nestedTags ?: linkedMapOf<String, Any?>().apply {
+                            val keys = listOf(
+                                "title", "artist", "album", "albumArtist",
+                                "genre", "year", "trackNumber", "comment",
+                                "coverPath", "clearCover"
+                            )
+                            for (k in keys) {
+                                if (call.hasArgument(k)) {
+                                    put(k, call.argument<Any?>(k))
+                                }
+                            }
+                        }
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            audioLyricsAndTags.writeAudioTags(uri, filePath, tagsMap)
+                        }
+                    }
+                    "extractAudioWaveform" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val sampleCount = (call.argument<Number>("sampleCount")?.toInt()) ?: 72
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            audioCutter.extractAudioWaveform(uri, sampleCount)
+                        }
+                    }
+                    "cutAudioFile" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val startMs = (call.argument<Number>("startMs")?.toLong()) ?: 0L
+                        val endMs = (call.argument<Number>("endMs")?.toLong()) ?: 0L
+                        val outputName = call.argument<String>("outputName").orEmpty()
+                        val format = call.argument<String>("format") ?: "m4a"
+                        val fadeInMs = (call.argument<Number>("fadeInMs")?.toInt()) ?: 0
+                        val fadeOutMs = (call.argument<Number>("fadeOutMs")?.toInt()) ?: 0
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            audioCutter.cutAudioFile(
+                                uriString = uri,
+                                startMs = startMs,
+                                endMs = endMs,
+                                outputName = outputName,
+                                format = format,
+                                fadeInMs = fadeInMs,
+                                fadeOutMs = fadeOutMs
+                            )
+                        }
+                    }
+                    "updateAudioNotificationActions" -> {
+                        val isFavorite = call.argument<Boolean>("isFavorite") ?: false
+                        val shuffleEnabled = call.argument<Boolean>("shuffleEnabled") ?: false
+                        val repeatMode = call.argument<String>("repeatMode") ?: "off"
+                        val showFavorite = call.argument<Boolean>("showFavorite") ?: true
+                        val showShuffle = call.argument<Boolean>("showShuffle") ?: true
+                        val showRepeat = call.argument<Boolean>("showRepeat") ?: false
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            BackgroundPlaybackService.updateCustomActionConfig(
+                                context = applicationContext,
+                                isFavorite = isFavorite,
+                                shuffleEnabled = shuffleEnabled,
+                                repeatMode = repeatMode,
+                                showFavorite = showFavorite,
+                                showShuffle = showShuffle,
+                                showRepeat = showRepeat
+                            )
+                        }
+                    }
+                    "updateAudioWidget" -> {
+                        val uri = call.argument<String>("uri").orEmpty()
+                        val title = call.argument<String>("title").orEmpty()
+                        val artist = call.argument<String>("artist").orEmpty()
+                        val album = call.argument<String>("album").orEmpty()
+                        val isPlaying = call.argument<Boolean>("isPlaying") ?: false
+                        val isFavorite = call.argument<Boolean>("isFavorite") ?: false
+                        val shuffleEnabled = call.argument<Boolean>("shuffleEnabled") ?: false
+                        val repeatMode = call.argument<String>("repeatMode") ?: "off"
+                        val positionMs = (call.argument<Number>("positionMs")?.toLong()) ?: 0L
+                        val durationMs = (call.argument<Number>("durationMs")?.toLong()) ?: 0L
+                        val customCoverPath = call.argument<String>("customCoverPath")
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            OHAudioWidgetProvider.saveAndRefresh(
+                                context = applicationContext,
+                                uri = uri,
+                                title = title,
+                                artist = artist,
+                                album = album,
+                                isPlaying = isPlaying,
+                                isFavorite = isFavorite,
+                                shuffleEnabled = shuffleEnabled,
+                                repeatMode = repeatMode,
+                                positionMs = positionMs,
+                                durationMs = durationMs,
+                                customCoverPath = customCoverPath
+                            )
+                            true
+                        }
+                    }
+                    "requestPinAudioWidget" -> {
+                        runOnUiThread {
+                            result.success(OHAudioWidgetProvider.requestPinWidget(this))
+                        }
+                    }
+                    "consumePendingWidgetFavorite" -> {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            OHAudioWidgetProvider.consumePendingFavorite(applicationContext)
+                        }
+                    }
+                    "pinAudioShortcut" -> {
+                        val shortcutId = call.argument<String>("shortcutId").orEmpty()
+                        val label = call.argument<String>("label").orEmpty()
+                        val targetType = call.argument<String>("targetType").orEmpty()
+                        val targetId = call.argument<String>("targetId").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            pinAudioHomeShortcut(shortcutId, label, targetType, targetId)
+                        }
+                    }
+                    "renameAudioFolder" -> {
+                        val folderPath = call.argument<String>("folderPath").orEmpty()
+                        val newName = call.argument<String>("newName").orEmpty()
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            renameAudioFolderSafely(folderPath, newName)
+                        }
+                    }
+                    "getInitialShortcutLaunch" -> {
+                        callExecutor.runAsync(result, callExecutor.ioExecutor) {
+                            val payload = initialShortcutPayload
+                            initialShortcutPayload = null
+                            payload
                         }
                     }
                     "getSystemDynamicAccentColor" -> {
@@ -1148,6 +1352,13 @@ class MainActivity : FlutterFragmentActivity() {
                     "cancelUpdateDownload" -> {
                         UpdateDownloadService.cancelDownload(this)
                         result.success(true)
+                    }
+                    "showUpdateAvailableNotification" -> {
+                        val version = call.argument<String>("version").orEmpty().trim()
+                        val title = call.argument<String>("title").orEmpty().trim()
+                        val body = call.argument<String>("body").orEmpty().trim()
+                        val isUrgent = call.argument<Boolean>("isUrgent") ?: false
+                        result.success(showUpdateAvailableNotification(version, title, body, isUrgent))
                     }
 
                     else -> result.notImplemented()
@@ -1829,8 +2040,235 @@ class MainActivity : FlutterFragmentActivity() {
             putExtra(BackgroundPlaybackService.EXTRA_DURATION_MS, (call.argument<Number>("durationMs")?.toLong()) ?: 0L)
             putExtra(BackgroundPlaybackService.EXTRA_SPEED, (call.argument<Number>("speed")?.toFloat()) ?: 1.0f)
             putExtra(BackgroundPlaybackService.EXTRA_ARTWORK_URI, call.argument<String>("artworkUri").orEmpty())
+            if (call.hasArgument("customCoverPath")) {
+                putExtra(
+                    BackgroundPlaybackService.EXTRA_CUSTOM_COVER_PATH,
+                    call.argument<String>("customCoverPath").orEmpty()
+                )
+            }
             putExtra(BackgroundPlaybackService.EXTRA_HAS_PREV, call.argument<Boolean>("hasPrev") ?: false)
             putExtra(BackgroundPlaybackService.EXTRA_HAS_NEXT, call.argument<Boolean>("hasNext") ?: false)
+            call.argument<String>("uri")?.let { putExtra(BackgroundPlaybackService.EXTRA_URI, it) }
+            call.argument<Boolean>("isFavorite")?.let { putExtra(BackgroundPlaybackService.EXTRA_IS_FAVORITE, it) }
+            call.argument<Boolean>("shuffleEnabled")?.let { putExtra(BackgroundPlaybackService.EXTRA_SHUFFLE_ENABLED, it) }
+            call.argument<String>("repeatMode")?.let { putExtra(BackgroundPlaybackService.EXTRA_REPEAT_MODE, it) }
+            call.argument<Boolean>("showFavorite")?.let { putExtra(BackgroundPlaybackService.EXTRA_SHOW_FAVORITE, it) }
+            call.argument<Boolean>("showShuffle")?.let { putExtra(BackgroundPlaybackService.EXTRA_SHOW_SHUFFLE, it) }
+            call.argument<Boolean>("showRepeat")?.let { putExtra(BackgroundPlaybackService.EXTRA_SHOW_REPEAT, it) }
+        }
+    }
+
+    private fun extractShortcutLaunchPayload(intent: Intent?): Map<String, Any>? {
+        if (intent == null) return null
+        val targetType = intent.getStringExtra(EXTRA_SHORTCUT_TYPE)?.trim().orEmpty()
+        if (targetType.isEmpty()) return null
+        val targetId = intent.getStringExtra(EXTRA_SHORTCUT_ID)?.trim().orEmpty()
+        val label = intent.getStringExtra(EXTRA_SHORTCUT_LABEL)?.trim().orEmpty()
+        return mapOf(
+            "targetType" to targetType,
+            "targetId" to targetId,
+            "label" to label
+        )
+    }
+
+    private fun clearShortcutLaunchExtras(intent: Intent) {
+        intent.removeExtra(EXTRA_SHORTCUT_TYPE)
+        intent.removeExtra(EXTRA_SHORTCUT_ID)
+        intent.removeExtra(EXTRA_SHORTCUT_LABEL)
+    }
+
+    private fun pinAudioHomeShortcut(
+        rawShortcutId: String,
+        rawLabel: String,
+        rawTargetType: String,
+        rawTargetId: String
+    ): Map<String, Any?> {
+        val supported = runCatching {
+            ShortcutManagerCompat.isRequestPinShortcutSupported(applicationContext)
+        }.getOrDefault(false)
+        if (!supported) {
+            return mapOf(
+                "supported" to false,
+                "requested" to false,
+                "error" to "pin_shortcut_unsupported"
+            )
+        }
+
+        val targetType = rawTargetType.trim().ifEmpty { "audio_player" }
+        val targetId = rawTargetId.trim()
+        val safeLabel = rawLabel.trim().take(64).ifEmpty { "OH Audio" }
+        val safeId = UriSafetyGuard.sanitizeFileName(rawShortcutId.trim())
+            .replace(" ", "_")
+            .take(64)
+            .ifEmpty { "oh_audio_${UUID.randomUUID().toString().take(8)}" }
+
+        return try {
+            val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
+                action = Intent.ACTION_VIEW
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+                putExtra(EXTRA_SHORTCUT_TYPE, targetType)
+                putExtra(EXTRA_SHORTCUT_ID, targetId)
+                putExtra(EXTRA_SHORTCUT_LABEL, safeLabel)
+            }
+            val shortcutInfo = ShortcutInfoCompat.Builder(applicationContext, safeId)
+                .setShortLabel(safeLabel.take(24))
+                .setLongLabel(safeLabel)
+                .setIcon(IconCompat.createWithResource(applicationContext, R.mipmap.ic_launcher))
+                .setIntent(launchIntent)
+                .build()
+            val requested = ShortcutManagerCompat.requestPinShortcut(
+                applicationContext,
+                shortcutInfo,
+                null
+            )
+            mapOf(
+                "supported" to true,
+                "requested" to requested,
+                "error" to if (requested) null else "pin_request_declined"
+            )
+        } catch (t: Throwable) {
+            mapOf(
+                "supported" to true,
+                "requested" to false,
+                "error" to (t.message ?: t.javaClass.simpleName)
+            )
+        }
+    }
+
+    private fun renameAudioFolderSafely(rawFolderPath: String, rawNewName: String): Map<String, Any?> {
+        val folderPath = rawFolderPath.trim()
+        if (folderPath.isEmpty() ||
+            !UriSafetyGuard.isSafeExternalFilePath(applicationContext, folderPath) ||
+            UriSafetyGuard.isProtectedStorageRoot(folderPath)
+        ) {
+            return mapOf(
+                "success" to false,
+                "renamedOnDisk" to false,
+                "newPath" to "",
+                "error" to "invalid_folder_path"
+            )
+        }
+
+        val cleanName = UriSafetyGuard.sanitizeFolderName(rawNewName)
+        if (cleanName.isBlank() || cleanName == "." || cleanName == "..") {
+            return mapOf(
+                "success" to false,
+                "renamedOnDisk" to false,
+                "newPath" to "",
+                "error" to "invalid_folder_name"
+            )
+        }
+
+        return try {
+            val srcDir = File(folderPath)
+            if (!srcDir.exists() || !srcDir.isDirectory) {
+                return mapOf(
+                    "success" to false,
+                    "renamedOnDisk" to false,
+                    "newPath" to "",
+                    "error" to "folder_not_found"
+                )
+            }
+            val parentDir = srcDir.parentFile ?: return mapOf(
+                "success" to false,
+                "renamedOnDisk" to false,
+                "newPath" to "",
+                "error" to "parent_not_found"
+            )
+            if (UriSafetyGuard.isInsideAppPrivateDir(applicationContext, parentDir.absolutePath)) {
+                return mapOf(
+                    "success" to false,
+                    "renamedOnDisk" to false,
+                    "newPath" to "",
+                    "error" to "unsafe_parent_path"
+                )
+            }
+
+            val destDir = File(parentDir, cleanName)
+            val parentCanonical = UriSafetyGuard.canonicalOrNull(parentDir.absolutePath)
+            val destCanonical = UriSafetyGuard.canonicalOrNull(destDir.absolutePath)
+            if (parentCanonical == null ||
+                destCanonical == null ||
+                !destCanonical.startsWith("$parentCanonical/") ||
+                !UriSafetyGuard.isSafeExternalFilePath(applicationContext, destDir.absolutePath)
+            ) {
+                return mapOf(
+                    "success" to false,
+                    "renamedOnDisk" to false,
+                    "newPath" to "",
+                    "error" to "unsafe_destination_path"
+                )
+            }
+
+            if (destDir.absolutePath.equals(srcDir.absolutePath, ignoreCase = false)) {
+                return mapOf(
+                    "success" to true,
+                    "renamedOnDisk" to true,
+                    "newPath" to destDir.absolutePath,
+                    "error" to null
+                )
+            }
+            if (destDir.exists()) {
+                return mapOf(
+                    "success" to false,
+                    "renamedOnDisk" to false,
+                    "newPath" to "",
+                    "error" to "destination_exists"
+                )
+            }
+
+            val renamed = srcDir.canWrite() && parentDir.canWrite() && srcDir.renameTo(destDir)
+            if (!renamed) {
+                return mapOf(
+                    "success" to false,
+                    "renamedOnDisk" to false,
+                    "newPath" to "",
+                    "error" to "rename_not_permitted"
+                )
+            }
+
+            // Re-index renamed folder & immediate/nested audio files in MediaStore
+            val pathsToScan = ArrayList<String>()
+            pathsToScan.add(srcDir.absolutePath)
+            pathsToScan.add(destDir.absolutePath)
+            runCatching {
+                destDir.walkTopDown().maxDepth(4).forEach { f ->
+                    if (f.isFile && pathsToScan.size < 256) {
+                        pathsToScan.add(f.absolutePath)
+                    }
+                }
+            }
+            runCatching {
+                MediaScannerConnection.scanFile(
+                    applicationContext,
+                    pathsToScan.toTypedArray(),
+                    null,
+                    null
+                )
+            }
+
+            mapOf(
+                "success" to true,
+                "renamedOnDisk" to true,
+                "newPath" to destDir.absolutePath,
+                "error" to null
+            )
+        } catch (se: SecurityException) {
+            mapOf(
+                "success" to false,
+                "renamedOnDisk" to false,
+                "newPath" to "",
+                "error" to (se.message ?: "permission_denied")
+            )
+        } catch (t: Throwable) {
+            mapOf(
+                "success" to false,
+                "renamedOnDisk" to false,
+                "newPath" to "",
+                "error" to (t.message ?: t.javaClass.simpleName)
+            )
         }
     }
 
@@ -1961,6 +2399,61 @@ class MainActivity : FlutterFragmentActivity() {
             refreshPipParams()
         }
         emitEvent(mapOf("type" to "pipChanged", "isInPip" to isInPictureInPictureMode))
+    }
+
+    private fun showUpdateAvailableNotification(
+        version: String,
+        title: String,
+        body: String,
+        isUrgent: Boolean
+    ): Boolean {
+        if (version.isBlank()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = getSystemService(NotificationManager::class.java) ?: return false
+            if (manager.getNotificationChannel(UPDATE_AVAILABLE_CHANNEL_ID) == null) {
+                val channel = NotificationChannel(
+                    UPDATE_AVAILABLE_CHANNEL_ID,
+                    "App Updates",
+                    NotificationManager.IMPORTANCE_DEFAULT
+                ).apply {
+                    description = "Available app update notifications"
+                }
+                manager.createNotificationChannel(channel)
+            }
+        }
+        val compatManager = NotificationManagerCompat.from(this)
+        if (!compatManager.areNotificationsEnabled()) {
+            return false
+        }
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(EXTRA_OPEN_UPDATE_SHEET, true)
+        }
+        val openPending = PendingIntent.getActivity(
+            this,
+            REQ_OPEN_UPDATE_SHEET,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val safeTitle = title.ifBlank { "Update v$version is available" }
+        val safeBody = body.ifBlank { "Tap to review and install OH Player v$version" }
+        val notification = NotificationCompat.Builder(this, UPDATE_AVAILABLE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_clip_export)
+            .setContentTitle(safeTitle)
+            .setContentText(safeBody)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(safeBody))
+            .setContentIntent(openPending)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(
+                if (isUrgent) NotificationCompat.PRIORITY_HIGH
+                else NotificationCompat.PRIORITY_DEFAULT
+            )
+            .build()
+        return runCatching {
+            compatManager.notify(UPDATE_AVAILABLE_NOTIFICATION_ID, notification)
+            true
+        }.getOrDefault(false)
     }
 
     private fun openValidatedExternalUrl(rawUrl: String): Boolean {

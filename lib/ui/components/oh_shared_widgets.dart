@@ -49,17 +49,45 @@ class _VideoThumbnailBoxState extends ConsumerState<VideoThumbnailBox> {
   String? _loadedUri;
   int _loadedWidth = 480;
   int _loadedHeight = 270;
+  ValueNotifier<bool>? _scrollNotifier;
+  bool _deferredPending = false;
+  int _deferredW = 480;
+  int _deferredH = 270;
 
   @override
   void didUpdateWidget(covariant VideoThumbnailBox oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.contentUri != widget.contentUri) {
+      _detachScrollListener();
       _bytes = null;
       _loadedUri = null;
     }
   }
 
-  void _ensureLoaded(int width, int height) {
+  @override
+  void dispose() {
+    _detachScrollListener();
+    super.dispose();
+  }
+
+  void _detachScrollListener() {
+    _scrollNotifier?.removeListener(_onScrollStateChanged);
+    _scrollNotifier = null;
+    _deferredPending = false;
+  }
+
+  void _onScrollStateChanged() {
+    if (!mounted || !_deferredPending) return;
+    if (_scrollNotifier?.value == false ||
+        !Scrollable.recommendDeferredLoadingForContext(context)) {
+      final w = _deferredW;
+      final h = _deferredH;
+      _detachScrollListener();
+      _ensureLoaded(w, h, allowDeferred: false);
+    }
+  }
+
+  void _ensureLoaded(int width, int height, {bool allowDeferred = true}) {
     final uri = widget.contentUri;
     if (uri == null || uri.isEmpty) {
       _bytes = null;
@@ -79,6 +107,24 @@ class _VideoThumbnailBoxState extends ConsumerState<VideoThumbnailBox> {
       _loadedWidth = width;
       _loadedHeight = height;
       return;
+    }
+    // Defer uncached video thumbnail decoding during high-velocity flings so
+    // scrolling stays locked at 120fps.
+    if (allowDeferred &&
+        Scrollable.recommendDeferredLoadingForContext(context)) {
+      _bytes = null;
+      final notifier = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
+      if (notifier != null) {
+        if (!identical(_scrollNotifier, notifier)) {
+          _detachScrollListener();
+          _scrollNotifier = notifier;
+          notifier.addListener(_onScrollStateChanged);
+        }
+        _deferredPending = true;
+        _deferredW = width;
+        _deferredH = height;
+        return;
+      }
     }
     _bytes = null;
     _loadedUri = uri;
@@ -180,13 +226,14 @@ class MiniBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
         color: highlighted
             ? accent.withValues(alpha: 0.18)
-            : OHPalette.surfaceElevated,
+            : colors.surfaceElevated,
         borderRadius: BorderRadius.circular(5),
         border: highlighted
             ? Border.all(color: accent.withValues(alpha: 0.6), width: 0.6)
@@ -197,7 +244,7 @@ class MiniBadge extends StatelessWidget {
         style: TextStyle(
           fontSize: 10,
           fontWeight: FontWeight.w700,
-          color: highlighted ? accent : OHPalette.textSecondary,
+          color: highlighted ? accent : colors.textSecondary,
         ),
       ),
     );
@@ -219,19 +266,26 @@ class SectionHeader extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
           ),
-          if (countLabel != null)
+          if (countLabel != null) ...[
+            const SizedBox(width: 8),
             Text(
               countLabel!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelMedium,
             ),
+          ],
         ],
       ),
     );

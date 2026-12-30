@@ -4,11 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/config/app_config.dart';
+import '../../core/security/media_uri_guard.dart';
+import '../audio/mpv_audio_pipeline.dart';
 import '../subtitle/arabic_subtitle_normalizer.dart';
 import '../tracks/track_label_formatter.dart';
 import 'player_engine_adapter.dart';
 
-/// Deterministic preview adapter for Web QA (`qa://` URIs) and unit/widget tests.
+/// Deterministic preview adapter for unit/widget tests (`qa://` test URIs).
 class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
   QaPreviewPlayerEngineAdapter({
     Duration? initialDuration,
@@ -26,16 +28,57 @@ class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
       StreamController<List<MediaTrackOption>>.broadcast();
   final _subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final _embeddedSubCtrl = StreamController<String?>.broadcast();
+  final _playlistPosCtrl = StreamController<int>.broadcast();
 
   Timer? _tickTimer;
   final Duration _duration;
   Duration _position = Duration.zero;
   double _rate = 1.0;
+  double _pitch = 1.0;
+  AudioSoundMode _soundMode = AudioSoundMode.standard;
+  double _runtimeVolumeDb = 0.0;
+  String? _preloadedNextUri;
   bool _isPlaying = false;
   bool _disposed = false;
   String _selectedAudioId = 'en';
   String? _selectedSubId;
   final Map<String, String> _props = {};
+
+  String? get preloadedNextUri => _preloadedNextUri;
+  double get currentSpeed => _rate;
+  double get currentPitch => _pitch;
+
+  void emitPlaylistPosition(int index) {
+    if (_disposed) return;
+    _playlistPosCtrl.add(index);
+  }
+
+  Future<void> applyAudioPipelineState({
+    double? speed,
+    double? pitch,
+    AudioSoundMode? soundMode,
+    double? runtimeVolumeDb,
+  }) async {
+    if (_disposed) return;
+    if (speed != null) _rate = speed.clamp(0.25, 4.0);
+    if (pitch != null) _pitch = pitch.clamp(0.50, 2.0);
+    if (soundMode != null) _soundMode = soundMode;
+    if (runtimeVolumeDb != null) {
+      _runtimeVolumeDb = runtimeVolumeDb.clamp(-24.0, 24.0);
+    }
+    await _applyAtomicPlaybackChain();
+  }
+
+  Future<void> _applyAtomicPlaybackChain() async {
+    if (_disposed) return;
+    await MpvAudioPipeline.applyPlaybackChainProperties(
+      this,
+      speed: _rate,
+      pitch: _pitch,
+      mode: _soundMode,
+      runtimeVolumeDb: _runtimeVolumeDb,
+    );
+  }
 
   void _emitQaTracks() {
     if (_disposed) return;
@@ -103,6 +146,9 @@ class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
   Stream<String?> get embeddedSubtitleStream => _embeddedSubCtrl.stream;
 
   @override
+  Stream<int> get playlistPositionStream => _playlistPosCtrl.stream;
+
+  @override
   VideoController? get videoController => null;
 
   @override
@@ -111,6 +157,7 @@ class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   }) async {
     if (_disposed) return;
     _rate = speed.clamp(0.25, 4.0);
@@ -121,12 +168,20 @@ class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
     _props.putIfAbsent('estimated-vf-fps', () => '60');
     _props.putIfAbsent('frame-drop-count', () => '0');
     _props.putIfAbsent('video-params/primaries', () => 'bt.709');
+    await _applyAtomicPlaybackChain();
     _durationCtrl.add(_duration);
     _positionCtrl.add(_position);
     _videoSizeCtrl.add((width: 1280, height: 720));
     _bufferingCtrl.add(false);
+    _playlistPosCtrl.add(0);
     _emitQaTracks();
-    await play();
+    if (autoPlay) {
+      await play();
+    } else {
+      _isPlaying = false;
+      _tickTimer?.cancel();
+      _playingCtrl.add(false);
+    }
   }
 
   @override
@@ -172,12 +227,42 @@ class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
 
   @override
   Future<void> setRate(double speed) async {
+    if (_disposed) return;
     _rate = speed.clamp(0.25, 4.0);
+    await _applyAtomicPlaybackChain();
+  }
+
+  @override
+  Future<void> setPitch(double pitch) async {
+    if (_disposed) return;
+    _pitch = pitch.clamp(0.50, 2.0);
+    await _applyAtomicPlaybackChain();
   }
 
   @override
   Future<void> setVolume(double volumePercent) async {
-    _props['volume'] = volumePercent.clamp(0.0, 200.0).toString();
+    if (_disposed) return;
+    await setMpvProperty(
+      'volume',
+      volumePercent.clamp(0.0, 200.0).toString(),
+    );
+  }
+
+  @override
+  Future<void> setGaplessAudio(bool enabled) async {
+    if (_disposed) return;
+    final flag = enabled ? 'yes' : 'no';
+    await setMpvProperty('gapless-audio', flag);
+    await setMpvProperty('prefetch-playlist', flag);
+  }
+
+  @override
+  Future<void> preloadNextUri(String? uri) async {
+    if (_disposed) return;
+    if (uri != null && !MediaUriGuard.isPlayableLocalUri(uri)) {
+      throw ArgumentError('Blocked unsupported or non-local media URI.');
+    }
+    _preloadedNextUri = uri;
   }
 
   @override
@@ -204,7 +289,7 @@ class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
 
   @override
   Future<Uint8List?> captureScreenshot() async {
-    // Minimal 1x1 transparent PNG for deterministic tests / Web QA
+    // Minimal 1x1 transparent PNG for deterministic unit/widget tests.
     return Uint8List.fromList(const [
       0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
       0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
@@ -220,7 +305,14 @@ class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
 
   @override
   Future<void> setMpvProperty(String key, String value) async {
+    if (_disposed) return;
     _props[key] = value;
+    if (key == 'speed' && (_pitch - 1.0).abs() < 0.005) {
+      final parsed = double.tryParse(value);
+      if (parsed != null && parsed > 0) {
+        _rate = parsed.clamp(0.25, 4.0);
+      }
+    }
   }
 
   @override
@@ -240,5 +332,6 @@ class QaPreviewPlayerEngineAdapter implements PlayerEngineAdapter {
     await _audioTracksCtrl.close();
     await _subTracksCtrl.close();
     await _embeddedSubCtrl.close();
+    await _playlistPosCtrl.close();
   }
 }

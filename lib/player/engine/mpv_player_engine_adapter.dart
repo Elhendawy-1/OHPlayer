@@ -6,11 +6,12 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/security/media_uri_guard.dart';
+import '../audio/mpv_audio_pipeline.dart';
 import '../subtitle/arabic_subtitle_normalizer.dart';
 import '../tracks/track_label_formatter.dart';
 import 'player_engine_adapter.dart';
 
-/// Real cross-platform libmpv + FFmpeg engine (Android MediaCodec / iOS VideoToolbox).
+/// Android libmpv + FFmpeg engine (MediaCodec hardware acceleration).
 class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   MpvPlayerEngineAdapter({
     DecoderMode initialDecoder = DecoderMode.autoHwPlus,
@@ -20,7 +21,13 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     this.stallTimeout = const Duration(seconds: 12),
   })  : _useMediaCodecEmbed = useMediaCodecEmbed,
         _audioOnly = audioOnly,
-        _player = Player(),
+        _player = Player(
+          configuration: PlayerConfiguration(
+            bufferSize: audioOnly
+                ? (lowRamDevice ? 4 * 1024 * 1024 : 8 * 1024 * 1024)
+                : (lowRamDevice ? 16 * 1024 * 1024 : 32 * 1024 * 1024),
+          ),
+        ),
         _videoSizeCtrl =
             StreamController<({int width, int height})>.broadcast(),
         _audioTracksCtrl =
@@ -43,66 +50,66 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
                 hwdec: initialDecoder.explicitMpvHwdec,
               ),
       );
+      _widthSub = _player.stream.width.listen((w) {
+        if (_disposed) return;
+        if (w != null && w > 0) {
+          _lastWidth = w;
+          if (_lastHeight > 0) {
+            _videoSizeCtrl.add((width: _lastWidth, height: _lastHeight));
+          }
+        }
+      });
+      _heightSub = _player.stream.height.listen((h) {
+        if (_disposed) return;
+        if (h != null && h > 0) {
+          _lastHeight = h;
+          if (_lastWidth > 0) {
+            _videoSizeCtrl.add((width: _lastWidth, height: _lastHeight));
+          }
+        }
+      });
+      _tracksSub = _player.stream.tracks.listen((tracks) {
+        if (_disposed) return;
+        _latestTracks = tracks;
+        _emitTracks();
+        if (_activeAudioId == null || _activeAudioId == 'auto') {
+          unawaited(() async {
+            final aid = await getMpvProperty('aid');
+            final sid = await getMpvProperty('sid');
+            if (_disposed) return;
+            var changed = false;
+            if (aid != null &&
+                aid.trim().isNotEmpty &&
+                aid.trim() != _activeAudioId) {
+              _activeAudioId = aid.trim();
+              changed = true;
+            }
+            if (sid != null &&
+                sid.trim().isNotEmpty &&
+                sid.trim() != _activeSubtitleId) {
+              _activeSubtitleId = sid.trim();
+              changed = true;
+            }
+            if (changed) _emitTracks();
+          }());
+        }
+      });
+      _trackSub = _player.stream.track.listen((track) {
+        if (_disposed) return;
+        _selectedTrack = track;
+        _emitTracks();
+      });
+      _subtitleSub = _player.stream.subtitle.listen((lines) {
+        if (_disposed) return;
+        final cleaned = lines
+            .expand((l) => l.split('\n'))
+            .map((l) => l.trim())
+            .where((l) => l.isNotEmpty)
+            .map(ArabicSubtitleNormalizer.fixRtlLine)
+            .join('\n');
+        _embeddedSubCtrl.add(cleaned.isEmpty ? null : cleaned);
+      });
     }
-    _widthSub = _player.stream.width.listen((w) {
-      if (_disposed) return;
-      if (w != null && w > 0) {
-        _lastWidth = w;
-        if (_lastHeight > 0) {
-          _videoSizeCtrl.add((width: _lastWidth, height: _lastHeight));
-        }
-      }
-    });
-    _heightSub = _player.stream.height.listen((h) {
-      if (_disposed) return;
-      if (h != null && h > 0) {
-        _lastHeight = h;
-        if (_lastWidth > 0) {
-          _videoSizeCtrl.add((width: _lastWidth, height: _lastHeight));
-        }
-      }
-    });
-    _tracksSub = _player.stream.tracks.listen((tracks) {
-      if (_disposed) return;
-      _latestTracks = tracks;
-      _emitTracks();
-      if (_activeAudioId == null || _activeAudioId == 'auto') {
-        unawaited(() async {
-          final aid = await getMpvProperty('aid');
-          final sid = await getMpvProperty('sid');
-          if (_disposed) return;
-          var changed = false;
-          if (aid != null &&
-              aid.trim().isNotEmpty &&
-              aid.trim() != _activeAudioId) {
-            _activeAudioId = aid.trim();
-            changed = true;
-          }
-          if (sid != null &&
-              sid.trim().isNotEmpty &&
-              sid.trim() != _activeSubtitleId) {
-            _activeSubtitleId = sid.trim();
-            changed = true;
-          }
-          if (changed) _emitTracks();
-        }());
-      }
-    });
-    _trackSub = _player.stream.track.listen((track) {
-      if (_disposed) return;
-      _selectedTrack = track;
-      _emitTracks();
-    });
-    _subtitleSub = _player.stream.subtitle.listen((lines) {
-      if (_disposed) return;
-      final cleaned = lines
-          .expand((l) => l.split('\n'))
-          .map((l) => l.trim())
-          .where((l) => l.isNotEmpty)
-          .map(ArabicSubtitleNormalizer.fixRtlLine)
-          .join('\n');
-      _embeddedSubCtrl.add(cleaned.isEmpty ? null : cleaned);
-    });
     _errorSub = _player.stream.error.listen((err) {
       if (_disposed || err.trim().isEmpty) return;
       _errorCtrl.add(err);
@@ -123,6 +130,14 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
         _lastObservedPosition = pos;
         _stallWatchdog?.cancel();
         _stallWatchdog = null;
+      }
+    });
+    _playlistSub = _player.stream.playlist.listen((playlist) {
+      if (_disposed) return;
+      if (playlist.index > 0) {
+        _preloadedNextSourceUri = null;
+        final gen = _playlistGen;
+        unawaited(_prunePriorPlaylistItems(gen));
       }
     });
   }
@@ -148,12 +163,23 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   StreamSubscription<bool>? _bufferingWatchSub;
   StreamSubscription<bool>? _playingWatchSub;
   StreamSubscription<Duration>? _positionWatchSub;
+  StreamSubscription<Playlist>? _playlistSub;
 
   Timer? _stallWatchdog;
   bool _isBuffering = false;
   bool _isPlaying = false;
   bool _currentUriIsExternal = false;
   Duration _lastObservedPosition = Duration.zero;
+
+  double _speed = 1.0;
+  double _pitch = 1.0;
+  AudioSoundMode _soundMode = AudioSoundMode.standard;
+  double _runtimeVolumeDb = 0.0;
+
+  final List<Media> _retainedPlaylistMedias = <Media>[];
+  String? _preloadedNextSourceUri;
+  int _playlistGen = 0;
+  Future<void> _playlistOpChain = Future<void>.value();
 
   static bool isRemovableOrSafUri(String uri) {
     final lower = uri.trim().toLowerCase();
@@ -337,7 +363,67 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   Stream<String?> get embeddedSubtitleStream => _embeddedSubCtrl.stream;
 
   @override
+  Stream<int> get playlistPositionStream =>
+      _player.stream.playlist.map((p) => p.index).distinct();
+
+  @override
   VideoController? get videoController => _controller;
+
+  Future<T> _enqueuePlaylistOp<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _playlistOpChain = _playlistOpChain.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, st) {
+        completer.completeError(e, st);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<void> _prunePriorPlaylistItems(int gen) {
+    return _enqueuePlaylistOp(() async {
+      if (_disposed || gen != _playlistGen) return;
+      final playlist = _player.state.playlist;
+      final activeIdx = playlist.index;
+      if (activeIdx <= 0 || playlist.medias.isEmpty) return;
+      final removeCount = activeIdx.clamp(0, playlist.medias.length - 1);
+      for (var i = removeCount - 1; i >= 0; i--) {
+        if (_disposed || gen != _playlistGen) return;
+        await _player.remove(i);
+        if (_retainedPlaylistMedias.isNotEmpty) {
+          _retainedPlaylistMedias.removeAt(0);
+        }
+      }
+    });
+  }
+
+  Future<void> applyAudioPipelineState({
+    double? speed,
+    double? pitch,
+    AudioSoundMode? soundMode,
+    double? runtimeVolumeDb,
+  }) async {
+    if (_disposed) return;
+    if (speed != null) _speed = speed.clamp(0.25, 4.0);
+    if (pitch != null) _pitch = pitch.clamp(0.50, 2.0);
+    if (soundMode != null) _soundMode = soundMode;
+    if (runtimeVolumeDb != null) {
+      _runtimeVolumeDb = runtimeVolumeDb.clamp(-24.0, 24.0);
+    }
+    await _applyAtomicPlaybackChain();
+  }
+
+  Future<void> _applyAtomicPlaybackChain() async {
+    if (_disposed) return;
+    await MpvAudioPipeline.applyPlaybackChainProperties(
+      this,
+      speed: _speed,
+      pitch: _pitch,
+      mode: _soundMode,
+      runtimeVolumeDb: _runtimeVolumeDb,
+    );
+  }
 
   @override
   Future<void> open(
@@ -345,19 +431,26 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   }) async {
     if (_disposed) return;
     if (!MediaUriGuard.isPlayableLocalUri(uri)) {
       throw ArgumentError('Blocked unsupported or non-local media URI.');
     }
-    if (!kIsWeb && !_audioOnly && _controller != null) {
+    final opGen = ++_playlistGen;
+    _preloadedNextSourceUri = null;
+    _speed = speed.clamp(0.25, 4.0);
+    if (!_audioOnly && _controller != null) {
       try {
         await _controller!.platform.future.timeout(const Duration(seconds: 5));
       } catch (_) {}
     }
-    if (_disposed) return;
+    if (_disposed || opGen != _playlistGen) return;
     if (_audioOnly) {
       await setMpvProperty('vid', 'no');
+      await setMpvProperty('sid', 'no');
+      await setMpvProperty('audio-display', 'no');
+      await setMpvProperty('audio-buffer', lowRamDevice ? '0.35' : '0.25');
     } else {
       final explicitHwdec = decoderMode.explicitMpvHwdec;
       if (!_useMediaCodecEmbed && explicitHwdec != null) {
@@ -368,9 +461,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
       await setMpvProperty('video-sync', 'audio');
       // Shorten the queue of old-rate audio on local Android videos. Leave
       // more headroom on low-memory phones and preserve audio-only defaults.
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        await setMpvProperty('audio-buffer', lowRamDevice ? '0.15' : '0.08');
-      }
+      await setMpvProperty('audio-buffer', lowRamDevice ? '0.15' : '0.08');
     }
     _currentUriIsExternal = isRemovableOrSafUri(uri);
     _stallWatchdog?.cancel();
@@ -380,7 +471,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     await setMpvProperty('sub-auto', 'no');
     await setMpvProperty('hr-seek', 'yes');
     await setMpvProperty('hr-seek-framedrop', 'yes');
-    await setMpvProperty('audio-pitch-correction', 'yes');
+    await _applyAtomicPlaybackChain();
     final cacheProps = computeStreamingCacheProperties(
       uri: uri,
       audioOnly: _audioOnly,
@@ -389,7 +480,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     for (final entry in cacheProps.entries) {
       await setMpvProperty(entry.key, entry.value);
     }
-    if (!_observedTracksProps && !kIsWeb && !_disposed) {
+    if (!_audioOnly && !_observedTracksProps && !_disposed) {
       final platform = _player.platform;
       if (platform is NativePlayer) {
         try {
@@ -428,12 +519,14 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
         } catch (_) {}
       }
     }
-    if (_disposed) return;
-    await _player.open(Media(uri, start: startPosition), play: true);
-    if (_disposed) return;
-    if ((speed - 1.0).abs() > 0.01) {
-      await _player.setRate(speed.clamp(0.25, 4.0));
-    }
+    if (_disposed || opGen != _playlistGen) return;
+    final media = Media(uri, start: startPosition);
+    _retainedPlaylistMedias
+      ..clear()
+      ..add(media);
+    await _player.open(media, play: autoPlay);
+    if (_disposed || opGen != _playlistGen) return;
+    await _applyAtomicPlaybackChain();
   }
 
   @override
@@ -457,13 +550,115 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   @override
   Future<void> setRate(double speed) async {
     if (_disposed) return;
-    await _player.setRate(speed.clamp(0.25, 4.0));
+    _speed = speed.clamp(0.25, 4.0);
+    await _applyAtomicPlaybackChain();
+  }
+
+  @override
+  Future<void> setPitch(double pitch) async {
+    if (_disposed) return;
+    _pitch = pitch.clamp(0.50, 2.0);
+    await _applyAtomicPlaybackChain();
   }
 
   @override
   Future<void> setVolume(double volumePercent) async {
     if (_disposed) return;
     await _player.setVolume(volumePercent.clamp(0.0, 200.0));
+  }
+
+  @override
+  Future<void> setGaplessAudio(bool enabled) async {
+    if (_disposed) return;
+    final flag = enabled ? 'yes' : 'no';
+    await setMpvProperty('gapless-audio', flag);
+    await setMpvProperty('prefetch-playlist', flag);
+  }
+
+  @override
+  Future<void> preloadNextUri(String? uri) {
+    if (_disposed) return Future.value();
+    if (uri != null && !MediaUriGuard.isPlayableLocalUri(uri)) {
+      throw ArgumentError('Blocked unsupported or non-local media URI.');
+    }
+    final opGen = _playlistGen;
+    return _enqueuePlaylistOp(() async {
+      if (_disposed || opGen != _playlistGen) return;
+      var playlist = _player.state.playlist;
+      if (playlist.medias.isEmpty) {
+        _preloadedNextSourceUri = null;
+        return;
+      }
+
+      var currentIndex = playlist.index < 0
+          ? 0
+          : playlist.index.clamp(0, playlist.medias.length - 1);
+      // Prune any prior played items first so fd:// descriptors are released.
+      for (var i = currentIndex - 1; i >= 0; i--) {
+        if (_disposed || opGen != _playlistGen) return;
+        await _player.remove(i);
+        if (_retainedPlaylistMedias.isNotEmpty) {
+          _retainedPlaylistMedias.removeAt(0);
+        }
+      }
+
+      playlist = _player.state.playlist;
+      if (playlist.medias.isEmpty) {
+        _preloadedNextSourceUri = null;
+        return;
+      }
+      currentIndex = playlist.index < 0
+          ? 0
+          : playlist.index.clamp(0, playlist.medias.length - 1);
+
+      if (uri == null) {
+        _preloadedNextSourceUri = null;
+        for (var i = playlist.medias.length - 1; i > currentIndex; i--) {
+          if (_disposed || opGen != _playlistGen) return;
+          await _player.remove(i);
+        }
+        if (_retainedPlaylistMedias.length > currentIndex + 1) {
+          _retainedPlaylistMedias.removeRange(
+            currentIndex + 1,
+            _retainedPlaylistMedias.length,
+          );
+        }
+        return;
+      }
+
+      if (_preloadedNextSourceUri == uri &&
+          playlist.medias.length == currentIndex + 2) {
+        return;
+      }
+
+      for (var i = playlist.medias.length - 1; i > currentIndex; i--) {
+        if (_disposed || opGen != _playlistGen) return;
+        await _player.remove(i);
+      }
+      if (_retainedPlaylistMedias.length > currentIndex + 1) {
+        _retainedPlaylistMedias.removeRange(
+          currentIndex + 1,
+          _retainedPlaylistMedias.length,
+        );
+      }
+      if (_disposed || opGen != _playlistGen) return;
+
+      final nextMedia = Media(uri);
+      _retainedPlaylistMedias.add(nextMedia);
+      await _player.add(nextMedia);
+      _preloadedNextSourceUri = uri;
+
+      // Defensive cleanup if any extra items exist past currentIndex + 1.
+      final updated = _player.state.playlist;
+      final updatedIdx = updated.index < 0 ? 0 : updated.index;
+      for (var i = updated.medias.length - 1; i > updatedIdx + 1; i--) {
+        if (_disposed || opGen != _playlistGen) return;
+        await _player.remove(i);
+        if (_retainedPlaylistMedias.length > updatedIdx + 2) {
+          _retainedPlaylistMedias.removeLast();
+        }
+      }
+    });
   }
 
   @override
@@ -498,7 +693,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
 
   @override
   Future<Uint8List?> captureScreenshot() async {
-    if (_disposed || kIsWeb) return null;
+    if (_disposed) return null;
     try {
       return await _player.screenshot(
         format: 'image/png',
@@ -511,7 +706,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
 
   @override
   Future<void> setMpvProperty(String key, String value) async {
-    if (_disposed || kIsWeb) return;
+    if (_disposed) return;
     if (key.isEmpty || _hasControlChars(key) || _hasControlChars(value)) return;
     final platform = _player.platform;
     if (platform is NativePlayer) {
@@ -523,7 +718,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
 
   @override
   Future<String?> getMpvProperty(String key) async {
-    if (_disposed || kIsWeb) return null;
+    if (_disposed) return null;
     if (key.isEmpty || _hasControlChars(key)) return null;
     final platform = _player.platform;
     if (platform is NativePlayer) {
@@ -541,7 +736,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
-    if (_observedTracksProps && !kIsWeb) {
+    if (_observedTracksProps) {
       final platform = _player.platform;
       if (platform is NativePlayer) {
         try {
@@ -553,6 +748,8 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     }
     _stallWatchdog?.cancel();
     _stallWatchdog = null;
+    _preloadedNextSourceUri = null;
+    _retainedPlaylistMedias.clear();
     await _widthSub?.cancel();
     await _heightSub?.cancel();
     await _tracksSub?.cancel();
@@ -562,6 +759,7 @@ class MpvPlayerEngineAdapter implements PlayerEngineAdapter {
     await _bufferingWatchSub?.cancel();
     await _playingWatchSub?.cancel();
     await _positionWatchSub?.cancel();
+    await _playlistSub?.cancel();
     await _videoSizeCtrl.close();
     await _audioTracksCtrl.close();
     await _subTracksCtrl.close();

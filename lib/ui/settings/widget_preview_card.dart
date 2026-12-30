@@ -9,8 +9,10 @@ import '../../core/util/formatters.dart';
 import '../../data/db/oh_database.dart';
 import '../../data/media/video_models.dart';
 import '../../data/prefs/user_preferences.dart';
+import '../../data/store/extended_metadata_store.dart';
 import '../../data/widget/continue_watching_widget_sync_service.dart';
 import '../../l10n/app_localizations.dart';
+import '../audio/audio_playback_notifier.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../library/library_notifier.dart';
@@ -176,7 +178,9 @@ class _ContinueWatchingWidgetPreviewCardState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final lib = ref.watch(libraryProvider);
     final prefs =
         ref.watch(userPreferencesProvider).value ?? const UserPreferences();
@@ -205,12 +209,15 @@ class _ContinueWatchingWidgetPreviewCardState
           ].join(' · ')
         : l10n.widgetPreviewEmpty;
 
-    return Container(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: OHPalette.surfaceCard,
+        color: colors.surfaceCard,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: OHPalette.borderHairline),
+        border: Border.all(color: colors.borderHairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -239,13 +246,17 @@ class _ContinueWatchingWidgetPreviewCardState
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w700,
+                            color: colors.textPrimary,
                           ),
                     ),
                     Text(
                       l10n.widgetMediaHistorySubtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelMedium,
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelMedium
+                          ?.copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ),
@@ -258,14 +269,14 @@ class _ContinueWatchingWidgetPreviewCardState
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: OHPalette.surfaceElevated,
+                    color: colors.surfaceElevated,
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: OHPalette.borderHairline),
+                    border: Border.all(color: colors.borderHairline),
                   ),
                   child: Text(
                     Formatters.ltrIsolate('${safeIdx + 1} / ${items.length}'),
-                    style: const TextStyle(
-                      color: OHPalette.textSecondary,
+                    style: TextStyle(
+                      color: colors.textSecondary,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -595,10 +606,7 @@ class _ContinueWatchingWidgetPreviewCardState
                             const SizedBox(width: 6),
                             _WidgetNavDot(
                               tooltip: l10n.widgetPrevItemTooltip,
-                              icon: Directionality.of(context) ==
-                                      TextDirection.rtl
-                                  ? Icons.chevron_right_rounded
-                                  : Icons.chevron_left_rounded,
+                              icon: Icons.chevron_left_rounded,
                               onTap: () => setState(() {
                                 _activeIndex =
                                     (safeIdx - 1 + items.length) % items.length;
@@ -607,10 +615,7 @@ class _ContinueWatchingWidgetPreviewCardState
                             const SizedBox(width: 4),
                             _WidgetNavDot(
                               tooltip: l10n.widgetNextItemTooltip,
-                              icon: Directionality.of(context) ==
-                                      TextDirection.rtl
-                                  ? Icons.chevron_left_rounded
-                                  : Icons.chevron_right_rounded,
+                              icon: Icons.chevron_right_rounded,
                               onTap: () => setState(() {
                                 _activeIndex = (safeIdx + 1) % items.length;
                               }),
@@ -654,10 +659,10 @@ class _ContinueWatchingWidgetPreviewCardState
                 Expanded(
                   child: Text(
                     '${l10n.widgetMaxItemsTitle}: ${l10n.widgetMaxItemsHint(maxItems)}',
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: OHPalette.textSecondary,
+                    style: TextStyle(
+                      color: colors.textSecondary,
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                     ),
@@ -666,10 +671,10 @@ class _ContinueWatchingWidgetPreviewCardState
                 const SizedBox(width: 6),
                 IconButton(
                   key: const ValueKey('widget_max_items_dec'),
-                  visualDensity: VisualDensity.compact,
+                  tooltip: l10n.widgetMaxItemsTitle,
                   constraints: const BoxConstraints(
-                    minWidth: 32,
-                    minHeight: 32,
+                    minWidth: 44,
+                    minHeight: 44,
                   ),
                   padding: EdgeInsets.zero,
                   onPressed: maxItems > 1
@@ -677,12 +682,12 @@ class _ContinueWatchingWidgetPreviewCardState
                       : null,
                   icon: Icon(
                     Icons.remove_circle_outline_rounded,
-                    size: 18,
-                    color: maxItems > 1 ? accent : OHPalette.textMuted,
+                    size: 20,
+                    color: maxItems > 1 ? accent : colors.textMuted,
                   ),
                 ),
                 SizedBox(
-                  width: 22,
+                  width: 24,
                   child: Text(
                     Formatters.ltrIsolate('$maxItems'),
                     textAlign: TextAlign.center,
@@ -695,10 +700,10 @@ class _ContinueWatchingWidgetPreviewCardState
                 ),
                 IconButton(
                   key: const ValueKey('widget_max_items_inc'),
-                  visualDensity: VisualDensity.compact,
+                  tooltip: l10n.widgetMaxItemsTitle,
                   constraints: const BoxConstraints(
-                    minWidth: 32,
-                    minHeight: 32,
+                    minWidth: 44,
+                    minHeight: 44,
                   ),
                   padding: EdgeInsets.zero,
                   onPressed: maxItems < 10
@@ -706,8 +711,8 @@ class _ContinueWatchingWidgetPreviewCardState
                       : null,
                   icon: Icon(
                     Icons.add_circle_outline_rounded,
-                    size: 18,
-                    color: maxItems < 10 ? accent : OHPalette.textMuted,
+                    size: 20,
+                    color: maxItems < 10 ? accent : colors.textMuted,
                   ),
                 ),
               ],
@@ -717,83 +722,356 @@ class _ContinueWatchingWidgetPreviewCardState
           const SizedBox(height: 10),
 
           // Action Buttons Row: Add to Home Screen + Sync Widget
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: OHPalette.pureWhite,
-                    foregroundColor: OHPalette.trueBlack,
-                    minimumSize: const Size(0, 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+          // Stack cleanly at enlarged text scales or narrow widths so labels never clip.
+          LayoutBuilder(
+            builder: (ctx, constraints) {
+              final largeText =
+                  MediaQuery.textScalerOf(ctx).scale(14.0) > 16.5;
+              final stackButtons =
+                  hasItems && (largeText || constraints.maxWidth < 330);
+
+              final addBtn = FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: onAccent,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
-                  onPressed: () async {
-                    await _syncWidget(items, maxItems, accent);
-                    final pinned = await ref
-                        .read(platformBridgeProvider)
-                        .pinContinueWatchingWidget();
-                    if (context.mounted) {
-                      showOhSnackBar(
-                        context,
-                        pinned
-                            ? l10n.widgetPinnedNotice
-                            : l10n.widgetPinFallbackNotice,
-                        icon: pinned
-                            ? Icons.add_to_home_screen_rounded
-                            : Icons.widgets_rounded,
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.add_to_home_screen_rounded, size: 16),
-                  label: Text(
-                    l10n.widgetAddToHome,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                    ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-              ),
-              if (hasItems) ...[
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: accent,
-                    minimumSize: const Size(0, 42),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    side: BorderSide(color: accent.withValues(alpha: 0.4)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                onPressed: () async {
+                  await _syncWidget(items, maxItems, accent);
+                  final pinned = await ref
+                      .read(platformBridgeProvider)
+                      .pinContinueWatchingWidget();
+                  if (context.mounted) {
+                    showOhSnackBar(
+                      context,
+                      pinned
+                          ? l10n.widgetPinnedNotice
+                          : l10n.widgetPinFallbackNotice,
+                      icon: pinned
+                          ? Icons.add_to_home_screen_rounded
+                          : Icons.widgets_rounded,
+                    );
+                  }
+                },
+                icon: const Icon(Icons.add_to_home_screen_rounded, size: 16),
+                label: Text(
+                  l10n.widgetAddToHome,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
                   ),
-                  onPressed: () async {
-                    await _syncWidget(items, maxItems, accent);
-                    if (context.mounted) {
-                      showOhSnackBar(
-                        context,
-                        l10n.widgetSyncedNotice,
-                        icon: Icons.sync_rounded,
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.sync_rounded, size: 15),
-                  label: Text(
-                    l10n.widgetSyncNow,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12,
+                ),
+              );
+
+              final syncBtn = OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: accent,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  side: BorderSide(color: accent.withValues(alpha: 0.4)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () async {
+                  await _syncWidget(items, maxItems, accent);
+                  if (context.mounted) {
+                    showOhSnackBar(
+                      context,
+                      l10n.widgetSyncedNotice,
+                      icon: Icons.sync_rounded,
+                    );
+                  }
+                },
+                icon: const Icon(Icons.sync_rounded, size: 15),
+                label: Text(
+                  l10n.widgetSyncNow,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12,
+                  ),
+                ),
+              );
+
+              if (stackButtons) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    addBtn,
+                    const SizedBox(height: 8),
+                    syncBtn,
+                  ],
+                );
+              }
+
+              return Row(
+                children: [
+                  Expanded(child: addBtn),
+                  if (hasItems) ...[
+                    const SizedBox(width: 8),
+                    syncBtn,
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    ),
+    const SizedBox(height: 12),
+    const _AudioHomeWidgetPreviewCard(),
+  ],
+);
+  }
+}
+
+class _AudioHomeWidgetPreviewCard extends ConsumerWidget {
+  const _AudioHomeWidgetPreviewCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
+    final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
+    final audioSlice = ref.watch(
+      audioPlaybackProvider.select(
+        (s) => (activeTrack: s.activeTrack, isPlaying: s.isPlaying),
+      ),
+    );
+    final track = audioSlice.activeTrack;
+    final isPlayingAudio = audioSlice.isPlaying;
+    final isFav = track != null &&
+        ref.watch(
+          extendedMetadataProvider.select(
+            (s) => s.audioFor(track.contentUri).isFavorite,
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceCard,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: colors.borderHairline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: accent.withValues(alpha: 0.28)),
+                ),
+                child: Icon(Icons.music_note_rounded, color: accent, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.audioHomeWidgetTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: colors.textPrimary,
+                          ),
                     ),
+                    Text(
+                      l10n.audioHomeWidgetSubtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelMedium
+                          ?.copyWith(color: colors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Pure OLED Android Audio Widget Live Preview
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF0D1018),
+                  Color(0xFF050609),
+                  OHPalette.trueBlack,
+                ],
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0x2BFFFFFF)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        accent.withValues(alpha: 0.45),
+                        const Color(0xFF10131D),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0x2EFFFFFF)),
+                  ),
+                  child: Icon(
+                    Icons.graphic_eq_rounded,
+                    color: accent,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        track?.title ?? l10n.audioHomeWidgetTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: OHPalette.textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        (track != null && track.artist.isNotEmpty)
+                            ? track.artist
+                            : l10n.audioHomeWidgetSubtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: OHPalette.textSecondary,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.skip_previous_rounded,
+                              color: OHPalette.textPrimary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 10),
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: accent,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                isPlayingAudio
+                                    ? Icons.pause_rounded
+                                    : Icons.play_arrow_rounded,
+                                color: onAccent,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Icon(
+                              Icons.skip_next_rounded,
+                              color: OHPalette.textPrimary,
+                              size: 20,
+                            ),
+                            const Spacer(),
+                            Icon(
+                              isFav
+                                  ? Icons.favorite_rounded
+                                  : Icons.favorite_border_rounded,
+                              color: isFav ? accent : OHPalette.textSecondary,
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              key: const ValueKey('add_audio_widget_btn'),
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: onAccent,
+                minimumSize: const Size(0, 44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: () async {
+                ref
+                    .read(audioPlaybackProvider.notifier)
+                    .syncNotificationAndWidget();
+                final pinned = await ref
+                    .read(platformBridgeProvider)
+                    .requestPinAudioWidget();
+                if (context.mounted) {
+                  showOhSnackBar(
+                    context,
+                    pinned
+                        ? l10n.widgetPinnedNotice
+                        : l10n.widgetPinFallbackNotice,
+                    icon: pinned
+                        ? Icons.add_to_home_screen_rounded
+                        : Icons.widgets_rounded,
+                  );
+                }
+              },
+              icon: const Icon(Icons.add_to_home_screen_rounded, size: 16),
+              label: Text(
+                l10n.addAudioWidgetAction,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -820,8 +1098,8 @@ class _WidgetNavDot extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Container(
-          width: 26,
-          height: 26,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             color: const Color(0xFF161A26),
             shape: BoxShape.circle,
@@ -833,7 +1111,7 @@ class _WidgetNavDot extends StatelessWidget {
           child: Icon(
             icon,
             color: OHPalette.iceTitanium,
-            size: 16,
+            size: 18,
           ),
         ),
       ),

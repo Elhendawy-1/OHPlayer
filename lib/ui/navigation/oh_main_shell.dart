@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,8 +17,11 @@ import '../../data/tasks/background_task_manager.dart';
 import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_section_screen.dart';
+import '../audio/full_audio_player_sheet.dart';
 import '../audio/global_audio_mini_bar.dart';
+import '../components/app_update_sheet.dart';
 import '../components/oh_dialogs.dart';
+import '../components/oh_top_toast.dart';
 import '../components/whats_new_sheet.dart';
 import '../folders/folders_screen.dart';
 import '../library/file_operations_sheets.dart';
@@ -38,6 +40,30 @@ import '../vault/private_vault_screen.dart';
 
 enum MainTab { home, folders, audio, settings }
 
+typedef ShellBackHandler = bool Function();
+
+class ShellBackRegistryNotifier extends Notifier<Map<String, ShellBackHandler>> {
+  @override
+  Map<String, ShellBackHandler> build() => const {};
+
+  void register(String id, ShellBackHandler handler) {
+    if (id.isEmpty) return;
+    state = {...state, id: handler};
+  }
+
+  void unregister(String id, ShellBackHandler handler) {
+    if (id.isEmpty) return;
+    if (!identical(state[id], handler)) return;
+    final next = Map<String, ShellBackHandler>.of(state)..remove(id);
+    state = next;
+  }
+}
+
+final shellBackRegistryProvider =
+    NotifierProvider<ShellBackRegistryNotifier, Map<String, ShellBackHandler>>(
+  ShellBackRegistryNotifier.new,
+);
+
 class OHMainShell extends ConsumerStatefulWidget {
   const OHMainShell({super.key});
 
@@ -55,8 +81,13 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   bool _tipsDialogScheduled = false;
   bool _whatsNewScheduled = false;
   bool _startupUpdateChecked = false;
+  bool _landingTabApplied = false;
   int _activePlayerRoutes = 0;
+  String? _notifiedUpdateVersion;
+  bool _pendingUpdateToast = false;
+  bool _isUpdateSheetOpen = false;
   StreamSubscription<Map<String, dynamic>>? _externalUriSub;
+  StreamSubscription<AudioShortcutLaunch>? _shortcutLaunchSub;
   final ValueNotifier<List<String>> _folderTreeSegments =
       ValueNotifier<List<String>>(const []);
   DateTime? _lastBackPressAt;
@@ -72,6 +103,16 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         _handleQuickAction(action);
       }
     });
+    bridge.getInitialShortcutLaunch().then((launch) {
+      if (mounted && launch != null && !launch.isEmpty) {
+        unawaited(_handleAudioShortcutLaunch(launch));
+      }
+    });
+    _shortcutLaunchSub = bridge.shortcutLaunchEvents.listen((launch) {
+      if (mounted && !launch.isEmpty) {
+        unawaited(_handleAudioShortcutLaunch(launch));
+      }
+    });
     _externalUriSub = bridge.events.listen((event) {
       final type = event['type'];
       if (type == 'externalUri' || type == 'externalUriQueue') {
@@ -84,6 +125,10 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         if (mounted && action != null && action.trim().isNotEmpty) {
           _handleQuickAction(action);
         }
+      } else if (type == 'openUpdateSheet') {
+        if (mounted) {
+          unawaited(_handleOpenUpdateSheetEvent());
+        }
       }
     });
     // Non-blocking startup Recycle Bin 30-day expiry purge after first frame
@@ -93,6 +138,71 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         ref
             .read(libraryProvider.notifier)
             .purgeExpiredRecycleBin(sweepOrphans: true),
+      );
+      _maybeNotifyAvailableUpdate(ref.read(appUpdateProvider));
+    });
+  }
+
+  Future<void> _handleOpenUpdateSheetEvent() async {
+    if (_isUpdateSheetOpen) return;
+    _isUpdateSheetOpen = true;
+    try {
+      final notifier = ref.read(appUpdateProvider.notifier);
+      await notifier.restorePersistedState();
+      if (!mounted) return;
+      if (ref.read(appUpdateProvider).availableUpdate == null) {
+        await notifier.checkForUpdate(manual: true);
+        if (!mounted) return;
+      }
+      if (ref.read(appUpdateProvider).availableUpdate != null) {
+        await AppUpdateSheet.show(context);
+      }
+    } finally {
+      _isUpdateSheetOpen = false;
+    }
+  }
+
+  void _maybeNotifyAvailableUpdate(AppUpdateState updateState) {
+    final info = updateState.availableUpdate;
+    if (info == null) return;
+    if (updateState.dismissedVersion == info.version) return;
+    if (_notifiedUpdateVersion == info.version) return;
+    final eligiblePhase = updateState.phase == AppUpdatePhase.available ||
+        updateState.phase == AppUpdatePhase.readyToInstall ||
+        updateState.phase == AppUpdatePhase.needsInstallPermission;
+    if (!eligiblePhase) return;
+
+    if (_activePlayerRoutes > 0) {
+      _pendingUpdateToast = true;
+      return;
+    }
+
+    _pendingUpdateToast = false;
+    _notifiedUpdateVersion = info.version;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final current = ref.read(appUpdateProvider);
+      final currentInfo = current.availableUpdate;
+      if (currentInfo == null ||
+          currentInfo.version != info.version ||
+          current.dismissedVersion == info.version) {
+        return;
+      }
+      if (_activePlayerRoutes > 0) {
+        _notifiedUpdateVersion = null;
+        _pendingUpdateToast = true;
+        return;
+      }
+      final l10n = AppLocalizations.of(context);
+      if (l10n == null) return;
+      showOhTopToast(
+        context,
+        l10n.updateAvailableToast(currentInfo.version),
+        subtitle: l10n.updatePerformanceRecommendationShort,
+        icon: Icons.system_update_rounded,
+        actionLabel: l10n.updateNowBtn,
+        duration: const Duration(seconds: 6),
+        onAction: () => AppUpdateSheet.show(context),
       );
     });
   }
@@ -123,6 +233,12 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
     } else if (state == AppLifecycleState.resumed) {
       unawaited(ref.read(audioPlaybackProvider.notifier).onAppResumed());
       unawaited(ref.read(libraryProvider.notifier).purgeExpiredRecycleBin());
+      final prefs = ref.read(userPreferencesProvider).value;
+      if (prefs != null && prefs.autoCheckUpdatesOnStartup) {
+        unawaited(
+          ref.read(appUpdateProvider.notifier).checkForUpdateIfStale(),
+        );
+      }
     }
   }
 
@@ -130,8 +246,38 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _externalUriSub?.cancel();
+    _shortcutLaunchSub?.cancel();
     _folderTreeSegments.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleAudioShortcutLaunch(AudioShortcutLaunch launch) async {
+    if (!mounted || launch.isEmpty) return;
+    final prefs = ref.read(userPreferencesProvider).value;
+    if (prefs != null && !prefs.audioSectionEnabled) {
+      await ref
+          .read(userPreferencesProvider.notifier)
+          .setAudioSectionEnabled(true);
+    }
+    if (!mounted) return;
+    if (launch.targetType == 'audio_player') {
+      _selectTab(MainTab.audio);
+      if (ref.read(audioPlaybackProvider).activeTrack != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && ref.read(audioPlaybackProvider).activeTrack != null) {
+            FullAudioPlayerSheet.show(
+              context,
+              onOpenSleepTimer: () => showAudioSleepTimerSheet(context),
+            );
+          }
+        });
+      } else {
+        ref.read(pendingAudioShortcutProvider.notifier).setPending(launch);
+      }
+      return;
+    }
+    ref.read(pendingAudioShortcutProvider.notifier).setPending(launch);
+    _selectTab(MainTab.audio);
   }
 
   void _pushPlayerRoute(Widget page) {
@@ -141,6 +287,14 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         .whenComplete(() {
       if (mounted && _activePlayerRoutes > 0) {
         _activePlayerRoutes--;
+        if (_activePlayerRoutes == 0 && _pendingUpdateToast) {
+          _pendingUpdateToast = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              _maybeNotifyAvailableUpdate(ref.read(appUpdateProvider));
+            }
+          });
+        }
       }
     });
   }
@@ -434,6 +588,7 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
           hasValue: asyncVal.hasValue,
           language: p.language,
           audioSectionEnabled: p.audioSectionEnabled,
+          defaultLandingTab: p.defaultLandingTab,
           skipBackwardSeconds: p.skipBackwardSeconds,
           skipForwardSeconds: p.skipForwardSeconds,
           hasSeenOnboardingTips: p.hasSeenOnboardingTips,
@@ -445,7 +600,26 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
       }),
     );
     final colors = context.ohColors;
-    final libraryState = ref.watch(libraryProvider);
+    final libraryShellSlice = ref.watch(
+      libraryProvider.select(
+        (s) => (
+          isSelectionMode: s.isSelectionMode,
+          selectedCount: s.selectedUris.length,
+          isFileOperationInProgress: s.isFileOperationInProgress,
+        ),
+      ),
+    );
+    final vaultSlice = _showPrivateVaultPlaceholder
+        ? ref.watch(
+            libraryProvider.select(
+              (s) => (
+                vaultEntries: s.vaultEntries,
+                lockedVaultFolders: s.lockedVaultFolders,
+                lockedVaultFolderVideos: s.lockedVaultFolderVideos,
+              ),
+            ),
+          )
+        : null;
     final libraryNotifier = ref.read(libraryProvider.notifier);
     final activeSelectionOverlay = ref.watch(activeSelectionHostProvider);
     final activeTasks = ref.watch(
@@ -458,8 +632,28 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
       audioPlaybackProvider.select((s) => s.activeTrack != null),
     );
 
+    // Honor user's configured default landing tab once preferences finish loading.
+    if (shellPrefs.hasValue && !_landingTabApplied) {
+      _landingTabApplied = true;
+      final desired = switch (shellPrefs.defaultLandingTab.trim().toLowerCase()) {
+        'folders' => MainTab.folders,
+        'audio' =>
+          shellPrefs.audioSectionEnabled ? MainTab.audio : MainTab.home,
+        'settings' => MainTab.settings,
+        _ => MainTab.home,
+      };
+      if (desired != _activeTab &&
+          ref.read(pendingAudioShortcutProvider) == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && ref.read(pendingAudioShortcutProvider) == null) {
+            setState(() => _activeTab = desired);
+          }
+        });
+      }
+    }
+
     // Respect autoCheckUpdatesOnStartup preference (strict offline-only when false)
-    if (!kIsWeb && shellPrefs.hasValue && !_startupUpdateChecked) {
+    if (shellPrefs.hasValue && !_startupUpdateChecked) {
       _startupUpdateChecked = true;
       if (shellPrefs.autoCheckUpdatesOnStartup) {
         Future.microtask(() {
@@ -491,6 +685,11 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
     ref.listen<int>(openAudioTabSignalProvider, (_, _) {
       if (!mounted) return;
       _selectTab(MainTab.audio);
+    });
+
+    ref.listen<AppUpdateState>(appUpdateProvider, (prev, next) {
+      if (!mounted) return;
+      _maybeNotifyAvailableUpdate(next);
     });
 
     ref.listen<LibraryState>(libraryProvider, (prev, next) {
@@ -567,30 +766,43 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
         _showPlaylistsScreen ||
         _showActionBarCustomizer;
     final isSelectionActive =
-        activeSelectionOverlay != null || libraryState.isSelectionMode;
-    final showGlobalAudioMiniBar =
-        hasActiveAudioTrack && !isSubScreen && !isSelectionActive;
+        activeSelectionOverlay != null || libraryShellSlice.isSelectionMode;
+    final isKeyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final showGlobalAudioMiniBar = hasActiveAudioTrack &&
+        !isSubScreen &&
+        !isSelectionActive &&
+        !isKeyboardOpen;
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (libraryState.isSelectionMode) {
+        final backRegistry = ref.read(shellBackRegistryProvider);
+        final currentLib = ref.read(libraryProvider);
+        if (activeSelectionOverlay != null) {
+          activeSelectionOverlay.onCancel();
+        } else if (currentLib.isSelectionMode) {
           libraryNotifier.clearSelection();
         } else if (_showPrivateVaultPlaceholder) {
           setState(() => _showPrivateVaultPlaceholder = false);
         } else if (_showPlaylistsScreen) {
-          if (libraryState.selectedPlaylistId != null) {
+          if (backRegistry['playlists']?.call() == true) {
+            return;
+          }
+          if (currentLib.selectedPlaylistId != null) {
             libraryNotifier.selectPlaylist(null);
           } else {
             setState(() => _showPlaylistsScreen = false);
           }
         } else if (_showActionBarCustomizer) {
           setState(() => _showActionBarCustomizer = false);
-        } else if (_activeTab == MainTab.home && libraryState.isSearchActive) {
+        } else if (_activeTab == MainTab.audio &&
+            backRegistry['audio']?.call() == true) {
+          return;
+        } else if (_activeTab == MainTab.home && currentLib.isSearchActive) {
           libraryNotifier.toggleSearch(false);
         } else if (_activeTab == MainTab.folders &&
-            libraryState.selectedFolderId != null) {
+            currentLib.selectedFolderId != null) {
           libraryNotifier.selectFolder(null);
         } else if (_activeTab == MainTab.folders &&
             _folderTreeSegments.value.isNotEmpty) {
@@ -641,10 +853,11 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                     ),
                   MainTab.folders => _showPrivateVaultPlaceholder
                       ? PrivateVaultScreen(
-                          entries: libraryState.vaultEntries,
-                          lockedFolders: libraryState.lockedVaultFolders,
+                          entries: vaultSlice?.vaultEntries ?? const [],
+                          lockedFolders:
+                              vaultSlice?.lockedVaultFolders ?? const [],
                           lockedFolderVideos:
-                              libraryState.lockedVaultFolderVideos,
+                              vaultSlice?.lockedVaultFolderVideos ?? const [],
                           onPlayEntry: _openVaultEntryInPlayer,
                           onPlayLockedVideo: _openLockedVideoInPlayer,
                           onRemoveEntry: libraryNotifier.removeFromVault,
@@ -692,22 +905,24 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
             ),
 
             // Exactly ONE bottom bar: Active Selection Overlay OR Library Selection Bar OR Navigation Dock
-            if (activeSelectionOverlay != null ||
-                libraryState.isSelectionMode ||
-                !isSubScreen)
+            // Hidden while the soft keyboard is open so floating nav pill never overlaps inputs.
+            if (!isKeyboardOpen &&
+                (activeSelectionOverlay != null ||
+                    libraryShellSlice.isSelectionMode ||
+                    !isSubScreen))
               Positioned(
                 left: (activeSelectionOverlay == null &&
-                        !libraryState.isSelectionMode &&
+                        !libraryShellSlice.isSelectionMode &&
                         shellPrefs.navBarStyle == NavBarStyle.dockedBar)
                     ? 0
                     : 22,
                 right: (activeSelectionOverlay == null &&
-                        !libraryState.isSelectionMode &&
+                        !libraryShellSlice.isSelectionMode &&
                         shellPrefs.navBarStyle == NavBarStyle.dockedBar)
                     ? 0
                     : 22,
                 bottom: (activeSelectionOverlay == null &&
-                        !libraryState.isSelectionMode &&
+                        !libraryShellSlice.isSelectionMode &&
                         shellPrefs.navBarStyle == NavBarStyle.dockedBar)
                     ? 0
                     : 10,
@@ -715,10 +930,11 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                   top: false,
                   child: activeSelectionOverlay != null
                       ? activeSelectionOverlay.barBuilder(context)
-                      : libraryState.isSelectionMode
+                      : libraryShellSlice.isSelectionMode
                           ? SelectionBottomActionBar(
-                              selectedCount: libraryState.selectedUris.length,
-                              isBusy: libraryState.isFileOperationInProgress,
+                              selectedCount: libraryShellSlice.selectedCount,
+                              isBusy:
+                                  libraryShellSlice.isFileOperationInProgress,
                               onShare: () => MediaActionCoordinator.shareVideos(
                                 context,
                                 ref,
@@ -919,7 +1135,9 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
                                 child: Text(
                                   activeTasks.length == 1
                                       ? activeTasks.first.title
-                                      : '${activeTasks.length} background tasks',
+                                      : l10n.backgroundTasksActiveCount(
+                                          activeTasks.length,
+                                        ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -956,6 +1174,11 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
   void _selectTab(MainTab tab) {
     final notifier = ref.read(libraryProvider.notifier);
     notifier.clearSelection();
+    final overlay = ref.read(activeSelectionHostProvider);
+    if (overlay != null) {
+      overlay.onCancel();
+      ref.read(activeSelectionHostProvider.notifier).clearAll();
+    }
     _lastBackPressAt = null;
     if (tab != MainTab.folders) {
       notifier.selectFolder(null);
@@ -987,23 +1210,25 @@ class _OHMainShellState extends ConsumerState<OHMainShell>
             fontWeight: FontWeight.w700,
           ),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final tip in [l10n.tips1, l10n.tips2, l10n.tips3, l10n.tips4])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  '• $tip',
-                  style: TextStyle(
-                    color: colors.textSecondary,
-                    fontSize: 13,
-                    height: 1.4,
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final tip in [l10n.tips1, l10n.tips2, l10n.tips3, l10n.tips4])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    '• $tip',
+                    style: TextStyle(
+                      color: colors.textSecondary,
+                      fontSize: 13,
+                      height: 1.4,
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -1049,33 +1274,39 @@ class _DockTabItem extends StatelessWidget {
     final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final tint = selected ? colors.textPrimary : colors.textSecondary;
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-        decoration: BoxDecoration(
-          color: selected
-              ? colors.textPrimary.withValues(alpha: 0.12)
-              : Colors.transparent,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: Material(
+        color: selected
+            ? colors.textPrimary.withValues(alpha: 0.12)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
           borderRadius: BorderRadius.circular(22),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 21, color: selected ? accent : tint),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                color: tint,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 21, color: selected ? accent : tint),
+                const SizedBox(height: 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: tint,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

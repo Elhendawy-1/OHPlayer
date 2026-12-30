@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_volume_controller/flutter_volume_controller.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
@@ -22,7 +21,6 @@ class DeviceSystemHardwareController implements SystemHardwareController {
 
   @override
   Stream<int> get volumePercentStream {
-    if (kIsWeb) return const Stream<int>.empty();
     _volumeCtrl ??= StreamController<int>.broadcast(
       onListen: _attachVolumeListener,
       onCancel: _detachVolumeListener,
@@ -31,7 +29,7 @@ class DeviceSystemHardwareController implements SystemHardwareController {
   }
 
   void _attachVolumeListener() {
-    if (kIsWeb || _listenerAttached) return;
+    if (_listenerAttached) return;
     _listenerAttached = true;
     try {
       FlutterVolumeController.addListener((volume) {
@@ -46,7 +44,7 @@ class DeviceSystemHardwareController implements SystemHardwareController {
   }
 
   void _detachVolumeListener() {
-    if (kIsWeb || !_listenerAttached) return;
+    if (!_listenerAttached) return;
     _listenerAttached = false;
     try {
       FlutterVolumeController.removeListener();
@@ -55,7 +53,6 @@ class DeviceSystemHardwareController implements SystemHardwareController {
 
   @override
   Future<double?> getBrightness() async {
-    if (kIsWeb) return null;
     try {
       return await ScreenBrightness.instance.application;
     } catch (_) {
@@ -65,7 +62,6 @@ class DeviceSystemHardwareController implements SystemHardwareController {
 
   @override
   Future<void> setBrightness(double value) async {
-    if (kIsWeb) return;
     try {
       await ScreenBrightness.instance
           .setApplicationScreenBrightness(value.clamp(0.01, 1.0));
@@ -74,7 +70,6 @@ class DeviceSystemHardwareController implements SystemHardwareController {
 
   @override
   Future<void> resetBrightness() async {
-    if (kIsWeb) return;
     try {
       await ScreenBrightness.instance.resetApplicationScreenBrightness();
     } catch (_) {}
@@ -82,7 +77,6 @@ class DeviceSystemHardwareController implements SystemHardwareController {
 
   @override
   Future<int?> getVolumePercent() async {
-    if (kIsWeb) return null;
     try {
       final vol = await FlutterVolumeController.getVolume();
       if (vol == null) return null;
@@ -94,7 +88,6 @@ class DeviceSystemHardwareController implements SystemHardwareController {
 
   @override
   Future<void> setVolumePercent(int percent) async {
-    if (kIsWeb) return;
     try {
       await FlutterVolumeController.setVolume(
         (percent.clamp(0, 100)) / 100.0,
@@ -104,7 +97,6 @@ class DeviceSystemHardwareController implements SystemHardwareController {
 
   @override
   Future<void> setShowSystemVolumeUi(bool show) async {
-    if (kIsWeb) return;
     try {
       await FlutterVolumeController.updateShowSystemUI(show);
     } catch (_) {}

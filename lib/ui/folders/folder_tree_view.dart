@@ -25,6 +25,7 @@ class FolderTreeView extends StatefulWidget {
     this.isSelectionMode = false,
     this.selectedUris = const {},
     this.segmentsNotifier,
+    this.asSliver = false,
   });
 
   final List<VideoItem> videos;
@@ -38,6 +39,11 @@ class FolderTreeView extends StatefulWidget {
   final bool isSelectionMode;
   final Set<String> selectedUris;
   final ValueNotifier<List<String>>? segmentsNotifier;
+
+  /// When true, renders lazily as a [SliverMainAxisGroup] + [SliverList.builder]
+  /// for direct inclusion inside a parent [CustomScrollView] so folders with
+  /// hundreds or thousands of videos stay locked at 120fps.
+  final bool asSliver;
 
   @override
   State<FolderTreeView> createState() => _FolderTreeViewState();
@@ -98,19 +104,133 @@ class _FolderTreeViewState extends State<FolderTreeView> {
     super.dispose();
   }
 
+  Widget _buildFolderRow({
+    required BuildContext context,
+    required FolderTreeNode child,
+    required AppLocalizations l10n,
+    required OHThemeColors colors,
+    required Color accent,
+  }) {
+    const chevronIcon = Icons.chevron_right_rounded;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _setSegments(child.segments),
+        onLongPress: widget.onFolderLongPress == null
+            ? null
+            : () {
+                HapticFeedback.mediumImpact();
+                widget.onFolderLongPress!(child);
+              },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: colors.surfaceCard,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: colors.borderHairline),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.folder_rounded,
+                  color: accent,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      child.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${Formatters.ltrIsolate('${child.totalVideoCount + child.totalAudioCount}')} · ${Formatters.ltrIsolate(Formatters.formatFileSize(child.totalSizeBytes))}',
+                      style: TextStyle(
+                        color: colors.textSecondary,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.onFolderLongPress != null)
+                IconButton(
+                  tooltip: l10n.actionMore,
+                  onPressed: () => widget.onFolderLongPress!(child),
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    color: colors.textSecondary,
+                    size: 20,
+                  ),
+                )
+              else
+                Icon(
+                  chevronIcon,
+                  color: colors.textMuted,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVideoRow({
+    required VideoItem video,
+    required Color accent,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: _TreeVideoRow(
+        video: video,
+        accent: accent,
+        isSelectionMode: widget.isSelectionMode,
+        isSelected: widget.selectedUris.contains(video.contentUri),
+        onTap: () => widget.onPlayVideo(video),
+        onLongPress: widget.onVideoLongPress == null
+            ? null
+            : () {
+                HapticFeedback.mediumImpact();
+                widget.onVideoLongPress!(video);
+              },
+        onMenu: widget.onVideoMenu == null
+            ? null
+            : () => widget.onVideoMenu!(video),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final chevronIcon =
-        isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
+    const chevronIcon = Icons.chevron_right_rounded;
 
     final current = FolderTreeBuilder.findNodeByPath(_cachedRoot, _segments);
     final children = current.children;
     final directVideos = current.directVideos;
 
-    return Column(
+    final breadcrumbBar = Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         // Breadcrumb bar + optional nested New Folder button
@@ -135,7 +255,7 @@ class _FolderTreeViewState extends State<FolderTreeView> {
                         child: Icon(
                           chevronIcon,
                           size: 16,
-                          color: OHPalette.textMuted,
+                          color: colors.textMuted,
                         ),
                       ),
                       _BreadcrumbChip(
@@ -165,117 +285,69 @@ class _FolderTreeViewState extends State<FolderTreeView> {
           ),
         ),
         const SizedBox(height: 8),
-        if (children.isEmpty && directVideos.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(24),
-            child: Center(
-              child: Text(
-                l10n.folderEmptyTitle,
-                style: const TextStyle(color: OHPalette.textSecondary),
-              ),
+      ],
+    );
+
+    final emptyPlaceholder = Padding(
+      padding: const EdgeInsets.all(24),
+      child: Center(
+        child: Text(
+          l10n.folderEmptyTitle,
+          style: TextStyle(color: colors.textSecondary),
+        ),
+      ),
+    );
+
+    if (widget.asSliver) {
+      final totalItems = children.length + directVideos.length;
+      return SliverMainAxisGroup(
+        slivers: [
+          SliverToBoxAdapter(child: breadcrumbBar),
+          if (totalItems == 0)
+            SliverToBoxAdapter(child: emptyPlaceholder)
+          else
+            SliverList.builder(
+              addAutomaticKeepAlives: false,
+              itemCount: totalItems,
+              itemBuilder: (ctx, idx) {
+                if (idx < children.length) {
+                  return _buildFolderRow(
+                    context: ctx,
+                    child: children[idx],
+                    l10n: l10n,
+                    colors: colors,
+                    accent: accent,
+                  );
+                }
+                return _buildVideoRow(
+                  video: directVideos[idx - children.length],
+                  accent: accent,
+                );
+              },
             ),
-          )
+        ],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        breadcrumbBar,
+        if (children.isEmpty && directVideos.isEmpty)
+          emptyPlaceholder
         else ...[
           for (final child in children)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => _setSegments(child.segments),
-                onLongPress: widget.onFolderLongPress == null
-                    ? null
-                    : () {
-                        HapticFeedback.mediumImpact();
-                        widget.onFolderLongPress!(child);
-                      },
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: OHPalette.surfaceCard,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: OHPalette.borderHairline),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.folder_rounded,
-                          color: accent,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              child.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: OHPalette.textPrimary,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${child.totalVideoCount + child.totalAudioCount} · ${Formatters.formatFileSize(child.totalSizeBytes)}',
-                              style: const TextStyle(
-                                color: OHPalette.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (widget.onFolderLongPress != null)
-                        IconButton(
-                          tooltip: l10n.actionMore,
-                          onPressed: () => widget.onFolderLongPress!(child),
-                          icon: const Icon(
-                            Icons.more_vert_rounded,
-                            color: OHPalette.textSecondary,
-                            size: 20,
-                          ),
-                        )
-                      else
-                        Icon(
-                          chevronIcon,
-                          color: OHPalette.textMuted,
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+            _buildFolderRow(
+              context: context,
+              child: child,
+              l10n: l10n,
+              colors: colors,
+              accent: accent,
             ),
           for (final video in directVideos)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: _TreeVideoRow(
-                video: video,
-                accent: accent,
-                isSelectionMode: widget.isSelectionMode,
-                isSelected: widget.selectedUris.contains(video.contentUri),
-                onTap: () => widget.onPlayVideo(video),
-                onLongPress: widget.onVideoLongPress == null
-                    ? null
-                    : () {
-                        HapticFeedback.mediumImpact();
-                        widget.onVideoLongPress!(video);
-                      },
-                onMenu: widget.onVideoMenu == null
-                    ? null
-                    : () => widget.onVideoMenu!(video),
-              ),
+            _buildVideoRow(
+              video: video,
+              accent: accent,
             ),
         ],
       ],
@@ -304,6 +376,8 @@ class _TreeVideoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: onTap,
@@ -313,12 +387,12 @@ class _TreeVideoRow extends StatelessWidget {
         decoration: BoxDecoration(
           color: isSelected
               ? accent.withValues(alpha: 0.12)
-              : OHPalette.surfaceCard,
+              : colors.surfaceCard,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: isSelected
                 ? accent.withValues(alpha: 0.6)
-                : OHPalette.borderHairline,
+                : colors.borderHairline,
           ),
         ),
         child: Row(
@@ -328,7 +402,7 @@ class _TreeVideoRow extends StatelessWidget {
                 isSelected
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked_rounded,
-                color: isSelected ? accent : OHPalette.textSecondary,
+                color: isSelected ? accent : colors.textSecondary,
                 size: 22,
               ),
               const SizedBox(width: 8),
@@ -352,17 +426,17 @@ class _TreeVideoRow extends StatelessWidget {
                     video.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: OHPalette.textPrimary,
+                    style: TextStyle(
+                      color: colors.textPrimary,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${Formatters.formatDurationMs(video.durationMs)} · ${Formatters.formatFileSize(video.sizeBytes)}',
-                    style: const TextStyle(
-                      color: OHPalette.textSecondary,
+                    '${Formatters.ltrIsolate(Formatters.formatDurationMs(video.durationMs))} · ${Formatters.ltrIsolate(Formatters.formatFileSize(video.sizeBytes))}',
+                    style: TextStyle(
+                      color: colors.textSecondary,
                       fontSize: 11.5,
                     ),
                   ),
@@ -371,10 +445,11 @@ class _TreeVideoRow extends StatelessWidget {
             ),
             if (!isSelectionMode && onMenu != null)
               IconButton(
+                tooltip: l10n.actionMore,
                 onPressed: onMenu,
-                icon: const Icon(
+                icon: Icon(
                   Icons.more_vert_rounded,
-                  color: OHPalette.textSecondary,
+                  color: colors.textSecondary,
                   size: 20,
                 ),
               )
@@ -402,6 +477,7 @@ class _BreadcrumbChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
@@ -411,18 +487,18 @@ class _BreadcrumbChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: active
               ? accent.withValues(alpha: 0.16)
-              : OHPalette.surfaceElevated,
+              : colors.surfaceElevated,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active
                 ? accent.withValues(alpha: 0.5)
-                : OHPalette.borderHairline,
+                : colors.borderHairline,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active ? accent : OHPalette.textSecondary,
+            color: active ? accent : colors.textSecondary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),

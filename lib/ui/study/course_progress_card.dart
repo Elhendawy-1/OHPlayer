@@ -20,18 +20,22 @@ class CourseProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final progress = StudyProgressAnalyzer.computeProgress(videos);
-    final left1x = Formatters.formatDurationMs(progress.remainingDurationMs);
-    final leftFast =
-        Formatters.formatDurationMs(progress.remainingAtSpeedMs(speed));
+    final left1x = Formatters.ltrIsolate(
+      Formatters.formatDurationMs(progress.remainingDurationMs),
+    );
+    final leftFast = Formatters.ltrIsolate(
+      Formatters.formatDurationMs(progress.remainingAtSpeedMs(speed)),
+    );
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: OHPalette.surfaceCard,
+        color: colors.surfaceCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: OHPalette.borderHairline),
+        border: Border.all(color: colors.borderHairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -43,8 +47,8 @@ class CourseProgressCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${l10n.courseProgressTitle}: ${Formatters.ltrIsolate('${progress.completedCount}/${progress.totalCount} (${progress.completionPercent}%)')}',
-                  style: const TextStyle(
-                    color: OHPalette.textPrimary,
+                  style: TextStyle(
+                    color: colors.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                   ),
@@ -58,15 +62,15 @@ class CourseProgressCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: progress.completionRatio,
               minHeight: 6,
-              backgroundColor: OHPalette.surfaceElevated,
+              backgroundColor: colors.surfaceElevated,
               valueColor: AlwaysStoppedAnimation<Color>(accent),
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            '${l10n.courseProgressRemainingAtSpeed(left1x, '1.0x')} · ${l10n.courseProgressRemainingAtSpeed(leftFast, '${speed}x')}',
-            style: const TextStyle(
-              color: OHPalette.textSecondary,
+            '${l10n.courseProgressRemainingAtSpeed(left1x, Formatters.ltrIsolate('1.0x'))} · ${l10n.courseProgressRemainingAtSpeed(leftFast, Formatters.ltrIsolate('${speed}x'))}',
+            style: TextStyle(
+              color: colors.textSecondary,
               fontSize: 12,
             ),
           ),

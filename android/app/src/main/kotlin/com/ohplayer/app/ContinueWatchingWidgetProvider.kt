@@ -22,6 +22,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.util.Size
 import android.view.View
 import android.widget.RemoteViews
@@ -41,6 +42,8 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             ACTION_WIDGET_NEXT -> 1
             else -> return
         }
+        val expectedToken = getOrCreateWidgetAuthToken(context.applicationContext)
+        if (intent.getStringExtra(EXTRA_WIDGET_AUTH_TOKEN) != expectedToken) return
         val appCtx = context.applicationContext
         val pendingResult = goAsync()
         widgetExecutor.execute {
@@ -59,6 +62,15 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
     ) {
         for (appWidgetId in appWidgetIds) {
             updateSingleWidget(context, appWidgetManager, appWidgetId, null)
+        }
+        // If a user pinned the widget after playback had already persisted
+        // metadata (when 0 widgets were pinned), extract the missing thumbnail
+        // lazily on the background-priority worker and refresh cleanly.
+        val appCtx = context.applicationContext
+        runCatching {
+            widgetExecutor.execute {
+                runCatching { backfillMissingActiveThumbnail(appCtx) }
+            }
         }
     }
 
@@ -107,6 +119,19 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
         const val KEY_ITEMS_JSON = "items_json"
         const val KEY_CURRENT_INDEX = "current_index"
         const val KEY_MAX_ITEMS = "max_items"
+        private const val KEY_WIDGET_AUTH_TOKEN = "widget_internal_auth_token"
+        private const val EXTRA_WIDGET_AUTH_TOKEN = "oh_widget_auth_token"
+
+        private fun getOrCreateWidgetAuthToken(context: Context): String {
+            synchronized(this) {
+                val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val existing = prefs.getString(KEY_WIDGET_AUTH_TOKEN, null)
+                if (!existing.isNullOrEmpty()) return existing
+                val token = java.util.UUID.randomUUID().toString()
+                prefs.edit().putString(KEY_WIDGET_AUTH_TOKEN, token).apply()
+                return token
+            }
+        }
 
         const val EXTRA_WIDGET_URI = "oh_widget_uri"
         const val EXTRA_WIDGET_MEDIA_TYPE = "oh_widget_media_type"
@@ -292,7 +317,41 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             }.getOrDefault(false)
         }
 
-        private val widgetExecutor = Executors.newSingleThreadExecutor()
+        fun hasPinnedWidgets(context: Context): Boolean {
+            val manager = AppWidgetManager.getInstance(context) ?: return false
+            val component = ComponentName(context, ContinueWatchingWidgetProvider::class.java)
+            return manager.getAppWidgetIds(component).isNotEmpty()
+        }
+
+        private val widgetExecutor = Executors.newSingleThreadExecutor { runnable ->
+            Thread({
+                runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND) }
+                runnable.run()
+            }, "oh-cw-widget").apply {
+                isDaemon = true
+            }
+        }
+
+        private fun backfillMissingActiveThumbnail(context: Context) {
+            if (!hasPinnedWidgets(context)) return
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val items = loadStoredItems(prefs)
+            if (items.isEmpty()) return
+            val idx = prefs.getInt(KEY_CURRENT_INDEX, 0).coerceIn(0, items.lastIndex)
+            val active = items[idx]
+            val targetFile = resolveThumbFile(context, active.thumbFile)
+            if (targetFile.exists()) return
+            val ok = extractAndSaveThumbnail(
+                context = context,
+                uriString = active.uri,
+                positionMs = active.positionMs,
+                isAudio = active.isAudio,
+                outFile = targetFile
+            )
+            if (ok) {
+                refreshAllWidgets(context)
+            }
+        }
 
         private fun cycleItem(context: Context, delta: Int) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -341,15 +400,27 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             }
             editor.apply()
 
+            // Fast path: when 0 Continue Watching widgets are pinned, skip all
+            // MediaMetadataRetriever decoding, JPEG disk writes, and pruning
+            // so 15s active audio/video history syncs never cause I/O jank.
+            if (!hasPinnedWidgets(context)) {
+                return
+            }
+
             val thumbsDir = File(context.cacheDir, WIDGET_THUMBS_DIR)
             if (UriSafetyGuard.isInsideCacheDir(context, thumbsDir.absolutePath)) {
                 thumbsDir.mkdirs()
             }
 
-            // Refresh head thumbnail whenever its 15s bucket changes or file is missing;
+            // Refresh head thumbnail whenever its 15s bucket changes (video only;
+            // audio album art is static per track URI) or file is missing;
             // extract thumbnails for queued items only when missing.
             val prevHeadKey = prefs.getString(KEY_THUMB_CACHE_KEY, "").orEmpty()
-            val headBucket = if (head.positionMs > 2000L) (head.positionMs / 15_000L) else 0L
+            val headBucket = if (!head.isAudio && head.positionMs > 2000L) {
+                head.positionMs / 15_000L
+            } else {
+                0L
+            }
             val nextHeadKey = "${head.uri}#${head.mediaType}#$headBucket"
 
             items.forEachIndexed { idx, item ->
@@ -675,6 +746,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
             if (hasMultiple) {
                 val nextIntent = Intent(context, ContinueWatchingWidgetProvider::class.java).apply {
                     action = ACTION_WIDGET_NEXT
+                    putExtra(EXTRA_WIDGET_AUTH_TOKEN, getOrCreateWidgetAuthToken(context))
                 }
                 val nextPending = PendingIntent.getBroadcast(
                     context,
@@ -687,6 +759,7 @@ class ContinueWatchingWidgetProvider : AppWidgetProvider() {
                 if (!useCompact) {
                     val prevIntent = Intent(context, ContinueWatchingWidgetProvider::class.java).apply {
                         action = ACTION_WIDGET_PREV
+                        putExtra(EXTRA_WIDGET_AUTH_TOKEN, getOrCreateWidgetAuthToken(context))
                     }
                     val prevPending = PendingIntent.getBroadcast(
                         context,

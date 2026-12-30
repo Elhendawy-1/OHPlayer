@@ -132,6 +132,7 @@ class AudioFolderConfigs extends Table {
   TextColumn get folderPath => text().withDefault(const Constant(''))();
   BoolColumn get isIncluded => boolean().withDefault(const Constant(true))();
   BoolColumn get isExcluded => boolean().withDefault(const Constant(false))();
+  RealColumn get customSpeed => real().nullable()();
   IntColumn get updatedAt => integer()();
 
   @override
@@ -204,7 +205,7 @@ class OHDatabase extends _$OHDatabase
   OHDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   Future<bool> _hasColumn(String tableName, String columnName) async {
     final rows = await customSelect('PRAGMA table_info("$tableName")').get();
@@ -275,6 +276,13 @@ class OHDatabase extends _$OHDatabase
             await customStatement(
               'CREATE INDEX IF NOT EXISTS idx_media_transcripts_uri_created '
               'ON media_transcripts (content_uri, created_at)',
+            );
+          }
+          if (from < 5) {
+            await _addColumnIfMissing(
+              m,
+              audioFolderConfigs,
+              audioFolderConfigs.customSpeed,
             );
           }
         },

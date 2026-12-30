@@ -134,9 +134,11 @@ abstract final class MediaActionCoordinator {
         context,
         asZip
             ? l10n.shareZipFailed
-            : (folder.videoCount == 0
-                ? l10n.shareEmptyFolderNotice
-                : l10n.shareFailedNotice),
+            : (res.errorMessage == 'folder_no_media_files'
+                ? l10n.folderNoMediaFiles
+                : (folder.videoCount == 0
+                    ? l10n.shareEmptyFolderNotice
+                    : l10n.shareFailedNotice)),
       );
     }
   }
@@ -174,17 +176,18 @@ abstract final class MediaActionCoordinator {
     ref.read(libraryProvider.notifier).moveSelectedToVault();
   }
 
-  static void openAddToPlaylistSheet(
+  static Future<void> openAddToPlaylistSheet(
     BuildContext context,
     List<String> contentUris, {
     String? suggestedNewName,
     String? headerSubtitle,
-  }) {
+  }) async {
     if (contentUris.isEmpty) return;
-    showModalBottomSheet<void>(
+    await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
-      backgroundColor: OHPalette.surfaceCard,
+      backgroundColor: context.ohColors.surfaceCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -251,11 +254,10 @@ abstract final class MediaActionCoordinator {
 
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: OHPalette.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (_) => MoveToFolderBottomSheet(
         title: isCopyMode
             ? l10n.fileOpCopyToFolderTitle
@@ -266,7 +268,7 @@ abstract final class MediaActionCoordinator {
         folders: folders,
         isCopyMode: isCopyMode,
         storageVolumes: volumes,
-        loadChildren: (dirPath, treeUri) => _loadSubfolders(
+        loadChildren: (dirPath, treeUri) => loadSubfoldersForPicker(
           bridge: bridge,
           fallbackFolders: folders,
           dirPath: dirPath,
@@ -313,13 +315,20 @@ abstract final class MediaActionCoordinator {
           );
         },
         onCreateFolderAndMove: (parent, name) {
-          unawaited(notifier.createFolderAndMove(videos, parent, name));
+          unawaited(
+            notifier.createFolderAndMove(
+              videos,
+              parent,
+              name,
+              isCopyMode: isCopyMode,
+            ),
+          );
         },
       ),
     );
   }
 
-  static Future<List<TargetFolderOption>> _loadSubfolders({
+  static Future<List<TargetFolderOption>> loadSubfoldersForPicker({
     required OHPlatformBridge bridge,
     required List<TargetFolderOption> fallbackFolders,
     required String dirPath,
@@ -426,7 +435,7 @@ abstract final class MediaActionCoordinator {
     final confirmed = await OhConfirmDialog.show(
       context,
       title: l10n.fileOpDeleteConfirmTitle,
-      message: l10n.recycleBinMovedNotice(videos.length),
+      message: l10n.recycleBinDeletePrompt(videos.length),
       confirmLabel: l10n.fileOpDelete,
       cancelLabel: l10n.cancelBtn,
       isDanger: true,

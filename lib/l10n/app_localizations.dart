@@ -2183,7 +2183,7 @@ abstract class AppLocalizations {
   /// No description provided for @folderDeleteSummary.
   ///
   /// In en, this message translates to:
-  /// **'{count} videos · {size} will be removed.'**
+  /// **'{count, plural, =1{1 video} other{{count} videos}} · {size} will be removed.'**
   String folderDeleteSummary(int count, String size);
 
   /// No description provided for @folderDeleteEmptyOnly.
@@ -3779,7 +3779,7 @@ abstract class AppLocalizations {
   /// No description provided for @folderInfoMediaSummary.
   ///
   /// In en, this message translates to:
-  /// **'{videos} videos · {audios} audio · {size}'**
+  /// **'{videos, plural, =1{1 video} other{{videos} videos}} · {audios} audio · {size}'**
   String folderInfoMediaSummary(int videos, int audios, String size);
 
   /// No description provided for @folderInfoTitle.
@@ -5035,6 +5035,1578 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Theme, Accent & Layout'**
   String get settingsAppearanceTitle;
+
+  /// No description provided for @audioQueuesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Queues'**
+  String get audioQueuesTitle;
+
+  /// No description provided for @audioManageQueues.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Queues'**
+  String get audioManageQueues;
+
+  /// No description provided for @audioNewQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'New Queue'**
+  String get audioNewQueue;
+
+  /// No description provided for @audioQueueNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue name'**
+  String get audioQueueNameHint;
+
+  /// No description provided for @audioQueueSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch'**
+  String get audioQueueSwitch;
+
+  /// No description provided for @audioQueueRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get audioQueueRename;
+
+  /// No description provided for @audioQueueMergeInto.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge into...'**
+  String get audioQueueMergeInto;
+
+  /// No description provided for @audioQueueReplaceWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with...'**
+  String get audioQueueReplaceWith;
+
+  /// No description provided for @audioQueueDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get audioQueueDelete;
+
+  /// No description provided for @audioQueueDeleteConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Queue?'**
+  String get audioQueueDeleteConfirmTitle;
+
+  /// No description provided for @audioQueueDeleteConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete queue \"{name}\"?'**
+  String audioQueueDeleteConfirmBody(String name);
+
+  /// No description provided for @audioQueueLimitReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum limit reached (20/20 queues)'**
+  String get audioQueueLimitReached;
+
+  /// No description provided for @audioQueueCountBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count}/{max}'**
+  String audioQueueCountBadge(int count, int max);
+
+  /// No description provided for @audioQueueActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get audioQueueActiveBadge;
+
+  /// No description provided for @audioQueueEmptyTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'No tracks in this queue'**
+  String get audioQueueEmptyTracks;
+
+  /// No description provided for @audioQueueLastPlayedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Last: {title} · {position}'**
+  String audioQueueLastPlayedAt(String title, String position);
+
+  /// No description provided for @audioQueueMergeTargetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge Into Queue'**
+  String get audioQueueMergeTargetTitle;
+
+  /// No description provided for @audioQueueReplaceTargetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace With Queue'**
+  String get audioQueueReplaceTargetTitle;
+
+  /// No description provided for @audioQueueMergedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged into \"{name}\"'**
+  String audioQueueMergedNotice(String name);
+
+  /// No description provided for @audioQueueReplacedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced \"{name}\"'**
+  String audioQueueReplacedNotice(String name);
+
+  /// No description provided for @audioQueueCreatedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Created queue \"{name}\"'**
+  String audioQueueCreatedNotice(String name);
+
+  /// No description provided for @audioQueueNoOtherQueues.
+  ///
+  /// In en, this message translates to:
+  /// **'Create another queue first'**
+  String get audioQueueNoOtherQueues;
+
+  /// No description provided for @audioTuneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Tuning & Normalization'**
+  String get audioTuneTitle;
+
+  /// No description provided for @audioTransitionSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gapless & Crossfade'**
+  String get audioTransitionSectionTitle;
+
+  /// No description provided for @audioGaplessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Gapless Playback'**
+  String get audioGaplessTitle;
+
+  /// No description provided for @audioGaplessHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Seamless transitions between consecutive tracks'**
+  String get audioGaplessHint;
+
+  /// No description provided for @audioCrossfadeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Crossfade Duration'**
+  String get audioCrossfadeTitle;
+
+  /// No description provided for @audioCrossfadeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Smoothly blend the end of one track into the next'**
+  String get audioCrossfadeHint;
+
+  /// No description provided for @audioCrossfadeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get audioCrossfadeOff;
+
+  /// No description provided for @audioCrossfadeSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String audioCrossfadeSeconds(int seconds);
+
+  /// No description provided for @audioAbRepeatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A–B Repeat'**
+  String get audioAbRepeatTitle;
+
+  /// No description provided for @audioAbSetA.
+  ///
+  /// In en, this message translates to:
+  /// **'Set A'**
+  String get audioAbSetA;
+
+  /// No description provided for @audioAbSetB.
+  ///
+  /// In en, this message translates to:
+  /// **'Set B'**
+  String get audioAbSetB;
+
+  /// No description provided for @audioAbClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear A–B'**
+  String get audioAbClear;
+
+  /// No description provided for @audioAbBadgeRange.
+  ///
+  /// In en, this message translates to:
+  /// **'A {start} → B {end}'**
+  String audioAbBadgeRange(String start, String end);
+
+  /// No description provided for @audioSleepCustomDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Duration'**
+  String get audioSleepCustomDuration;
+
+  /// No description provided for @audioSleepHoursLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hours'**
+  String get audioSleepHoursLabel;
+
+  /// No description provided for @audioSleepMinutesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get audioSleepMinutesLabel;
+
+  /// No description provided for @audioSleepAfterTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop After Tracks'**
+  String get audioSleepAfterTracks;
+
+  /// No description provided for @audioSleepTracksLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks'**
+  String get audioSleepTracksLabel;
+
+  /// No description provided for @audioSleepTrackCountUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 track} other{{count} tracks}}'**
+  String audioSleepTrackCountUnit(int count);
+
+  /// No description provided for @audioSleepWhenTimerEnds.
+  ///
+  /// In en, this message translates to:
+  /// **'When Timer Ends'**
+  String get audioSleepWhenTimerEnds;
+
+  /// No description provided for @audioSleepActionPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause playback'**
+  String get audioSleepActionPause;
+
+  /// No description provided for @audioSleepActionStopService.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop & close audio service'**
+  String get audioSleepActionStopService;
+
+  /// No description provided for @audioSleepRemainingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Remaining: {value}'**
+  String audioSleepRemainingLabel(String value);
+
+  /// No description provided for @audioSpeedPitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed, Pitch & Folder Speed'**
+  String get audioSpeedPitchTitle;
+
+  /// No description provided for @audioSpeedLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback Speed'**
+  String get audioSpeedLabel;
+
+  /// No description provided for @audioPitchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pitch'**
+  String get audioPitchLabel;
+
+  /// No description provided for @audioPitchSemitones.
+  ///
+  /// In en, this message translates to:
+  /// **'{semitones} st'**
+  String audioPitchSemitones(String semitones);
+
+  /// No description provided for @audioPitchReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset 1.0x'**
+  String get audioPitchReset;
+
+  /// No description provided for @audioFolderSpeedSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Speed'**
+  String get audioFolderSpeedSectionTitle;
+
+  /// No description provided for @audioFolderSpeedSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save speed for \"{folder}\"'**
+  String audioFolderSpeedSave(String folder);
+
+  /// No description provided for @audioFolderSpeedClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear folder speed'**
+  String get audioFolderSpeedClear;
+
+  /// No description provided for @audioFolderSpeedActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder speed'**
+  String get audioFolderSpeedActiveBadge;
+
+  /// No description provided for @audioFolderSpeedSetBtn.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Speed'**
+  String get audioFolderSpeedSetBtn;
+
+  /// No description provided for @audioFolderSpeedDialogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed for \"{folder}\"'**
+  String audioFolderSpeedDialogTitle(String folder);
+
+  /// No description provided for @audioFolderSpeedDefaultOption.
+  ///
+  /// In en, this message translates to:
+  /// **'App Default'**
+  String get audioFolderSpeedDefaultOption;
+
+  /// No description provided for @audioDefaultSpeedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Default Audio Speed'**
+  String get audioDefaultSpeedTitle;
+
+  /// No description provided for @audioDefaultSpeedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied when tracks have no folder or saved speed'**
+  String get audioDefaultSpeedHint;
+
+  /// No description provided for @audioNormalizationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume Normalization (ReplayGain)'**
+  String get audioNormalizationTitle;
+
+  /// No description provided for @audioNormalizationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance loudness across quiet and loud tracks'**
+  String get audioNormalizationHint;
+
+  /// No description provided for @audioNormModeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get audioNormModeOff;
+
+  /// No description provided for @audioNormModeTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Track'**
+  String get audioNormModeTrack;
+
+  /// No description provided for @audioNormModeAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get audioNormModeAlbum;
+
+  /// No description provided for @audioReplayGainPreamp.
+  ///
+  /// In en, this message translates to:
+  /// **'ReplayGain Preamp'**
+  String get audioReplayGainPreamp;
+
+  /// No description provided for @audioReplayGainFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Fallback Gain (Untagged)'**
+  String get audioReplayGainFallback;
+
+  /// No description provided for @audioAutoAnalyzeLoudness.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Analyze Track Loudness'**
+  String get audioAutoAnalyzeLoudness;
+
+  /// No description provided for @audioAutoAnalyzeLoudnessHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure RMS loudness automatically when ReplayGain tags are missing'**
+  String get audioAutoAnalyzeLoudnessHint;
+
+  /// No description provided for @audioPreventClipping.
+  ///
+  /// In en, this message translates to:
+  /// **'Prevent Clipping'**
+  String get audioPreventClipping;
+
+  /// No description provided for @audioPreventClippingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit gain to avoid digital distortion on loud peaks'**
+  String get audioPreventClippingHint;
+
+  /// No description provided for @audioNormBadgeOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Norm: Off'**
+  String get audioNormBadgeOff;
+
+  /// No description provided for @audioNormBadgeAnalyzing.
+  ///
+  /// In en, this message translates to:
+  /// **'Analyzing loudness...'**
+  String get audioNormBadgeAnalyzing;
+
+  /// No description provided for @audioNormBadgeReplayGain.
+  ///
+  /// In en, this message translates to:
+  /// **'ReplayGain {gain}'**
+  String audioNormBadgeReplayGain(String gain);
+
+  /// No description provided for @watchStatsTabVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Video Stats'**
+  String get watchStatsTabVideo;
+
+  /// No description provided for @watchStatsTabAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Stats'**
+  String get watchStatsTabAudio;
+
+  /// No description provided for @audioStatsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Listening Stats'**
+  String get audioStatsTitle;
+
+  /// No description provided for @audioStatsTotalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Actual Listening Time'**
+  String get audioStatsTotalTime;
+
+  /// No description provided for @audioStatsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Real audio playback time (excludes pauses & seeks)'**
+  String get audioStatsSubtitle;
+
+  /// No description provided for @audioStatsPlayCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays'**
+  String get audioStatsPlayCount;
+
+  /// No description provided for @audioStatsPlaysUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 play} other{{count} plays}}'**
+  String audioStatsPlaysUnit(int count);
+
+  /// No description provided for @audioStatsTracksPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks Played'**
+  String get audioStatsTracksPlayed;
+
+  /// No description provided for @audioStatsTopTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Tracks'**
+  String get audioStatsTopTracks;
+
+  /// No description provided for @audioStatsTopFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Audio Folders'**
+  String get audioStatsTopFolders;
+
+  /// No description provided for @audioStatsFilterWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get audioStatsFilterWeek;
+
+  /// No description provided for @audioStatsFilterMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get audioStatsFilterMonth;
+
+  /// No description provided for @audioStatsFilterYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get audioStatsFilterYear;
+
+  /// No description provided for @audioStatsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get audioStatsFilterAll;
+
+  /// No description provided for @audioStatsExportCsv.
+  ///
+  /// In en, this message translates to:
+  /// **'Export CSV'**
+  String get audioStatsExportCsv;
+
+  /// No description provided for @audioStatsExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio stats CSV exported'**
+  String get audioStatsExportSuccess;
+
+  /// No description provided for @audioStatsExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export audio stats CSV'**
+  String get audioStatsExportFailed;
+
+  /// No description provided for @audioStatsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen to audio tracks to build your local stats'**
+  String get audioStatsEmpty;
+
+  /// No description provided for @audioStatsHoursSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} hrs'**
+  String audioStatsHoursSuffix(String hours);
+
+  /// No description provided for @audioFavoriteAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Favorites'**
+  String get audioFavoriteAdd;
+
+  /// No description provided for @audioFavoriteRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Favorites'**
+  String get audioFavoriteRemove;
+
+  /// No description provided for @audioFavoritesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorite tracks yet. Tap the heart icon on any track to add it here.'**
+  String get audioFavoritesEmpty;
+
+  /// No description provided for @audioFavoritesCategoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No favorite tracks in this category yet.'**
+  String get audioFavoritesCategoryEmpty;
+
+  /// No description provided for @audioFavoritesAllChip.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get audioFavoritesAllChip;
+
+  /// No description provided for @audioFavoritesManageCategories.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage Categories'**
+  String get audioFavoritesManageCategories;
+
+  /// No description provided for @audioFavoritesNewCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'New Category'**
+  String get audioFavoritesNewCategory;
+
+  /// No description provided for @updateAvailableToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Update v{version} is available'**
+  String updateAvailableToast(String version);
+
+  /// No description provided for @audioTabArtists.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get audioTabArtists;
+
+  /// No description provided for @audioTabAlbums.
+  ///
+  /// In en, this message translates to:
+  /// **'Albums'**
+  String get audioTabAlbums;
+
+  /// No description provided for @audioTabGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get audioTabGenres;
+
+  /// No description provided for @audioTabFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get audioTabFavorites;
+
+  /// No description provided for @audioSplitArtistsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Split Multi-Artist Tags'**
+  String get audioSplitArtistsTitle;
+
+  /// No description provided for @audioSplitArtistsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'List collaborating artists separately under Artists'**
+  String get audioSplitArtistsSubtitle;
+
+  /// No description provided for @audioArtistDelimitersLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist Delimiters'**
+  String get audioArtistDelimitersLabel;
+
+  /// No description provided for @audioIgnoreArticlesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ignore Leading Articles'**
+  String get audioIgnoreArticlesTitle;
+
+  /// No description provided for @audioIgnoreArticlesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort ignoring leading \"The\", \"A\", \"An\", and \"ال\"'**
+  String get audioIgnoreArticlesSubtitle;
+
+  /// No description provided for @audioTagBrowseEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching items found'**
+  String get audioTagBrowseEmpty;
+
+  /// No description provided for @audioArtistsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 artists} =1{1 artist} other{{count} artists}}'**
+  String audioArtistsCount(int count);
+
+  /// No description provided for @audioAlbumsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 albums} =1{1 album} other{{count} albums}}'**
+  String audioAlbumsCount(int count);
+
+  /// No description provided for @audioGenresCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 genres} =1{1 genre} other{{count} genres}}'**
+  String audioGenresCount(int count);
+
+  /// No description provided for @audioTracksCountSimple.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 tracks} =1{1 track} other{{count} tracks}}'**
+  String audioTracksCountSimple(int count);
+
+  /// No description provided for @audioAutoPlaylistsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Playlists'**
+  String get audioAutoPlaylistsSection;
+
+  /// No description provided for @audioSmartMostPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Most Played'**
+  String get audioSmartMostPlayed;
+
+  /// No description provided for @audioSmartRecentlyPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Played'**
+  String get audioSmartRecentlyPlayed;
+
+  /// No description provided for @audioSmartRecentlyAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently Added'**
+  String get audioSmartRecentlyAdded;
+
+  /// No description provided for @audioSmartNeverPlayed.
+  ///
+  /// In en, this message translates to:
+  /// **'Never Played'**
+  String get audioSmartNeverPlayed;
+
+  /// No description provided for @audioSmartSaveAsPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Save as Playlist'**
+  String get audioSmartSaveAsPlaylist;
+
+  /// No description provided for @audioSmartSavedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved \"{name}\" to Audio Playlists'**
+  String audioSmartSavedNotice(String name);
+
+  /// No description provided for @audioSmartEmptyState.
+  ///
+  /// In en, this message translates to:
+  /// **'No tracks match this smart playlist yet'**
+  String get audioSmartEmptyState;
+
+  /// No description provided for @audioLyricsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get audioLyricsTitle;
+
+  /// No description provided for @audioLyricsSyncedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced .lrc'**
+  String get audioLyricsSyncedBadge;
+
+  /// No description provided for @audioLyricsPlainBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain text'**
+  String get audioLyricsPlainBadge;
+
+  /// No description provided for @audioLyricsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No lyrics found for this track. Tap Edit to add or sync lyrics.'**
+  String get audioLyricsEmpty;
+
+  /// No description provided for @audioLyricsEditAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Lyrics'**
+  String get audioLyricsEditAction;
+
+  /// No description provided for @audioLyricsSaveAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get audioLyricsSaveAction;
+
+  /// No description provided for @audioLyricsExportLrc.
+  ///
+  /// In en, this message translates to:
+  /// **'Export .lrc'**
+  String get audioLyricsExportLrc;
+
+  /// No description provided for @audioLyricsSavedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics saved'**
+  String get audioLyricsSavedNotice;
+
+  /// No description provided for @audioLyricsStampNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Stamp Now'**
+  String get audioLyricsStampNow;
+
+  /// No description provided for @audioLyricsOffsetLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Offset: {offset}'**
+  String audioLyricsOffsetLabel(String offset);
+
+  /// No description provided for @audioLyricsAbSelectMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop Lines A–B'**
+  String get audioLyricsAbSelectMode;
+
+  /// No description provided for @audioLyricsAbPickStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap start line (A)'**
+  String get audioLyricsAbPickStart;
+
+  /// No description provided for @audioLyricsAbPickEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap end line (B)'**
+  String get audioLyricsAbPickEnd;
+
+  /// No description provided for @audioLyricsAbActiveLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Looping lines {start}–{end}'**
+  String audioLyricsAbActiveLines(int start, int end);
+
+  /// No description provided for @audioLyricsAbClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear A–B'**
+  String get audioLyricsAbClear;
+
+  /// No description provided for @audioLyricsTapToSeekHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap any line to seek'**
+  String get audioLyricsTapToSeekHint;
+
+  /// No description provided for @mediaActionEditTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Tags'**
+  String get mediaActionEditTags;
+
+  /// No description provided for @mediaActionCutAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut Audio'**
+  String get mediaActionCutAudio;
+
+  /// No description provided for @mediaActionViewCover.
+  ///
+  /// In en, this message translates to:
+  /// **'View Cover Art'**
+  String get mediaActionViewCover;
+
+  /// No description provided for @mediaActionPinShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to Home Screen'**
+  String get mediaActionPinShortcut;
+
+  /// No description provided for @audioTagEditorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit Audio Tags'**
+  String get audioTagEditorTitle;
+
+  /// No description provided for @audioTagBatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Edit Tags (1 track)} other{Edit Tags ({count} tracks)}}'**
+  String audioTagBatchTitle(int count);
+
+  /// No description provided for @audioTagKeepExisting.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep existing'**
+  String get audioTagKeepExisting;
+
+  /// No description provided for @audioTagFieldTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get audioTagFieldTitle;
+
+  /// No description provided for @audioTagFieldArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get audioTagFieldArtist;
+
+  /// No description provided for @audioTagFieldAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get audioTagFieldAlbum;
+
+  /// No description provided for @audioTagFieldAlbumArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Album Artist'**
+  String get audioTagFieldAlbumArtist;
+
+  /// No description provided for @audioTagFieldGenre.
+  ///
+  /// In en, this message translates to:
+  /// **'Genre'**
+  String get audioTagFieldGenre;
+
+  /// No description provided for @audioTagFieldYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get audioTagFieldYear;
+
+  /// No description provided for @audioTagFieldTrackNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Track #'**
+  String get audioTagFieldTrackNo;
+
+  /// No description provided for @audioTagFieldComment.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment'**
+  String get audioTagFieldComment;
+
+  /// No description provided for @audioTagChangeCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Change Cover'**
+  String get audioTagChangeCover;
+
+  /// No description provided for @audioTagRemoveCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Cover'**
+  String get audioTagRemoveCover;
+
+  /// No description provided for @audioTagSaveSuccessFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags saved to audio file'**
+  String get audioTagSaveSuccessFile;
+
+  /// No description provided for @audioTagSaveSuccessLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags updated in library'**
+  String get audioTagSaveSuccessLibrary;
+
+  /// No description provided for @audioCoverViewerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Album Artwork'**
+  String get audioCoverViewerTitle;
+
+  /// No description provided for @audioCoverSaveGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to Gallery'**
+  String get audioCoverSaveGallery;
+
+  /// No description provided for @audioCoverSavedGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover saved to Gallery'**
+  String get audioCoverSavedGallery;
+
+  /// No description provided for @audioCoverNoArtwork.
+  ///
+  /// In en, this message translates to:
+  /// **'No embedded cover artwork'**
+  String get audioCoverNoArtwork;
+
+  /// No description provided for @audioCutterTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Cutter'**
+  String get audioCutterTitle;
+
+  /// No description provided for @audioCutterStartLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get audioCutterStartLabel;
+
+  /// No description provided for @audioCutterEndLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get audioCutterEndLabel;
+
+  /// No description provided for @audioCutterSelectedDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected'**
+  String get audioCutterSelectedDuration;
+
+  /// No description provided for @audioCutterPreviewSelection.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview Selection'**
+  String get audioCutterPreviewSelection;
+
+  /// No description provided for @audioCutterStopPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop Preview'**
+  String get audioCutterStopPreview;
+
+  /// No description provided for @audioCutterFadeIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade In'**
+  String get audioCutterFadeIn;
+
+  /// No description provided for @audioCutterFadeOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade Out'**
+  String get audioCutterFadeOut;
+
+  /// No description provided for @audioCutterFormatLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Output Format'**
+  String get audioCutterFormatLabel;
+
+  /// No description provided for @audioCutterOutputName.
+  ///
+  /// In en, this message translates to:
+  /// **'Output File Name'**
+  String get audioCutterOutputName;
+
+  /// No description provided for @audioCutterExportAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Cut'**
+  String get audioCutterExportAction;
+
+  /// No description provided for @audioCutterExporting.
+  ///
+  /// In en, this message translates to:
+  /// **'Exporting audio cut...'**
+  String get audioCutterExporting;
+
+  /// No description provided for @audioCutterExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved cut to {path}'**
+  String audioCutterExportSuccess(String path);
+
+  /// No description provided for @audioCutterExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export audio cut'**
+  String get audioCutterExportFailed;
+
+  /// No description provided for @audioCutterInvalidRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection must be at least 0.5 seconds'**
+  String get audioCutterInvalidRange;
+
+  /// No description provided for @audioFoldersFlatView.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat Folders'**
+  String get audioFoldersFlatView;
+
+  /// No description provided for @audioFoldersTreeView.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Tree'**
+  String get audioFoldersTreeView;
+
+  /// No description provided for @audioFolderRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename Audio Folder'**
+  String get audioFolderRenameTitle;
+
+  /// No description provided for @audioFolderRenameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder name'**
+  String get audioFolderRenameHint;
+
+  /// No description provided for @audioFolderRenamedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder renamed to \"{name}\"'**
+  String audioFolderRenamedSuccess(String name);
+
+  /// No description provided for @audioFolderSubfoldersCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{0 folders} =1{1 subfolder} other{{count} subfolders}}'**
+  String audioFolderSubfoldersCount(int count);
+
+  /// No description provided for @audioCustomizeTabsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize Audio'**
+  String get audioCustomizeTabsTitle;
+
+  /// No description provided for @audioCustomizeTabsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder or hide tabs, tag rules, and notification buttons'**
+  String get audioCustomizeTabsSubtitle;
+
+  /// No description provided for @audioCustomizeTabsReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Default'**
+  String get audioCustomizeTabsReset;
+
+  /// No description provided for @audioCustomizeTabsMinOneError.
+  ///
+  /// In en, this message translates to:
+  /// **'At least one tab must remain visible'**
+  String get audioCustomizeTabsMinOneError;
+
+  /// No description provided for @audioCustomizeNotificationTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Notification & Lockscreen'**
+  String get audioCustomizeNotificationTitle;
+
+  /// No description provided for @audioNotifShowFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Favorite Heart'**
+  String get audioNotifShowFavorite;
+
+  /// No description provided for @audioNotifShowShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Shuffle Button'**
+  String get audioNotifShowShuffle;
+
+  /// No description provided for @audioNotifShowRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Repeat Button'**
+  String get audioNotifShowRepeat;
+
+  /// No description provided for @selectionInvert.
+  ///
+  /// In en, this message translates to:
+  /// **'Invert Selection'**
+  String get selectionInvert;
+
+  /// No description provided for @audioShortcutPinned.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortcut \"{label}\" added to Home Screen'**
+  String audioShortcutPinned(String label);
+
+  /// No description provided for @audioShortcutUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Pinned shortcuts are not supported on this launcher'**
+  String get audioShortcutUnsupported;
+
+  /// No description provided for @actionOpenWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with...'**
+  String get actionOpenWith;
+
+  /// No description provided for @recycleBinDeletePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Move 1 item to Recycle Bin?} other{Move {count} items to Recycle Bin?}}'**
+  String recycleBinDeletePrompt(int count);
+
+  /// No description provided for @folderOpenSubfolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get folderOpenSubfolder;
+
+  /// No description provided for @playlistRemoveItem.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from playlist'**
+  String get playlistRemoveItem;
+
+  /// No description provided for @extStorageForwardTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward'**
+  String get extStorageForwardTooltip;
+
+  /// No description provided for @unknownAlbumLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown Album'**
+  String get unknownAlbumLabel;
+
+  /// No description provided for @unknownGenreLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown Genre'**
+  String get unknownGenreLabel;
+
+  /// No description provided for @backgroundTasksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background Tasks'**
+  String get backgroundTasksTitle;
+
+  /// No description provided for @backgroundTasksActiveCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active} other{{count} active}}'**
+  String backgroundTasksActiveCount(int count);
+
+  /// No description provided for @backgroundTasksTotalCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No tasks} =1{1 total} other{{count} total}}'**
+  String backgroundTasksTotalCount(int count);
+
+  /// No description provided for @backgroundTasksEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No background tasks yet.'**
+  String get backgroundTasksEmpty;
+
+  /// No description provided for @backgroundTasksClearCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Completed'**
+  String get backgroundTasksClearCompleted;
+
+  /// No description provided for @taskStatusActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get taskStatusActive;
+
+  /// No description provided for @taskEtaSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s left'**
+  String taskEtaSeconds(int seconds);
+
+  /// No description provided for @taskEtaMinutesSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m {seconds}s left'**
+  String taskEtaMinutesSeconds(int minutes, int seconds);
+
+  /// No description provided for @deviceGalleryTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'System Trash'**
+  String get deviceGalleryTrash;
+
+  /// No description provided for @ohPlayerTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'OH Player Recycle Bin'**
+  String get ohPlayerTrash;
+
+  /// No description provided for @deleteForeverAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Forever'**
+  String get deleteForeverAction;
+
+  /// No description provided for @internalStorageLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal Storage'**
+  String get internalStorageLabel;
+
+  /// No description provided for @folderNoMediaFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'No media files in this folder'**
+  String get folderNoMediaFiles;
+
+  /// No description provided for @playlistsLogicalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists organize shortcuts — your media files stay untouched.'**
+  String get playlistsLogicalHint;
+
+  /// No description provided for @audioAddFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Favorites'**
+  String get audioAddFavorite;
+
+  /// No description provided for @audioRemoveFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Favorites'**
+  String get audioRemoveFavorite;
+
+  /// No description provided for @audioSetCustomCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Set Custom Cover'**
+  String get audioSetCustomCover;
+
+  /// No description provided for @audioFavoriteCategoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite Categories'**
+  String get audioFavoriteCategoriesTitle;
+
+  /// No description provided for @audioWriteTagsToFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Write tags to audio file'**
+  String get audioWriteTagsToFile;
+
+  /// No description provided for @audioWriteTagsToFileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Updates embedded ID3 tags when file is writable'**
+  String get audioWriteTagsToFileSubtitle;
+
+  /// No description provided for @audioLyricsEditorHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste or type lyrics (supports [mm:ss.xx] timestamps)'**
+  String get audioLyricsEditorHint;
+
+  /// No description provided for @audioCutterErrorRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid trim range selected'**
+  String get audioCutterErrorRange;
+
+  /// No description provided for @audioCutterErrorProcess.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not process this audio track'**
+  String get audioCutterErrorProcess;
+
+  /// No description provided for @audioCutterErrorSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save exported audio file'**
+  String get audioCutterErrorSave;
+
+  /// No description provided for @audioCoverSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save cover to Gallery'**
+  String get audioCoverSaveFailed;
+
+  /// No description provided for @audioNotifMaxTwoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Android media notifications display up to 2 extra buttons alongside Prev / Play / Next.'**
+  String get audioNotifMaxTwoHint;
+
+  /// No description provided for @audioCreateQueueButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Queue'**
+  String get audioCreateQueueButton;
+
+  /// No description provided for @audioSleepRemainingTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 track left} other{{count} tracks left}}'**
+  String audioSleepRemainingTracks(int count);
+
+  /// No description provided for @lyricsSidecarExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved in app — could not write .lrc file to storage'**
+  String get lyricsSidecarExportFailed;
+
+  /// No description provided for @backupRestoreSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline Backup & Restore'**
+  String get backupRestoreSectionTitle;
+
+  /// No description provided for @backupExportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Export Backup (.ohbackup)'**
+  String get backupExportTitle;
+
+  /// No description provided for @backupExportSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save settings, playlists, bookmarks, tags, lyrics & audio queues offline'**
+  String get backupExportSubtitle;
+
+  /// No description provided for @backupRestoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore Backup'**
+  String get backupRestoreTitle;
+
+  /// No description provided for @backupRestoreSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a saved .ohbackup archive from device storage'**
+  String get backupRestoreSubtitle;
+
+  /// No description provided for @backupExportSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup exported successfully'**
+  String get backupExportSuccess;
+
+  /// No description provided for @backupRestoreSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored successfully'**
+  String get backupRestoreSuccess;
+
+  /// No description provided for @backupInvalidError.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected file is not a valid OH Player backup'**
+  String get backupInvalidError;
+
+  /// No description provided for @backupUnsupportedVersionError.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup was created by a newer version of OH Player'**
+  String get backupUnsupportedVersionError;
+
+  /// No description provided for @settingsAudioCustomizeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Customize Audio Tabs & Controls'**
+  String get settingsAudioCustomizeTitle;
+
+  /// No description provided for @settingsAudioCustomizeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder tabs, artist splitting, and media notification buttons'**
+  String get settingsAudioCustomizeSubtitle;
+
+  /// No description provided for @audioHomeWidgetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio Player Home Widget'**
+  String get audioHomeWidgetTitle;
+
+  /// No description provided for @audioHomeWidgetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Control playback and favorites right from your home screen'**
+  String get audioHomeWidgetSubtitle;
+
+  /// No description provided for @addAudioWidgetAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Audio Widget'**
+  String get addAudioWidgetAction;
+
+  /// No description provided for @historyClearedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch history cleared'**
+  String get historyClearedNotice;
+
+  /// No description provided for @appearanceResetNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance restored to defaults'**
+  String get appearanceResetNotice;
+
+  /// No description provided for @layoutResetNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout restored to defaults'**
+  String get layoutResetNotice;
+
+  /// No description provided for @skipSilenceResetNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip Silence restored to defaults'**
+  String get skipSilenceResetNotice;
+
+  /// No description provided for @actionBarMinOneNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep at least one action bar button enabled'**
+  String get actionBarMinOneNotice;
+
+  /// No description provided for @invalidHexColorError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid 6-digit hex color (e.g. #2563EB)'**
+  String get invalidHexColorError;
+
+  /// No description provided for @fieldRequiredError.
+  ///
+  /// In en, this message translates to:
+  /// **'Please enter a value'**
+  String get fieldRequiredError;
+
+  /// No description provided for @audioConsoleTune.
+  ///
+  /// In en, this message translates to:
+  /// **'Tune'**
+  String get audioConsoleTune;
+
+  /// No description provided for @audioConsolePitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pitch'**
+  String get audioConsolePitch;
+
+  /// No description provided for @audioConsoleSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get audioConsoleSleep;
+
+  /// No description provided for @audioConsoleTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Tags'**
+  String get audioConsoleTags;
+
+  /// No description provided for @audioConsoleCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut'**
+  String get audioConsoleCut;
+
+  /// No description provided for @updatePerformanceRecommendationShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Update recommended for the best performance & experience'**
+  String get updatePerformanceRecommendationShort;
+
+  /// No description provided for @updatePerformanceRecommendation.
+  ///
+  /// In en, this message translates to:
+  /// **'For the best performance, smoother playback, and latest improvements, we recommend updating to the newest version.'**
+  String get updatePerformanceRecommendation;
+
+  /// No description provided for @audioLyricsExpandTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand lyrics'**
+  String get audioLyricsExpandTooltip;
+
+  /// No description provided for @audioLyricsHideTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide lyrics on cover'**
+  String get audioLyricsHideTooltip;
+
+  /// No description provided for @audioLyricsShowTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Show live lyrics on cover'**
+  String get audioLyricsShowTooltip;
+
+  /// No description provided for @audioLyricsShowBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Show lyrics'**
+  String get audioLyricsShowBadge;
+
+  /// No description provided for @audioLyricsLiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Live'**
+  String get audioLyricsLiveBadge;
 }
 
 class _AppLocalizationsDelegate

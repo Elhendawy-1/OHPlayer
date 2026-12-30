@@ -8,6 +8,7 @@ import '../../data/prefs/user_preferences.dart';
 import '../../data/store/extended_metadata_store.dart';
 import '../../l10n/app_localizations.dart';
 import '../components/oh_dialogs.dart';
+import '../library/library_notifier.dart';
 
 IconData folderTagIcon(FolderTag tag) => switch (tag) {
       FolderTag.general => Icons.folder_rounded,
@@ -53,6 +54,7 @@ class FolderSettingsSheet extends ConsumerWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => FolderSettingsSheet(
@@ -68,7 +70,9 @@ class FolderSettingsSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final extSlice = ref.watch(extendedLibraryMetadataProvider);
     final extNotifier = ref.read(extendedMetadataProvider.notifier);
     final extra = extSlice.folders[folder.folderId] ??
@@ -76,11 +80,13 @@ class FolderSettingsSheet extends ConsumerWidget {
     final displayName = extra.customDisplayName?.trim().isNotEmpty == true
         ? extra.customDisplayName!
         : folder.folderName;
-    final sizeLabel = Formatters.formatFileSize(folder.totalSizeBytes);
+    final sizeLabel = Formatters.ltrIsolate(
+      Formatters.formatFileSize(folder.totalSizeBytes),
+    );
 
     return OhBottomSheetContainer(
       title: displayName,
-      subtitle: '${folder.videoCount} · $sizeLabel',
+      subtitle: '${Formatters.ltrIsolate('${folder.videoCount}')} · $sizeLabel',
       child: ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
@@ -96,7 +102,7 @@ class FolderSettingsSheet extends ConsumerWidget {
                 onChanged: (v) =>
                     extNotifier.setFolderPinned(folder.folderId, v),
               ),
-              const Divider(height: 1, color: OHPalette.borderHairline),
+              Divider(height: 1, color: colors.borderHairline),
               _ToggleTile(
                 icon: Icons.visibility_off_outlined,
                 title: folder.isExcluded
@@ -106,13 +112,13 @@ class FolderSettingsSheet extends ConsumerWidget {
                 accent: accent,
                 onChanged: (_) => onToggleExcluded(),
               ),
-              const Divider(height: 1, color: OHPalette.borderHairline),
+              Divider(height: 1, color: colors.borderHairline),
               _ToggleTile(
                 icon: Icons.lock_rounded,
                 title: l10n.folderLockVault,
                 subtitle: l10n.folderLockVaultHint,
                 value: extra.isVaultLocked,
-                accent: OHPalette.cinemaRed,
+                accent: colors.danger,
                 onChanged: (v) {
                   if (v) {
                     final pin =
@@ -123,12 +129,16 @@ class FolderSettingsSheet extends ConsumerWidget {
                     }
                   }
                   extNotifier.setFolderVaultLocked(folder.folderId, v);
-                  showOhSnackBar(
-                    context,
-                    v
-                        ? l10n.folderVaultLockedNotice
-                        : l10n.folderVaultUnlockedNotice,
-                  );
+                  if (v) {
+                    final libState = ref.read(libraryProvider);
+                    if (libState.selectedFolderId == folder.folderId) {
+                      ref.read(libraryProvider.notifier).selectFolder(null);
+                    }
+                    showOhSnackBar(context, l10n.folderVaultLockedNotice);
+                    Navigator.of(context).pop();
+                    return;
+                  }
+                  showOhSnackBar(context, l10n.folderVaultUnlockedNotice);
                 },
               ),
             ],
@@ -151,17 +161,17 @@ class FolderSettingsSheet extends ConsumerWidget {
                   avatar: Icon(
                     folderTagIcon(tag),
                     size: 16,
-                    color: selected ? Colors.black : OHPalette.textSecondary,
+                    color: selected ? onAccent : colors.textSecondary,
                   ),
                   label: Text(folderTagLabel(l10n, tag)),
                   selected: selected,
                   selectedColor: accent,
-                  backgroundColor: OHPalette.surfaceElevated,
+                  backgroundColor: colors.surfaceElevated,
                   side: BorderSide(
-                    color: selected ? accent : OHPalette.borderHairline,
+                    color: selected ? accent : colors.borderHairline,
                   ),
                   labelStyle: TextStyle(
-                    color: selected ? Colors.black : OHPalette.textPrimary,
+                    color: selected ? onAccent : colors.textPrimary,
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
@@ -182,8 +192,8 @@ class FolderSettingsSheet extends ConsumerWidget {
               // Skip Intro
               Text(
                 l10n.skipIntroPresetTitle,
-                style: const TextStyle(
-                  color: OHPalette.textPrimary,
+                style: TextStyle(
+                  color: colors.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -209,8 +219,8 @@ class FolderSettingsSheet extends ConsumerWidget {
               // Default Speed
               Text(
                 l10n.folderPresetDefaultSpeed,
-                style: const TextStyle(
-                  color: OHPalette.textPrimary,
+                style: TextStyle(
+                  color: colors.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -240,8 +250,8 @@ class FolderSettingsSheet extends ConsumerWidget {
               // Auto Skip Silence
               Text(
                 l10n.folderPresetAutoSilence,
-                style: const TextStyle(
-                  color: OHPalette.textPrimary,
+                style: TextStyle(
+                  color: colors.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -272,8 +282,8 @@ class FolderSettingsSheet extends ConsumerWidget {
               // Preferred Audio & Subtitle Language
               Text(
                 l10n.folderPresetAudioLang,
-                style: const TextStyle(
-                  color: OHPalette.textPrimary,
+                style: TextStyle(
+                  color: colors.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -304,8 +314,8 @@ class FolderSettingsSheet extends ConsumerWidget {
               const SizedBox(height: 14),
               Text(
                 l10n.folderPresetSubLang,
-                style: const TextStyle(
-                  color: OHPalette.textPrimary,
+                style: TextStyle(
+                  color: colors.textPrimary,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
@@ -346,8 +356,8 @@ class FolderSettingsSheet extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: OHPalette.textPrimary,
-                    side: const BorderSide(color: OHPalette.borderHairline),
+                    foregroundColor: colors.textPrimary,
+                    side: BorderSide(color: colors.borderHairline),
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
@@ -385,15 +395,30 @@ class FolderSettingsSheet extends ConsumerWidget {
               Expanded(
                 child: OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: OHPalette.cinemaRed,
+                    foregroundColor: colors.danger,
                     side: BorderSide(
-                        color: OHPalette.cinemaRed.withValues(alpha: 0.45)),
+                        color: colors.danger.withValues(alpha: 0.45)),
                     minimumSize: const Size.fromHeight(46),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   onPressed: () async {
+                    if (folder.videoCount == 0) {
+                      final confirmed = await OhConfirmDialog.show(
+                        context,
+                        title: l10n.folderDeleteTitle,
+                        message:
+                            l10n.folderDeleteEmptyConfirmMsg(folder.folderName),
+                        confirmLabel: l10n.folderDelete,
+                        cancelLabel: l10n.cancelBtn,
+                        isDanger: true,
+                      );
+                      if (!confirmed || !context.mounted) return;
+                      onDeleteFolder(true);
+                      Navigator.of(context).pop();
+                      return;
+                    }
                     final choice = await OhDangerDoubleConfirmDialog.show(
                       context,
                       title: l10n.folderDeleteTitle,
@@ -432,12 +457,13 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Text(
         label,
-        style: const TextStyle(
-          color: OHPalette.textSecondary,
+        style: TextStyle(
+          color: colors.textSecondary,
           fontSize: 12,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.3,
@@ -454,12 +480,13 @@ class _SheetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Material(
-      color: OHPalette.surfaceElevated,
+      color: colors.surfaceElevated,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: OHPalette.borderHairline),
+        side: BorderSide(color: colors.borderHairline),
       ),
       child: Padding(
         padding: padding ?? EdgeInsets.zero,
@@ -491,15 +518,16 @@ class _ToggleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return SwitchListTile(
       value: value,
       activeThumbColor: accent,
       onChanged: onChanged,
-      secondary: Icon(icon, color: value ? accent : OHPalette.textSecondary),
+      secondary: Icon(icon, color: value ? accent : colors.textSecondary),
       title: Text(
         title,
-        style: const TextStyle(
-          color: OHPalette.textPrimary,
+        style: TextStyle(
+          color: colors.textPrimary,
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
@@ -507,8 +535,8 @@ class _ToggleTile extends StatelessWidget {
       subtitle: subtitle != null
           ? Text(
               subtitle!,
-              style: const TextStyle(
-                color: OHPalette.textSecondary,
+              style: TextStyle(
+                color: colors.textSecondary,
                 fontSize: 12,
               ),
             )
@@ -533,22 +561,24 @@ class _PresetChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? accent : OHPalette.surfaceCard,
+          color: selected ? accent : colors.surfaceCard,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: selected ? accent : OHPalette.borderHairline,
+            color: selected ? accent : colors.borderHairline,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? Colors.black : OHPalette.textPrimary,
+            color: selected ? onAccent : colors.textPrimary,
             fontSize: 12,
             fontWeight: FontWeight.w600,
           ),

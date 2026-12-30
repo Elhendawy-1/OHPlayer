@@ -32,6 +32,7 @@ class _DeterministicAudioEngine implements PlayerEngineAdapter {
   final audioTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final embeddedSubCtrl = StreamController<String?>.broadcast();
+  final playlistPosCtrl = StreamController<int>.broadcast();
 
   bool isPlaying = false;
 
@@ -58,6 +59,8 @@ class _DeterministicAudioEngine implements PlayerEngineAdapter {
   @override
   Stream<String?> get embeddedSubtitleStream => embeddedSubCtrl.stream;
   @override
+  Stream<int> get playlistPositionStream => playlistPosCtrl.stream;
+  @override
   VideoController? get videoController => null;
 
   @override
@@ -66,9 +69,10 @@ class _DeterministicAudioEngine implements PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   }) async {
-    isPlaying = true;
-    playingCtrl.add(true);
+    isPlaying = autoPlay;
+    playingCtrl.add(autoPlay);
     durationCtrl.add(const Duration(minutes: 3));
   }
 
@@ -92,7 +96,13 @@ class _DeterministicAudioEngine implements PlayerEngineAdapter {
   @override
   Future<void> setRate(double speed) async {}
   @override
+  Future<void> setPitch(double pitch) async {}
+  @override
   Future<void> setVolume(double volumePercent) async {}
+  @override
+  Future<void> setGaplessAudio(bool enabled) async {}
+  @override
+  Future<void> preloadNextUri(String? uri) async {}
   @override
   Future<void> selectAudioTrack(String trackId) async {}
   @override
@@ -116,6 +126,7 @@ class _DeterministicAudioEngine implements PlayerEngineAdapter {
     await audioTracksCtrl.close();
     await subTracksCtrl.close();
     await embeddedSubCtrl.close();
+    await playlistPosCtrl.close();
   }
 }
 
@@ -159,6 +170,8 @@ class _TestAudioBridge extends OHPlatformBridge {
     String artworkUri = '',
     bool hasPrev = false,
     bool hasNext = false,
+    bool? isFavorite,
+    String? customCoverPath,
   }) async {}
 
   @override
@@ -343,7 +356,11 @@ void main() {
 
         await tester.tap(find.byIcon(Icons.bedtime_rounded));
         await tester.pumpAndSettle();
-        await tester.tap(find.textContaining('30m'));
+        final preset30 = find.byKey(
+          const ValueKey('audio_sleep_preset_minutes30'),
+        );
+        expect(preset30, findsOneWidget);
+        await tester.tap(preset30);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 250));
         expect(

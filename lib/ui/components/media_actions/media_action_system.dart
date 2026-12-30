@@ -27,6 +27,10 @@ enum MediaAction {
   folderSettings,
   pinFolder,
   hideFolder,
+  editTags,
+  cutAudio,
+  viewCover,
+  pinShortcut,
 }
 
 enum MediaActionContext {
@@ -98,6 +102,10 @@ List<MediaAction> actionsForContext(
         MediaAction.playNext,
         MediaAction.addToQueue,
         MediaAction.addToPlaylist,
+        MediaAction.favorite,
+        MediaAction.editTags,
+        MediaAction.cutAudio,
+        MediaAction.viewCover,
         MediaAction.share,
         if (allowMoveCopy) MediaAction.move,
         if (allowMoveCopy) MediaAction.copy,
@@ -115,6 +123,7 @@ List<MediaAction> actionsForContext(
         if (allowMoveCopy) MediaAction.copy,
         if (allowRename) MediaAction.rename,
         MediaAction.pinFolder,
+        MediaAction.pinShortcut,
         MediaAction.hideFolder,
         MediaAction.folderSettings,
         if (allowVault) MediaAction.moveToVault,
@@ -136,6 +145,7 @@ List<MediaAction> actionsForContext(
         MediaAction.play,
         MediaAction.playNext,
         MediaAction.addToQueue,
+        MediaAction.favorite,
         MediaAction.share,
         if (allowMoveCopy) MediaAction.copy,
         if (allowMoveCopy) MediaAction.move,
@@ -276,6 +286,26 @@ MediaActionItemSpec specForMediaAction(
         icon: Icons.open_in_new_rounded,
         group: MediaActionGroup.organize,
       ),
+    MediaAction.editTags => const MediaActionItemSpec(
+        action: MediaAction.editTags,
+        icon: Icons.sell_outlined,
+        group: MediaActionGroup.organize,
+      ),
+    MediaAction.cutAudio => const MediaActionItemSpec(
+        action: MediaAction.cutAudio,
+        icon: Icons.content_cut_rounded,
+        group: MediaActionGroup.organize,
+      ),
+    MediaAction.viewCover => const MediaActionItemSpec(
+        action: MediaAction.viewCover,
+        icon: Icons.image_outlined,
+        group: MediaActionGroup.organize,
+      ),
+    MediaAction.pinShortcut => const MediaActionItemSpec(
+        action: MediaAction.pinShortcut,
+        icon: Icons.add_to_home_screen_rounded,
+        group: MediaActionGroup.organize,
+      ),
     MediaAction.delete => const MediaActionItemSpec(
         action: MediaAction.delete,
         icon: Icons.delete_outline_rounded,
@@ -307,20 +337,26 @@ String labelForMediaAction(
     MediaAction.share => isFolder ? l10n.shareFolderTitle : l10n.actionShare,
     MediaAction.addToPlaylist =>
       isAudio ? l10n.audioPlaylistAddBtn : l10n.playlistAddBtn,
-    MediaAction.favorite => isFavorite ? l10n.favoriteRemove : l10n.favoriteAdd,
+    MediaAction.favorite => isAudio
+        ? (isFavorite ? l10n.audioFavoriteRemove : l10n.audioFavoriteAdd)
+        : (isFavorite ? l10n.favoriteRemove : l10n.favoriteAdd),
     MediaAction.move => isFolder ? l10n.folderActionMove : l10n.fileOpMove,
     MediaAction.copy => l10n.fileOpCopy,
     MediaAction.rename => isFolder ? l10n.folderRename : l10n.videoRename,
     MediaAction.delete => isFolder ? l10n.folderDelete : l10n.fileOpDelete,
     MediaAction.fileInfo =>
       isFolder ? l10n.folderInfoTitle : l10n.mediaInfoTitle,
-    MediaAction.openWith => l10n.externalStoragePickFiles,
+    MediaAction.openWith => l10n.actionOpenWith,
     MediaAction.openContainingFolder => l10n.audioOpenContainingFolder,
     MediaAction.moveToVault =>
       isFolder ? l10n.folderActionMoveToVault : l10n.moveToVault,
     MediaAction.folderSettings => l10n.folderSettingsTitle,
     MediaAction.pinFolder => isPinned ? l10n.folderUnpin : l10n.folderPin,
     MediaAction.hideFolder => isHidden ? l10n.folderRestore : l10n.folderHide,
+    MediaAction.editTags => l10n.mediaActionEditTags,
+    MediaAction.cutAudio => l10n.mediaActionCutAudio,
+    MediaAction.viewCover => l10n.mediaActionViewCover,
+    MediaAction.pinShortcut => l10n.mediaActionPinShortcut,
   };
 }
 
@@ -359,6 +395,7 @@ Future<MediaAction?> showMediaActionsSheet(
 
   final picked = await showModalBottomSheet<MediaAction>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -402,6 +439,7 @@ class MediaActionSystemSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
 
     final primary = <MediaActionItemSpec>[];
@@ -434,35 +472,38 @@ class MediaActionSystemSheet extends StatelessWidget {
     return OhBottomSheetContainer(
       title: title,
       subtitle: subtitle,
-      child: ListView(
-        shrinkWrap: true,
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-        children: [
-          for (var i = 0; i < groups.length; i++) ...[
-            if (i > 0)
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Divider(height: 1, color: OHPalette.borderHairline),
-              ),
-            for (final spec in groups[i])
-              _UnifiedActionTile(
-                spec: spec,
-                label: labelForMediaAction(
-                  spec.action,
-                  l10n,
-                  actionContext: actionContext,
-                  isFavorite: isFavorite,
-                  isPinned: isPinned,
-                  isHidden: isHidden,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < groups.length; i++) ...[
+              if (i > 0)
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  child: Divider(height: 1, color: colors.borderHairline),
                 ),
-                accent: accent,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  Navigator.of(context).pop(spec.action);
-                },
-              ),
+              for (final spec in groups[i])
+                _UnifiedActionTile(
+                  spec: spec,
+                  label: labelForMediaAction(
+                    spec.action,
+                    l10n,
+                    actionContext: actionContext,
+                    isFavorite: isFavorite,
+                    isPinned: isPinned,
+                    isHidden: isHidden,
+                  ),
+                  accent: accent,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    Navigator.of(context).pop(spec.action);
+                  },
+                ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -483,16 +524,17 @@ class _UnifiedActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final fg = spec.isDestructive
-        ? OHPalette.cinemaRed
+        ? colors.danger
         : (spec.group == MediaActionGroup.primary
             ? accent
-            : OHPalette.textPrimary);
+            : colors.textPrimary);
     final iconBg = spec.isDestructive
-        ? OHPalette.cinemaRed.withValues(alpha: 0.14)
+        ? colors.danger.withValues(alpha: 0.14)
         : (spec.group == MediaActionGroup.primary
             ? accent.withValues(alpha: 0.14)
-            : OHPalette.surfaceElevated);
+            : colors.surfaceElevated);
 
     return Material(
       color: Colors.transparent,
@@ -522,8 +564,8 @@ class _UnifiedActionTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: spec.isDestructive
-                          ? OHPalette.cinemaRed
-                          : OHPalette.textPrimary,
+                          ? colors.danger
+                          : colors.textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
@@ -550,6 +592,7 @@ Future<FolderShareChoice?> showFolderShareChoiceSheet(
   final accent = Theme.of(context).colorScheme.primary;
   return showModalBottomSheet<FolderShareChoice>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.65),
@@ -598,8 +641,9 @@ class _ShareChoiceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Material(
-      color: OHPalette.surfaceElevated,
+      color: colors.surfaceElevated,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -615,18 +659,16 @@ class _ShareChoiceTile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(
-                      color: OHPalette.textPrimary,
+                    style: TextStyle(
+                      color: colors.textPrimary,
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
                 Icon(
-                  Directionality.of(context) == TextDirection.rtl
-                      ? Icons.chevron_left_rounded
-                      : Icons.chevron_right_rounded,
-                  color: OHPalette.textMuted,
+                  Icons.chevron_right_rounded,
+                  color: colors.textMuted,
                   size: 18,
                 ),
               ],

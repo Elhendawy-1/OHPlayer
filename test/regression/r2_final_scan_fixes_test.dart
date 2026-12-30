@@ -1,17 +1,13 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:oh_player/core/config/app_config.dart';
 import 'package:oh_player/core/platform/oh_platform_bridge.dart';
 import 'package:oh_player/data/media/media_source_service.dart';
 import 'package:oh_player/data/media/video_models.dart';
 import 'package:oh_player/l10n/app_localizations.dart';
 import 'package:oh_player/player/engine/player_engine_adapter.dart';
 import 'package:oh_player/ui/audio/audio_section_screen.dart';
-import 'package:oh_player/ui/library/home_library_screen.dart';
-import 'package:oh_player/ui/library/library_notifier.dart';
 
 class _FakeAudioMediaService extends MediaSourceService {
   _FakeAudioMediaService() : super(OHPlatformBridge());
@@ -42,15 +38,6 @@ class _FakeAudioMediaService extends MediaSourceService {
           formatBadge: 'MP3',
         ),
       ];
-}
-
-class _IosPhotosDeniedLibraryNotifier extends LibraryNotifier {
-  @override
-  LibraryState build() => const LibraryState(
-        hasPermission: true,
-        isLoading: false,
-        iosPhotosPermissionDenied: true,
-      );
 }
 
 void main() {
@@ -86,8 +73,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // FH1: Header refresh button ONLY (not repeated in each track row)
+      // FH1: Refresh lives once inside header More menu (never repeated per track row)
+      expect(find.byIcon(Icons.refresh_rounded), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('audio_header_more_btn')));
+      await tester.pumpAndSettle();
       expect(find.byIcon(Icons.refresh_rounded), findsOneWidget);
+      // Dismiss popup menu cleanly
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
 
       // Start playback to verify compact mini player & full player LTR isolation (FM1)
       await tester.tap(find.text('Track A'));
@@ -103,48 +96,6 @@ void main() {
         find.ancestor(of: rewBtn, matching: find.byType(Directionality)).first,
       );
       expect(dir.textDirection, TextDirection.ltr);
-    },
-  );
-
-  testWidgets(
-    'FM3: HomeLibraryScreen shows and dismisses iOS Photos denied banner',
-    (tester) async {
-      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
-      try {
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              libraryProvider
-                  .overrideWith(_IosPhotosDeniedLibraryNotifier.new),
-            ],
-            child: MaterialApp(
-              localizationsDelegates: const [
-                AppLocalizations.delegate,
-                GlobalMaterialLocalizations.delegate,
-                GlobalWidgetsLocalizations.delegate,
-                GlobalCupertinoLocalizations.delegate,
-              ],
-              supportedLocales: const [Locale('en'), Locale('ar')],
-              home: Scaffold(
-                body: HomeLibraryScreen(
-                  language: AppLanguage.english,
-                  onToggleLanguage: (_) {},
-                ),
-              ),
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Settings'), findsOneWidget);
-        expect(find.byIcon(Icons.photo_library_outlined), findsOneWidget);
-
-        await tester.tap(find.byIcon(Icons.close_rounded).last);
-        await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.photo_library_outlined), findsNothing);
-      } finally {
-        debugDefaultTargetPlatformOverride = null;
-      }
     },
   );
 }

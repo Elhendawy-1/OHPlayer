@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +22,7 @@ import '../components/media_actions/media_action_system.dart';
 import '../components/oh_dialogs.dart';
 import '../components/oh_shared_widgets.dart';
 import '../library/file_operations_sheets.dart';
+import '../library/media_info_sheet.dart';
 import '../player/mini_player_controller.dart';
 import '../player/player_controller.dart';
 import '../player/player_screen.dart';
@@ -393,7 +393,6 @@ class _ExternalStorageBrowserScreenState
   }
 
   Future<void> _pickZeroCopyExternalFile() async {
-    if (kIsWeb) return;
     final picked = await _bridge.pickDocumentZeroCopy(allowMultiple: true);
     if (picked.isEmpty || !mounted) return;
 
@@ -447,6 +446,14 @@ class _ExternalStorageBrowserScreenState
   void _navigateUp() {
     if (_selection.isSelectionMode) {
       _selection.exit();
+      return;
+    }
+    if (_searchVisible) {
+      setState(() {
+        _searchVisible = false;
+        _searchCtrl.clear();
+        _searchQuery = '';
+      });
       return;
     }
     if (_pathStack.isEmpty) {
@@ -814,8 +821,8 @@ class _ExternalStorageBrowserScreenState
 
     final pickerVolumes = <StorageVolumeInfo>[
       if (!_volumes.any((v) => v.isPrimary))
-        const StorageVolumeInfo(
-          name: 'Internal Storage',
+        StorageVolumeInfo(
+          name: l10n.internalStorageLabel,
           path: '/storage/emulated/0',
           isPrimary: true,
           isRemovable: false,
@@ -827,11 +834,10 @@ class _ExternalStorageBrowserScreenState
     TargetFolderOption? destination;
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
-      backgroundColor: OHPalette.surfaceCard,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
+      backgroundColor: Colors.transparent,
       builder: (_) => MoveToFolderBottomSheet(
         folders: const [],
         isCopyMode: isCopy,
@@ -971,7 +977,7 @@ class _ExternalStorageBrowserScreenState
     final confirmed = await OhConfirmDialog.show(
       context,
       title: l10n.fileOpDeleteConfirmTitle,
-      message: l10n.recycleBinMovedNotice(targets.length),
+      message: l10n.recycleBinDeletePrompt(targets.length),
       confirmLabel: l10n.fileOpDelete,
       cancelLabel: l10n.cancelBtn,
       isDanger: true,
@@ -1156,16 +1162,152 @@ class _ExternalStorageBrowserScreenState
       );
       return;
     }
-    await showFolderInfoSheet(
-      context,
-      folderName: entry.name,
-      path: entry.path.isNotEmpty ? entry.path : entry.contentUri,
-      statsFuture: Future.value(
-        FolderStatsInfo(
-          videoCount: _isVideoEntry(entry) ? 1 : 0,
-          audioCount: _isAudioEntry(entry) ? 1 : 0,
-          totalSizeBytes: entry.sizeBytes,
-          modifiedAtSec: entry.modifiedAtSec,
+    if (_isVideoEntry(entry)) {
+      await MediaInfoSheet.show(context, video: _toVideoItem(entry));
+      return;
+    }
+    final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
+    final accent = Theme.of(context).colorScheme.primary;
+    final path = entry.path.isNotEmpty ? entry.path : entry.contentUri;
+    await showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => OhBottomSheetContainer(
+        title: l10n.mediaInfoTitle,
+        subtitle: entry.name,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: colors.borderHairline),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          _isAudioEntry(entry)
+                              ? Icons.audiotrack_rounded
+                              : Icons.insert_drive_file_outlined,
+                          size: 18,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 10),
+                        Text(
+                          l10n.mediaInfoContainer,
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          Formatters.ltrIsolate(_extUpper(entry.name)),
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Divider(height: 18, color: colors.borderHairline),
+                    Row(
+                      children: [
+                        Icon(Icons.storage_rounded, size: 18, color: accent),
+                        const SizedBox(width: 10),
+                        Text(
+                          l10n.mediaInfoFileSize,
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          Formatters.ltrIsolate(
+                            Formatters.formatFileSize(entry.sizeBytes),
+                          ),
+                          style: TextStyle(
+                            color: colors.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (path.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceElevated,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: colors.borderHairline),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              l10n.mediaInfoPath,
+                              style: TextStyle(
+                                color: colors.textMuted,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: path));
+                              showOhSnackBar(ctx, l10n.mediaInfoPathCopied);
+                            },
+                            icon: Icon(
+                              Icons.copy_rounded,
+                              size: 15,
+                              color: accent,
+                            ),
+                            label: Text(
+                              l10n.mediaInfoCopyPath,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        Formatters.ltrIsolate(path),
+                        style: TextStyle(
+                          color: colors.textPrimary,
+                          fontSize: 12,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -1175,11 +1317,15 @@ class _ExternalStorageBrowserScreenState
     DirectoryEntryInfo entry,
     List<DirectoryEntryInfo> visible,
   ) async {
+    final isAudio = _isAudioEntry(entry);
     final actionContext = entry.isDirectory
         ? MediaActionContext.externalFolder
-        : (_isAudioEntry(entry)
+        : (isAudio
             ? MediaActionContext.externalAudio
             : MediaActionContext.externalVideo);
+    final audioUri = isAudio ? _toAudioItem(entry).contentUri : '';
+    final isFavorite = isAudio &&
+        ref.read(extendedMetadataProvider).audioFor(audioUri).isFavorite;
 
     await showMediaActionsSheet(
       context,
@@ -1188,6 +1334,7 @@ class _ExternalStorageBrowserScreenState
           ? null
           : Formatters.ltrIsolate(Formatters.formatFileSize(entry.sizeBytes)),
       actionContext: actionContext,
+      isFavorite: isFavorite,
       allowOpenWith: false,
       onAction: (action) {
         switch (action) {
@@ -1203,6 +1350,12 @@ class _ExternalStorageBrowserScreenState
             ref.read(audioPlaybackProvider.notifier).addToQueue(
                   _toAudioItem(entry),
                 );
+          case MediaAction.favorite:
+            if (isAudio) {
+              ref
+                  .read(extendedMetadataProvider.notifier)
+                  .toggleAudioFavorite(audioUri);
+            }
           case MediaAction.share:
             _shareEntries([entry]);
           case MediaAction.copy:
@@ -1236,7 +1389,11 @@ class _ExternalStorageBrowserScreenState
     if (vol.isMtp || vol.storageType == 'mtp') {
       return l10n.extStorageTypeMtpPhone;
     }
+    if (vol.isPrimary && !vol.isRemovable) {
+      return l10n.internalStorageLabel;
+    }
     return switch (vol.storageType.toLowerCase()) {
+      'internal' => l10n.internalStorageLabel,
       'sd_card' || 'sdcard' => l10n.extStorageTypeSdCard,
       'usb_otg' => l10n.extStorageTypeUsbOtg,
       'usb_flash' || 'usb' => l10n.extStorageTypeUsbFlash,
@@ -1249,7 +1406,9 @@ class _ExternalStorageBrowserScreenState
 
   IconData _storageTypeIcon(StorageVolumeInfo vol) {
     if (vol.isMtp || vol.storageType == 'mtp') return Icons.smartphone_rounded;
+    if (vol.isPrimary && !vol.isRemovable) return Icons.phone_android_rounded;
     return switch (vol.storageType.toLowerCase()) {
+      'internal' => Icons.phone_android_rounded,
       'sd_card' || 'sdcard' => Icons.sd_card_rounded,
       'hdd' || 'ssd' || 'external_drive' => Icons.storage_rounded,
       _ => vol.isRemovable ? Icons.usb_rounded : Icons.sd_storage_rounded,
@@ -1259,15 +1418,14 @@ class _ExternalStorageBrowserScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final chevronIcon =
-        isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded;
+    const chevronIcon = Icons.chevron_right_rounded;
     final inDirectory = _pathStack.isNotEmpty;
     final visibleEntries = inDirectory ? _sortedFilteredEntries() : const <DirectoryEntryInfo>[];
 
     return PopScope(
-      canPop: !inDirectory && !_selection.isSelectionMode,
+      canPop: !inDirectory && !_selection.isSelectionMode && !_searchVisible,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         _navigateUp();
@@ -1281,7 +1439,7 @@ class _ExternalStorageBrowserScreenState
               .toList();
 
           return Scaffold(
-            backgroundColor: OHPalette.trueBlack,
+            backgroundColor: colors.background,
             appBar: isSel
                 ? PreferredSize(
                     preferredSize: const Size.fromHeight(kToolbarHeight + 8),
@@ -1300,7 +1458,7 @@ class _ExternalStorageBrowserScreenState
                     ),
                   )
                 : AppBar(
-                    backgroundColor: OHPalette.trueBlack,
+                    backgroundColor: colors.background,
                     leading: IconButton(
                       tooltip:
                           MaterialLocalizations.of(context).backButtonTooltip,
@@ -1331,8 +1489,8 @@ class _ExternalStorageBrowserScreenState
                               : l10n.externalStorageSubtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textSecondary,
+                          style: TextStyle(
+                            color: colors.textSecondary,
                             fontSize: 11,
                           ),
                         ),
@@ -1341,7 +1499,7 @@ class _ExternalStorageBrowserScreenState
                     actions: [
                       if (_forwardStack.isNotEmpty)
                         IconButton(
-                          tooltip: l10n.skipForwardLabel,
+                          tooltip: l10n.extStorageForwardTooltip,
                           onPressed: _navigateForward,
                           icon: const Icon(Icons.arrow_forward_rounded),
                         ),
@@ -1390,7 +1548,7 @@ class _ExternalStorageBrowserScreenState
                 if (_isBusy)
                   LinearProgressIndicator(
                     minHeight: 2.5,
-                    backgroundColor: OHPalette.surfaceElevated,
+                    backgroundColor: colors.surfaceElevated,
                     valueColor: AlwaysStoppedAnimation<Color>(accent),
                   ),
 
@@ -1407,22 +1565,22 @@ class _ExternalStorageBrowserScreenState
                         controller: _searchCtrl,
                         autofocus: true,
                         onChanged: (v) => setState(() => _searchQuery = v),
-                        style: const TextStyle(color: OHPalette.textPrimary),
+                        style: TextStyle(color: colors.textPrimary),
                         decoration: InputDecoration(
                           hintText: l10n.searchHint,
-                          hintStyle: const TextStyle(color: OHPalette.textMuted),
-                          prefixIcon: const Icon(
+                          hintStyle: TextStyle(color: colors.textMuted),
+                          prefixIcon: Icon(
                             Icons.search_rounded,
-                            color: OHPalette.textMuted,
+                            color: colors.textMuted,
                             size: 20,
                           ),
                           filled: true,
-                          fillColor: OHPalette.surfaceCard,
+                          fillColor: colors.surfaceCard,
                           isDense: true,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: OHPalette.borderHairline,
+                            borderSide: BorderSide(
+                              color: colors.borderHairline,
                             ),
                           ),
                         ),
@@ -1472,6 +1630,8 @@ class _ExternalStorageBrowserScreenState
   }
 
   Widget _buildRootActionsBar(AppLocalizations l10n, Color accent) {
+    final colors = context.ohColors;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
       child: Column(
@@ -1480,7 +1640,7 @@ class _ExternalStorageBrowserScreenState
           FilledButton.icon(
             style: FilledButton.styleFrom(
               backgroundColor: accent,
-              foregroundColor: Colors.black,
+              foregroundColor: onAccent,
               minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -1499,7 +1659,7 @@ class _ExternalStorageBrowserScreenState
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: accent.withValues(alpha: 0.45)),
-              backgroundColor: OHPalette.surfaceCard,
+              backgroundColor: colors.surfaceCard,
               minimumSize: const Size.fromHeight(44),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -1520,6 +1680,7 @@ class _ExternalStorageBrowserScreenState
   }
 
   Widget _buildBreadcrumbBar(Color accent, IconData chevronIcon) {
+    final colors = context.ohColors;
     return SizedBox(
       height: 36,
       child: ListView(
@@ -1535,7 +1696,7 @@ class _ExternalStorageBrowserScreenState
           for (var i = 0; i < _pathStack.length; i++) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Icon(chevronIcon, size: 16, color: OHPalette.textMuted),
+              child: Icon(chevronIcon, size: 16, color: colors.textMuted),
             ),
             _CrumbChip(
               label: _pathStack[i].name,
@@ -1554,6 +1715,7 @@ class _ExternalStorageBrowserScreenState
     Color accent,
     IconData chevronIcon,
   ) {
+    final colors = context.ohColors;
     final hasMtp = _volumes.any((v) => v.isMtp || v.storageType == 'mtp');
     if (_volumes.isEmpty && _persistedGrants.isEmpty) {
       return Center(
@@ -1562,16 +1724,16 @@ class _ExternalStorageBrowserScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.usb_off_rounded,
                 size: 46,
-                color: OHPalette.textMuted,
+                color: colors.textMuted,
               ),
               const SizedBox(height: 12),
               Text(
                 l10n.externalStorageNoVolumes,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: OHPalette.textSecondary),
+                style: TextStyle(color: colors.textSecondary),
               ),
             ],
           ),
@@ -1587,7 +1749,7 @@ class _ExternalStorageBrowserScreenState
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: OHPalette.surfaceCard,
+              color: colors.surfaceCard,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: accent.withValues(alpha: 0.4)),
             ),
@@ -1602,8 +1764,8 @@ class _ExternalStorageBrowserScreenState
                     children: [
                       Text(
                         l10n.extStorageMtpBannerTitle,
-                        style: const TextStyle(
-                          color: OHPalette.textPrimary,
+                        style: TextStyle(
+                          color: colors.textPrimary,
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
                         ),
@@ -1611,8 +1773,8 @@ class _ExternalStorageBrowserScreenState
                       const SizedBox(height: 4),
                       Text(
                         l10n.extStorageMtpBannerBody,
-                        style: const TextStyle(
-                          color: OHPalette.textSecondary,
+                        style: TextStyle(
+                          color: colors.textSecondary,
                           fontSize: 12,
                           height: 1.35,
                         ),
@@ -1635,8 +1797,8 @@ class _ExternalStorageBrowserScreenState
             padding: const EdgeInsets.fromLTRB(2, 8, 2, 8),
             child: Text(
               l10n.extStorageGrantedFolders,
-              style: const TextStyle(
-                color: OHPalette.textSecondary,
+              style: TextStyle(
+                color: colors.textSecondary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
               ),
@@ -1657,19 +1819,19 @@ class _ExternalStorageBrowserScreenState
     Color accent,
     IconData chevronIcon,
   ) {
+    final colors = context.ohColors;
     final hasCapacity = vol.totalBytes > 0;
     final usedFrac = hasCapacity
         ? (vol.usedBytes / vol.totalBytes).clamp(0.0, 1.0)
         : 0.0;
-    final typeColor =
-        vol.isRemovable ? OHPalette.electricCyan : accent;
+    final typeColor = vol.isRemovable ? OHPalette.electricCyan : accent;
 
     return Material(
-      color: OHPalette.surfaceCard,
+      color: colors.surfaceCard,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: OHPalette.borderHairline),
+        side: BorderSide(color: colors.borderHairline),
       ),
       child: InkWell(
         onTap: () => _openVolume(vol),
@@ -1702,8 +1864,8 @@ class _ExternalStorageBrowserScreenState
                           vol.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textPrimary,
+                          style: TextStyle(
+                            color: colors.textPrimary,
                             fontSize: 15,
                             fontWeight: FontWeight.w700,
                           ),
@@ -1726,7 +1888,7 @@ class _ExternalStorageBrowserScreenState
                       ],
                     ),
                   ),
-                  Icon(chevronIcon, color: OHPalette.textSecondary),
+                  Icon(chevronIcon, color: colors.textSecondary),
                 ],
               ),
               if (hasCapacity) ...[
@@ -1736,18 +1898,22 @@ class _ExternalStorageBrowserScreenState
                   child: LinearProgressIndicator(
                     value: usedFrac,
                     minHeight: 5,
-                    backgroundColor: OHPalette.surfaceElevated,
+                    backgroundColor: colors.surfaceElevated,
                     valueColor: AlwaysStoppedAnimation<Color>(typeColor),
                   ),
                 ),
                 const SizedBox(height: 5),
                 Text(
                   l10n.extStorageSpaceSummary(
-                    Formatters.formatFileSize(vol.availableBytes),
-                    Formatters.formatFileSize(vol.totalBytes),
+                    Formatters.ltrIsolate(
+                      Formatters.formatFileSize(vol.availableBytes),
+                    ),
+                    Formatters.ltrIsolate(
+                      Formatters.formatFileSize(vol.totalBytes),
+                    ),
                   ),
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: colors.textSecondary,
                     fontSize: 11.5,
                   ),
                 ),
@@ -1757,8 +1923,8 @@ class _ExternalStorageBrowserScreenState
                   Formatters.ltrIsolate(vol.path),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: OHPalette.textMuted,
+                  style: TextStyle(
+                    color: colors.textMuted,
                     fontSize: 11,
                   ),
                 ),
@@ -1776,15 +1942,16 @@ class _ExternalStorageBrowserScreenState
     Color accent,
     IconData chevronIcon,
   ) {
+    final colors = context.ohColors;
     return Material(
-      color: OHPalette.surfaceCard,
+      color: colors.surfaceCard,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
           color: grant.isAccessible
-              ? OHPalette.borderHairline
-              : OHPalette.cinemaRed.withValues(alpha: 0.45),
+              ? colors.borderHairline
+              : colors.danger.withValues(alpha: 0.45),
         ),
       ),
       child: ListTile(
@@ -1793,14 +1960,14 @@ class _ExternalStorageBrowserScreenState
           grant.isAccessible
               ? Icons.folder_special_rounded
               : Icons.lock_clock_rounded,
-          color: grant.isAccessible ? accent : OHPalette.cinemaRed,
+          color: grant.isAccessible ? accent : colors.danger,
         ),
         title: Text(
           grant.displayName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: OHPalette.textPrimary,
+          style: TextStyle(
+            color: colors.textPrimary,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -1811,9 +1978,7 @@ class _ExternalStorageBrowserScreenState
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            color: grant.isAccessible
-                ? OHPalette.textSecondary
-                : OHPalette.cinemaRed,
+            color: grant.isAccessible ? colors.textSecondary : colors.danger,
             fontSize: 11.5,
           ),
         ),
@@ -1823,13 +1988,13 @@ class _ExternalStorageBrowserScreenState
             IconButton(
               tooltip: l10n.extStorageRemoveGrant,
               onPressed: () => _removeGrant(grant),
-              icon: const Icon(
+              icon: Icon(
                 Icons.link_off_rounded,
-                color: OHPalette.textSecondary,
+                color: colors.textSecondary,
                 size: 20,
               ),
             ),
-            Icon(chevronIcon, color: OHPalette.textMuted, size: 18),
+            Icon(chevronIcon, color: colors.textMuted, size: 18),
           ],
         ),
       ),
@@ -1843,6 +2008,7 @@ class _ExternalStorageBrowserScreenState
     List<DirectoryEntryInfo> entries,
     bool isSelectionMode,
   ) {
+    final colors = context.ohColors;
     if (_directoryError != null) {
       return Center(
         child: Padding(
@@ -1850,15 +2016,15 @@ class _ExternalStorageBrowserScreenState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.folder_off_rounded,
                 size: 44,
-                color: OHPalette.cinemaRed,
+                color: colors.danger,
               ),
               const SizedBox(height: 12),
               Text(
                 l10n.fileOpFailed,
-                style: const TextStyle(color: OHPalette.textSecondary),
+                style: TextStyle(color: colors.textSecondary),
               ),
               const SizedBox(height: 12),
               FilledButton(
@@ -1875,7 +2041,7 @@ class _ExternalStorageBrowserScreenState
       return Center(
         child: Text(
           l10n.externalStorageEmpty,
-          style: const TextStyle(color: OHPalette.textSecondary),
+          style: TextStyle(color: colors.textSecondary),
         ),
       );
     }
@@ -1894,12 +2060,12 @@ class _ExternalStorageBrowserScreenState
         return Material(
           color: selected
               ? accent.withValues(alpha: 0.14)
-              : OHPalette.surfaceCard,
+              : colors.surfaceCard,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: selected ? accent : OHPalette.borderHairline,
+              color: selected ? accent : colors.borderHairline,
             ),
           ),
           child: InkWell(
@@ -1936,12 +2102,12 @@ class _ExternalStorageBrowserScreenState
                       width: 48,
                       height: 36,
                       decoration: BoxDecoration(
-                        color: OHPalette.warmGold.withValues(alpha: 0.14),
+                        color: colors.warning.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.folder_rounded,
-                        color: OHPalette.warmGold,
+                        color: colors.warning,
                         size: 22,
                       ),
                     )
@@ -1984,8 +2150,8 @@ class _ExternalStorageBrowserScreenState
                           entry.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: OHPalette.textPrimary,
+                          style: TextStyle(
+                            color: colors.textPrimary,
                             fontWeight: FontWeight.w600,
                             fontSize: 14,
                           ),
@@ -1996,8 +2162,8 @@ class _ExternalStorageBrowserScreenState
                             Formatters.ltrIsolate(
                               '${_extUpper(entry.name)} · ${Formatters.formatFileSize(entry.sizeBytes)}',
                             ),
-                            style: const TextStyle(
-                              color: OHPalette.textMuted,
+                            style: TextStyle(
+                              color: colors.textMuted,
                               fontSize: 11.5,
                             ),
                           ),
@@ -2009,9 +2175,9 @@ class _ExternalStorageBrowserScreenState
                     IconButton(
                       tooltip: l10n.actionMore,
                       onPressed: () => _openEntryActionsMenu(entry, entries),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.more_vert_rounded,
-                        color: OHPalette.textSecondary,
+                        color: colors.textSecondary,
                         size: 20,
                       ),
                     ),
@@ -2066,6 +2232,7 @@ class _CrumbChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
@@ -2075,18 +2242,18 @@ class _CrumbChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: active
               ? accent.withValues(alpha: 0.16)
-              : OHPalette.surfaceElevated,
+              : colors.surfaceElevated,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: active
                 ? accent.withValues(alpha: 0.5)
-                : OHPalette.borderHairline,
+                : colors.borderHairline,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: active ? accent : OHPalette.textSecondary,
+            color: active ? accent : colors.textSecondary,
             fontSize: 11.5,
             fontWeight: FontWeight.w600,
           ),

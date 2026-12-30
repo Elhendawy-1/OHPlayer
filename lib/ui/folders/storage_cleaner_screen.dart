@@ -64,7 +64,7 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
         allVideos.where((v) => _selectedUris.contains(v.contentUri)).toList();
     if (targets.isEmpty) return;
     final bytes = targets.fold<int>(0, (s, v) => s + v.sizeBytes);
-    final sizeLabel = Formatters.formatFileSize(bytes);
+    final sizeLabel = Formatters.ltrIsolate(Formatters.formatFileSize(bytes));
 
     final confirmed = await OhConfirmDialog.show(
       context,
@@ -85,6 +85,7 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final libState = ref.watch(libraryProvider);
     final allVideos = libState.allUnvaultedVideos;
@@ -92,9 +93,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
     final report = _report;
     if (report == null) {
       return Scaffold(
-        backgroundColor: OHPalette.trueBlack,
+        backgroundColor: colors.background,
         appBar: AppBar(
-          backgroundColor: OHPalette.trueBlack,
+          backgroundColor: colors.background,
           title: Text(
             l10n.storageCleanerTitle,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
@@ -111,9 +112,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
         : 1;
 
     return Scaffold(
-      backgroundColor: OHPalette.trueBlack,
+      backgroundColor: colors.background,
       appBar: AppBar(
-        backgroundColor: OHPalette.trueBlack,
+        backgroundColor: colors.background,
         title: Text(
           l10n.storageCleanerTitle,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
@@ -127,29 +128,33 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: OHPalette.surfaceCard,
+                color: colors.surfaceCard,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: OHPalette.borderHairline),
+                border: Border.all(color: colors.borderHairline),
               ),
               child: Row(
                 children: [
                   Expanded(
                     child: _SummaryMetric(
                       label: l10n.storageCleanerTotalLibrary,
-                      value: Formatters.formatFileSize(report.totalLibraryBytes),
-                      color: OHPalette.textPrimary,
+                      value: Formatters.ltrIsolate(
+                        Formatters.formatFileSize(report.totalLibraryBytes),
+                      ),
+                      color: colors.textPrimary,
                     ),
                   ),
                   Container(
                     width: 1,
                     height: 36,
-                    color: OHPalette.borderHairline,
+                    color: colors.borderHairline,
                   ),
                   Expanded(
                     child: _SummaryMetric(
                       label: l10n.storageCleanerReclaimable,
-                      value: Formatters.formatFileSize(
-                        report.totalReclaimableBytes,
+                      value: Formatters.ltrIsolate(
+                        Formatters.formatFileSize(
+                          report.totalReclaimableBytes,
+                        ),
                       ),
                       color: accent,
                     ),
@@ -194,9 +199,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
           // Tab Content
           Expanded(
             child: switch (_tab) {
-              0 => _buildDuplicates(l10n, report),
-              1 => _buildLargest(l10n, report, maxSize, accent),
-              _ => _buildWatched(l10n, report),
+              0 => _buildDuplicates(l10n, report, colors),
+              1 => _buildLargest(l10n, report, maxSize, accent, colors),
+              _ => _buildWatched(l10n, report, colors),
             },
           ),
         ],
@@ -206,15 +211,15 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
           : SafeArea(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                decoration: const BoxDecoration(
-                  color: OHPalette.surfaceCard,
+                decoration: BoxDecoration(
+                  color: colors.surfaceCard,
                   border: Border(
-                    top: BorderSide(color: OHPalette.borderHairline),
+                    top: BorderSide(color: colors.borderHairline),
                   ),
                 ),
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: OHPalette.cinemaRed,
+                    backgroundColor: colors.danger,
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(48),
                     shape: RoundedRectangleBorder(
@@ -225,7 +230,7 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                   icon: const Icon(Icons.cleaning_services_rounded),
                   label: Text(
                     l10n.storageCleanerFreeCta(
-                      Formatters.formatFileSize(selBytes),
+                      Formatters.ltrIsolate(Formatters.formatFileSize(selBytes)),
                       _selectedUris.length,
                     ),
                     style: const TextStyle(fontWeight: FontWeight.w700),
@@ -236,7 +241,11 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
     );
   }
 
-  Widget _buildDuplicates(AppLocalizations l10n, StorageCleanerReport report) {
+  Widget _buildDuplicates(
+    AppLocalizations l10n,
+    StorageCleanerReport report,
+    OHThemeColors colors,
+  ) {
     if (report.duplicateGroups.isEmpty) {
       return _EmptyCleanerMessage(
         icon: Icons.verified_rounded,
@@ -252,9 +261,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
           margin: const EdgeInsets.only(bottom: 12),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: OHPalette.surfaceCard,
+            color: colors.surfaceCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: OHPalette.borderHairline),
+            border: Border.all(color: colors.borderHairline),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -263,11 +272,11 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                 video: group.keep,
                 selected: _selectedUris.contains(group.keep.contentUri),
                 trailingBadge: l10n.storageCleanerKeepBadge,
-                badgeColor: OHPalette.successGreen,
+                badgeColor: colors.success,
                 onTap: () => _toggleUri(group.keep.contentUri),
               ),
               for (final dup in group.duplicates) ...[
-                const Divider(height: 12, color: OHPalette.borderHairline),
+                Divider(height: 12, color: colors.borderHairline),
                 _CleanerVideoRow(
                   video: dup,
                   selected: _selectedUris.contains(dup.contentUri),
@@ -286,6 +295,7 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
     StorageCleanerReport report,
     int maxSize,
     Color accent,
+    OHThemeColors colors,
   ) {
     if (report.largestVideos.isEmpty) {
       return _EmptyCleanerMessage(
@@ -304,9 +314,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: OHPalette.surfaceCard,
+            color: colors.surfaceCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: OHPalette.borderHairline),
+            border: Border.all(color: colors.borderHairline),
           ),
           child: Column(
             children: [
@@ -321,7 +331,7 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                 child: LinearProgressIndicator(
                   value: ratio,
                   minHeight: 4,
-                  backgroundColor: OHPalette.surfaceElevated,
+                  backgroundColor: colors.surfaceElevated,
                   valueColor: AlwaysStoppedAnimation<Color>(accent),
                 ),
               ),
@@ -332,7 +342,11 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
     );
   }
 
-  Widget _buildWatched(AppLocalizations l10n, StorageCleanerReport report) {
+  Widget _buildWatched(
+    AppLocalizations l10n,
+    StorageCleanerReport report,
+    OHThemeColors colors,
+  ) {
     if (report.watchedVideos.isEmpty) {
       return _EmptyCleanerMessage(
         icon: Icons.done_all_rounded,
@@ -348,9 +362,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: OHPalette.surfaceCard,
+            color: colors.surfaceCard,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: OHPalette.borderHairline),
+            border: Border.all(color: colors.borderHairline),
           ),
           child: _CleanerVideoRow(
             video: v,
@@ -376,11 +390,12 @@ class _SummaryMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Column(
       children: [
         Text(
           label,
-          style: const TextStyle(color: OHPalette.textSecondary, fontSize: 12),
+          style: TextStyle(color: colors.textSecondary, fontSize: 12),
         ),
         const SizedBox(height: 4),
         Text(
@@ -411,6 +426,7 @@ class _CleanerTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -421,12 +437,12 @@ class _CleanerTab extends StatelessWidget {
           decoration: BoxDecoration(
             color: active
                 ? accent.withValues(alpha: 0.16)
-                : OHPalette.surfaceElevated,
+                : colors.surfaceElevated,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: active
                   ? accent.withValues(alpha: 0.55)
-                  : OHPalette.borderHairline,
+                  : colors.borderHairline,
             ),
           ),
           child: Text(
@@ -434,7 +450,7 @@ class _CleanerTab extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: active ? accent : OHPalette.textSecondary,
+              color: active ? accent : colors.textSecondary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
@@ -462,6 +478,7 @@ class _CleanerVideoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return InkWell(
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
@@ -469,7 +486,7 @@ class _CleanerVideoRow extends StatelessWidget {
         children: [
           Checkbox(
             value: selected,
-            activeColor: OHPalette.cinemaRed,
+            activeColor: colors.danger,
             onChanged: (_) => onTap(),
           ),
           SizedBox(
@@ -489,19 +506,19 @@ class _CleanerVideoRow extends StatelessWidget {
                   video.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: OHPalette.textPrimary,
+                  style: TextStyle(
+                    color: colors.textPrimary,
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${video.folderName} · ${Formatters.formatFileSize(video.sizeBytes)}',
+                  '${video.folderName} · ${Formatters.ltrIsolate(Formatters.formatFileSize(video.sizeBytes))}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: OHPalette.textSecondary,
+                  style: TextStyle(
+                    color: colors.textSecondary,
                     fontSize: 11.5,
                   ),
                 ),
@@ -513,14 +530,13 @@ class _CleanerVideoRow extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: (badgeColor ?? OHPalette.successGreen)
-                    .withValues(alpha: 0.16),
+                color: (badgeColor ?? colors.success).withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 trailingBadge!,
                 style: TextStyle(
-                  color: badgeColor ?? OHPalette.successGreen,
+                  color: badgeColor ?? colors.success,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
@@ -540,19 +556,20 @@ class _EmptyCleanerMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 42, color: OHPalette.textMuted),
+            Icon(icon, size: 42, color: colors.textMuted),
             const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: OHPalette.textSecondary,
+              style: TextStyle(
+                color: colors.textSecondary,
                 fontSize: 14,
               ),
             ),

@@ -165,6 +165,9 @@ class PowerToolsSheet extends StatelessWidget {
                                 ),
                               ),
                               IconButton(
+                                tooltip: MaterialLocalizations.of(
+                                  context,
+                                ).closeButtonTooltip,
                                 visualDensity: VisualDensity.compact,
                                 onPressed: onDismiss,
                                 icon: const Icon(
@@ -558,7 +561,7 @@ class PowerToolsSheet extends StatelessWidget {
                     child: Switch(
                       value: state.sleepTimerFadeOut,
                       activeTrackColor: accent,
-                      activeThumbColor: Colors.black,
+                      activeThumbColor: OHTheme.contrastSafeOnColor(accent),
                       onChanged: onToggleSleepFadeOut,
                     ),
                   ),
@@ -685,7 +688,19 @@ class PowerToolsSheet extends StatelessWidget {
           description: l10n.gestureMapSubtitle,
           accent: accent,
           highlighted: false,
-          onTap: () => VisualGestureMapSheet.show(context),
+          onTap: () {
+            final darkTheme = Theme.of(context);
+            showModalBottomSheet<void>(
+              context: context,
+              useRootNavigator: true,
+              isScrollControlled: true,
+              backgroundColor: Colors.transparent,
+              builder: (_) => Theme(
+                data: darkTheme,
+                child: const VisualGestureMapSheet(),
+              ),
+            );
+          },
         ),
         if (state.lastScreenshotFeedback != null) ...[
           const SizedBox(height: 8),
@@ -811,6 +826,7 @@ class PowerToolsSheet extends StatelessWidget {
                       ),
                     ),
                     IconButton(
+                      tooltip: l10n.bookmarkRenameTitle,
                       visualDensity: VisualDensity.compact,
                       onPressed: () => _showBookmarkDialog(
                         context: context,
@@ -834,6 +850,7 @@ class PowerToolsSheet extends StatelessWidget {
                       ),
                     ),
                     IconButton(
+                      tooltip: l10n.fileOpDelete,
                       visualDensity: VisualDensity.compact,
                       onPressed: () => onDeleteBookmark(bm.id),
                       icon: const Icon(
@@ -1102,8 +1119,21 @@ class _ClipExportV2CardState extends State<_ClipExportV2Card> {
   int _durationSec = 5;
   int? _customStartMs;
   int? _customEndMs;
+  String? _rangeError;
+
+  bool get _hasInvalidCustomRange =>
+      _customStartMs != null &&
+      _customEndMs != null &&
+      _customEndMs! <= _customStartMs!;
 
   void _triggerExport(ClipExportFormat format) {
+    if (_hasInvalidCustomRange) {
+      setState(() => _rangeError = widget.l10n.audioCutterErrorRange);
+      return;
+    }
+    if (_rangeError != null) {
+      setState(() => _rangeError = null);
+    }
     if (widget.onExportV2 != null) {
       widget.onExportV2!(
         ClipExportOptions(
@@ -1318,6 +1348,7 @@ class _ClipExportV2CardState extends State<_ClipExportV2Card> {
                       _durationSec = sec;
                       _customStartMs = null;
                       _customEndMs = null;
+                      _rangeError = null;
                     }),
                   ),
                 _ExportOptionChip(
@@ -1326,7 +1357,10 @@ class _ClipExportV2CardState extends State<_ClipExportV2Card> {
                       : l10n.abSetA,
                   selected: _customStartMs != null,
                   accent: accent,
-                  onTap: () => setState(() => _customStartMs = st.positionMs),
+                  onTap: () => setState(() {
+                    _customStartMs = st.positionMs;
+                    _rangeError = null;
+                  }),
                 ),
                 _ExportOptionChip(
                   label: _customEndMs != null
@@ -1334,10 +1368,37 @@ class _ClipExportV2CardState extends State<_ClipExportV2Card> {
                       : l10n.abSetB,
                   selected: _customEndMs != null,
                   accent: accent,
-                  onTap: () => setState(() => _customEndMs = st.positionMs),
+                  onTap: () => setState(() {
+                    _customEndMs = st.positionMs;
+                    _rangeError = _hasInvalidCustomRange
+                        ? l10n.audioCutterErrorRange
+                        : null;
+                  }),
                 ),
+                if (_customStartMs != null || _customEndMs != null)
+                  _ExportOptionChip(
+                    label: l10n.abClear,
+                    selected: false,
+                    accent: accent,
+                    onTap: () => setState(() {
+                      _customStartMs = null;
+                      _customEndMs = null;
+                      _rangeError = null;
+                    }),
+                  ),
               ],
             ),
+            if (_rangeError != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _rangeError!,
+                style: const TextStyle(
+                  color: OHPalette.cinemaRed,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
 
             if (_selectedFormat == ClipExportFormat.mp4) ...[
@@ -1701,7 +1762,9 @@ class _ExportOptionChip extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? Colors.black : OHPalette.textPrimary,
+            color: selected
+                ? OHTheme.contrastSafeOnColor(accent)
+                : OHPalette.textPrimary,
           ),
         ),
       ),
@@ -1892,7 +1955,9 @@ class _SegmentedToolButton extends StatelessWidget {
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? Colors.black : OHPalette.textPrimary,
+            color: selected
+                ? OHTheme.contrastSafeOnColor(accent)
+                : OHPalette.textPrimary,
           ),
         ),
       ),

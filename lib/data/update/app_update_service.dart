@@ -8,14 +8,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/config/app_config.dart';
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/security/app_update_security.dart';
+import '../prefs/user_preferences.dart';
 import '../tasks/background_task_manager.dart';
-import 'app_update_io_stub.dart'
-    if (dart.library.io) 'app_update_io.dart';
+import 'app_update_io.dart';
 import 'app_update_models.dart';
 
 export 'app_update_models.dart';
 
 const String kUpdateDownloadStatePrefKey = 'oh_update_download_state';
+const String kUpdateDeviceNotifiedVersionPrefKey =
+    'oh_update_device_notified_version_v1';
+const String kUpdateLastCheckAtMsPrefKey = 'oh_update_last_check_at_ms_v1';
 
 final appUpdateTransportProvider = Provider<AppUpdateTransport>((ref) {
   return createPlatformUpdateTransport();
@@ -32,6 +35,8 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
   String? _activeTaskId;
   StreamSubscription<Map<String, dynamic>>? _bridgeEventSub;
   Future<void>? _inFlightCheck;
+  DateTime? _lastCheckAt;
+  String? _notifiedDeviceVersion;
   final List<({DateTime at, int bytes})> _speedSamples = [];
   double _emaSpeedBytesPerSec = 0.0;
 
@@ -49,7 +54,7 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
   }
 
   bool get _isAndroidNativePlatform =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+      defaultTargetPlatform == TargetPlatform.android;
 
   BackgroundTaskManager? get _taskManager {
     try {
@@ -267,11 +272,78 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
     }
   }
 
+  /// Checks for updates only when at least [minInterval] has elapsed since the
+  /// last check (used on app resume so frequent foregrounding stays quiet).
+  Future<void> checkForUpdateIfStale({
+    Duration minInterval = const Duration(hours: 6),
+  }) async {
+    if (state.phase == AppUpdatePhase.downloading || _inFlightCheck != null) {
+      return;
+    }
+    final now = DateTime.now();
+    var lastCheck = _lastCheckAt;
+    if (lastCheck == null) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final storedMs = prefs.getInt(kUpdateLastCheckAtMsPrefKey);
+        if (storedMs != null && storedMs > 0) {
+          lastCheck = DateTime.fromMillisecondsSinceEpoch(storedMs);
+          _lastCheckAt = lastCheck;
+        }
+      } catch (_) {}
+    }
+    if (minInterval > Duration.zero &&
+        lastCheck != null &&
+        now.difference(lastCheck) < minInterval) {
+      return;
+    }
+    await checkForUpdate(manual: false);
+  }
+
+  /// Seeds a preview update without any network request (for tests).
+  void seedQaPreviewUpdate({AppUpdateInfo? info}) {
+    final preview = info ??
+        const AppUpdateInfo(
+          version: '4.4.0',
+          priority: UpdatePriority.routine,
+          titleEn: 'OH Player v4.4.0',
+          titleAr: 'تحديث OH Player v4.4.0',
+          notesEn:
+              'Proactive update notifications, audio listening stats, and shuffle controls.',
+          notesAr:
+              'إشعارات التحديثات التلقائية وإحصائيات الاستماع للصوت وأزرار التشغيل العشوائي.',
+          arm64Url:
+              'https://github.com/Elhendawy-1/OHPlayer/releases/download/v4.4.0/OH-Player.apk',
+          universalUrl:
+              'https://github.com/Elhendawy-1/OHPlayer/releases/download/v4.4.0/OH-Player-Universal.apk',
+        );
+    state = state.copyWith(
+      phase: AppUpdatePhase.available,
+      availableUpdate: preview,
+      selectedVariant: 'ARM64',
+      downloadProgress: 0.0,
+      downloadedBytes: 0,
+      totalBytes: 0,
+      clearDownloadedApkPath: true,
+      clearErrorMessage: true,
+    );
+  }
+
   Future<void> _performCheck({required bool manual}) async {
     state = state.copyWith(
       phase: AppUpdatePhase.checking,
       clearErrorMessage: true,
     );
+
+    final checkStartedAt = DateTime.now();
+    _lastCheckAt = checkStartedAt;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(
+        kUpdateLastCheckAtMsPrefKey,
+        checkStartedAt.millisecondsSinceEpoch,
+      );
+    } catch (_) {}
 
     final transport = ref.read(appUpdateTransportProvider);
     final currentVersion = ref.read(appUpdateCurrentVersionProvider);
@@ -312,7 +384,8 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
       }
 
       if (AppUpdateSecurity.compareSemVer(parsed.version, currentVersion) > 0) {
-        final abis = await ref.read(platformBridgeProvider).getDeviceAbis();
+        final bridge = ref.read(platformBridgeProvider);
+        final abis = await bridge.getDeviceAbis();
         state = state.copyWith(
           phase: AppUpdatePhase.available,
           availableUpdate: parsed,
@@ -323,6 +396,64 @@ class AppUpdateNotifier extends Notifier<AppUpdateState> {
           clearDownloadedApkPath: true,
           clearErrorMessage: true,
         );
+        unawaited(_persistState());
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          final lastNotified =
+              prefs.getString(kUpdateDeviceNotifiedVersionPrefKey);
+          if (lastNotified != parsed.version &&
+              _notifiedDeviceVersion != parsed.version) {
+            final targetVersion = parsed.version;
+            _notifiedDeviceVersion = targetVersion;
+            AppLanguage? appLang;
+            try {
+              appLang = ref.read(userPreferencesProvider).value?.language;
+            } catch (_) {}
+            final isAr = appLang != null
+                ? appLang == AppLanguage.arabic
+                : PlatformDispatcher.instance.locale.languageCode == 'ar';
+            final title = isAr
+                ? (parsed.titleAr.isNotEmpty ? parsed.titleAr : parsed.titleEn)
+                : (parsed.titleEn.isNotEmpty ? parsed.titleEn : parsed.titleAr);
+            final notes = isAr
+                ? (parsed.notesAr.isNotEmpty ? parsed.notesAr : parsed.notesEn)
+                : (parsed.notesEn.isNotEmpty ? parsed.notesEn : parsed.notesAr);
+            final perfTip = isAr
+                ? 'نوصي بالتحديث للحصول على أفضل أداء وتجربة استخدام.'
+                : 'Update recommended for the best performance and experience.';
+            final body = notes.isNotEmpty
+                ? '$perfTip\n$notes'
+                : (isAr
+                    ? 'يتوفر تحديث جديد v$targetVersion — $perfTip'
+                    : 'Update v$targetVersion is available — $perfTip');
+            unawaited(
+              bridge
+                  .showUpdateAvailableNotification(
+                    version: targetVersion,
+                    title: title.isNotEmpty ? title : 'OH Player v$targetVersion',
+                    body: body,
+                    isUrgent: parsed.isUrgent,
+                  )
+                  .then((shown) async {
+                    if (shown) {
+                      try {
+                        await prefs.setString(
+                          kUpdateDeviceNotifiedVersionPrefKey,
+                          targetVersion,
+                        );
+                      } catch (_) {}
+                    } else if (_notifiedDeviceVersion == targetVersion) {
+                      _notifiedDeviceVersion = null;
+                    }
+                  })
+                  .catchError((_) {
+                    if (_notifiedDeviceVersion == targetVersion) {
+                      _notifiedDeviceVersion = null;
+                    }
+                  }),
+            );
+          }
+        } catch (_) {}
       } else {
         state = state.copyWith(
           phase: manual ? AppUpdatePhase.upToDate : AppUpdatePhase.idle,

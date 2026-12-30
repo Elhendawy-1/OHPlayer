@@ -499,7 +499,7 @@
   "folderRenamedAlias": "Display name updated",
   "folderDelete": "Delete Folder",
   "folderDeleteTitle": "Delete Folder?",
-  "folderDeleteSummary": "{count} videos · {size} will be removed.",
+  "folderDeleteSummary": "{count, plural, =1{1 video} other{{count} videos}} · {size} will be removed.",
   "@folderDeleteSummary": {
     "placeholders": {
       "count": { "type": "int" },
@@ -929,7 +929,7 @@
   "sortFieldRecentlyPlayed": "Recently Played",
   "sortDirectionAsc": "Ascending",
   "sortDirectionDesc": "Descending",
-  "folderInfoMediaSummary": "{videos} videos · {audios} audio · {size}",
+  "folderInfoMediaSummary": "{videos, plural, =1{1 video} other{{videos} videos}} · {audios} audio · {size}",
   "@folderInfoMediaSummary": {
     "placeholders": {
       "videos": { "type": "int" },
@@ -1218,5 +1218,447 @@
   "settingsGestureHint": "Seek, volume and brightness",
   "settingsTasks": "Background Tasks",
   "settingsTasksHint": "Exports and updates",
-  "settingsAppearanceTitle": "Theme, Accent & Layout"
+  "settingsAppearanceTitle": "Theme, Accent & Layout",
+  "audioQueuesTitle": "Audio Queues",
+  "audioManageQueues": "Manage Queues",
+  "audioNewQueue": "New Queue",
+  "audioQueueNameHint": "Queue name",
+  "audioQueueSwitch": "Switch",
+  "audioQueueRename": "Rename",
+  "audioQueueMergeInto": "Merge into...",
+  "audioQueueReplaceWith": "Replace with...",
+  "audioQueueDelete": "Delete",
+  "audioQueueDeleteConfirmTitle": "Delete Queue?",
+  "audioQueueDeleteConfirmBody": "Delete queue \"{name}\"?",
+  "@audioQueueDeleteConfirmBody": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "audioQueueLimitReached": "Maximum limit reached (20/20 queues)",
+  "audioQueueCountBadge": "{count}/{max}",
+  "@audioQueueCountBadge": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "max": { "type": "int" }
+    }
+  },
+  "audioQueueActiveBadge": "Active",
+  "audioQueueEmptyTracks": "No tracks in this queue",
+  "audioQueueLastPlayedAt": "Last: {title} · {position}",
+  "@audioQueueLastPlayedAt": {
+    "placeholders": {
+      "title": { "type": "String" },
+      "position": { "type": "String" }
+    }
+  },
+  "audioQueueMergeTargetTitle": "Merge Into Queue",
+  "audioQueueReplaceTargetTitle": "Replace With Queue",
+  "audioQueueMergedNotice": "Merged into \"{name}\"",
+  "@audioQueueMergedNotice": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "audioQueueReplacedNotice": "Replaced \"{name}\"",
+  "@audioQueueReplacedNotice": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "audioQueueCreatedNotice": "Created queue \"{name}\"",
+  "@audioQueueCreatedNotice": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "audioQueueNoOtherQueues": "Create another queue first",
+  "audioTuneTitle": "Audio Tuning & Normalization",
+  "audioTransitionSectionTitle": "Gapless & Crossfade",
+  "audioGaplessTitle": "Gapless Playback",
+  "audioGaplessHint": "Seamless transitions between consecutive tracks",
+  "audioCrossfadeTitle": "Crossfade Duration",
+  "audioCrossfadeHint": "Smoothly blend the end of one track into the next",
+  "audioCrossfadeOff": "Off",
+  "audioCrossfadeSeconds": "{seconds}s",
+  "@audioCrossfadeSeconds": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "audioAbRepeatTitle": "A–B Repeat",
+  "audioAbSetA": "Set A",
+  "audioAbSetB": "Set B",
+  "audioAbClear": "Clear A–B",
+  "audioAbBadgeRange": "A {start} → B {end}",
+  "@audioAbBadgeRange": {
+    "placeholders": {
+      "start": { "type": "String" },
+      "end": { "type": "String" }
+    }
+  },
+  "audioSleepCustomDuration": "Custom Duration",
+  "audioSleepHoursLabel": "Hours",
+  "audioSleepMinutesLabel": "Minutes",
+  "audioSleepAfterTracks": "Stop After Tracks",
+  "audioSleepTracksLabel": "Tracks",
+  "audioSleepTrackCountUnit": "{count, plural, =1{1 track} other{{count} tracks}}",
+  "@audioSleepTrackCountUnit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioSleepWhenTimerEnds": "When Timer Ends",
+  "audioSleepActionPause": "Pause playback",
+  "audioSleepActionStopService": "Stop & close audio service",
+  "audioSleepRemainingLabel": "Remaining: {value}",
+  "@audioSleepRemainingLabel": {
+    "placeholders": {
+      "value": { "type": "String" }
+    }
+  },
+  "audioSpeedPitchTitle": "Speed, Pitch & Folder Speed",
+  "audioSpeedLabel": "Playback Speed",
+  "audioPitchLabel": "Pitch",
+  "audioPitchSemitones": "{semitones} st",
+  "@audioPitchSemitones": {
+    "placeholders": {
+      "semitones": { "type": "String" }
+    }
+  },
+  "audioPitchReset": "Reset 1.0x",
+  "audioFolderSpeedSectionTitle": "Folder Speed",
+  "audioFolderSpeedSave": "Save speed for \"{folder}\"",
+  "@audioFolderSpeedSave": {
+    "placeholders": {
+      "folder": { "type": "String" }
+    }
+  },
+  "audioFolderSpeedClear": "Clear folder speed",
+  "audioFolderSpeedActiveBadge": "Folder speed",
+  "audioFolderSpeedSetBtn": "Folder Speed",
+  "audioFolderSpeedDialogTitle": "Speed for \"{folder}\"",
+  "@audioFolderSpeedDialogTitle": {
+    "placeholders": {
+      "folder": { "type": "String" }
+    }
+  },
+  "audioFolderSpeedDefaultOption": "App Default",
+  "audioDefaultSpeedTitle": "Default Audio Speed",
+  "audioDefaultSpeedHint": "Applied when tracks have no folder or saved speed",
+  "audioNormalizationTitle": "Volume Normalization (ReplayGain)",
+  "audioNormalizationHint": "Balance loudness across quiet and loud tracks",
+  "audioNormModeOff": "Off",
+  "audioNormModeTrack": "Track",
+  "audioNormModeAlbum": "Album",
+  "audioReplayGainPreamp": "ReplayGain Preamp",
+  "audioReplayGainFallback": "Fallback Gain (Untagged)",
+  "audioAutoAnalyzeLoudness": "Auto-Analyze Track Loudness",
+  "audioAutoAnalyzeLoudnessHint": "Measure RMS loudness automatically when ReplayGain tags are missing",
+  "audioPreventClipping": "Prevent Clipping",
+  "audioPreventClippingHint": "Limit gain to avoid digital distortion on loud peaks",
+  "audioNormBadgeOff": "Norm: Off",
+  "audioNormBadgeAnalyzing": "Analyzing loudness...",
+  "audioNormBadgeReplayGain": "ReplayGain {gain}",
+  "@audioNormBadgeReplayGain": {
+    "placeholders": {
+      "gain": { "type": "String" }
+    }
+  },
+  "watchStatsTabVideo": "Video Stats",
+  "watchStatsTabAudio": "Audio Stats",
+  "audioStatsTitle": "Audio Listening Stats",
+  "audioStatsTotalTime": "Actual Listening Time",
+  "audioStatsSubtitle": "Real audio playback time (excludes pauses & seeks)",
+  "audioStatsPlayCount": "Plays",
+  "audioStatsPlaysUnit": "{count, plural, =1{1 play} other{{count} plays}}",
+  "@audioStatsPlaysUnit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioStatsTracksPlayed": "Tracks Played",
+  "audioStatsTopTracks": "Top Tracks",
+  "audioStatsTopFolders": "Top Audio Folders",
+  "audioStatsFilterWeek": "Week",
+  "audioStatsFilterMonth": "Month",
+  "audioStatsFilterYear": "Year",
+  "audioStatsFilterAll": "All",
+  "audioStatsExportCsv": "Export CSV",
+  "audioStatsExportSuccess": "Audio stats CSV exported",
+  "audioStatsExportFailed": "Could not export audio stats CSV",
+  "audioStatsEmpty": "Listen to audio tracks to build your local stats",
+  "audioStatsHoursSuffix": "{hours} hrs",
+  "@audioStatsHoursSuffix": {
+    "placeholders": {
+      "hours": { "type": "String" }
+    }
+  },
+  "audioFavoriteAdd": "Add to Favorites",
+  "audioFavoriteRemove": "Remove from Favorites",
+  "audioFavoritesEmpty": "No favorite tracks yet. Tap the heart icon on any track to add it here.",
+  "audioFavoritesCategoryEmpty": "No favorite tracks in this category yet.",
+  "audioFavoritesAllChip": "All",
+  "audioFavoritesManageCategories": "Manage Categories",
+  "audioFavoritesNewCategory": "New Category",
+  "updateAvailableToast": "Update v{version} is available",
+  "@updateAvailableToast": {
+    "placeholders": {
+      "version": { "type": "String" }
+    }
+  },
+  "audioTabArtists": "Artists",
+  "audioTabAlbums": "Albums",
+  "audioTabGenres": "Genres",
+  "audioTabFavorites": "Favorites",
+  "audioSplitArtistsTitle": "Split Multi-Artist Tags",
+  "audioSplitArtistsSubtitle": "List collaborating artists separately under Artists",
+  "audioArtistDelimitersLabel": "Artist Delimiters",
+  "audioIgnoreArticlesTitle": "Ignore Leading Articles",
+  "audioIgnoreArticlesSubtitle": "Sort ignoring leading \"The\", \"A\", \"An\", and \"ال\"",
+  "audioTagBrowseEmpty": "No matching items found",
+  "audioArtistsCount": "{count, plural, =0{0 artists} =1{1 artist} other{{count} artists}}",
+  "@audioArtistsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioAlbumsCount": "{count, plural, =0{0 albums} =1{1 album} other{{count} albums}}",
+  "@audioAlbumsCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioGenresCount": "{count, plural, =0{0 genres} =1{1 genre} other{{count} genres}}",
+  "@audioGenresCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioTracksCountSimple": "{count, plural, =0{0 tracks} =1{1 track} other{{count} tracks}}",
+  "@audioTracksCountSimple": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioAutoPlaylistsSection": "Auto Playlists",
+  "audioSmartMostPlayed": "Most Played",
+  "audioSmartRecentlyPlayed": "Recently Played",
+  "audioSmartRecentlyAdded": "Recently Added",
+  "audioSmartNeverPlayed": "Never Played",
+  "audioSmartSaveAsPlaylist": "Save as Playlist",
+  "audioSmartSavedNotice": "Saved \"{name}\" to Audio Playlists",
+  "@audioSmartSavedNotice": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "audioSmartEmptyState": "No tracks match this smart playlist yet",
+  "audioLyricsTitle": "Lyrics",
+  "audioLyricsSyncedBadge": "Synced .lrc",
+  "audioLyricsPlainBadge": "Plain text",
+  "audioLyricsEmpty": "No lyrics found for this track. Tap Edit to add or sync lyrics.",
+  "audioLyricsEditAction": "Edit Lyrics",
+  "audioLyricsSaveAction": "Save",
+  "audioLyricsExportLrc": "Export .lrc",
+  "audioLyricsSavedNotice": "Lyrics saved",
+  "audioLyricsStampNow": "Stamp Now",
+  "audioLyricsOffsetLabel": "Offset: {offset}",
+  "@audioLyricsOffsetLabel": {
+    "placeholders": {
+      "offset": { "type": "String" }
+    }
+  },
+  "audioLyricsAbSelectMode": "Loop Lines A–B",
+  "audioLyricsAbPickStart": "Tap start line (A)",
+  "audioLyricsAbPickEnd": "Tap end line (B)",
+  "audioLyricsAbActiveLines": "Looping lines {start}–{end}",
+  "@audioLyricsAbActiveLines": {
+    "placeholders": {
+      "start": { "type": "int" },
+      "end": { "type": "int" }
+    }
+  },
+  "audioLyricsAbClear": "Clear A–B",
+  "audioLyricsTapToSeekHint": "Tap any line to seek",
+  "mediaActionEditTags": "Edit Tags",
+  "mediaActionCutAudio": "Cut Audio",
+  "mediaActionViewCover": "View Cover Art",
+  "mediaActionPinShortcut": "Pin to Home Screen",
+  "audioTagEditorTitle": "Edit Audio Tags",
+  "audioTagBatchTitle": "{count, plural, =1{Edit Tags (1 track)} other{Edit Tags ({count} tracks)}}",
+  "@audioTagBatchTitle": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioTagKeepExisting": "Keep existing",
+  "audioTagFieldTitle": "Title",
+  "audioTagFieldArtist": "Artist",
+  "audioTagFieldAlbum": "Album",
+  "audioTagFieldAlbumArtist": "Album Artist",
+  "audioTagFieldGenre": "Genre",
+  "audioTagFieldYear": "Year",
+  "audioTagFieldTrackNo": "Track #",
+  "audioTagFieldComment": "Comment",
+  "audioTagChangeCover": "Change Cover",
+  "audioTagRemoveCover": "Remove Cover",
+  "audioTagSaveSuccessFile": "Tags saved to audio file",
+  "audioTagSaveSuccessLibrary": "Tags updated in library",
+  "audioCoverViewerTitle": "Album Artwork",
+  "audioCoverSaveGallery": "Save to Gallery",
+  "audioCoverSavedGallery": "Cover saved to Gallery",
+  "audioCoverNoArtwork": "No embedded cover artwork",
+  "audioCutterTitle": "Audio Cutter",
+  "audioCutterStartLabel": "Start",
+  "audioCutterEndLabel": "End",
+  "audioCutterSelectedDuration": "Selected",
+  "audioCutterPreviewSelection": "Preview Selection",
+  "audioCutterStopPreview": "Stop Preview",
+  "audioCutterFadeIn": "Fade In",
+  "audioCutterFadeOut": "Fade Out",
+  "audioCutterFormatLabel": "Output Format",
+  "audioCutterOutputName": "Output File Name",
+  "audioCutterExportAction": "Export Cut",
+  "audioCutterExporting": "Exporting audio cut...",
+  "audioCutterExportSuccess": "Saved cut to {path}",
+  "@audioCutterExportSuccess": {
+    "placeholders": {
+      "path": { "type": "String" }
+    }
+  },
+  "audioCutterExportFailed": "Could not export audio cut",
+  "audioCutterInvalidRange": "Selection must be at least 0.5 seconds",
+  "audioFoldersFlatView": "Flat Folders",
+  "audioFoldersTreeView": "Folder Tree",
+  "audioFolderRenameTitle": "Rename Audio Folder",
+  "audioFolderRenameHint": "Folder name",
+  "audioFolderRenamedSuccess": "Folder renamed to \"{name}\"",
+  "@audioFolderRenamedSuccess": {
+    "placeholders": {
+      "name": { "type": "String" }
+    }
+  },
+  "audioFolderSubfoldersCount": "{count, plural, =0{0 folders} =1{1 subfolder} other{{count} subfolders}}",
+  "@audioFolderSubfoldersCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "audioCustomizeTabsTitle": "Customize Audio",
+  "audioCustomizeTabsSubtitle": "Reorder or hide tabs, tag rules, and notification buttons",
+  "audioCustomizeTabsReset": "Reset Default",
+  "audioCustomizeTabsMinOneError": "At least one tab must remain visible",
+  "audioCustomizeNotificationTitle": "Media Notification & Lockscreen",
+  "audioNotifShowFavorite": "Show Favorite Heart",
+  "audioNotifShowShuffle": "Show Shuffle Button",
+  "audioNotifShowRepeat": "Show Repeat Button",
+  "selectionInvert": "Invert Selection",
+  "audioShortcutPinned": "Shortcut \"{label}\" added to Home Screen",
+  "@audioShortcutPinned": {
+    "placeholders": {
+      "label": { "type": "String" }
+    }
+  },
+  "audioShortcutUnsupported": "Pinned shortcuts are not supported on this launcher",
+  "actionOpenWith": "Open with...",
+  "recycleBinDeletePrompt": "{count, plural, =1{Move 1 item to Recycle Bin?} other{Move {count} items to Recycle Bin?}}",
+  "@recycleBinDeletePrompt": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "folderOpenSubfolder": "Open folder",
+  "playlistRemoveItem": "Remove from playlist",
+  "extStorageForwardTooltip": "Forward",
+  "unknownAlbumLabel": "Unknown Album",
+  "unknownGenreLabel": "Unknown Genre",
+  "backgroundTasksTitle": "Background Tasks",
+  "backgroundTasksActiveCount": "{count, plural, =1{1 active} other{{count} active}}",
+  "@backgroundTasksActiveCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "backgroundTasksTotalCount": "{count, plural, =0{No tasks} =1{1 total} other{{count} total}}",
+  "@backgroundTasksTotalCount": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "backgroundTasksEmpty": "No background tasks yet.",
+  "backgroundTasksClearCompleted": "Clear Completed",
+  "taskStatusActive": "Active",
+  "taskEtaSeconds": "{seconds}s left",
+  "@taskEtaSeconds": {
+    "placeholders": {
+      "seconds": { "type": "int" }
+    }
+  },
+  "taskEtaMinutesSeconds": "{minutes}m {seconds}s left",
+  "@taskEtaMinutesSeconds": {
+    "placeholders": {
+      "minutes": { "type": "int" },
+      "seconds": { "type": "int" }
+    }
+  },
+  "deviceGalleryTrash": "System Trash",
+  "ohPlayerTrash": "OH Player Recycle Bin",
+  "deleteForeverAction": "Delete Forever",
+  "internalStorageLabel": "Internal Storage",
+  "folderNoMediaFiles": "No media files in this folder",
+  "playlistsLogicalHint": "Playlists organize shortcuts — your media files stay untouched.",
+  "audioAddFavorite": "Add to Favorites",
+  "audioRemoveFavorite": "Remove from Favorites",
+  "audioSetCustomCover": "Set Custom Cover",
+  "audioFavoriteCategoriesTitle": "Favorite Categories",
+  "audioWriteTagsToFile": "Write tags to audio file",
+  "audioWriteTagsToFileSubtitle": "Updates embedded ID3 tags when file is writable",
+  "audioLyricsEditorHint": "Paste or type lyrics (supports [mm:ss.xx] timestamps)",
+  "audioCutterErrorRange": "Invalid trim range selected",
+  "audioCutterErrorProcess": "Could not process this audio track",
+  "audioCutterErrorSave": "Could not save exported audio file",
+  "audioCoverSaveFailed": "Could not save cover to Gallery",
+  "audioNotifMaxTwoHint": "Android media notifications display up to 2 extra buttons alongside Prev / Play / Next.",
+  "audioCreateQueueButton": "Create Queue",
+  "audioSleepRemainingTracks": "{count, plural, =1{1 track left} other{{count} tracks left}}",
+  "@audioSleepRemainingTracks": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "lyricsSidecarExportFailed": "Saved in app — could not write .lrc file to storage",
+  "backupRestoreSectionTitle": "Offline Backup & Restore",
+  "backupExportTitle": "Export Backup (.ohbackup)",
+  "backupExportSubtitle": "Save settings, playlists, bookmarks, tags, lyrics & audio queues offline",
+  "backupRestoreTitle": "Restore Backup",
+  "backupRestoreSubtitle": "Import a saved .ohbackup archive from device storage",
+  "backupExportSuccess": "Backup exported successfully",
+  "backupRestoreSuccess": "Backup restored successfully",
+  "backupInvalidError": "Selected file is not a valid OH Player backup",
+  "backupUnsupportedVersionError": "This backup was created by a newer version of OH Player",
+  "settingsAudioCustomizeTitle": "Customize Audio Tabs & Controls",
+  "settingsAudioCustomizeSubtitle": "Reorder tabs, artist splitting, and media notification buttons",
+  "audioHomeWidgetTitle": "Audio Player Home Widget",
+  "audioHomeWidgetSubtitle": "Control playback and favorites right from your home screen",
+  "addAudioWidgetAction": "Add Audio Widget",
+  "historyClearedNotice": "Watch history cleared",
+  "appearanceResetNotice": "Appearance restored to defaults",
+  "layoutResetNotice": "Layout restored to defaults",
+  "skipSilenceResetNotice": "Skip Silence restored to defaults",
+  "actionBarMinOneNotice": "Keep at least one action bar button enabled",
+  "invalidHexColorError": "Enter a valid 6-digit hex color (e.g. #2563EB)",
+  "fieldRequiredError": "Please enter a value",
+  "audioConsoleTune": "Tune",
+  "audioConsolePitch": "Pitch",
+  "audioConsoleSleep": "Sleep",
+  "audioConsoleTags": "Tags",
+  "audioConsoleCut": "Cut",
+  "updatePerformanceRecommendationShort": "Update recommended for the best performance & experience",
+  "updatePerformanceRecommendation": "For the best performance, smoother playback, and latest improvements, we recommend updating to the newest version.",
+  "audioLyricsExpandTooltip": "Expand lyrics",
+  "audioLyricsHideTooltip": "Hide lyrics on cover",
+  "audioLyricsShowTooltip": "Show live lyrics on cover",
+  "audioLyricsShowBadge": "Show lyrics",
+  "audioLyricsLiveBadge": "Live"
 }

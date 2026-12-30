@@ -4545,6 +4545,17 @@ class $AudioFolderConfigsTable extends AudioFolderConfigs
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _customSpeedMeta = const VerificationMeta(
+    'customSpeed',
+  );
+  @override
+  late final GeneratedColumn<double> customSpeed = GeneratedColumn<double>(
+    'custom_speed',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _updatedAtMeta = const VerificationMeta(
     'updatedAt',
   );
@@ -4563,6 +4574,7 @@ class $AudioFolderConfigsTable extends AudioFolderConfigs
     folderPath,
     isIncluded,
     isExcluded,
+    customSpeed,
     updatedAt,
   ];
   @override
@@ -4611,6 +4623,15 @@ class $AudioFolderConfigsTable extends AudioFolderConfigs
         isExcluded.isAcceptableOrUnknown(data['is_excluded']!, _isExcludedMeta),
       );
     }
+    if (data.containsKey('custom_speed')) {
+      context.handle(
+        _customSpeedMeta,
+        customSpeed.isAcceptableOrUnknown(
+          data['custom_speed']!,
+          _customSpeedMeta,
+        ),
+      );
+    }
     if (data.containsKey('updated_at')) {
       context.handle(
         _updatedAtMeta,
@@ -4648,6 +4669,10 @@ class $AudioFolderConfigsTable extends AudioFolderConfigs
         DriftSqlType.bool,
         data['${effectivePrefix}is_excluded'],
       )!,
+      customSpeed: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}custom_speed'],
+      ),
       updatedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}updated_at'],
@@ -4668,6 +4693,7 @@ class AudioFolderConfig extends DataClass
   final String folderPath;
   final bool isIncluded;
   final bool isExcluded;
+  final double? customSpeed;
   final int updatedAt;
   const AudioFolderConfig({
     required this.folderId,
@@ -4675,6 +4701,7 @@ class AudioFolderConfig extends DataClass
     required this.folderPath,
     required this.isIncluded,
     required this.isExcluded,
+    this.customSpeed,
     required this.updatedAt,
   });
   @override
@@ -4685,6 +4712,9 @@ class AudioFolderConfig extends DataClass
     map['folder_path'] = Variable<String>(folderPath);
     map['is_included'] = Variable<bool>(isIncluded);
     map['is_excluded'] = Variable<bool>(isExcluded);
+    if (!nullToAbsent || customSpeed != null) {
+      map['custom_speed'] = Variable<double>(customSpeed);
+    }
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
   }
@@ -4696,6 +4726,9 @@ class AudioFolderConfig extends DataClass
       folderPath: Value(folderPath),
       isIncluded: Value(isIncluded),
       isExcluded: Value(isExcluded),
+      customSpeed: customSpeed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(customSpeed),
       updatedAt: Value(updatedAt),
     );
   }
@@ -4711,6 +4744,7 @@ class AudioFolderConfig extends DataClass
       folderPath: serializer.fromJson<String>(json['folderPath']),
       isIncluded: serializer.fromJson<bool>(json['isIncluded']),
       isExcluded: serializer.fromJson<bool>(json['isExcluded']),
+      customSpeed: serializer.fromJson<double?>(json['customSpeed']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
   }
@@ -4723,6 +4757,7 @@ class AudioFolderConfig extends DataClass
       'folderPath': serializer.toJson<String>(folderPath),
       'isIncluded': serializer.toJson<bool>(isIncluded),
       'isExcluded': serializer.toJson<bool>(isExcluded),
+      'customSpeed': serializer.toJson<double?>(customSpeed),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
   }
@@ -4733,6 +4768,7 @@ class AudioFolderConfig extends DataClass
     String? folderPath,
     bool? isIncluded,
     bool? isExcluded,
+    Value<double?> customSpeed = const Value.absent(),
     int? updatedAt,
   }) => AudioFolderConfig(
     folderId: folderId ?? this.folderId,
@@ -4740,6 +4776,7 @@ class AudioFolderConfig extends DataClass
     folderPath: folderPath ?? this.folderPath,
     isIncluded: isIncluded ?? this.isIncluded,
     isExcluded: isExcluded ?? this.isExcluded,
+    customSpeed: customSpeed.present ? customSpeed.value : this.customSpeed,
     updatedAt: updatedAt ?? this.updatedAt,
   );
   AudioFolderConfig copyWithCompanion(AudioFolderConfigsCompanion data) {
@@ -4757,6 +4794,9 @@ class AudioFolderConfig extends DataClass
       isExcluded: data.isExcluded.present
           ? data.isExcluded.value
           : this.isExcluded,
+      customSpeed: data.customSpeed.present
+          ? data.customSpeed.value
+          : this.customSpeed,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
@@ -4769,6 +4809,7 @@ class AudioFolderConfig extends DataClass
           ..write('folderPath: $folderPath, ')
           ..write('isIncluded: $isIncluded, ')
           ..write('isExcluded: $isExcluded, ')
+          ..write('customSpeed: $customSpeed, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
@@ -4781,6 +4822,7 @@ class AudioFolderConfig extends DataClass
     folderPath,
     isIncluded,
     isExcluded,
+    customSpeed,
     updatedAt,
   );
   @override
@@ -4792,6 +4834,7 @@ class AudioFolderConfig extends DataClass
           other.folderPath == this.folderPath &&
           other.isIncluded == this.isIncluded &&
           other.isExcluded == this.isExcluded &&
+          other.customSpeed == this.customSpeed &&
           other.updatedAt == this.updatedAt);
 }
 
@@ -4801,6 +4844,7 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
   final Value<String> folderPath;
   final Value<bool> isIncluded;
   final Value<bool> isExcluded;
+  final Value<double?> customSpeed;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const AudioFolderConfigsCompanion({
@@ -4809,6 +4853,7 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
     this.folderPath = const Value.absent(),
     this.isIncluded = const Value.absent(),
     this.isExcluded = const Value.absent(),
+    this.customSpeed = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
@@ -4818,6 +4863,7 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
     this.folderPath = const Value.absent(),
     this.isIncluded = const Value.absent(),
     this.isExcluded = const Value.absent(),
+    this.customSpeed = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   }) : folderId = Value(folderId),
@@ -4829,6 +4875,7 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
     Expression<String>? folderPath,
     Expression<bool>? isIncluded,
     Expression<bool>? isExcluded,
+    Expression<double>? customSpeed,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
   }) {
@@ -4838,6 +4885,7 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
       if (folderPath != null) 'folder_path': folderPath,
       if (isIncluded != null) 'is_included': isIncluded,
       if (isExcluded != null) 'is_excluded': isExcluded,
+      if (customSpeed != null) 'custom_speed': customSpeed,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
     });
@@ -4849,6 +4897,7 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
     Value<String>? folderPath,
     Value<bool>? isIncluded,
     Value<bool>? isExcluded,
+    Value<double?>? customSpeed,
     Value<int>? updatedAt,
     Value<int>? rowid,
   }) {
@@ -4858,6 +4907,7 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
       folderPath: folderPath ?? this.folderPath,
       isIncluded: isIncluded ?? this.isIncluded,
       isExcluded: isExcluded ?? this.isExcluded,
+      customSpeed: customSpeed ?? this.customSpeed,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
     );
@@ -4881,6 +4931,9 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
     if (isExcluded.present) {
       map['is_excluded'] = Variable<bool>(isExcluded.value);
     }
+    if (customSpeed.present) {
+      map['custom_speed'] = Variable<double>(customSpeed.value);
+    }
     if (updatedAt.present) {
       map['updated_at'] = Variable<int>(updatedAt.value);
     }
@@ -4898,6 +4951,7 @@ class AudioFolderConfigsCompanion extends UpdateCompanion<AudioFolderConfig> {
           ..write('folderPath: $folderPath, ')
           ..write('isIncluded: $isIncluded, ')
           ..write('isExcluded: $isExcluded, ')
+          ..write('customSpeed: $customSpeed, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
@@ -8934,6 +8988,7 @@ typedef $$AudioFolderConfigsTableCreateCompanionBuilder =
       Value<String> folderPath,
       Value<bool> isIncluded,
       Value<bool> isExcluded,
+      Value<double?> customSpeed,
       required int updatedAt,
       Value<int> rowid,
     });
@@ -8944,6 +8999,7 @@ typedef $$AudioFolderConfigsTableUpdateCompanionBuilder =
       Value<String> folderPath,
       Value<bool> isIncluded,
       Value<bool> isExcluded,
+      Value<double?> customSpeed,
       Value<int> updatedAt,
       Value<int> rowid,
     });
@@ -8979,6 +9035,11 @@ class $$AudioFolderConfigsTableFilterComposer
 
   ColumnFilters<bool> get isExcluded => $composableBuilder(
     column: $table.isExcluded,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get customSpeed => $composableBuilder(
+    column: $table.customSpeed,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9022,6 +9083,11 @@ class $$AudioFolderConfigsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<double> get customSpeed => $composableBuilder(
+    column: $table.customSpeed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get updatedAt => $composableBuilder(
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
@@ -9057,6 +9123,11 @@ class $$AudioFolderConfigsTableAnnotationComposer
 
   GeneratedColumn<bool> get isExcluded => $composableBuilder(
     column: $table.isExcluded,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get customSpeed => $composableBuilder(
+    column: $table.customSpeed,
     builder: (column) => column,
   );
 
@@ -9109,6 +9180,7 @@ class $$AudioFolderConfigsTableTableManager
                 Value<String> folderPath = const Value.absent(),
                 Value<bool> isIncluded = const Value.absent(),
                 Value<bool> isExcluded = const Value.absent(),
+                Value<double?> customSpeed = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => AudioFolderConfigsCompanion(
@@ -9117,6 +9189,7 @@ class $$AudioFolderConfigsTableTableManager
                 folderPath: folderPath,
                 isIncluded: isIncluded,
                 isExcluded: isExcluded,
+                customSpeed: customSpeed,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),
@@ -9127,6 +9200,7 @@ class $$AudioFolderConfigsTableTableManager
                 Value<String> folderPath = const Value.absent(),
                 Value<bool> isIncluded = const Value.absent(),
                 Value<bool> isExcluded = const Value.absent(),
+                Value<double?> customSpeed = const Value.absent(),
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
               }) => AudioFolderConfigsCompanion.insert(
@@ -9135,6 +9209,7 @@ class $$AudioFolderConfigsTableTableManager
                 folderPath: folderPath,
                 isIncluded: isIncluded,
                 isExcluded: isExcluded,
+                customSpeed: customSpeed,
                 updatedAt: updatedAt,
                 rowid: rowid,
               ),

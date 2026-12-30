@@ -15,6 +15,7 @@ class BackgroundTasksSheet extends ConsumerWidget {
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const BackgroundTasksSheet(),
@@ -24,17 +25,17 @@ class BackgroundTasksSheet extends ConsumerWidget {
   String _statusLabel(AppLocalizations l10n, BackgroundTaskStatus status) {
     switch (status) {
       case BackgroundTaskStatus.queued:
-        return 'Queued';
+        return l10n.taskStatusQueued;
       case BackgroundTaskStatus.preparing:
-        return 'Preparing';
+        return l10n.taskStatusPreparing;
       case BackgroundTaskStatus.running:
-        return 'Active';
+        return l10n.taskStatusActive;
       case BackgroundTaskStatus.paused:
         return l10n.a11yPause;
       case BackgroundTaskStatus.completed:
         return l10n.watchStatsCompleted;
       case BackgroundTaskStatus.failed:
-        return 'Failed';
+        return l10n.taskStatusFailed;
       case BackgroundTaskStatus.cancelled:
         return l10n.cancelBtn;
     }
@@ -62,13 +63,13 @@ class BackgroundTasksSheet extends ConsumerWidget {
     return '${Formatters.formatFileSize(bytesPerSec)}/s';
   }
 
-  String _formatEta(int etaMs) {
+  String _formatEta(AppLocalizations l10n, int etaMs) {
     if (etaMs <= 0) return '';
     final seconds = (etaMs / 1000).ceil();
-    if (seconds < 60) return '${seconds}s left';
+    if (seconds < 60) return l10n.taskEtaSeconds(seconds);
     final minutes = seconds ~/ 60;
     final rem = seconds % 60;
-    return '${minutes}m ${rem}s left';
+    return l10n.taskEtaMinutesSeconds(minutes, rem);
   }
 
   @override
@@ -81,10 +82,10 @@ class BackgroundTasksSheet extends ConsumerWidget {
     final bottomPad = MediaQuery.paddingOf(context).bottom + 24;
 
     return OhBottomSheetContainer(
-      title: 'Background Tasks',
+      title: l10n.backgroundTasksTitle,
       subtitle: state.activeCount > 0
-          ? '${state.activeCount} active'
-          : (tasks.isEmpty ? 'No tasks' : '${tasks.length} total'),
+          ? l10n.backgroundTasksActiveCount(state.activeCount)
+          : l10n.backgroundTasksTotalCount(tasks.length),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.of(context).size.height * 0.72,
@@ -102,7 +103,7 @@ class BackgroundTasksSheet extends ConsumerWidget {
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'No background tasks yet.',
+                      l10n.backgroundTasksEmpty,
                       style: TextStyle(
                         color: colors.textSecondary,
                         fontSize: 13.5,
@@ -122,8 +123,9 @@ class BackgroundTasksSheet extends ConsumerWidget {
                         child: TextButton(
                           onPressed: manager.clearCompleted,
                           child: Text(
-                            'Clear Completed',
-                            style: TextStyle(color: colors.accent, fontSize: 12.5),
+                            l10n.backgroundTasksClearCompleted,
+                            style:
+                                TextStyle(color: colors.accent, fontSize: 12.5),
                           ),
                         ),
                       ),
@@ -142,7 +144,7 @@ class BackgroundTasksSheet extends ConsumerWidget {
                             ? '${Formatters.formatFileSize(task.bytesProcessed)} / ${Formatters.formatFileSize(task.totalBytes)}'
                             : '';
                         final speedText = _formatSpeed(task.speedBytesPerSec);
-                        final etaText = _formatEta(task.etaMs);
+                        final etaText = _formatEta(l10n, task.etaMs);
                         final metaParts = [
                           if (bytesText.isNotEmpty) bytesText,
                           if (speedText.isNotEmpty) speedText,

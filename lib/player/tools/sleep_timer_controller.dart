@@ -1,3 +1,18 @@
+enum SleepTimerStopAction {
+  pausePlayback('pause'),
+  stopServiceAndClose('stop_service');
+
+  const SleepTimerStopAction(this.key);
+  final String key;
+
+  static SleepTimerStopAction fromKey(String? key) {
+    return SleepTimerStopAction.values.firstWhere(
+      (e) => e.key == key,
+      orElse: () => SleepTimerStopAction.pausePlayback,
+    );
+  }
+}
+
 sealed class SleepTimerMode {
   const SleepTimerMode();
 }
@@ -20,6 +35,16 @@ class SleepTimerEndOfVideo extends SleepTimerMode {
   const SleepTimerEndOfVideo();
 }
 
+class SleepTimerTrackCount extends SleepTimerMode {
+  const SleepTimerTrackCount({
+    required this.remainingTracks,
+    required this.totalTracks,
+  });
+
+  final int remainingTracks;
+  final int totalTracks;
+}
+
 class SleepTimerController {
   const SleepTimerController._();
 
@@ -34,6 +59,33 @@ class SleepTimerController {
   }
 
   static SleepTimerMode startEndOfVideo() => const SleepTimerEndOfVideo();
+
+  static SleepTimerMode startTrackCount(int tracks) {
+    if (tracks <= 0) return const SleepTimerOff();
+    return SleepTimerTrackCount(
+      remainingTracks: tracks,
+      totalTracks: tracks,
+    );
+  }
+
+  static ({SleepTimerMode mode, bool shouldPause}) decrementTrack(
+    SleepTimerMode mode,
+  ) {
+    if (mode is! SleepTimerTrackCount) {
+      return (mode: mode, shouldPause: false);
+    }
+    final next = mode.remainingTracks - 1;
+    if (next <= 0) {
+      return (mode: const SleepTimerOff(), shouldPause: true);
+    }
+    return (
+      mode: SleepTimerTrackCount(
+        remainingTracks: next,
+        totalTracks: mode.totalTracks,
+      ),
+      shouldPause: false,
+    );
+  }
 
   static double computeFadeMultiplier(
     SleepTimerMode mode, {
@@ -75,8 +127,16 @@ class SleepTimerController {
         return null;
       case SleepTimerEndOfVideo():
         return 'END';
+      case SleepTimerTrackCount(:final remainingTracks):
+        return '${remainingTracks}T';
       case SleepTimerCountdown(:final remainingMs):
         final totalSec = (remainingMs ~/ 1000) < 0 ? 0 : (remainingMs ~/ 1000);
+        if (totalSec >= 3600) {
+          final hours = (totalSec ~/ 3600).toString().padLeft(2, '0');
+          final mins = ((totalSec % 3600) ~/ 60).toString().padLeft(2, '0');
+          final secs = (totalSec % 60).toString().padLeft(2, '0');
+          return '$hours:$mins:$secs';
+        }
         final mins = (totalSec ~/ 60).toString().padLeft(2, '0');
         final secs = (totalSec % 60).toString().padLeft(2, '0');
         return '$mins:$secs';

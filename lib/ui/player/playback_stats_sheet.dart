@@ -74,6 +74,9 @@ class PlaybackStatsSheet extends StatelessWidget {
                               ),
                             ),
                             IconButton(
+                              tooltip: MaterialLocalizations.of(
+                                context,
+                              ).closeButtonTooltip,
                               visualDensity: VisualDensity.compact,
                               onPressed: onDismiss,
                               icon: const Icon(
@@ -193,7 +196,8 @@ class PlaybackStatsSheet extends StatelessWidget {
                                   Switch(
                                     value: forceSdr,
                                     activeTrackColor: accent,
-                                    activeThumbColor: Colors.black,
+                                    activeThumbColor:
+                                        OHTheme.contrastSafeOnColor(accent),
                                     onChanged: onToggleForceSdr,
                                   ),
                                 ],
@@ -236,7 +240,8 @@ class PlaybackStatsSheet extends StatelessWidget {
                                   Switch(
                                     value: nightVisualFilter,
                                     activeTrackColor: accent,
-                                    activeThumbColor: Colors.black,
+                                    activeThumbColor:
+                                        OHTheme.contrastSafeOnColor(accent),
                                     onChanged: onToggleNightFilter,
                                   ),
                                 ],

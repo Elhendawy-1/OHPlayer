@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 class SubtitlePathGuard {
@@ -20,10 +19,6 @@ class SubtitlePathGuard {
         final prefix = rootCanonical.endsWith(p.separator)
             ? rootCanonical
             : '$rootCanonical${p.separator}';
-        if (!kIsWeb &&
-            (Platform.isWindows || Platform.isMacOS || Platform.isIOS)) {
-          return targetCanonical.toLowerCase().startsWith(prefix.toLowerCase());
-        }
         return targetCanonical.startsWith(prefix);
       });
     } catch (_) {

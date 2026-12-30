@@ -378,8 +378,8 @@ void main() {
       expect(find.text('dune.mkv'), findsOneWidget);
       expect(find.text('ep1.mp3'), findsOneWidget);
       expect(find.text('USB-128'), findsOneWidget);
-      expect(find.text('OH Player Trash'), findsNWidgets(2));
-      expect(find.text('Device Gallery Trash'), findsNothing);
+      expect(find.text('OH Player Recycle Bin'), findsNWidgets(2));
+      expect(find.text('System Trash'), findsNothing);
       expect(find.textContaining('27 days left'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
 
@@ -640,8 +640,8 @@ void main() {
 
       expect(find.text('camera.mp4'), findsOneWidget);
       expect(find.text('movie.mkv'), findsOneWidget);
-      expect(find.text('Device Gallery Trash'), findsOneWidget);
-      expect(find.text('OH Player Trash'), findsOneWidget);
+      expect(find.text('System Trash'), findsOneWidget);
+      expect(find.text('OH Player Recycle Bin'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

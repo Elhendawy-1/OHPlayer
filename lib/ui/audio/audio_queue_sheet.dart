@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/oh_theme.dart';
@@ -7,6 +8,7 @@ import '../../l10n/app_localizations.dart';
 import '../components/oh_dialogs.dart';
 import '../player/player_controller.dart';
 import 'audio_playback_notifier.dart';
+import 'audio_queues_manager_sheet.dart';
 
 class AudioQueueSheet extends ConsumerWidget {
   const AudioQueueSheet({
@@ -22,6 +24,7 @@ class AudioQueueSheet extends ConsumerWidget {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => AudioQueueSheet(engineFactory: engineFactory),
@@ -33,9 +36,27 @@ class AudioQueueSheet extends ConsumerWidget {
     final l10n = AppLocalizations.of(context)!;
     final oh = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final audioState = ref.watch(audioPlaybackProvider);
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
+    final audioState = ref.watch(
+      audioPlaybackProvider.select(
+        (s) => (
+          queue: s.queue,
+          queues: s.queues,
+          activeQueue: s.activeQueue,
+          activeQueueId: s.activeQueueId,
+          currentIndex: s.currentIndex,
+          repeatMode: s.repeatMode,
+          shuffleEnabled: s.shuffleEnabled,
+          isPlaying: s.isPlaying,
+        ),
+      ),
+    );
     final notifier = ref.read(audioPlaybackProvider.notifier);
     final queue = audioState.queue;
+    final queues = audioState.queues;
+    final queueCount = queues.isEmpty ? 1 : queues.length;
+    final activeQueueName =
+        audioState.activeQueue?.name ?? AudioQueueManager.defaultQueueName;
     final hasUpcoming =
         queue.length > 1 && audioState.currentIndex >= 0;
 
@@ -51,12 +72,129 @@ class AudioQueueSheet extends ConsumerWidget {
 
     return OhBottomSheetContainer(
       title: l10n.audioQueueTitle,
-      subtitle: Formatters.ltrIsolate('${queue.length}'),
+      subtitle: Formatters.ltrIsolate(
+        '${l10n.audioTracksCountPlural(queue.length)} · ${l10n.audioQueueCountBadge(queueCount, AudioQueueManager.maxQueues)}',
+      ),
+      trailing: TextButton.icon(
+        key: const ValueKey('audio_queue_manage_btn'),
+        onPressed: () => AudioQueuesManagerSheet.show(context),
+        icon: Icon(Icons.layers_rounded, size: 17, color: accent),
+        label: Text(
+          l10n.audioManageQueues,
+          style: TextStyle(
+            color: accent,
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Top Queue Switcher Bar
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Container(
+              key: const ValueKey('audio_queue_switcher_bar'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: oh.surfaceElevated,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: oh.borderHairline),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.playlist_play_rounded, color: accent, size: 19),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          activeQueueName,
+                          key: const ValueKey('audio_queue_active_name'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: oh.textPrimary,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        key: const ValueKey('audio_queue_count_badge'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(50),
+                          border: Border.all(
+                            color: accent.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            l10n.audioQueueCountBadge(
+                              queueCount,
+                              AudioQueueManager.maxQueues,
+                            ),
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (queues.length > 1) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 32,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: queues.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 6),
+                        itemBuilder: (ctx, idx) {
+                          final q = queues[idx];
+                          final isSelected = q.id == audioState.activeQueueId;
+                          return ChoiceChip(
+                            key: ValueKey('audio_queue_switch_chip_${q.id}'),
+                            showCheckmark: false,
+                            label: Text(
+                              q.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            selected: isSelected,
+                            selectedColor: accent,
+                            backgroundColor: oh.surfaceCard,
+                            visualDensity: VisualDensity.compact,
+                            labelStyle: TextStyle(
+                              color: isSelected ? onAccent : oh.textPrimary,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            side: BorderSide(
+                              color: isSelected ? accent : oh.borderHairline,
+                            ),
+                            onSelected: (_) => notifier.switchQueue(q.id),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -66,7 +204,7 @@ class AudioQueueSheet extends ConsumerWidget {
                     Icons.shuffle_rounded,
                     size: 16,
                     color: audioState.shuffleEnabled
-                        ? oh.onAccent
+                        ? onAccent
                         : oh.textSecondary,
                   ),
                   label: Text(
@@ -75,7 +213,7 @@ class AudioQueueSheet extends ConsumerWidget {
                         : l10n.audioShuffleOff,
                     style: TextStyle(
                       color: audioState.shuffleEnabled
-                          ? oh.onAccent
+                          ? onAccent
                           : oh.textPrimary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -96,14 +234,14 @@ class AudioQueueSheet extends ConsumerWidget {
                     repeatIcon,
                     size: 16,
                     color: audioState.repeatMode != AudioRepeatMode.off
-                        ? oh.onAccent
+                        ? onAccent
                         : oh.textSecondary,
                   ),
                   label: Text(
                     repeatLabel,
                     style: TextStyle(
                       color: audioState.repeatMode != AudioRepeatMode.off
-                          ? oh.onAccent
+                          ? onAccent
                           : oh.textPrimary,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -151,11 +289,18 @@ class AudioQueueSheet extends ConsumerWidget {
             )
           else
             Flexible(
-              child: ReorderableListView.builder(
-                shrinkWrap: true,
-                buildDefaultDragHandles: false,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                itemCount: queue.length,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: (queue.length * 76.0 + 24.0).clamp(
+                    120.0,
+                    MediaQuery.sizeOf(context).height * 0.58,
+                  ),
+                ),
+                child: ReorderableListView.builder(
+                  buildDefaultDragHandles: false,
+                  scrollCacheExtent: const ScrollCacheExtent.pixels(500),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  itemCount: queue.length,
                 proxyDecorator: (child, index, animation) {
                   return AnimatedBuilder(
                     animation: animation,
@@ -252,7 +397,12 @@ class AudioQueueSheet extends ConsumerWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             IconButton(
+                              tooltip: l10n.playlistRemoveItem,
                               visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
                               icon: Icon(
                                 Icons.close_rounded,
                                 size: 18,
@@ -280,6 +430,7 @@ class AudioQueueSheet extends ConsumerWidget {
                     ),
                   );
                 },
+              ),
               ),
             ),
         ],

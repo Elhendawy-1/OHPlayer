@@ -114,7 +114,7 @@ void main() {
       expect(byKind[SmartPlaylistKind.continueWatching]!.length, 1);
     });
 
-    test('OfflineBackupService encodes and restores .ohbackup JSON safely', () {
+    test('OfflineBackupService encodes v2 and restores v1 & v2 .ohbackup JSON safely', () {
       const ext = ExtendedMetadataState(
         folders: {
           'courses': FolderExtraConfig(
@@ -129,14 +129,53 @@ void main() {
         extendedMetadata: ext,
         preferences: const {'skipSilenceEnabled': true},
         favoriteUris: const ['qa://movies/dune_4k.mkv'],
+        audioQueuesJson: '{"activeId":"default"}',
+        audioStatsJson: '{"totalListeningSec":120}',
+        audioCustomizationJson: '{"splitMultiArtists":true}',
+        audioLyricsJson: '{"userRaw":{}}',
+        playlists: const [
+          {'name': 'Study', 'mediaType': 'audio', 'uris': ['qa://audio/1.mp3']},
+        ],
+        bookmarks: const [
+          {'contentUri': 'qa://movies/dune_4k.mkv', 'positionMs': 5000, 'label': 'Intro'},
+        ],
+        audioFolderConfigs: const [
+          {'folderId': 'music', 'customSpeed': 1.25},
+        ],
       );
       final decoded = OfflineBackupService.decodeBackup(json);
       expect(decoded.ok, isTrue);
+      expect(decoded.schemaVersion, 2);
+      expect(decoded.errorCode, isNull);
       expect(decoded.extendedMetadata!.folderFor('courses').defaultSpeed, 1.5);
       expect(decoded.favoriteUris, ['qa://movies/dune_4k.mkv']);
+      expect(decoded.audioQueuesJson, '{"activeId":"default"}');
+      expect(decoded.audioStatsJson, '{"totalListeningSec":120}');
+      expect(decoded.audioCustomizationJson, '{"splitMultiArtists":true}');
+      expect(decoded.audioLyricsJson, '{"userRaw":{}}');
+      expect(decoded.playlists.length, 1);
+      expect(decoded.bookmarks.length, 1);
+      expect(decoded.audioFolderConfigs.length, 1);
+      expect(decoded.payload?.schemaVersion, 2);
+
+      // Backward compatibility with legacy v1 backups
+      final legacyV1 = OfflineBackupService.decodeBackup(
+        '{"app":"OHPlayer","schemaVersion":1,"preferences":{"a":1},"favoriteUris":["u1"]}',
+      );
+      expect(legacyV1.ok, isTrue);
+      expect(legacyV1.schemaVersion, 1);
+      expect(legacyV1.favoriteUris, ['u1']);
+      expect(legacyV1.audioQueuesJson, isNull);
 
       final bad = OfflineBackupService.decodeBackup('{"app":"Other"}');
       expect(bad.ok, isFalse);
+      expect(bad.errorCode, 'invalid_format');
+
+      final futureVersion = OfflineBackupService.decodeBackup(
+        '{"app":"OHPlayer","schemaVersion":99}',
+      );
+      expect(futureVersion.ok, isFalse);
+      expect(futureVersion.errorCode, 'unsupported_version');
     });
 
     test('StudyProgressAnalyzer calculates completion % and Markdown export', () {

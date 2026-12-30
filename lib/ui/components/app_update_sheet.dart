@@ -6,6 +6,7 @@ import '../../core/util/formatters.dart';
 import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import 'oh_dialogs.dart';
+import 'oh_top_toast.dart';
 
 /// Non-blocking update bottom sheet supporting parallel multi-stream progress,
 /// smoothed speed & ETA, pause/resume, cancel, retry, storage & SHA-256
@@ -16,6 +17,7 @@ class AppUpdateSheet extends ConsumerWidget {
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const AppUpdateSheet(),
@@ -49,8 +51,10 @@ class AppUpdateSheet extends ConsumerWidget {
   ) async {
     final opened = await notifier.openDownloadInBrowser();
     if (!opened && context.mounted) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text(l10n.updateBrowserOpenFailedNotice)),
+      showOhTopToast(
+        context,
+        l10n.updateBrowserOpenFailedNotice,
+        icon: Icons.error_outline_rounded,
       );
     }
   }
@@ -179,6 +183,43 @@ class AppUpdateSheet extends ConsumerWidget {
                 ),
               ),
             ],
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('update_performance_recommendation_card'),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: badgeColor.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(OHRadii.md),
+                border: Border.all(
+                  color: badgeColor.withValues(alpha: 0.28),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(
+                      Icons.auto_awesome_rounded,
+                      color: badgeColor,
+                      size: 17,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      l10n.updatePerformanceRecommendation,
+                      style: TextStyle(
+                        color: colors.textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 14),
             if (isDownloading || isPaused) ...[
               Text(
@@ -197,6 +238,8 @@ class AppUpdateSheet extends ConsumerWidget {
                 child: LinearProgressIndicator(
                   value: state.totalBytes > 0 ? state.downloadProgress : null,
                   minHeight: 7,
+                  semanticsLabel: l10n.updateDownloadingLabel,
+                  semanticsValue: state.totalBytes > 0 ? '$pct%' : null,
                   backgroundColor: colors.surfaceElevated,
                   valueColor: AlwaysStoppedAnimation<Color>(
                     isPaused ? colors.warning : badgeColor,

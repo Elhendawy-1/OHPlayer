@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/theme/oh_theme.dart';
+import '../../core/util/formatters.dart';
 import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
+import '../components/oh_dialogs.dart';
 
 /// Bottom sheet for configuring Skip Silence DSP preferences.
 class SkipSilenceSettingsSheet extends ConsumerWidget {
@@ -13,6 +15,7 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
   static Future<void> show(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const SkipSilenceSettingsSheet(),
@@ -99,6 +102,16 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).closeButtonTooltip,
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(
+                      Icons.close_rounded,
+                      color: c.textSecondary,
+                      size: 20,
                     ),
                   ),
                 ],
@@ -209,7 +222,9 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
               _SliderRow(
                 sliderKey: const ValueKey('skip_silence_min_duration_slider'),
                 label: l10n.skipSilenceMinDurationLabel,
-                valueText: '${minDurationSec.toStringAsFixed(1)}$seconds',
+                valueText: Formatters.ltrIsolate(
+                  '${minDurationSec.toStringAsFixed(1)}$seconds',
+                ),
                 value: minDurationSec,
                 min: 0.3,
                 max: 2.0,
@@ -224,7 +239,9 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
               _SliderRow(
                 sliderKey: const ValueKey('skip_silence_retained_pause_slider'),
                 label: l10n.skipSilenceRetainedPauseLabel,
-                valueText: '${retainedPauseSec.toStringAsFixed(1)}$seconds',
+                valueText: Formatters.ltrIsolate(
+                  '${retainedPauseSec.toStringAsFixed(1)}$seconds',
+                ),
                 value: retainedPauseSec,
                 min: 0.1,
                 max: 0.6,
@@ -239,7 +256,9 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
               _SliderRow(
                 sliderKey: const ValueKey('skip_silence_speech_padding_slider'),
                 label: l10n.skipSilenceSpeechPreservationPadding,
-                valueText: '${speechPaddingMs.round()}$milliseconds',
+                valueText: Formatters.ltrIsolate(
+                  '${speechPaddingMs.round()}$milliseconds',
+                ),
                 value: speechPaddingMs,
                 min: 80,
                 max: 300,
@@ -307,7 +326,12 @@ class SkipSilenceSettingsSheet extends ConsumerWidget {
                     ),
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
-                  onPressed: () => notifier.resetSkipSilenceDefaults(),
+                  onPressed: () async {
+                    await notifier.resetSkipSilenceDefaults();
+                    if (context.mounted) {
+                      showOhSnackBar(context, l10n.skipSilenceResetNotice);
+                    }
+                  },
                   icon: Icon(Icons.restore_rounded, color: accent, size: 18),
                   label: Text(
                     l10n.skipSilenceRestoreDefaultsBtn,
@@ -385,20 +409,23 @@ class _SliderRow extends StatelessWidget {
             ),
           ],
         ),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            activeTrackColor: accent,
-            inactiveTrackColor: c.surfaceElevated,
-            thumbColor: accent,
-            overlayColor: accent.withValues(alpha: 0.15),
-          ),
-          child: Slider(
-            key: sliderKey,
-            value: value,
-            min: min,
-            max: max,
-            divisions: divisions,
-            onChanged: onChanged,
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: accent,
+              inactiveTrackColor: c.surfaceElevated,
+              thumbColor: accent,
+              overlayColor: accent.withValues(alpha: 0.15),
+            ),
+            child: Slider(
+              key: sliderKey,
+              value: value,
+              min: min,
+              max: max,
+              divisions: divisions,
+              onChanged: onChanged,
+            ),
           ),
         ),
       ],

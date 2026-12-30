@@ -5,39 +5,13 @@ import 'package:oh_player/core/theme/oh_theme.dart';
 
 void main() {
   group('DecoderMode', () {
-    test('uses videotoolbox on iOS and mediacodec-copy on Android for HW mode', () {
-      expect(
-        DecoderMode.hardware.mpvHwdecForPlatform(isIos: true, isAndroid: false),
-        'videotoolbox',
-      );
-      expect(
-        DecoderMode.hardware.mpvHwdecForPlatform(isIos: false, isAndroid: true),
-        'mediacodec-copy',
-      );
-      expect(
-        DecoderMode.autoHwPlus
-            .mpvHwdecForPlatform(isIos: true, isAndroid: false),
-        'auto-safe',
-      );
-      expect(
-        DecoderMode.software.mpvHwdecForPlatform(isIos: true, isAndroid: false),
-        'no',
-      );
-      expect(
-        DecoderMode.autoHwPlus
-            .explicitMpvHwdecForPlatform(isIos: false, isAndroid: true),
-        isNull,
-      );
-      expect(
-        DecoderMode.hardware
-            .explicitMpvHwdecForPlatform(isIos: false, isAndroid: true),
-        'mediacodec-copy',
-      );
-      expect(
-        DecoderMode.software
-            .explicitMpvHwdecForPlatform(isIos: true, isAndroid: false),
-        'no',
-      );
+    test('uses mediacodec-copy for Android HW mode and clean fallbacks', () {
+      expect(DecoderMode.autoHwPlus.mpvHwdec, 'auto-safe');
+      expect(DecoderMode.hardware.mpvHwdec, 'mediacodec-copy');
+      expect(DecoderMode.software.mpvHwdec, 'no');
+      expect(DecoderMode.autoHwPlus.explicitMpvHwdec, isNull);
+      expect(DecoderMode.hardware.explicitMpvHwdec, 'mediacodec-copy');
+      expect(DecoderMode.software.explicitMpvHwdec, 'no');
     });
 
     test('shortLabel and next cycle cleanly', () {
@@ -96,9 +70,12 @@ void main() {
       expect(caps.hasStylus, isTrue);
     });
 
-    test('recognizes Apple vendor cleanly', () {
-      expect(OemVendor.fromManufacturer('Apple'), OemVendor.apple);
-      expect(OemVendor.fromManufacturer('Browser', isWeb: true), OemVendor.web);
+    test('recognizes Android OEM vendors cleanly', () {
+      expect(OemVendor.fromManufacturer('Samsung'), OemVendor.samsung);
+      expect(OemVendor.fromManufacturer('Xiaomi'), OemVendor.xiaomi);
+      expect(OemVendor.fromManufacturer('OnePlus'), OemVendor.oppoRealme);
+      expect(OemVendor.fromManufacturer('Google'), OemVendor.google);
+      expect(OemVendor.fromManufacturer('UnknownOEM'), OemVendor.other);
     });
   });
 

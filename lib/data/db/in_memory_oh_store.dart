@@ -302,6 +302,9 @@ class InMemoryOHStore implements OHDataStore {
       isExcluded: entry.isExcluded.present
           ? entry.isExcluded.value
           : (existing?.isExcluded ?? false),
+      customSpeed: entry.customSpeed.present
+          ? entry.customSpeed.value
+          : existing?.customSpeed,
       updatedAt: entry.updatedAt.present
           ? entry.updatedAt.value
           : (existing?.updatedAt ?? DateTime.now().millisecondsSinceEpoch),
@@ -340,6 +343,35 @@ class InMemoryOHStore implements OHDataStore {
           : (existing?.folderPath ?? ''),
       isIncluded: isIncluded,
       isExcluded: isExcluded,
+      customSpeed: existing?.customSpeed,
+      updatedAt: now,
+    );
+    _audioFoldersCtrl.add(_sortedAudioFolders());
+    return 1;
+  }
+
+  @override
+  Future<int> setAudioFolderSpeed(
+    String folderId, {
+    required String folderName,
+    String folderPath = '',
+    double? customSpeed,
+  }) async {
+    if (folderId.isEmpty) return 0;
+    final existing = _audioFolders[folderId];
+    final safeSpeed = customSpeed?.clamp(0.25, 3.0).toDouble();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    _audioFolders[folderId] = AudioFolderConfig(
+      folderId: folderId,
+      folderName: folderName.isNotEmpty
+          ? folderName
+          : (existing?.folderName ?? folderId),
+      folderPath: folderPath.isNotEmpty
+          ? folderPath
+          : (existing?.folderPath ?? ''),
+      isIncluded: existing?.isIncluded ?? true,
+      isExcluded: existing?.isExcluded ?? false,
+      customSpeed: safeSpeed,
       updatedAt: now,
     );
     _audioFoldersCtrl.add(_sortedAudioFolders());
@@ -1113,6 +1145,7 @@ class InMemoryOHStore implements OHDataStore {
         folderPath: newFolderPath ?? oldAudioCfg.folderPath,
         isIncluded: oldAudioCfg.isIncluded,
         isExcluded: oldAudioCfg.isExcluded,
+        customSpeed: oldAudioCfg.customSpeed,
         updatedAt: now,
       );
       dirty.add('audioFolders');

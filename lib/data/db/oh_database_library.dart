@@ -129,6 +129,48 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
   }
 
   @override
+  Future<int> setAudioFolderSpeed(
+    String folderId, {
+    required String folderName,
+    String folderPath = '',
+    double? customSpeed,
+  }) {
+    if (folderId.isEmpty) return Future.value(0);
+    final safeSpeed = customSpeed?.clamp(0.25, 3.0).toDouble();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    return transaction(() async {
+      final existing = await getAudioFolderConfig(folderId);
+      if (existing != null) {
+        final effectiveName = folderName.isNotEmpty
+            ? folderName
+            : (existing.folderName.isNotEmpty ? existing.folderName : folderId);
+        return (update(audioFolderConfigs)
+              ..where((t) => t.folderId.equals(folderId)))
+            .write(
+          AudioFolderConfigsCompanion(
+            folderName: Value(effectiveName),
+            folderPath: folderPath.isNotEmpty
+                ? Value(folderPath)
+                : const Value.absent(),
+            customSpeed: Value(safeSpeed),
+            updatedAt: Value(now),
+          ),
+        );
+      }
+      await upsertAudioFolderConfig(
+        AudioFolderConfigsCompanion.insert(
+          folderId: folderId,
+          folderName: folderName.isEmpty ? folderId : folderName,
+          folderPath: Value(folderPath),
+          customSpeed: Value(safeSpeed),
+          updatedAt: now,
+        ),
+      );
+      return 1;
+    });
+  }
+
+  @override
   Future<int> deleteAudioFolderConfig(String folderId) {
     return (delete(audioFolderConfigs)
           ..where((t) => t.folderId.equals(folderId)))
@@ -699,6 +741,7 @@ mixin _OHDatabaseLibraryMixin on _$OHDatabase implements OHDataStore {
             folderPath: Value(newFolderPath ?? oldAudioCfg.folderPath),
             isIncluded: Value(oldAudioCfg.isIncluded),
             isExcluded: Value(oldAudioCfg.isExcluded),
+            customSpeed: Value(oldAudioCfg.customSpeed),
             updatedAt: now,
           ),
         );

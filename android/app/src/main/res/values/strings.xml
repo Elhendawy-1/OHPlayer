@@ -29,6 +29,12 @@
     <string name="widget_audio_badge">Audio</string>
     <string name="widget_video_badge">Video</string>
 
+    <!-- Audio Player Home Widget -->
+    <string name="widget_audio_desc">Pure OLED Audio Player widget with album art, favorite toggle &amp; instant transport controls</string>
+    <string name="widget_audio_badge_label">OH Audio</string>
+    <string name="widget_audio_empty_title">OH Audio Player</string>
+    <string name="widget_audio_empty_artist">Tap to open your audio library</string>
+
     <!-- Interactive Picture-in-Picture (PiP) Remote Actions -->
     <string name="pip_action_play">Play</string>
     <string name="pip_action_pause">Pause</string>
@@ -46,6 +52,9 @@
     <string name="notif_action_pause">Pause</string>
     <string name="notif_action_next">Next</string>
     <string name="notif_action_stop">Stop</string>
+    <string name="notif_action_favorite">Favorite</string>
+    <string name="notif_action_shuffle">Shuffle</string>
+    <string name="notif_action_repeat">Repeat</string>
 
     <!-- Offline Clip & Audio Export Progress Service -->
     <string name="notif_export_channel_name">Clip Export</string>

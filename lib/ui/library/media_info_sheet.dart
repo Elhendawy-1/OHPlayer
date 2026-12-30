@@ -15,6 +15,7 @@ class MediaInfoSheet extends StatelessWidget {
   static Future<void> show(BuildContext context, {required VideoItem video}) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => MediaInfoSheet(video: video),
@@ -52,6 +53,7 @@ class MediaInfoSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final pathText =
         video.filePath.isNotEmpty ? video.filePath : video.contentUri;
@@ -119,9 +121,9 @@ class MediaInfoSheet extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: OHPalette.surfaceElevated,
+                color: colors.surfaceElevated,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: OHPalette.borderHairline),
+                border: Border.all(color: colors.borderHairline),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -131,8 +133,8 @@ class MediaInfoSheet extends StatelessWidget {
                       Expanded(
                         child: Text(
                           l10n.mediaInfoPath,
-                          style: const TextStyle(
-                            color: OHPalette.textSecondary,
+                          style: TextStyle(
+                            color: colors.textSecondary,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w600,
                           ),
@@ -159,8 +161,8 @@ class MediaInfoSheet extends StatelessWidget {
                   ),
                   Text(
                     Formatters.ltrIsolate(pathText),
-                    style: const TextStyle(
-                      color: OHPalette.textMuted,
+                    style: TextStyle(
+                      color: colors.textMuted,
                       fontSize: 11,
                     ),
                   ),
@@ -182,6 +184,7 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
       child: Row(
@@ -190,8 +193,8 @@ class _InfoRow extends StatelessWidget {
             flex: 2,
             child: Text(
               label,
-              style: const TextStyle(
-                color: OHPalette.textSecondary,
+              style: TextStyle(
+                color: colors.textSecondary,
                 fontSize: 12.5,
               ),
             ),
@@ -203,8 +206,8 @@ class _InfoRow extends StatelessWidget {
               textAlign: TextAlign.end,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: OHPalette.textPrimary,
+              style: TextStyle(
+                color: colors.textPrimary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
               ),

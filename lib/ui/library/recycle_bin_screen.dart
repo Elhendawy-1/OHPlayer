@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' show DateFormat;
 
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/selection/selection_controller.dart';
@@ -15,6 +15,7 @@ import '../../l10n/app_localizations.dart';
 import '../components/oh_dialogs.dart';
 import 'file_operations_sheets.dart';
 import 'library_notifier.dart';
+import 'media_action_coordinator.dart';
 
 enum RecycleBinItemType { video, audio, folder }
 
@@ -248,6 +249,10 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
   Future<String?> _pickFallbackRestoreFolder() async {
     final l10n = AppLocalizations.of(context)!;
     final libState = ref.read(libraryProvider);
+    final notifier = ref.read(libraryProvider.notifier);
+    final volumes =
+        await ref.read(platformBridgeProvider).getExternalStorageVolumesTyped();
+    if (!mounted) return null;
     final options = <TargetFolderOption>[
       for (final f in libState.visibleFolders)
         if (f.dirPath.isNotEmpty)
@@ -268,14 +273,55 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
     TargetFolderOption? picked;
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => MoveToFolderBottomSheet(
         folders: options,
         title: l10n.recycleBinRestoreToFallback,
+        storageVolumes: volumes,
+        loadChildren: (dirPath, treeUri) =>
+            MediaActionCoordinator.loadSubfoldersForPicker(
+          bridge: ref.read(platformBridgeProvider),
+          fallbackFolders: options,
+          dirPath: dirPath,
+          treeUri: treeUri,
+        ),
+        onCreateFolderInCurrent: (parentPath, parentTreeUri, name) async {
+          final res = await ref.read(platformBridgeProvider).createFolder(
+                parentPath: parentPath,
+                folderName: name,
+                parentTreeUri: parentTreeUri,
+              );
+          final createdPath = res.path.isNotEmpty ? res.path : res.documentUri;
+          if (!res.success || createdPath.isEmpty) return null;
+          return TargetFolderOption(
+            path: createdPath,
+            displayName: res.displayName.isNotEmpty ? res.displayName : name,
+            relativePath: res.relativePath.isNotEmpty
+                ? res.relativePath
+                : VideoFileOperationMath.formatRelativeDisplayPath(createdPath),
+            treeUri: res.treeUri.isNotEmpty ? res.treeUri : parentTreeUri,
+            isExternal: parentTreeUri != null && parentTreeUri.isNotEmpty,
+          );
+        },
         onSelectFolder: (target) => picked = target,
         onConfirm: (target) => picked = target,
-        onCreateFolderAndMove: (_, _) {},
+        onCreateFolderAndMove: (parentPath, folderName) async {
+          final created =
+              await notifier.createFolderInParent(parentPath, folderName);
+          if (created != null) {
+            final path =
+                created.dirPath.isNotEmpty ? created.dirPath : created.folderId;
+            picked = TargetFolderOption(
+              path: path,
+              displayName: created.folderName,
+              relativePath:
+                  VideoFileOperationMath.formatRelativeDisplayPath(path),
+            );
+          }
+        },
       ),
     );
     return picked?.path;
@@ -642,8 +688,16 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
         final isSel = _selection.isSelectionMode;
         final selectedItems =
             entries.where((e) => _selection.isSelected(e.id)).toList();
+        final onAccent = OHTheme.contrastSafeOnColor(accent);
 
-        return Scaffold(
+        return PopScope(
+          canPop: !isSel,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop && _selection.isSelectionMode) {
+              _selection.exit();
+            }
+          },
+          child: Scaffold(
           backgroundColor: colors.background,
           appBar: isSel
               ? PreferredSize(
@@ -695,8 +749,8 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                             _isBusy ? null : () => _handleEmptyBin(entries),
                         child: Text(
                           l10n.recycleBinEmptyAction,
-                          style: const TextStyle(
-                            color: OHPalette.cinemaRed,
+                          style: TextStyle(
+                            color: colors.danger,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -725,9 +779,9 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: OHPalette.glassFill,
+                        color: colors.glassFill,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: OHPalette.glassStroke),
+                        border: Border.all(color: colors.glassStroke),
                       ),
                       child: Row(
                         children: [
@@ -735,10 +789,9 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(
                                 backgroundColor: accent,
-                                foregroundColor: Colors.black,
-                                disabledBackgroundColor:
-                                    OHPalette.surfaceElevated,
-                                disabledForegroundColor: OHPalette.textMuted,
+                                foregroundColor: onAccent,
+                                disabledBackgroundColor: colors.surfaceElevated,
+                                disabledForegroundColor: colors.textMuted,
                                 minimumSize: const Size.fromHeight(48),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -762,11 +815,10 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                           Expanded(
                             child: FilledButton.icon(
                               style: FilledButton.styleFrom(
-                                backgroundColor: OHPalette.cinemaRed,
+                                backgroundColor: colors.danger,
                                 foregroundColor: Colors.white,
-                                disabledBackgroundColor:
-                                    OHPalette.surfaceElevated,
-                                disabledForegroundColor: OHPalette.textMuted,
+                                disabledBackgroundColor: colors.surfaceElevated,
+                                disabledForegroundColor: colors.textMuted,
                                 minimumSize: const Size.fromHeight(48),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -798,6 +850,7 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                   ),
                 )
               : null,
+          ),
         );
       },
     );
@@ -813,6 +866,7 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
     required bool isLoading,
     required String? errorMessage,
   }) {
+    final colors = context.ohColors;
     if (isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -824,16 +878,16 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.error_outline_rounded,
                 size: 44,
-                color: OHPalette.cinemaRed,
+                color: colors.danger,
               ),
               const SizedBox(height: 12),
               Text(
                 errorMessage,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: OHPalette.textSecondary),
+                style: TextStyle(color: colors.textSecondary),
               ),
               if (widget.onRetry != null) ...[
                 const SizedBox(height: 14),
@@ -855,17 +909,17 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.delete_outline_rounded,
                 size: 48,
-                color: OHPalette.textMuted,
+                color: colors.textMuted,
               ),
               const SizedBox(height: 14),
               Text(
                 l10n.recycleBinEmptyTitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: OHPalette.textPrimary,
+                style: TextStyle(
+                  color: colors.textPrimary,
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
@@ -874,8 +928,8 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
               Text(
                 l10n.recycleBinEmptySubtitle,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: OHPalette.textSecondary,
+                style: TextStyle(
+                  color: colors.textSecondary,
                   height: 1.5,
                 ),
               ),
@@ -885,7 +939,6 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
       );
     }
 
-    final colors = context.ohColors;
     return Column(
       children: [
         Padding(
@@ -991,6 +1044,7 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                                   Expanded(
                                     child: Text(
                                       entry.displayName,
+                                      textDirection: TextDirection.ltr,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -1075,8 +1129,8 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                                         Flexible(
                                           child: Text(
                                             entry.isNativeMediaStore
-                                                ? 'Device Gallery Trash'
-                                                : 'OH Player Trash',
+                                                ? l10n.deviceGalleryTrash
+                                                : l10n.ohPlayerTrash,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -1095,7 +1149,7 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                '${_typeLabel(entry.itemType, l10n)} · ${Formatters.formatFileSize(entry.sizeBytes)} · ${l10n.recycleBinRetentionDaysLeft(daysLeft)}',
+                                '${_typeLabel(entry.itemType, l10n)} · ${Formatters.ltrIsolate(Formatters.formatFileSize(entry.sizeBytes))} · ${l10n.recycleBinRetentionDaysLeft(daysLeft)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -1110,7 +1164,9 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                                   [
                                     if (entry.originalLocation.isNotEmpty)
                                       l10n.recycleBinOriginalLocation(
-                                        entry.originalLocation,
+                                        Formatters.ltrIsolate(
+                                          entry.originalLocation,
+                                        ),
                                       ),
                                     if (deletedDate.isNotEmpty) deletedDate,
                                   ].join(' · '),
@@ -1134,21 +1190,16 @@ class _RecycleBinScreenState extends ConsumerState<RecycleBinScreen> {
                                 : () => _handleRestore([entry]),
                           ),
                           IconButton(
-                            tooltip: widget.onDeleteForever == null &&
-                                    entry.isLegacy
-                                ? 'Delete forever'
-                                : l10n.recycleBinDeleteForever,
-                            icon: const Icon(
+                            tooltip: l10n.deleteForeverAction,
+                            icon: Icon(
                               Icons.delete_forever_rounded,
-                              color: OHPalette.cinemaRed,
+                              color: colors.danger,
                             ),
                             onPressed: _isBusy
                                 ? null
                                 : () => _handleDeleteForever(
                                       [entry],
-                                      requireConfirm: !(widget.onDeleteForever ==
-                                              null &&
-                                          entry.isLegacy),
+                                      requireConfirm: true,
                                     ),
                           ),
                         ],

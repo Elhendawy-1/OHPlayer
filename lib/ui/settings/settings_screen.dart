@@ -1,14 +1,28 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show Value;
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/platform/oh_platform_bridge.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
+import '../../data/backup/offline_backup_service.dart';
+import '../../data/db/oh_database.dart';
 import '../../data/prefs/user_preferences.dart';
+import '../../data/stats/audio_stats_store.dart';
+import '../../data/store/audio_customization_store.dart';
+import '../../data/store/audio_lyrics_store.dart';
+import '../../data/store/extended_metadata_store.dart';
 import '../../data/update/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_playback_notifier.dart';
+import '../audio/audio_tabs_customize_sheet.dart';
+import '../audio/audio_tune_sheet.dart';
 import '../audio/global_audio_mini_bar.dart';
 import '../components/app_update_sheet.dart';
 import '../components/oh_dialogs.dart';
@@ -45,9 +59,7 @@ class SettingsScreen extends ConsumerWidget {
         DeviceCapabilities.fallback();
     const skipChoices = [5, 10, 15, 20, 30, 60];
     final isRtl = Directionality.of(context) == TextDirection.rtl;
-    final chevronIcon = isRtl
-        ? Icons.chevron_left_rounded
-        : Icons.chevron_right_rounded;
+    const chevronIcon = Icons.chevron_right_rounded;
 
     final hasActiveAudio = ref.watch(
       audioPlaybackProvider.select((s) => s.activeTrack != null),
@@ -346,21 +358,308 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 10),
+            _SettingsCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _SwitchRow(
+                    title: l10n.audioGaplessTitle,
+                    subtitle: l10n.audioGaplessHint,
+                    value: prefs.gaplessPlaybackEnabled,
+                    onChanged: prefsNotifier.setGaplessPlaybackEnabled,
+                  ),
+                  Divider(height: 12, color: c.borderHairline),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.audioCrossfadeTitle,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              l10n.audioCrossfadeHint,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        prefs.crossfadeDurationSec == 0
+                            ? l10n.audioCrossfadeOff
+                            : Formatters.ltrIsolate(
+                                l10n.audioCrossfadeSeconds(
+                                  prefs.crossfadeDurationSec,
+                                ),
+                              ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: prefs.crossfadeDurationSec == 0
+                              ? c.textMuted
+                              : accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Slider(
+                      key: const ValueKey('settings_audio_crossfade_slider'),
+                      value: prefs.crossfadeDurationSec.clamp(0, 12).toDouble(),
+                      min: 0,
+                      max: 12,
+                      divisions: 12,
+                      activeColor: accent,
+                      inactiveColor: c.borderHairline,
+                      onChanged: (v) =>
+                          prefsNotifier.setCrossfadeDurationSec(v.round()),
+                    ),
+                  ),
+                  Divider(height: 12, color: c.borderHairline),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.audioDefaultSpeedTitle,
+                              style: TextStyle(
+                                fontSize: 14,
+                                color: c.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              l10n.audioDefaultSpeedHint,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: c.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        Formatters.ltrIsolate(
+                          '${prefs.defaultAudioSpeed.clamp(0.25, 3.0).toStringAsFixed(2)}x',
+                        ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Slider(
+                      key: const ValueKey('settings_audio_default_speed_slider'),
+                      value: ((prefs.defaultAudioSpeed.clamp(0.25, 3.0) * 20)
+                                  .round() /
+                              20.0)
+                          .clamp(0.25, 3.0),
+                      min: 0.25,
+                      max: 3.0,
+                      divisions: 55,
+                      activeColor: accent,
+                      inactiveColor: c.borderHairline,
+                      onChanged: (v) => prefsNotifier.setDefaultAudioSpeed(
+                        ((v * 20).round() / 20.0).clamp(0.25, 3.0),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _SettingsCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.audioNormalizationTitle,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    l10n.audioNormalizationHint,
+                    style: TextStyle(fontSize: 12, color: c.textSecondary),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<AudioNormalizationMode>(
+                      key: const ValueKey('settings_audio_norm_mode_control'),
+                      segments: [
+                        ButtonSegment(
+                          value: AudioNormalizationMode.off,
+                          label: Text(l10n.audioNormModeOff),
+                        ),
+                        ButtonSegment(
+                          value: AudioNormalizationMode.track,
+                          label: Text(l10n.audioNormModeTrack),
+                        ),
+                        ButtonSegment(
+                          value: AudioNormalizationMode.album,
+                          label: Text(l10n.audioNormModeAlbum),
+                        ),
+                      ],
+                      selected: {prefs.audioNormalizationMode},
+                      onSelectionChanged: (sel) {
+                        if (sel.isNotEmpty) {
+                          prefsNotifier.setAudioNormalizationMode(sel.first);
+                        }
+                      },
+                      style: ButtonStyle(
+                        backgroundColor: WidgetStateProperty.resolveWith((s) {
+                          return s.contains(WidgetState.selected)
+                              ? accent
+                              : c.surfaceElevated;
+                        }),
+                        foregroundColor: WidgetStateProperty.resolveWith((s) {
+                          return s.contains(WidgetState.selected)
+                              ? OHTheme.contrastSafeOnColor(accent)
+                              : c.textPrimary;
+                        }),
+                        side: WidgetStatePropertyAll(
+                          BorderSide(color: c.borderHairline),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.audioReplayGainPreamp,
+                          style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                        ),
+                      ),
+                      Text(
+                        Formatters.ltrIsolate(
+                          AudioTuneSheet.formatDb(prefs.replayGainPreampDb),
+                        ),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Slider(
+                      key: const ValueKey('settings_audio_preamp_slider'),
+                      value:
+                          prefs.replayGainPreampDb.clamp(-15.0, 15.0).toDouble(),
+                      min: -15.0,
+                      max: 15.0,
+                      divisions: 60,
+                      activeColor: accent,
+                      inactiveColor: c.borderHairline,
+                      onChanged: (v) => prefsNotifier.setReplayGainPreampDb(
+                        ((v * 2).round() / 2.0).clamp(-15.0, 15.0),
+                      ),
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.audioReplayGainFallback,
+                          style: TextStyle(fontSize: 13.5, color: c.textPrimary),
+                        ),
+                      ),
+                      Text(
+                        Formatters.ltrIsolate(
+                          AudioTuneSheet.formatDb(prefs.replayGainFallbackDb),
+                        ),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Slider(
+                      key: const ValueKey('settings_audio_fallback_slider'),
+                      value:
+                          prefs.replayGainFallbackDb.clamp(-15.0, 6.0).toDouble(),
+                      min: -15.0,
+                      max: 6.0,
+                      divisions: 42,
+                      activeColor: accent,
+                      inactiveColor: c.borderHairline,
+                      onChanged: (v) => prefsNotifier.setReplayGainFallbackDb(
+                        ((v * 2).round() / 2.0).clamp(-15.0, 6.0),
+                      ),
+                    ),
+                  ),
+                  _SwitchRow(
+                    title: l10n.audioAutoAnalyzeLoudness,
+                    subtitle: l10n.audioAutoAnalyzeLoudnessHint,
+                    value: prefs.autoAnalyzeTrackLoudness,
+                    onChanged: prefsNotifier.setAutoAnalyzeTrackLoudness,
+                  ),
+                  _SwitchRow(
+                    title: l10n.audioPreventClipping,
+                    subtitle: l10n.audioPreventClippingHint,
+                    value: prefs.replayGainPreventClipping,
+                    onChanged: prefsNotifier.setReplayGainPreventClipping,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            _SettingsNavTile(
+              key: const ValueKey('open_audio_customize_tile'),
+              icon: Icons.dashboard_customize_rounded,
+              title: l10n.settingsAudioCustomizeTitle,
+              subtitle: l10n.settingsAudioCustomizeSubtitle,
+              accent: accent,
+              chevronIcon: chevronIcon,
+              onTap: () => AudioTabsCustomizeSheet.show(
+                context,
+                onNotificationActionsChanged: () => ref
+                    .read(audioPlaybackProvider.notifier)
+                    .syncNotificationAndWidget(),
+              ),
+            ),
+            const SizedBox(height: 10),
             _SettingsNavTile(
               key: const ValueKey('open_skip_silence_settings_tile'),
               icon: Icons.fast_forward_outlined,
               title: l10n.skipSilenceSettingsTitle,
               subtitle: prefs.skipSilenceEnabled
-                  ? (isRtl
-                        ? switch (prefs.skipSilenceSensitivity) {
-                            SkipSilenceSensitivity.low =>
-                              'مفعّل · حساسية منخفضة',
-                            SkipSilenceSensitivity.balanced =>
-                              'مفعّل · حساسية متوازنة',
-                            SkipSilenceSensitivity.high =>
-                              'مفعّل · حساسية عالية',
-                          }
-                        : 'On · ${prefs.skipSilenceSensitivity.name}')
+                  ? '${l10n.skipSilenceEnableTitle} · ${switch (prefs.skipSilenceSensitivity) {
+                        SkipSilenceSensitivity.low =>
+                          l10n.skipSilenceSensitivityLow,
+                        SkipSilenceSensitivity.balanced =>
+                          l10n.skipSilenceSensitivityBalanced,
+                        SkipSilenceSensitivity.high =>
+                          l10n.skipSilenceSensitivityHigh,
+                      }}'
                   : (isRtl
                         ? 'متوقف · اضغط لضبط الحساسية والمدة'
                         : 'Off · Tap to configure thresholds'),
@@ -414,6 +713,34 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             const ContinueWatchingWidgetPreviewCard(),
+
+            const SizedBox(height: 22),
+
+            // Backup & Restore (.ohbackup v2)
+            _CategoryHeader(
+              key: const ValueKey('settings_cat_backup'),
+              icon: Icons.backup_rounded,
+              title: l10n.backupRestoreSectionTitle,
+            ),
+            _SettingsNavTile(
+              key: const ValueKey('backup_export_tile'),
+              icon: Icons.file_upload_outlined,
+              title: l10n.backupExportTitle,
+              subtitle: l10n.backupExportSubtitle,
+              accent: accent,
+              chevronIcon: chevronIcon,
+              onTap: () => _exportBackup(context, ref),
+            ),
+            const SizedBox(height: 10),
+            _SettingsNavTile(
+              key: const ValueKey('backup_restore_tile'),
+              icon: Icons.file_download_outlined,
+              title: l10n.backupRestoreTitle,
+              subtitle: l10n.backupRestoreSubtitle,
+              accent: accent,
+              chevronIcon: chevronIcon,
+              onTap: () => _restoreBackup(context, ref),
+            ),
 
             const SizedBox(height: 22),
 
@@ -518,15 +845,6 @@ class SettingsScreen extends ConsumerWidget {
               chevronIcon: chevronIcon,
               onTap: onShowQuickTips,
             ),
-            const SizedBox(height: 10),
-            _SettingsNavTile(
-              icon: Icons.touch_app_rounded,
-              title: l10n.gestureMapTitle,
-              subtitle: l10n.settingsGestureHint,
-              accent: accent,
-              chevronIcon: chevronIcon,
-              onTap: () => VisualGestureMapSheet.show(context),
-            ),
             const SizedBox(height: 22),
             _CategoryHeader(
               key: const ValueKey('settings_cat_about'),
@@ -597,6 +915,7 @@ class SettingsScreen extends ConsumerWidget {
                                 showOhSnackBar(
                                   context,
                                   l10n.updateCheckFailedNotice,
+                                  icon: Icons.error_outline_rounded,
                                 );
                               }
                             },
@@ -630,6 +949,521 @@ class SettingsScreen extends ConsumerWidget {
     AppThemeMode.system => ar ? 'النظام' : 'System',
   };
 
+  static Map<String, dynamic> _serializePreferences(UserPreferences p) => {
+    'skipBackwardSeconds': p.skipBackwardSeconds,
+    'skipForwardSeconds': p.skipForwardSeconds,
+    'holdSpeed': p.holdSpeed,
+    'smartRewindOnResume': p.smartRewindOnResume,
+    'hideShortClips': p.hideShortClips,
+    'volumeBoostEnabled': p.volumeBoostEnabled,
+    'forceSdr': p.forceSdr,
+    'accentPreset': p.accentPreset.key,
+    'themeMode': p.themeMode.key,
+    'customAccentHex': p.customAccentHex,
+    'useDynamicColor': p.useDynamicColor,
+    'highContrastMode': p.highContrastMode,
+    'defaultLibraryViewGrid': p.defaultLibraryViewGrid,
+    'gridColumns': p.gridColumns,
+    'layoutDensity': p.layoutDensity.key,
+    'thumbnailSize': p.thumbnailSize.key,
+    'showMetadataDuration': p.showMetadataDuration,
+    'showMetadataSize': p.showMetadataSize,
+    'showMetadataResolution': p.showMetadataResolution,
+    'showMetadataFolder': p.showMetadataFolder,
+    'defaultLandingTab': p.defaultLandingTab,
+    'navBarStyle': p.navBarStyle.key,
+    'language': p.language.tag,
+    'skipSilenceEnabled': p.skipSilenceEnabled,
+    'skipSilenceSensitivity': p.skipSilenceSensitivity.key,
+    'skipSilenceMinDurationMs': p.skipSilenceMinDurationMs,
+    'skipSilenceRetainedPauseMs': p.skipSilenceRetainedPauseMs,
+    'skipSilenceSpeechPaddingMs': p.skipSilenceSpeechPaddingMs,
+    'skipSilenceMusicAware': p.skipSilenceMusicAware,
+    'nightVisualFilter': p.nightVisualFilter,
+    'autoPlayNext': p.autoPlayNext,
+    'audioSectionEnabled': p.audioSectionEnabled,
+    'sleepTimerFadeOut': p.sleepTimerFadeOut,
+    'widgetMaxItems': p.widgetMaxItems,
+    'audioMinDurationSec': p.audioMinDurationSec,
+    'autoCheckUpdatesOnStartup': p.autoCheckUpdatesOnStartup,
+    'gaplessPlaybackEnabled': p.gaplessPlaybackEnabled,
+    'crossfadeDurationSec': p.crossfadeDurationSec,
+    'defaultAudioSpeed': p.defaultAudioSpeed,
+    'audioPitch': p.audioPitch,
+    'audioNormalizationMode': p.audioNormalizationMode.key,
+    'replayGainPreampDb': p.replayGainPreampDb,
+    'replayGainFallbackDb': p.replayGainFallbackDb,
+    'autoAnalyzeTrackLoudness': p.autoAnalyzeTrackLoudness,
+    'replayGainPreventClipping': p.replayGainPreventClipping,
+  };
+
+  static Future<void> _applyPreferencesFromBackup(
+    UserPreferencesNotifier notifier,
+    Map<String, dynamic> m,
+  ) async {
+    if (m.isEmpty) return;
+    if (m['skipBackwardSeconds'] is num) {
+      await notifier.setSkipBackwardSeconds(
+        (m['skipBackwardSeconds'] as num).toInt(),
+      );
+    }
+    if (m['skipForwardSeconds'] is num) {
+      await notifier.setSkipForwardSeconds(
+        (m['skipForwardSeconds'] as num).toInt(),
+      );
+    }
+    if (m['holdSpeed'] is num) {
+      await notifier.setHoldSpeed((m['holdSpeed'] as num).toDouble());
+    }
+    if (m['smartRewindOnResume'] is bool) {
+      await notifier.setSmartRewindOnResume(m['smartRewindOnResume'] as bool);
+    }
+    if (m['hideShortClips'] is bool) {
+      await notifier.setHideShortClips(m['hideShortClips'] as bool);
+    }
+    if (m['volumeBoostEnabled'] is bool) {
+      await notifier.setVolumeBoostEnabled(m['volumeBoostEnabled'] as bool);
+    }
+    if (m['forceSdr'] is bool) {
+      await notifier.setForceSdr(m['forceSdr'] as bool);
+    }
+    if (m['accentPreset'] is String) {
+      await notifier.setAccentPreset(
+        AccentPreset.fromKey(m['accentPreset'] as String),
+      );
+    }
+    if (m['themeMode'] is String) {
+      await notifier.setThemeMode(
+        AppThemeMode.fromKey(m['themeMode'] as String),
+      );
+    }
+    if (m.containsKey('customAccentHex')) {
+      final rawHex = m['customAccentHex'];
+      await notifier.setCustomAccentHex(rawHex is num ? rawHex.toInt() : null);
+    }
+    if (m['useDynamicColor'] is bool) {
+      await notifier.setUseDynamicColor(m['useDynamicColor'] as bool);
+    }
+    if (m['highContrastMode'] is bool) {
+      await notifier.setHighContrastMode(m['highContrastMode'] as bool);
+    }
+    if (m['defaultLibraryViewGrid'] is bool) {
+      await notifier.setDefaultLibraryViewGrid(
+        m['defaultLibraryViewGrid'] as bool,
+      );
+    }
+    if (m['gridColumns'] is num) {
+      await notifier.setGridColumns((m['gridColumns'] as num).toInt());
+    }
+    if (m['layoutDensity'] is String) {
+      await notifier.setLayoutDensity(
+        LayoutDensity.fromKey(m['layoutDensity'] as String),
+      );
+    }
+    if (m['thumbnailSize'] is String) {
+      await notifier.setThumbnailSize(
+        ThumbnailSize.fromKey(m['thumbnailSize'] as String),
+      );
+    }
+    if (m['showMetadataDuration'] is bool) {
+      await notifier.setShowMetadataDuration(m['showMetadataDuration'] as bool);
+    }
+    if (m['showMetadataSize'] is bool) {
+      await notifier.setShowMetadataSize(m['showMetadataSize'] as bool);
+    }
+    if (m['showMetadataResolution'] is bool) {
+      await notifier.setShowMetadataResolution(
+        m['showMetadataResolution'] as bool,
+      );
+    }
+    if (m['showMetadataFolder'] is bool) {
+      await notifier.setShowMetadataFolder(m['showMetadataFolder'] as bool);
+    }
+    if (m['defaultLandingTab'] is String) {
+      await notifier.setDefaultLandingTab(m['defaultLandingTab'] as String);
+    }
+    if (m['navBarStyle'] is String) {
+      await notifier.setNavBarStyle(
+        NavBarStyle.fromKey(m['navBarStyle'] as String),
+      );
+    }
+    if (m['language'] is String) {
+      await notifier.setLanguage(AppLanguage.fromTag(m['language'] as String));
+    }
+    if (m['skipSilenceEnabled'] is bool) {
+      await notifier.setSkipSilenceEnabled(m['skipSilenceEnabled'] as bool);
+    }
+    if (m['skipSilenceSensitivity'] is String) {
+      await notifier.setSkipSilenceSensitivity(
+        SkipSilenceSensitivity.fromKey(m['skipSilenceSensitivity'] as String),
+      );
+    }
+    if (m['skipSilenceMinDurationMs'] is num) {
+      await notifier.setSkipSilenceMinDurationMs(
+        (m['skipSilenceMinDurationMs'] as num).toInt(),
+      );
+    }
+    if (m['skipSilenceRetainedPauseMs'] is num) {
+      await notifier.setSkipSilenceRetainedPauseMs(
+        (m['skipSilenceRetainedPauseMs'] as num).toInt(),
+      );
+    }
+    if (m['skipSilenceSpeechPaddingMs'] is num) {
+      await notifier.setSkipSilenceSpeechPaddingMs(
+        (m['skipSilenceSpeechPaddingMs'] as num).toInt(),
+      );
+    }
+    if (m['skipSilenceMusicAware'] is bool) {
+      await notifier.setSkipSilenceMusicAware(
+        m['skipSilenceMusicAware'] as bool,
+      );
+    }
+    if (m['nightVisualFilter'] is bool) {
+      await notifier.setNightVisualFilter(m['nightVisualFilter'] as bool);
+    }
+    if (m['autoPlayNext'] is bool) {
+      await notifier.setAutoPlayNext(m['autoPlayNext'] as bool);
+    }
+    if (m['audioSectionEnabled'] is bool) {
+      await notifier.setAudioSectionEnabled(m['audioSectionEnabled'] as bool);
+    }
+    if (m['sleepTimerFadeOut'] is bool) {
+      await notifier.setSleepTimerFadeOut(m['sleepTimerFadeOut'] as bool);
+    }
+    if (m['widgetMaxItems'] is num) {
+      await notifier.setWidgetMaxItems((m['widgetMaxItems'] as num).toInt());
+    }
+    if (m['audioMinDurationSec'] is num) {
+      await notifier.setAudioMinDurationSec(
+        (m['audioMinDurationSec'] as num).toInt(),
+      );
+    }
+    if (m['autoCheckUpdatesOnStartup'] is bool) {
+      await notifier.setAutoCheckUpdatesOnStartup(
+        m['autoCheckUpdatesOnStartup'] as bool,
+      );
+    }
+    if (m['gaplessPlaybackEnabled'] is bool) {
+      await notifier.setGaplessPlaybackEnabled(
+        m['gaplessPlaybackEnabled'] as bool,
+      );
+    }
+    if (m['crossfadeDurationSec'] is num) {
+      await notifier.setCrossfadeDurationSec(
+        (m['crossfadeDurationSec'] as num).toInt(),
+      );
+    }
+    if (m['defaultAudioSpeed'] is num) {
+      await notifier.setDefaultAudioSpeed(
+        (m['defaultAudioSpeed'] as num).toDouble(),
+      );
+    }
+    if (m['audioPitch'] is num) {
+      await notifier.setAudioPitch((m['audioPitch'] as num).toDouble());
+    }
+    if (m['audioNormalizationMode'] is String) {
+      await notifier.setAudioNormalizationMode(
+        AudioNormalizationMode.fromKey(m['audioNormalizationMode'] as String),
+      );
+    }
+    if (m['replayGainPreampDb'] is num) {
+      await notifier.setReplayGainPreampDb(
+        (m['replayGainPreampDb'] as num).toDouble(),
+      );
+    }
+    if (m['replayGainFallbackDb'] is num) {
+      await notifier.setReplayGainFallbackDb(
+        (m['replayGainFallbackDb'] as num).toDouble(),
+      );
+    }
+    if (m['autoAnalyzeTrackLoudness'] is bool) {
+      await notifier.setAutoAnalyzeTrackLoudness(
+        m['autoAnalyzeTrackLoudness'] as bool,
+      );
+    }
+    if (m['replayGainPreventClipping'] is bool) {
+      await notifier.setReplayGainPreventClipping(
+        m['replayGainPreventClipping'] as bool,
+      );
+    }
+  }
+
+  Future<void> _exportBackup(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final extState = ref.read(extendedMetadataProvider);
+      final prefs =
+          ref.read(userPreferencesProvider).value ?? const UserPreferences();
+      final store = ref.read(dataStoreProvider);
+
+      final favUris = await store.watchFavoriteUris().first;
+      final dbPlaylists = await store.watchPlaylists().first;
+      final dbPlaylistItems = await store.watchAllPlaylistItems().first;
+      final dbBookmarks = await store.watchAllBookmarks().first;
+      final dbAudioFolders = await store.getAllAudioFolderConfigs();
+
+      final itemsByPlaylist = <int, List<PlaylistItem>>{};
+      for (final item in dbPlaylistItems) {
+        itemsByPlaylist.putIfAbsent(item.playlistId, () => []).add(item);
+      }
+      final playlistsPayload = <Map<String, dynamic>>[
+        for (final pl in dbPlaylists)
+          {
+            'name': pl.name,
+            'mediaType': pl.mediaType,
+            'uris': ((itemsByPlaylist[pl.id] ?? const <PlaylistItem>[])
+                  ..sort((a, b) => a.position.compareTo(b.position)))
+                .map((i) => i.contentUri)
+                .toList(),
+          },
+      ];
+      final bookmarksPayload = <Map<String, dynamic>>[
+        for (final bm in dbBookmarks)
+          {
+            'contentUri': bm.contentUri,
+            'positionMs': bm.positionMs,
+            'label': bm.label,
+            'createdAt': bm.createdAt,
+          },
+      ];
+      final audioFoldersPayload = <Map<String, dynamic>>[
+        for (final cfg in dbAudioFolders)
+          {
+            'folderId': cfg.folderId,
+            'folderName': cfg.folderName,
+            'folderPath': cfg.folderPath,
+            'isIncluded': cfg.isIncluded,
+            'isExcluded': cfg.isExcluded,
+            'customSpeed': cfg.customSpeed,
+          },
+      ];
+
+      final rawJson = OfflineBackupService.encodeBackup(
+        extendedMetadata: extState,
+        preferences: _serializePreferences(prefs),
+        favoriteUris: favUris.toList(),
+        audioQueuesJson:
+            ref.read(audioPlaybackProvider.notifier).exportQueuesJson(),
+        audioStatsJson:
+            ref.read(audioListeningStatsProvider.notifier).exportJson(),
+        audioCustomizationJson:
+            ref.read(audioCustomizationProvider.notifier).exportJson(),
+        audioLyricsJson: ref.read(audioLyricsProvider.notifier).exportJson(),
+        playlists: playlistsPayload,
+        bookmarks: bookmarksPayload,
+        audioFolderConfigs: audioFoldersPayload,
+      );
+
+      final bytes = utf8.encode(rawJson);
+      final stamp = DateTime.now().millisecondsSinceEpoch;
+      final fileName = 'oh_player_backup_$stamp.${OfflineBackupService.fileExtension}';
+
+      String? savedPath;
+      try {
+        savedPath = await FilePicker.platform.saveFile(
+          dialogTitle: l10n.backupExportTitle,
+          fileName: fileName,
+          bytes: bytes,
+        );
+      } catch (_) {}
+
+      if (savedPath == null || savedPath.trim().isEmpty) {
+        final dir = await getTemporaryDirectory();
+        final tempFile = File('${dir.path}/$fileName');
+        await tempFile.writeAsBytes(bytes, flush: true);
+        await ref.read(platformBridgeProvider).shareMedia(
+              items: [
+                {
+                  'contentUri': Uri.file(tempFile.path).toString(),
+                  'filePath': tempFile.path,
+                  'displayName': fileName,
+                  'mimeType': 'application/json',
+                },
+              ],
+              chooserTitle: l10n.backupExportTitle,
+            );
+      } else {
+        final f = File(savedPath);
+        if (!await f.exists() || await f.length() == 0) {
+          await f.writeAsBytes(bytes, flush: true);
+        }
+      }
+
+      if (context.mounted) {
+        showOhSnackBar(context, l10n.backupExportSuccess);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showOhSnackBar(
+          context,
+          l10n.backupInvalidError,
+          icon: Icons.error_outline_rounded,
+        );
+      }
+    }
+  }
+
+  Future<void> _restoreBackup(BuildContext context, WidgetRef ref) async {
+    final l10n = AppLocalizations.of(context)!;
+    try {
+      final picked = await FilePicker.platform.pickFiles(
+        dialogTitle: l10n.backupRestoreTitle,
+        type: FileType.any,
+        withData: true,
+      );
+      if (picked == null || picked.files.isEmpty || !context.mounted) return;
+      final file = picked.files.first;
+      String rawJson;
+      if (file.bytes != null) {
+        rawJson = utf8.decode(file.bytes!, allowMalformed: true);
+      } else if (file.path != null && file.path!.isNotEmpty) {
+        rawJson = await File(file.path!).readAsString();
+      } else {
+        if (context.mounted) {
+          showOhSnackBar(
+            context,
+            l10n.backupInvalidError,
+            icon: Icons.error_outline_rounded,
+          );
+        }
+        return;
+      }
+
+      final res = OfflineBackupService.decodeBackup(rawJson);
+      if (!res.ok) {
+        if (context.mounted) {
+          final msg = res.errorCode == 'unsupported_version'
+              ? l10n.backupUnsupportedVersionError
+              : l10n.backupInvalidError;
+          showOhSnackBar(context, msg, icon: Icons.error_outline_rounded);
+        }
+        return;
+      }
+
+      if (res.extendedMetadata != null) {
+        ref
+            .read(extendedMetadataProvider.notifier)
+            .restoreFromBackupMap(res.extendedMetadata!.toBackupJson());
+      }
+      if (res.preferences != null && res.preferences!.isNotEmpty) {
+        await _applyPreferencesFromBackup(
+          ref.read(userPreferencesProvider.notifier),
+          res.preferences!,
+        );
+      }
+      if (res.audioQueuesJson != null) {
+        await ref
+            .read(audioPlaybackProvider.notifier)
+            .importQueuesJson(res.audioQueuesJson!);
+      }
+      if (res.audioStatsJson != null) {
+        await ref
+            .read(audioListeningStatsProvider.notifier)
+            .importJson(res.audioStatsJson!);
+      }
+      if (res.audioCustomizationJson != null) {
+        await ref
+            .read(audioCustomizationProvider.notifier)
+            .importJson(res.audioCustomizationJson!);
+      }
+      if (res.audioLyricsJson != null) {
+        await ref
+            .read(audioLyricsProvider.notifier)
+            .importJson(res.audioLyricsJson!);
+      }
+
+      final store = ref.read(dataStoreProvider);
+      if (res.favoriteUris.isNotEmpty) {
+        final existingFavs = await store.watchFavoriteUris().first;
+        for (final uri in res.favoriteUris) {
+          if (!existingFavs.contains(uri)) {
+            await store.toggleFavorite(uri);
+          }
+        }
+      }
+      if (res.playlists.isNotEmpty) {
+        final existing = await store.watchPlaylists().first;
+        final existingKeys = existing
+            .map((p) => '${p.mediaType}:${p.name.toLowerCase()}')
+            .toSet();
+        for (final plMap in res.playlists) {
+          final name = plMap['name']?.toString().trim() ?? '';
+          if (name.isEmpty) continue;
+          final mediaType = plMap['mediaType']?.toString() ?? 'video';
+          final key = '$mediaType:${name.toLowerCase()}';
+          final uris = (plMap['uris'] is List)
+              ? (plMap['uris'] as List)
+                  .map((e) => e.toString())
+                  .where((e) => e.isNotEmpty)
+                  .toList()
+              : const <String>[];
+          if (!existingKeys.contains(key)) {
+            final newId = await store.createPlaylist(
+              name,
+              mediaType: mediaType,
+            );
+            if (uris.isNotEmpty) {
+              await store.addVideosToPlaylist(newId, uris);
+            }
+            existingKeys.add(key);
+          }
+        }
+      }
+      if (res.bookmarks.isNotEmpty) {
+        final existingBm = await store.watchAllBookmarks().first;
+        final existingSet = existingBm
+            .map((b) => '${b.contentUri}|${b.positionMs}|${b.label}')
+            .toSet();
+        for (final bm in res.bookmarks) {
+          final uri = bm['contentUri']?.toString() ?? '';
+          final pos = (bm['positionMs'] as num?)?.toInt() ?? 0;
+          final label = bm['label']?.toString() ?? '';
+          if (uri.isEmpty) continue;
+          final sig = '$uri|$pos|$label';
+          if (!existingSet.contains(sig)) {
+            await store.addBookmark(
+              contentUri: uri,
+              positionMs: pos,
+              label: label,
+              createdAtMs: (bm['createdAt'] as num?)?.toInt(),
+            );
+            existingSet.add(sig);
+          }
+        }
+      }
+      if (res.audioFolderConfigs.isNotEmpty) {
+        final now = DateTime.now().millisecondsSinceEpoch;
+        for (final cfg in res.audioFolderConfigs) {
+          final fid = cfg['folderId']?.toString() ?? '';
+          if (fid.isEmpty) continue;
+          await store.upsertAudioFolderConfig(
+            AudioFolderConfigsCompanion.insert(
+              folderId: fid,
+              folderName: cfg['folderName']?.toString() ?? fid,
+              folderPath: Value(cfg['folderPath']?.toString() ?? ''),
+              isIncluded: Value(cfg['isIncluded'] as bool? ?? true),
+              isExcluded: Value(cfg['isExcluded'] as bool? ?? false),
+              customSpeed: Value((cfg['customSpeed'] as num?)?.toDouble()),
+              updatedAt: now,
+            ),
+          );
+        }
+      }
+
+      if (context.mounted) {
+        showOhSnackBar(context, l10n.backupRestoreSuccess);
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showOhSnackBar(
+          context,
+          l10n.backupInvalidError,
+          icon: Icons.error_outline_rounded,
+        );
+      }
+    }
+  }
+
   void _confirmClearHistory(BuildContext context, WidgetRef ref) {
     final c = context.ohColors;
     final l10n = AppLocalizations.of(context)!;
@@ -655,9 +1489,12 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
-              ref.read(libraryProvider.notifier).clearWatchHistory();
+              await ref.read(libraryProvider.notifier).clearWatchHistory();
+              if (context.mounted) {
+                showOhSnackBar(context, l10n.historyClearedNotice);
+              }
             },
             child: Text(
               l10n.clearHistoryBtn,

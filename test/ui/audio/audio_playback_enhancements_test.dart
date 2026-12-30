@@ -26,10 +26,15 @@ class _ControlledAudioEngine implements PlayerEngineAdapter {
   final audioTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final subTracksCtrl = StreamController<List<MediaTrackOption>>.broadcast();
   final embeddedSubCtrl = StreamController<String?>.broadcast();
+  final playlistPosCtrl = StreamController<int>.broadcast();
 
   bool isPlaying = false;
   double rate = 1.0;
+  double pitch = 1.0;
   double volume = 100.0;
+  bool gaplessEnabled = false;
+  String? preloadedNextUri;
+  bool lastAutoPlay = true;
   final Map<String, String> mpvProps = {};
   final List<double> rateHistory = [];
   final List<double> volumeHistory = [];
@@ -57,6 +62,8 @@ class _ControlledAudioEngine implements PlayerEngineAdapter {
   @override
   Stream<String?> get embeddedSubtitleStream => embeddedSubCtrl.stream;
   @override
+  Stream<int> get playlistPositionStream => playlistPosCtrl.stream;
+  @override
   VideoController? get videoController => null;
 
   @override
@@ -65,11 +72,13 @@ class _ControlledAudioEngine implements PlayerEngineAdapter {
     required DecoderMode decoderMode,
     Duration? startPosition,
     double speed = 1.0,
+    bool autoPlay = true,
   }) async {
     openedAt = startPosition;
     rate = speed;
-    isPlaying = true;
-    playingCtrl.add(true);
+    lastAutoPlay = autoPlay;
+    isPlaying = autoPlay;
+    playingCtrl.add(autoPlay);
     durationCtrl.add(const Duration(minutes: 3));
   }
 
@@ -97,9 +106,24 @@ class _ControlledAudioEngine implements PlayerEngineAdapter {
   }
 
   @override
+  Future<void> setPitch(double pitch) async {
+    this.pitch = pitch;
+  }
+
+  @override
   Future<void> setVolume(double volumePercent) async {
     volume = volumePercent;
     volumeHistory.add(volumePercent);
+  }
+
+  @override
+  Future<void> setGaplessAudio(bool enabled) async {
+    gaplessEnabled = enabled;
+  }
+
+  @override
+  Future<void> preloadNextUri(String? uri) async {
+    preloadedNextUri = uri;
   }
 
   @override
@@ -129,6 +153,7 @@ class _ControlledAudioEngine implements PlayerEngineAdapter {
     await audioTracksCtrl.close();
     await subTracksCtrl.close();
     await embeddedSubCtrl.close();
+    await playlistPosCtrl.close();
   }
 }
 
@@ -187,6 +212,8 @@ class _FakeAudioBridge extends OHPlatformBridge {
     String artworkUri = '',
     bool hasPrev = false,
     bool hasNext = false,
+    bool? isFavorite,
+    String? customCoverPath,
   }) async {
     updateBgCalls++;
   }

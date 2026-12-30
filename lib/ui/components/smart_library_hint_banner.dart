@@ -44,11 +44,12 @@ class SmartLibraryHintBanner extends StatelessWidget {
         ),
     };
 
+    final colors = context.ohColors;
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 4, 10),
       decoration: BoxDecoration(
-        color: OHPalette.surfaceCard,
+        color: colors.surfaceCard,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: accent.withValues(alpha: 0.28)),
       ),
@@ -69,8 +70,8 @@ class SmartLibraryHintBanner extends StatelessWidget {
               title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: OHPalette.textPrimary,
+              style: TextStyle(
+                color: colors.textPrimary,
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -89,12 +90,12 @@ class SmartLibraryHintBanner extends StatelessWidget {
           ),
           IconButton(
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: onDismiss,
-            icon: const Icon(
+            icon: Icon(
               Icons.close_rounded,
-              color: OHPalette.textMuted,
-              size: 17,
+              color: colors.textMuted,
+              size: 18,
             ),
           ),
         ],

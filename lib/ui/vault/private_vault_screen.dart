@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -48,7 +47,6 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
   final TextEditingController _confirmCtrl = TextEditingController();
   bool _isUnlocked = false;
   bool _biometricsAvailable = false;
-  bool _hasFaceId = false;
   bool _isVerifyingPin = false;
   bool _showPinError = false;
   Timer? _lockoutTimer;
@@ -94,27 +92,20 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
   }
 
   Future<void> _checkBiometrics() async {
-    if (kIsWeb) return;
     try {
       final auth = LocalAuthentication();
       final supported = await auth.isDeviceSupported();
       final canCheck = await auth.canCheckBiometrics;
-      var hasFace = false;
-      if (supported && canCheck) {
-        final types = await auth.getAvailableBiometrics();
-        hasFace = types.contains(BiometricType.face);
-      }
       if (mounted) {
         setState(() {
           _biometricsAvailable = supported && canCheck;
-          _hasFaceId = hasFace;
         });
       }
     } catch (_) {}
   }
 
   Future<void> _promptBiometrics() async {
-    if (kIsWeb || _isVerifyingPin) return;
+    if (_isVerifyingPin) return;
     final prefs = ref.read(userPreferencesProvider).value;
     if (prefs != null && VaultPinCrypto.isLockedOut(prefs.vaultLockedUntilMs)) {
       return;
@@ -157,9 +148,75 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
     super.dispose();
   }
 
+  Future<void> _submitPinSetup(UserPreferencesNotifier notifier) async {
+    if (_isVerifyingPin) return;
+    final p1 = _pinCtrl.text.trim();
+    final p2 = _confirmCtrl.text.trim();
+    if (p1.length == 4 && RegExp(r'^\d{4}$').hasMatch(p1) && p1 == p2) {
+      setState(() => _isVerifyingPin = true);
+      try {
+        await notifier.setVaultPin(p1);
+        _pinCtrl.clear();
+        _confirmCtrl.clear();
+        if (mounted) {
+          setState(() {
+            _showPinError = false;
+            _isUnlocked = true;
+          });
+        }
+      } finally {
+        if (mounted) {
+          setState(() => _isVerifyingPin = false);
+        }
+      }
+    } else {
+      setState(() => _showPinError = true);
+    }
+  }
+
+  Future<void> _submitPinUnlock(
+    String savedHash,
+    int failedAttempts,
+    bool lockedOut,
+    UserPreferencesNotifier notifier,
+  ) async {
+    if (lockedOut || _isVerifyingPin) return;
+    setState(() => _isVerifyingPin = true);
+    try {
+      final ok = await VaultPinCrypto.verifyPin(
+        _pinCtrl.text.trim(),
+        savedHash,
+      );
+      if (ok) {
+        await notifier.resetVaultLockout();
+        _pinCtrl.clear();
+        if (mounted) {
+          setState(() {
+            _showPinError = false;
+            _isUnlocked = true;
+          });
+        }
+      } else {
+        final next = VaultPinCrypto.computeNextLockout(failedAttempts);
+        await notifier.recordVaultFailure(
+          next.attempts,
+          next.lockedUntilMs,
+        );
+        if (mounted) {
+          setState(() => _showPinError = true);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isVerifyingPin = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final prefsAsync = ref.watch(userPreferencesProvider);
     final prefs = prefsAsync.value ?? const UserPreferences();
@@ -181,7 +238,7 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
         (hasLockedContent && (savedHash == null || savedHash.isEmpty));
 
     return ColoredBox(
-      color: OHPalette.trueBlack,
+      color: colors.background,
       child: SafeArea(
         bottom: false,
         child: Column(
@@ -192,10 +249,12 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
               child: Row(
                 children: [
                   IconButton(
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
                     onPressed: widget.onBack,
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.arrow_back_rounded,
-                      color: OHPalette.textPrimary,
+                      color: colors.textPrimary,
                     ),
                   ),
                   Expanded(
@@ -222,9 +281,9 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                           notifier,
                         );
                       },
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.vpn_key_rounded,
-                        color: OHPalette.textSecondary,
+                        color: colors.textSecondary,
                       ),
                     ),
                     IconButton(
@@ -260,6 +319,12 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                                       .textTheme
                                       .titleLarge
                                       ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  l10n.vaultSubtitle,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: colors.textSecondary),
                                 ),
                                 const SizedBox(height: 14),
                                 OutlinedButton.icon(
@@ -297,6 +362,8 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
     Color accent,
     UserPreferencesNotifier notifier,
   ) {
+    final colors = context.ohColors;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
       child: Column(
@@ -322,15 +389,15 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
           Text(
             l10n.vaultSubtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(color: colors.textSecondary),
           ),
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: OHPalette.surfaceCard,
+              color: colors.surfaceCard,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: OHPalette.borderHairline),
+              border: Border.all(color: colors.borderHairline),
             ),
             child: Column(
               children: [
@@ -338,9 +405,10 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                   controller: _pinCtrl,
                   obscureText: true,
                   maxLength: 4,
+                  textInputAction: TextInputAction.next,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(color: OHPalette.textPrimary),
+                  style: TextStyle(color: colors.textPrimary),
                   decoration: InputDecoration(
                     labelText: l10n.vaultUnlockPin,
                     counterText: '',
@@ -351,9 +419,11 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                   controller: _confirmCtrl,
                   obscureText: true,
                   maxLength: 4,
+                  textInputAction: TextInputAction.done,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(color: OHPalette.textPrimary),
+                  onSubmitted: (_) => _submitPinSetup(notifier),
+                  style: TextStyle(color: colors.textPrimary),
                   decoration: InputDecoration(
                     labelText: l10n.vaultConfirmPin,
                     counterText: '',
@@ -365,40 +435,15 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                   width: double.infinity,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: OHPalette.pureWhite,
-                      foregroundColor: Colors.black,
+                      backgroundColor: accent,
+                      foregroundColor: onAccent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     onPressed: _isVerifyingPin
                         ? null
-                        : () async {
-                            final p1 = _pinCtrl.text.trim();
-                            final p2 = _confirmCtrl.text.trim();
-                            if (p1.length == 4 &&
-                                RegExp(r'^\d{4}$').hasMatch(p1) &&
-                                p1 == p2) {
-                              setState(() => _isVerifyingPin = true);
-                              try {
-                                await notifier.setVaultPin(p1);
-                                _pinCtrl.clear();
-                                _confirmCtrl.clear();
-                                if (mounted) {
-                                  setState(() {
-                                    _showPinError = false;
-                                    _isUnlocked = true;
-                                  });
-                                }
-                              } finally {
-                                if (mounted) {
-                                  setState(() => _isVerifyingPin = false);
-                                }
-                              }
-                            } else {
-                              setState(() => _showPinError = true);
-                            }
-                          },
+                        : () => _submitPinSetup(notifier),
                     child: Text(
                       l10n.vaultSetupBtn,
                       style: const TextStyle(fontWeight: FontWeight.w700),
@@ -422,6 +467,8 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
     int remainingSec,
     UserPreferencesNotifier notifier,
   ) {
+    final colors = context.ohColors;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 110),
       child: Column(
@@ -447,7 +494,7 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
           Text(
             l10n.vaultSubtitle,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(color: colors.textSecondary),
           ),
           const SizedBox(height: 18),
           if (_biometricsAvailable) ...[
@@ -455,24 +502,17 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
               width: double.infinity,
               child: ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: OHPalette.pureWhite,
-                  foregroundColor: Colors.black,
+                  backgroundColor: accent,
+                  foregroundColor: onAccent,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                onPressed: (lockedOut || _isVerifyingPin) ? null : _promptBiometrics,
-                icon: Icon(
-                  defaultTargetPlatform == TargetPlatform.iOS && _hasFaceId
-                      ? Icons.face_rounded
-                      : Icons.fingerprint_rounded,
-                ),
+                onPressed:
+                    (lockedOut || _isVerifyingPin) ? null : _promptBiometrics,
+                icon: const Icon(Icons.fingerprint_rounded),
                 label: Text(
-                  defaultTargetPlatform == TargetPlatform.iOS
-                      ? (_hasFaceId
-                          ? l10n.vaultUnlockFaceId
-                          : l10n.vaultUnlockTouchId)
-                      : l10n.vaultUnlockBiometric,
+                  l10n.vaultUnlockBiometric,
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
@@ -482,9 +522,9 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: OHPalette.surfaceCard,
+              color: colors.surfaceCard,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: OHPalette.borderHairline),
+              border: Border.all(color: colors.borderHairline),
             ),
             child: Column(
               children: [
@@ -493,9 +533,16 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                   enabled: !lockedOut && !_isVerifyingPin,
                   obscureText: true,
                   maxLength: 4,
+                  textInputAction: TextInputAction.done,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: const TextStyle(color: OHPalette.textPrimary),
+                  onSubmitted: (_) => _submitPinUnlock(
+                    savedHash,
+                    failedAttempts,
+                    lockedOut,
+                    notifier,
+                  ),
+                  style: TextStyle(color: colors.textPrimary),
                   decoration: InputDecoration(
                     labelText: l10n.vaultUnlockPin,
                     counterText: '',
@@ -509,48 +556,20 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: OHPalette.pureWhite,
-                      foregroundColor: Colors.black,
+                      backgroundColor: accent,
+                      foregroundColor: onAccent,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
                     onPressed: (lockedOut || _isVerifyingPin)
                         ? null
-                        : () async {
-                            setState(() => _isVerifyingPin = true);
-                            try {
-                              final ok = await VaultPinCrypto.verifyPin(
-                                _pinCtrl.text.trim(),
-                                savedHash,
-                              );
-                              if (ok) {
-                                await notifier.resetVaultLockout();
-                                _pinCtrl.clear();
-                                if (mounted) {
-                                  setState(() {
-                                    _showPinError = false;
-                                    _isUnlocked = true;
-                                  });
-                                }
-                              } else {
-                                final next = VaultPinCrypto.computeNextLockout(
-                                  failedAttempts,
-                                );
-                                await notifier.recordVaultFailure(
-                                  next.attempts,
-                                  next.lockedUntilMs,
-                                );
-                                if (mounted) {
-                                  setState(() => _showPinError = true);
-                                }
-                              }
-                            } finally {
-                              if (mounted) {
-                                setState(() => _isVerifyingPin = false);
-                              }
-                            }
-                          },
+                        : () => _submitPinUnlock(
+                              savedHash,
+                              failedAttempts,
+                              lockedOut,
+                              notifier,
+                            ),
                     icon: const Icon(Icons.lock_open_rounded, size: 18),
                     label: Text(
                       l10n.applyBtn,
@@ -567,15 +586,16 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
   }
 
   Widget _buildVaultList(AppLocalizations l10n, Color accent) {
+    final colors = context.ohColors;
     if (widget.entries.isEmpty && widget.lockedFolders.isEmpty) {
       return Center(
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 24),
           padding: const EdgeInsets.all(24),
           decoration: BoxDecoration(
-            color: OHPalette.surfaceCard,
+            color: colors.surfaceCard,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: OHPalette.borderHairline),
+            border: Border.all(color: colors.borderHairline),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -584,7 +604,7 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
               const SizedBox(height: 10),
               Text(
                 l10n.vaultEmpty,
-                style: const TextStyle(color: OHPalette.textSecondary),
+                style: TextStyle(color: colors.textSecondary),
               ),
             ],
           ),
@@ -600,8 +620,8 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
               l10n.vaultLockedFoldersSection,
-              style: const TextStyle(
-                color: OHPalette.textSecondary,
+              style: TextStyle(
+                color: colors.textSecondary,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -642,10 +662,10 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
             builder: (context) {
               final entry = widget.entries[idx];
               return Material(
-                color: OHPalette.surfaceCard,
+                color: colors.surfaceCard,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: const BorderSide(color: OHPalette.borderHairline),
+                  side: BorderSide(color: colors.borderHairline),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(16),
@@ -672,8 +692,8 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                                 entry.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: OHPalette.textPrimary,
+                                style: TextStyle(
+                                  color: colors.textPrimary,
                                   fontSize: 14,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -682,8 +702,8 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                                 Formatters.ltrIsolate(
                                   Formatters.formatDurationMs(entry.durationMs),
                                 ),
-                                style: const TextStyle(
-                                  color: OHPalette.textMuted,
+                                style: TextStyle(
+                                  color: colors.textMuted,
                                   fontSize: 11,
                                 ),
                               ),
@@ -704,9 +724,9 @@ class _PrivateVaultScreenState extends ConsumerState<PrivateVaultScreen>
                               widget.onRemoveEntry(entry.contentUri);
                             }
                           },
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.lock_open_rounded,
-                            color: OHPalette.textSecondary,
+                            color: colors.textSecondary,
                           ),
                         ),
                       ],
@@ -761,8 +781,9 @@ class _LockedFolderVaultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     return Material(
-      color: OHPalette.surfaceCard,
+      color: colors.surfaceCard,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
@@ -793,8 +814,8 @@ class _LockedFolderVaultCard extends StatelessWidget {
                         folder.folderName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: OHPalette.textPrimary,
+                        style: TextStyle(
+                          color: colors.textPrimary,
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                         ),
@@ -803,8 +824,8 @@ class _LockedFolderVaultCard extends StatelessWidget {
                         l10n.videosCountPlural(videos.isNotEmpty
                             ? videos.length
                             : folder.videoCount),
-                        style: const TextStyle(
-                          color: OHPalette.textMuted,
+                        style: TextStyle(
+                          color: colors.textMuted,
                           fontSize: 11,
                         ),
                       ),
@@ -822,7 +843,7 @@ class _LockedFolderVaultCard extends StatelessWidget {
             ),
           ),
           if (videos.isNotEmpty) ...[
-            const Divider(height: 1, color: OHPalette.borderHairline),
+            Divider(height: 1, color: colors.borderHairline),
             for (final v in videos)
               ListTile(
                 dense: true,
@@ -831,8 +852,8 @@ class _LockedFolderVaultCard extends StatelessWidget {
                   v.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: OHPalette.textPrimary,
+                  style: TextStyle(
+                    color: colors.textPrimary,
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
@@ -841,8 +862,8 @@ class _LockedFolderVaultCard extends StatelessWidget {
                   Formatters.ltrIsolate(
                     Formatters.formatDurationMs(v.durationMs),
                   ),
-                  style: const TextStyle(
-                    color: OHPalette.textMuted,
+                  style: TextStyle(
+                    color: colors.textMuted,
                     fontSize: 11,
                   ),
                 ),
@@ -931,16 +952,17 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     return AlertDialog(
-      backgroundColor: OHPalette.surfaceCard,
+      backgroundColor: colors.surfaceCard,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: const BorderSide(color: OHPalette.borderHairline),
+        side: BorderSide(color: colors.borderHairline),
       ),
       title: Text(
         l10n.vaultChangePin,
-        style: const TextStyle(
-          color: OHPalette.textPrimary,
+        style: TextStyle(
+          color: colors.textPrimary,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -953,9 +975,10 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
               enabled: !_isSaving,
               obscureText: true,
               maxLength: 4,
+              textInputAction: TextInputAction.next,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(color: OHPalette.textPrimary),
+              style: TextStyle(color: colors.textPrimary),
               decoration: InputDecoration(
                 labelText: l10n.vaultCurrentPin,
                 counterText: '',
@@ -968,9 +991,10 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
               enabled: !_isSaving,
               obscureText: true,
               maxLength: 4,
+              textInputAction: TextInputAction.next,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(color: OHPalette.textPrimary),
+              style: TextStyle(color: colors.textPrimary),
               decoration: InputDecoration(
                 labelText: l10n.vaultNewPin,
                 counterText: '',
@@ -982,9 +1006,11 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
               enabled: !_isSaving,
               obscureText: true,
               maxLength: 4,
+              textInputAction: TextInputAction.done,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(color: OHPalette.textPrimary),
+              onSubmitted: (_) => _isSaving ? null : _submit(),
+              style: TextStyle(color: colors.textPrimary),
               decoration: InputDecoration(
                 labelText: l10n.vaultConfirmPin,
                 counterText: '',
@@ -999,7 +1025,7 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
           onPressed: _isSaving ? null : () => Navigator.of(context).pop(false),
           child: Text(
             l10n.cancelBtn,
-            style: const TextStyle(color: OHPalette.textSecondary),
+            style: TextStyle(color: colors.textSecondary),
           ),
         ),
         TextButton(

@@ -69,6 +69,15 @@ class UserPreferences {
     this.widgetMaxItems = 5,
     this.audioMinDurationSec = 0,
     this.autoCheckUpdatesOnStartup = true,
+    this.gaplessPlaybackEnabled = true,
+    this.crossfadeDurationSec = 0,
+    this.defaultAudioSpeed = 1.0,
+    this.audioPitch = 1.0,
+    this.audioNormalizationMode = AudioNormalizationMode.off,
+    this.replayGainPreampDb = 0.0,
+    this.replayGainFallbackDb = -4.0,
+    this.autoAnalyzeTrackLoudness = true,
+    this.replayGainPreventClipping = true,
   });
 
   final int skipBackwardSeconds;
@@ -129,6 +138,15 @@ class UserPreferences {
   final int widgetMaxItems;
   final int audioMinDurationSec;
   final bool autoCheckUpdatesOnStartup;
+  final bool gaplessPlaybackEnabled;
+  final int crossfadeDurationSec;
+  final double defaultAudioSpeed;
+  final double audioPitch;
+  final AudioNormalizationMode audioNormalizationMode;
+  final double replayGainPreampDb;
+  final double replayGainFallbackDb;
+  final bool autoAnalyzeTrackLoudness;
+  final bool replayGainPreventClipping;
 
   static const _sentinel = Object();
 
@@ -214,6 +232,15 @@ class UserPreferences {
     int? widgetMaxItems,
     int? audioMinDurationSec,
     bool? autoCheckUpdatesOnStartup,
+    bool? gaplessPlaybackEnabled,
+    int? crossfadeDurationSec,
+    double? defaultAudioSpeed,
+    double? audioPitch,
+    AudioNormalizationMode? audioNormalizationMode,
+    double? replayGainPreampDb,
+    double? replayGainFallbackDb,
+    bool? autoAnalyzeTrackLoudness,
+    bool? replayGainPreventClipping,
   }) {
     return UserPreferences(
       skipBackwardSeconds: skipBackwardSeconds ?? this.skipBackwardSeconds,
@@ -287,6 +314,19 @@ class UserPreferences {
       audioMinDurationSec: audioMinDurationSec ?? this.audioMinDurationSec,
       autoCheckUpdatesOnStartup:
           autoCheckUpdatesOnStartup ?? this.autoCheckUpdatesOnStartup,
+      gaplessPlaybackEnabled:
+          gaplessPlaybackEnabled ?? this.gaplessPlaybackEnabled,
+      crossfadeDurationSec: crossfadeDurationSec ?? this.crossfadeDurationSec,
+      defaultAudioSpeed: defaultAudioSpeed ?? this.defaultAudioSpeed,
+      audioPitch: audioPitch ?? this.audioPitch,
+      audioNormalizationMode:
+          audioNormalizationMode ?? this.audioNormalizationMode,
+      replayGainPreampDb: replayGainPreampDb ?? this.replayGainPreampDb,
+      replayGainFallbackDb: replayGainFallbackDb ?? this.replayGainFallbackDb,
+      autoAnalyzeTrackLoudness:
+          autoAnalyzeTrackLoudness ?? this.autoAnalyzeTrackLoudness,
+      replayGainPreventClipping:
+          replayGainPreventClipping ?? this.replayGainPreventClipping,
     );
   }
 }

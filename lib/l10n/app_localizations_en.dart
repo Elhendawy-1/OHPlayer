@@ -1181,7 +1181,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String folderDeleteSummary(int count, String size) {
-    return '$count videos · $size will be removed.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count videos',
+      one: '1 video',
+    );
+    return '$_temp0 · $size will be removed.';
   }
 
   @override
@@ -2093,7 +2099,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String folderInfoMediaSummary(int videos, int audios, String size) {
-    return '$videos videos · $audios audio · $size';
+    String _temp0 = intl.Intl.pluralLogic(
+      videos,
+      locale: localeName,
+      other: '$videos videos',
+      one: '1 video',
+    );
+    return '$_temp0 · $audios audio · $size';
   }
 
   @override
@@ -2780,4 +2792,971 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAppearanceTitle => 'Theme, Accent & Layout';
+
+  @override
+  String get audioQueuesTitle => 'Audio Queues';
+
+  @override
+  String get audioManageQueues => 'Manage Queues';
+
+  @override
+  String get audioNewQueue => 'New Queue';
+
+  @override
+  String get audioQueueNameHint => 'Queue name';
+
+  @override
+  String get audioQueueSwitch => 'Switch';
+
+  @override
+  String get audioQueueRename => 'Rename';
+
+  @override
+  String get audioQueueMergeInto => 'Merge into...';
+
+  @override
+  String get audioQueueReplaceWith => 'Replace with...';
+
+  @override
+  String get audioQueueDelete => 'Delete';
+
+  @override
+  String get audioQueueDeleteConfirmTitle => 'Delete Queue?';
+
+  @override
+  String audioQueueDeleteConfirmBody(String name) {
+    return 'Delete queue \"$name\"?';
+  }
+
+  @override
+  String get audioQueueLimitReached => 'Maximum limit reached (20/20 queues)';
+
+  @override
+  String audioQueueCountBadge(int count, int max) {
+    return '$count/$max';
+  }
+
+  @override
+  String get audioQueueActiveBadge => 'Active';
+
+  @override
+  String get audioQueueEmptyTracks => 'No tracks in this queue';
+
+  @override
+  String audioQueueLastPlayedAt(String title, String position) {
+    return 'Last: $title · $position';
+  }
+
+  @override
+  String get audioQueueMergeTargetTitle => 'Merge Into Queue';
+
+  @override
+  String get audioQueueReplaceTargetTitle => 'Replace With Queue';
+
+  @override
+  String audioQueueMergedNotice(String name) {
+    return 'Merged into \"$name\"';
+  }
+
+  @override
+  String audioQueueReplacedNotice(String name) {
+    return 'Replaced \"$name\"';
+  }
+
+  @override
+  String audioQueueCreatedNotice(String name) {
+    return 'Created queue \"$name\"';
+  }
+
+  @override
+  String get audioQueueNoOtherQueues => 'Create another queue first';
+
+  @override
+  String get audioTuneTitle => 'Audio Tuning & Normalization';
+
+  @override
+  String get audioTransitionSectionTitle => 'Gapless & Crossfade';
+
+  @override
+  String get audioGaplessTitle => 'Gapless Playback';
+
+  @override
+  String get audioGaplessHint =>
+      'Seamless transitions between consecutive tracks';
+
+  @override
+  String get audioCrossfadeTitle => 'Crossfade Duration';
+
+  @override
+  String get audioCrossfadeHint =>
+      'Smoothly blend the end of one track into the next';
+
+  @override
+  String get audioCrossfadeOff => 'Off';
+
+  @override
+  String audioCrossfadeSeconds(int seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get audioAbRepeatTitle => 'A–B Repeat';
+
+  @override
+  String get audioAbSetA => 'Set A';
+
+  @override
+  String get audioAbSetB => 'Set B';
+
+  @override
+  String get audioAbClear => 'Clear A–B';
+
+  @override
+  String audioAbBadgeRange(String start, String end) {
+    return 'A $start → B $end';
+  }
+
+  @override
+  String get audioSleepCustomDuration => 'Custom Duration';
+
+  @override
+  String get audioSleepHoursLabel => 'Hours';
+
+  @override
+  String get audioSleepMinutesLabel => 'Minutes';
+
+  @override
+  String get audioSleepAfterTracks => 'Stop After Tracks';
+
+  @override
+  String get audioSleepTracksLabel => 'Tracks';
+
+  @override
+  String audioSleepTrackCountUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks',
+      one: '1 track',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioSleepWhenTimerEnds => 'When Timer Ends';
+
+  @override
+  String get audioSleepActionPause => 'Pause playback';
+
+  @override
+  String get audioSleepActionStopService => 'Stop & close audio service';
+
+  @override
+  String audioSleepRemainingLabel(String value) {
+    return 'Remaining: $value';
+  }
+
+  @override
+  String get audioSpeedPitchTitle => 'Speed, Pitch & Folder Speed';
+
+  @override
+  String get audioSpeedLabel => 'Playback Speed';
+
+  @override
+  String get audioPitchLabel => 'Pitch';
+
+  @override
+  String audioPitchSemitones(String semitones) {
+    return '$semitones st';
+  }
+
+  @override
+  String get audioPitchReset => 'Reset 1.0x';
+
+  @override
+  String get audioFolderSpeedSectionTitle => 'Folder Speed';
+
+  @override
+  String audioFolderSpeedSave(String folder) {
+    return 'Save speed for \"$folder\"';
+  }
+
+  @override
+  String get audioFolderSpeedClear => 'Clear folder speed';
+
+  @override
+  String get audioFolderSpeedActiveBadge => 'Folder speed';
+
+  @override
+  String get audioFolderSpeedSetBtn => 'Folder Speed';
+
+  @override
+  String audioFolderSpeedDialogTitle(String folder) {
+    return 'Speed for \"$folder\"';
+  }
+
+  @override
+  String get audioFolderSpeedDefaultOption => 'App Default';
+
+  @override
+  String get audioDefaultSpeedTitle => 'Default Audio Speed';
+
+  @override
+  String get audioDefaultSpeedHint =>
+      'Applied when tracks have no folder or saved speed';
+
+  @override
+  String get audioNormalizationTitle => 'Volume Normalization (ReplayGain)';
+
+  @override
+  String get audioNormalizationHint =>
+      'Balance loudness across quiet and loud tracks';
+
+  @override
+  String get audioNormModeOff => 'Off';
+
+  @override
+  String get audioNormModeTrack => 'Track';
+
+  @override
+  String get audioNormModeAlbum => 'Album';
+
+  @override
+  String get audioReplayGainPreamp => 'ReplayGain Preamp';
+
+  @override
+  String get audioReplayGainFallback => 'Fallback Gain (Untagged)';
+
+  @override
+  String get audioAutoAnalyzeLoudness => 'Auto-Analyze Track Loudness';
+
+  @override
+  String get audioAutoAnalyzeLoudnessHint =>
+      'Measure RMS loudness automatically when ReplayGain tags are missing';
+
+  @override
+  String get audioPreventClipping => 'Prevent Clipping';
+
+  @override
+  String get audioPreventClippingHint =>
+      'Limit gain to avoid digital distortion on loud peaks';
+
+  @override
+  String get audioNormBadgeOff => 'Norm: Off';
+
+  @override
+  String get audioNormBadgeAnalyzing => 'Analyzing loudness...';
+
+  @override
+  String audioNormBadgeReplayGain(String gain) {
+    return 'ReplayGain $gain';
+  }
+
+  @override
+  String get watchStatsTabVideo => 'Video Stats';
+
+  @override
+  String get watchStatsTabAudio => 'Audio Stats';
+
+  @override
+  String get audioStatsTitle => 'Audio Listening Stats';
+
+  @override
+  String get audioStatsTotalTime => 'Actual Listening Time';
+
+  @override
+  String get audioStatsSubtitle =>
+      'Real audio playback time (excludes pauses & seeks)';
+
+  @override
+  String get audioStatsPlayCount => 'Plays';
+
+  @override
+  String audioStatsPlaysUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count plays',
+      one: '1 play',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioStatsTracksPlayed => 'Tracks Played';
+
+  @override
+  String get audioStatsTopTracks => 'Top Tracks';
+
+  @override
+  String get audioStatsTopFolders => 'Top Audio Folders';
+
+  @override
+  String get audioStatsFilterWeek => 'Week';
+
+  @override
+  String get audioStatsFilterMonth => 'Month';
+
+  @override
+  String get audioStatsFilterYear => 'Year';
+
+  @override
+  String get audioStatsFilterAll => 'All';
+
+  @override
+  String get audioStatsExportCsv => 'Export CSV';
+
+  @override
+  String get audioStatsExportSuccess => 'Audio stats CSV exported';
+
+  @override
+  String get audioStatsExportFailed => 'Could not export audio stats CSV';
+
+  @override
+  String get audioStatsEmpty =>
+      'Listen to audio tracks to build your local stats';
+
+  @override
+  String audioStatsHoursSuffix(String hours) {
+    return '$hours hrs';
+  }
+
+  @override
+  String get audioFavoriteAdd => 'Add to Favorites';
+
+  @override
+  String get audioFavoriteRemove => 'Remove from Favorites';
+
+  @override
+  String get audioFavoritesEmpty =>
+      'No favorite tracks yet. Tap the heart icon on any track to add it here.';
+
+  @override
+  String get audioFavoritesCategoryEmpty =>
+      'No favorite tracks in this category yet.';
+
+  @override
+  String get audioFavoritesAllChip => 'All';
+
+  @override
+  String get audioFavoritesManageCategories => 'Manage Categories';
+
+  @override
+  String get audioFavoritesNewCategory => 'New Category';
+
+  @override
+  String updateAvailableToast(String version) {
+    return 'Update v$version is available';
+  }
+
+  @override
+  String get audioTabArtists => 'Artists';
+
+  @override
+  String get audioTabAlbums => 'Albums';
+
+  @override
+  String get audioTabGenres => 'Genres';
+
+  @override
+  String get audioTabFavorites => 'Favorites';
+
+  @override
+  String get audioSplitArtistsTitle => 'Split Multi-Artist Tags';
+
+  @override
+  String get audioSplitArtistsSubtitle =>
+      'List collaborating artists separately under Artists';
+
+  @override
+  String get audioArtistDelimitersLabel => 'Artist Delimiters';
+
+  @override
+  String get audioIgnoreArticlesTitle => 'Ignore Leading Articles';
+
+  @override
+  String get audioIgnoreArticlesSubtitle =>
+      'Sort ignoring leading \"The\", \"A\", \"An\", and \"ال\"';
+
+  @override
+  String get audioTagBrowseEmpty => 'No matching items found';
+
+  @override
+  String audioArtistsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count artists',
+      one: '1 artist',
+      zero: '0 artists',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String audioAlbumsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count albums',
+      one: '1 album',
+      zero: '0 albums',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String audioGenresCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count genres',
+      one: '1 genre',
+      zero: '0 genres',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String audioTracksCountSimple(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks',
+      one: '1 track',
+      zero: '0 tracks',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioAutoPlaylistsSection => 'Auto Playlists';
+
+  @override
+  String get audioSmartMostPlayed => 'Most Played';
+
+  @override
+  String get audioSmartRecentlyPlayed => 'Recently Played';
+
+  @override
+  String get audioSmartRecentlyAdded => 'Recently Added';
+
+  @override
+  String get audioSmartNeverPlayed => 'Never Played';
+
+  @override
+  String get audioSmartSaveAsPlaylist => 'Save as Playlist';
+
+  @override
+  String audioSmartSavedNotice(String name) {
+    return 'Saved \"$name\" to Audio Playlists';
+  }
+
+  @override
+  String get audioSmartEmptyState => 'No tracks match this smart playlist yet';
+
+  @override
+  String get audioLyricsTitle => 'Lyrics';
+
+  @override
+  String get audioLyricsSyncedBadge => 'Synced .lrc';
+
+  @override
+  String get audioLyricsPlainBadge => 'Plain text';
+
+  @override
+  String get audioLyricsEmpty =>
+      'No lyrics found for this track. Tap Edit to add or sync lyrics.';
+
+  @override
+  String get audioLyricsEditAction => 'Edit Lyrics';
+
+  @override
+  String get audioLyricsSaveAction => 'Save';
+
+  @override
+  String get audioLyricsExportLrc => 'Export .lrc';
+
+  @override
+  String get audioLyricsSavedNotice => 'Lyrics saved';
+
+  @override
+  String get audioLyricsStampNow => 'Stamp Now';
+
+  @override
+  String audioLyricsOffsetLabel(String offset) {
+    return 'Offset: $offset';
+  }
+
+  @override
+  String get audioLyricsAbSelectMode => 'Loop Lines A–B';
+
+  @override
+  String get audioLyricsAbPickStart => 'Tap start line (A)';
+
+  @override
+  String get audioLyricsAbPickEnd => 'Tap end line (B)';
+
+  @override
+  String audioLyricsAbActiveLines(int start, int end) {
+    return 'Looping lines $start–$end';
+  }
+
+  @override
+  String get audioLyricsAbClear => 'Clear A–B';
+
+  @override
+  String get audioLyricsTapToSeekHint => 'Tap any line to seek';
+
+  @override
+  String get mediaActionEditTags => 'Edit Tags';
+
+  @override
+  String get mediaActionCutAudio => 'Cut Audio';
+
+  @override
+  String get mediaActionViewCover => 'View Cover Art';
+
+  @override
+  String get mediaActionPinShortcut => 'Pin to Home Screen';
+
+  @override
+  String get audioTagEditorTitle => 'Edit Audio Tags';
+
+  @override
+  String audioTagBatchTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Edit Tags ($count tracks)',
+      one: 'Edit Tags (1 track)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioTagKeepExisting => 'Keep existing';
+
+  @override
+  String get audioTagFieldTitle => 'Title';
+
+  @override
+  String get audioTagFieldArtist => 'Artist';
+
+  @override
+  String get audioTagFieldAlbum => 'Album';
+
+  @override
+  String get audioTagFieldAlbumArtist => 'Album Artist';
+
+  @override
+  String get audioTagFieldGenre => 'Genre';
+
+  @override
+  String get audioTagFieldYear => 'Year';
+
+  @override
+  String get audioTagFieldTrackNo => 'Track #';
+
+  @override
+  String get audioTagFieldComment => 'Comment';
+
+  @override
+  String get audioTagChangeCover => 'Change Cover';
+
+  @override
+  String get audioTagRemoveCover => 'Remove Cover';
+
+  @override
+  String get audioTagSaveSuccessFile => 'Tags saved to audio file';
+
+  @override
+  String get audioTagSaveSuccessLibrary => 'Tags updated in library';
+
+  @override
+  String get audioCoverViewerTitle => 'Album Artwork';
+
+  @override
+  String get audioCoverSaveGallery => 'Save to Gallery';
+
+  @override
+  String get audioCoverSavedGallery => 'Cover saved to Gallery';
+
+  @override
+  String get audioCoverNoArtwork => 'No embedded cover artwork';
+
+  @override
+  String get audioCutterTitle => 'Audio Cutter';
+
+  @override
+  String get audioCutterStartLabel => 'Start';
+
+  @override
+  String get audioCutterEndLabel => 'End';
+
+  @override
+  String get audioCutterSelectedDuration => 'Selected';
+
+  @override
+  String get audioCutterPreviewSelection => 'Preview Selection';
+
+  @override
+  String get audioCutterStopPreview => 'Stop Preview';
+
+  @override
+  String get audioCutterFadeIn => 'Fade In';
+
+  @override
+  String get audioCutterFadeOut => 'Fade Out';
+
+  @override
+  String get audioCutterFormatLabel => 'Output Format';
+
+  @override
+  String get audioCutterOutputName => 'Output File Name';
+
+  @override
+  String get audioCutterExportAction => 'Export Cut';
+
+  @override
+  String get audioCutterExporting => 'Exporting audio cut...';
+
+  @override
+  String audioCutterExportSuccess(String path) {
+    return 'Saved cut to $path';
+  }
+
+  @override
+  String get audioCutterExportFailed => 'Could not export audio cut';
+
+  @override
+  String get audioCutterInvalidRange =>
+      'Selection must be at least 0.5 seconds';
+
+  @override
+  String get audioFoldersFlatView => 'Flat Folders';
+
+  @override
+  String get audioFoldersTreeView => 'Folder Tree';
+
+  @override
+  String get audioFolderRenameTitle => 'Rename Audio Folder';
+
+  @override
+  String get audioFolderRenameHint => 'Folder name';
+
+  @override
+  String audioFolderRenamedSuccess(String name) {
+    return 'Folder renamed to \"$name\"';
+  }
+
+  @override
+  String audioFolderSubfoldersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count subfolders',
+      one: '1 subfolder',
+      zero: '0 folders',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get audioCustomizeTabsTitle => 'Customize Audio';
+
+  @override
+  String get audioCustomizeTabsSubtitle =>
+      'Reorder or hide tabs, tag rules, and notification buttons';
+
+  @override
+  String get audioCustomizeTabsReset => 'Reset Default';
+
+  @override
+  String get audioCustomizeTabsMinOneError =>
+      'At least one tab must remain visible';
+
+  @override
+  String get audioCustomizeNotificationTitle =>
+      'Media Notification & Lockscreen';
+
+  @override
+  String get audioNotifShowFavorite => 'Show Favorite Heart';
+
+  @override
+  String get audioNotifShowShuffle => 'Show Shuffle Button';
+
+  @override
+  String get audioNotifShowRepeat => 'Show Repeat Button';
+
+  @override
+  String get selectionInvert => 'Invert Selection';
+
+  @override
+  String audioShortcutPinned(String label) {
+    return 'Shortcut \"$label\" added to Home Screen';
+  }
+
+  @override
+  String get audioShortcutUnsupported =>
+      'Pinned shortcuts are not supported on this launcher';
+
+  @override
+  String get actionOpenWith => 'Open with...';
+
+  @override
+  String recycleBinDeletePrompt(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Move $count items to Recycle Bin?',
+      one: 'Move 1 item to Recycle Bin?',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get folderOpenSubfolder => 'Open folder';
+
+  @override
+  String get playlistRemoveItem => 'Remove from playlist';
+
+  @override
+  String get extStorageForwardTooltip => 'Forward';
+
+  @override
+  String get unknownAlbumLabel => 'Unknown Album';
+
+  @override
+  String get unknownGenreLabel => 'Unknown Genre';
+
+  @override
+  String get backgroundTasksTitle => 'Background Tasks';
+
+  @override
+  String backgroundTasksActiveCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active',
+      one: '1 active',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String backgroundTasksTotalCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count total',
+      one: '1 total',
+      zero: 'No tasks',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backgroundTasksEmpty => 'No background tasks yet.';
+
+  @override
+  String get backgroundTasksClearCompleted => 'Clear Completed';
+
+  @override
+  String get taskStatusActive => 'Active';
+
+  @override
+  String taskEtaSeconds(int seconds) {
+    return '${seconds}s left';
+  }
+
+  @override
+  String taskEtaMinutesSeconds(int minutes, int seconds) {
+    return '${minutes}m ${seconds}s left';
+  }
+
+  @override
+  String get deviceGalleryTrash => 'System Trash';
+
+  @override
+  String get ohPlayerTrash => 'OH Player Recycle Bin';
+
+  @override
+  String get deleteForeverAction => 'Delete Forever';
+
+  @override
+  String get internalStorageLabel => 'Internal Storage';
+
+  @override
+  String get folderNoMediaFiles => 'No media files in this folder';
+
+  @override
+  String get playlistsLogicalHint =>
+      'Playlists organize shortcuts — your media files stay untouched.';
+
+  @override
+  String get audioAddFavorite => 'Add to Favorites';
+
+  @override
+  String get audioRemoveFavorite => 'Remove from Favorites';
+
+  @override
+  String get audioSetCustomCover => 'Set Custom Cover';
+
+  @override
+  String get audioFavoriteCategoriesTitle => 'Favorite Categories';
+
+  @override
+  String get audioWriteTagsToFile => 'Write tags to audio file';
+
+  @override
+  String get audioWriteTagsToFileSubtitle =>
+      'Updates embedded ID3 tags when file is writable';
+
+  @override
+  String get audioLyricsEditorHint =>
+      'Paste or type lyrics (supports [mm:ss.xx] timestamps)';
+
+  @override
+  String get audioCutterErrorRange => 'Invalid trim range selected';
+
+  @override
+  String get audioCutterErrorProcess => 'Could not process this audio track';
+
+  @override
+  String get audioCutterErrorSave => 'Could not save exported audio file';
+
+  @override
+  String get audioCoverSaveFailed => 'Could not save cover to Gallery';
+
+  @override
+  String get audioNotifMaxTwoHint =>
+      'Android media notifications display up to 2 extra buttons alongside Prev / Play / Next.';
+
+  @override
+  String get audioCreateQueueButton => 'Create Queue';
+
+  @override
+  String audioSleepRemainingTracks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count tracks left',
+      one: '1 track left',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get lyricsSidecarExportFailed =>
+      'Saved in app — could not write .lrc file to storage';
+
+  @override
+  String get backupRestoreSectionTitle => 'Offline Backup & Restore';
+
+  @override
+  String get backupExportTitle => 'Export Backup (.ohbackup)';
+
+  @override
+  String get backupExportSubtitle =>
+      'Save settings, playlists, bookmarks, tags, lyrics & audio queues offline';
+
+  @override
+  String get backupRestoreTitle => 'Restore Backup';
+
+  @override
+  String get backupRestoreSubtitle =>
+      'Import a saved .ohbackup archive from device storage';
+
+  @override
+  String get backupExportSuccess => 'Backup exported successfully';
+
+  @override
+  String get backupRestoreSuccess => 'Backup restored successfully';
+
+  @override
+  String get backupInvalidError =>
+      'Selected file is not a valid OH Player backup';
+
+  @override
+  String get backupUnsupportedVersionError =>
+      'This backup was created by a newer version of OH Player';
+
+  @override
+  String get settingsAudioCustomizeTitle => 'Customize Audio Tabs & Controls';
+
+  @override
+  String get settingsAudioCustomizeSubtitle =>
+      'Reorder tabs, artist splitting, and media notification buttons';
+
+  @override
+  String get audioHomeWidgetTitle => 'Audio Player Home Widget';
+
+  @override
+  String get audioHomeWidgetSubtitle =>
+      'Control playback and favorites right from your home screen';
+
+  @override
+  String get addAudioWidgetAction => 'Add Audio Widget';
+
+  @override
+  String get historyClearedNotice => 'Watch history cleared';
+
+  @override
+  String get appearanceResetNotice => 'Appearance restored to defaults';
+
+  @override
+  String get layoutResetNotice => 'Layout restored to defaults';
+
+  @override
+  String get skipSilenceResetNotice => 'Skip Silence restored to defaults';
+
+  @override
+  String get actionBarMinOneNotice =>
+      'Keep at least one action bar button enabled';
+
+  @override
+  String get invalidHexColorError =>
+      'Enter a valid 6-digit hex color (e.g. #2563EB)';
+
+  @override
+  String get fieldRequiredError => 'Please enter a value';
+
+  @override
+  String get audioConsoleTune => 'Tune';
+
+  @override
+  String get audioConsolePitch => 'Pitch';
+
+  @override
+  String get audioConsoleSleep => 'Sleep';
+
+  @override
+  String get audioConsoleTags => 'Tags';
+
+  @override
+  String get audioConsoleCut => 'Cut';
+
+  @override
+  String get updatePerformanceRecommendationShort =>
+      'Update recommended for the best performance & experience';
+
+  @override
+  String get updatePerformanceRecommendation =>
+      'For the best performance, smoother playback, and latest improvements, we recommend updating to the newest version.';
+
+  @override
+  String get audioLyricsExpandTooltip => 'Expand lyrics';
+
+  @override
+  String get audioLyricsHideTooltip => 'Hide lyrics on cover';
+
+  @override
+  String get audioLyricsShowTooltip => 'Show live lyrics on cover';
+
+  @override
+  String get audioLyricsShowBadge => 'Show lyrics';
+
+  @override
+  String get audioLyricsLiveBadge => 'Live';
 }

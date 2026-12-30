@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 import '../../core/platform/oh_platform_bridge.dart';
 import 'media_source_service.dart';
 import 'video_models.dart';
@@ -29,21 +27,6 @@ class AudioExtractorService {
       outputFileName: outputFileName,
     );
     if (result == null || result.trim().isEmpty) return null;
-
-    if (kIsWeb) {
-      mediaService.registerWebExtractedAudio(
-        AudioItem(
-          id: result.hashCode,
-          contentUri: result,
-          title: '${video.title} (Audio)',
-          artist: video.folderName,
-          album: 'Extracted Audio',
-          durationMs: video.durationMs,
-          sizeBytes: video.sizeBytes > 0 ? (video.sizeBytes ~/ 8) : 0,
-          formatBadge: 'M4A',
-        ),
-      );
-    }
     return result;
   }
 }

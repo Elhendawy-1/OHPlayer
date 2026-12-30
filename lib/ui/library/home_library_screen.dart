@@ -1,13 +1,13 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/theme/oh_theme.dart';
 import '../../core/util/formatters.dart';
 import '../../data/media/episode_grouper.dart';
 import '../../data/media/video_models.dart';
+import '../../data/prefs/user_preferences.dart';
 import '../../l10n/app_localizations.dart';
 import '../audio/audio_playback_notifier.dart';
 import '../components/app_update_banner.dart';
@@ -41,7 +41,6 @@ class HomeLibraryScreen extends ConsumerStatefulWidget {
 
 class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
   late final TextEditingController _searchCtrl;
-  bool _dismissedIosPhotosBanner = false;
 
   @override
   void initState() {
@@ -63,6 +62,8 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
     final onToggleLanguage = widget.onToggleLanguage;
     final state = ref.watch(libraryProvider);
     final notifier = ref.read(libraryProvider.notifier);
+    final prefs =
+        ref.watch(userPreferencesProvider).value ?? const UserPreferences();
     final hasActiveAudioBar = ref.watch(
       audioPlaybackProvider.select((s) => s.activeTrack != null),
     );
@@ -73,7 +74,12 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
     final l10n = AppLocalizations.of(context)!;
     final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final isIos = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    final compact = prefs.layoutDensity == LayoutDensity.compact;
+    final gridCols = prefs.gridColumns.clamp(2, 3);
+    final gridAspectRatio = gridCols >= 3
+        ? (compact ? 0.94 : 0.88)
+        : (compact ? 1.14 : 1.08);
+    final listDividerGap = compact ? 6.0 : 10.0;
 
     if (_searchCtrl.text != state.searchQuery) {
       _searchCtrl.value = TextEditingValue(
@@ -93,8 +99,6 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                 isSearchActive: state.isSearchActive,
                 isGridView: state.isGridView,
                 overHero: false,
-                isIos: isIos,
-                onImportIosFiles: notifier.importIosFiles,
                 onToggleSearch: () =>
                     notifier.toggleSearch(!state.isSearchActive),
                 onToggleGrid: notifier.toggleGridView,
@@ -108,10 +112,8 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               ),
               Expanded(
                 child: _PermissionEmptyState(
-                  isIos: isIos,
                   onGrant: notifier.requestPermission,
                   onPickSingleFile: notifier.pickSingleFile,
-                  onImportIosFiles: notifier.importIosFiles,
                 ),
               ),
             ],
@@ -135,6 +137,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
         backgroundColor: colors.surfaceCard,
         onRefresh: notifier.refreshLibrary,
         child: CustomScrollView(
+          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
           slivers: [
             SliverToBoxAdapter(
               child: Column(
@@ -156,8 +159,6 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                 video: heroVideo,
                 isSearchActive: state.isSearchActive,
                 isGridView: state.isGridView,
-                isIos: isIos,
-                onImportIosFiles: notifier.importIosFiles,
                 onPlay: () => notifier.openVideoPreview(heroVideo),
                 onLongPress: () => _openVideoActionsFor(
                   context,
@@ -183,8 +184,6 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                   isSearchActive: state.isSearchActive,
                   isGridView: state.isGridView,
                   overHero: false,
-                  isIos: isIos,
-                  onImportIosFiles: notifier.importIosFiles,
                   onToggleSearch: () =>
                       notifier.toggleSearch(!state.isSearchActive),
                   onToggleGrid: notifier.toggleGridView,
@@ -208,13 +207,13 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                 child: TextField(
                   controller: _searchCtrl,
                   autofocus: true,
-                  style: const TextStyle(color: OHPalette.textPrimary),
+                  style: TextStyle(color: colors.textPrimary),
                   decoration: InputDecoration(
                     hintText: l10n.searchHint,
-                    hintStyle: const TextStyle(color: OHPalette.textMuted),
-                    prefixIcon: const Icon(
+                    hintStyle: TextStyle(color: colors.textMuted),
+                    prefixIcon: Icon(
                       Icons.search_rounded,
-                      color: OHPalette.textSecondary,
+                      color: colors.textSecondary,
                     ),
                     suffixIcon: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -240,38 +239,38 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                           ),
                         ),
                         IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .closeButtonTooltip,
                           onPressed: () {
-                            if (state.searchQuery.isNotEmpty) {
+                            if (_searchCtrl.text.isNotEmpty ||
+                                state.searchQuery.isNotEmpty) {
                               _searchCtrl.clear();
                               notifier.setSearchQuery('');
                             } else {
-                              _searchCtrl.clear();
                               notifier.toggleSearch(false);
                             }
                           },
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.close_rounded,
-                            color: OHPalette.textSecondary,
+                            color: colors.textSecondary,
                           ),
                         ),
                       ],
                     ),
                     filled: true,
-                    fillColor: OHPalette.surfaceCard,
+                    fillColor: colors.surfaceCard,
                     contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide:
-                          const BorderSide(color: OHPalette.borderHairline),
+                      borderSide: BorderSide(color: colors.borderHairline),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide:
-                          const BorderSide(color: OHPalette.borderHairline),
+                      borderSide: BorderSide(color: colors.borderHairline),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(16),
-                      borderSide: const BorderSide(color: OHPalette.pureWhite),
+                      borderSide: BorderSide(color: accent),
                     ),
                   ),
                   onChanged: notifier.setSearchQuery,
@@ -280,71 +279,9 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               const SizedBox(height: 14),
             ],
 
-            // iOS Photos permission denied recovery banner
-            if (isIos &&
-                state.iosPhotosPermissionDenied &&
-                !_dismissedIosPhotosBanner) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Container(
-                  padding: const EdgeInsetsDirectional.fromSTEB(14, 10, 8, 10),
-                  decoration: BoxDecoration(
-                    color: OHPalette.surfaceCard,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: accent.withValues(alpha: 0.45)),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.photo_library_outlined,
-                        color: accent,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          l10n.iosPhotosDeniedBanner,
-                          style: const TextStyle(
-                            color: OHPalette.textSecondary,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: openAppSettings,
-                        child: Text(
-                          l10n.openSettingsBtn,
-                          style: TextStyle(
-                            color: accent,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 28,
-                          minHeight: 28,
-                        ),
-                        onPressed: () =>
-                            setState(() => _dismissedIosPhotosBanner = true),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: OHPalette.textMuted,
-                          size: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-
             // Unified Category Pills (All | Movies | Series | Favorites | More)
             SizedBox(
-              height: 36,
+              height: 44,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -449,6 +386,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
             // Grouped Series shelf
             if (!state.isSearchActive &&
                 state.seriesGroups.isNotEmpty &&
+                state.activeFilter != VideoFilterChip.favorites &&
                 (state.activeCategory == MediaCategory.all ||
                     state.activeCategory == MediaCategory.series)) ...[
               const SizedBox(height: 18),
@@ -480,39 +418,42 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
             // Clean Section Header + Minimal Filter & Sort Trigger
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          state.activeFilter == VideoFilterChip.favorites
-                              ? l10n.filterFavorites
-                              : switch (state.activeCategory) {
-                                  MediaCategory.movies => l10n.catMovies,
-                                  MediaCategory.series => l10n.catSeries,
-                                  MediaCategory.other => l10n.catMore,
-                                  MediaCategory.all => l10n.allVideos,
-                                },
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        Text(
-                          l10n.videosCountPlural(state.videos.length),
-                          style: Theme.of(context).textTheme.labelMedium,
-                        ),
-                      ],
-                    ),
-                  ),
-                  Tooltip(
+              child: LayoutBuilder(
+                builder: (ctx, constraints) {
+                  final stackHeader =
+                      MediaQuery.textScalerOf(ctx).scale(14.0) > 19.0 ||
+                          constraints.maxWidth < 310;
+                  final titleColumn = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        state.activeFilter == VideoFilterChip.favorites
+                            ? l10n.filterFavorites
+                            : switch (state.activeCategory) {
+                                MediaCategory.movies => l10n.catMovies,
+                                MediaCategory.series => l10n.catSeries,
+                                MediaCategory.other => l10n.catMore,
+                                MediaCategory.all => l10n.allVideos,
+                              },
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      Text(
+                        l10n.videosCountPlural(state.videos.length),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                    ],
+                  );
+                  final sortBtn = Tooltip(
                     message: l10n.librarySortTitle,
                     child: Material(
-                      color: OHPalette.surfaceCard,
+                      color: colors.surfaceCard,
                       borderRadius: BorderRadius.circular(50),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(50),
@@ -526,29 +467,63 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                           }
                         },
                         child: Container(
-                          padding: const EdgeInsets.all(7),
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
+                          ),
+                          padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(50),
-                            border: Border.all(color: OHPalette.borderHairline),
+                            border: Border.all(color: colors.borderHairline),
                           ),
-                          child: const Icon(
-                            Icons.sort_rounded,
-                            size: 16,
-                            color: OHPalette.textSecondary,
+                          child: Center(
+                            widthFactor: 1.0,
+                            heightFactor: 1.0,
+                            child: Icon(
+                              Icons.sort_rounded,
+                              size: 18,
+                              color: colors.textSecondary,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  _FilterSortPill(
+                  );
+                  final filterPill = _FilterSortPill(
                     activeFilter: state.activeFilter,
                     onTap: () =>
                         _openFilterSortSheet(context, state, notifier, l10n),
                     onClearFilter: () =>
                         notifier.setFilter(VideoFilterChip.all),
-                  ),
-                ],
+                  );
+
+                  if (stackHeader) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        titleColumn,
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            sortBtn,
+                            const SizedBox(width: 8),
+                            Flexible(child: filterPill),
+                          ],
+                        ),
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      Expanded(child: titleColumn),
+                      const SizedBox(width: 8),
+                      sortBtn,
+                      const SizedBox(width: 8),
+                      Flexible(flex: 0, child: filterPill),
+                    ],
+                  );
+                },
               ),
             ),
 
@@ -570,10 +545,10 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                   padding: EdgeInsets.fromLTRB(24, 32, 24, bottomScrollPadding),
                   child: Column(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.video_library_rounded,
                         size: 40,
-                        color: OHPalette.textMuted,
+                        color: colors.textMuted,
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -582,49 +557,10 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        isIos ? l10n.iosFilesHint : l10n.emptyLibrarySubtitle,
+                        l10n.emptyLibrarySubtitle,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
-                      if (isIos) ...[
-                        const SizedBox(height: 16),
-                        ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: OHPalette.pureWhite,
-                            foregroundColor: Colors.black,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 12,
-                            ),
-                          ),
-                          onPressed: notifier.importIosFiles,
-                          icon: const Icon(Icons.upload_file_rounded, size: 18),
-                          label: Text(
-                            l10n.iosImportFiles,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            side: const BorderSide(
-                              color: OHPalette.borderHairline,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          onPressed: notifier.pickSingleFile,
-                          child: Text(
-                            l10n.permissionPickFile,
-                            style:
-                                const TextStyle(color: OHPalette.textPrimary),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -633,11 +569,11 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(20, 0, 20, bottomScrollPadding),
                 sliver: SliverGrid(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 1.08,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: gridCols,
+                    mainAxisSpacing: compact ? 10 : 14,
+                    crossAxisSpacing: compact ? 10 : 12,
+                    childAspectRatio: gridAspectRatio,
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (context, idx) {
@@ -650,6 +586,10 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                         isSelected: isSelected,
                         isFavorite:
                             state.favoriteUris.contains(video.contentUri),
+                        showDuration: prefs.showMetadataDuration,
+                        showSize: prefs.showMetadataSize,
+                        showResolution: prefs.showMetadataResolution,
+                        showFolder: prefs.showMetadataFolder,
                         onTap: () => state.isSelectionMode
                             ? notifier.toggleSelectVideo(video.contentUri)
                             : notifier.openVideoPreview(video),
@@ -700,24 +640,20 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                           ref,
                           video,
                         ),
-                        onCopyToFolder: video.contentUri.startsWith('ph://')
-                            ? null
-                            : () =>
-                                MediaActionCoordinator.openTransferVideosSheet(
-                                  context,
-                                  ref,
-                                  [video],
-                                  isCopyMode: true,
-                                ),
-                        onMoveToFolder: video.contentUri.startsWith('ph://')
-                            ? null
-                            : () =>
-                                MediaActionCoordinator.openTransferVideosSheet(
-                                  context,
-                                  ref,
-                                  [video],
-                                  isCopyMode: false,
-                                ),
+                        onCopyToFolder: () =>
+                            MediaActionCoordinator.openTransferVideosSheet(
+                          context,
+                          ref,
+                          [video],
+                          isCopyMode: true,
+                        ),
+                        onMoveToFolder: () =>
+                            MediaActionCoordinator.openTransferVideosSheet(
+                          context,
+                          ref,
+                          [video],
+                          isCopyMode: false,
+                        ),
                         onDelete: () => MediaActionCoordinator
                             .confirmDeleteVideosToRecycleBin(
                           context,
@@ -727,6 +663,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                       );
                     },
                     childCount: state.videos.length,
+                    addAutomaticKeepAlives: false,
                   ),
                 ),
               )
@@ -737,11 +674,11 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                   delegate: SliverChildBuilderDelegate(
                     (context, idx) {
                       if (idx.isOdd) {
-                        return const Column(
+                        return Column(
                           children: [
-                            SizedBox(height: 10),
-                            Divider(color: OHPalette.borderHairline, height: 1),
-                            SizedBox(height: 10),
+                            SizedBox(height: listDividerGap),
+                            Divider(color: colors.borderHairline, height: 1),
+                            SizedBox(height: listDividerGap),
                           ],
                         );
                       }
@@ -754,6 +691,11 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                         isSelected: isSelected,
                         isFavorite:
                             state.favoriteUris.contains(video.contentUri),
+                        thumbnailSize: prefs.thumbnailSize,
+                        showDuration: prefs.showMetadataDuration,
+                        showSize: prefs.showMetadataSize,
+                        showResolution: prefs.showMetadataResolution,
+                        showFolder: prefs.showMetadataFolder,
                         onTap: () => state.isSelectionMode
                             ? notifier.toggleSelectVideo(video.contentUri)
                             : notifier.openVideoPreview(video),
@@ -804,24 +746,20 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                           ref,
                           video,
                         ),
-                        onCopyToFolder: video.contentUri.startsWith('ph://')
-                            ? null
-                            : () =>
-                                MediaActionCoordinator.openTransferVideosSheet(
-                                  context,
-                                  ref,
-                                  [video],
-                                  isCopyMode: true,
-                                ),
-                        onMoveToFolder: video.contentUri.startsWith('ph://')
-                            ? null
-                            : () =>
-                                MediaActionCoordinator.openTransferVideosSheet(
-                                  context,
-                                  ref,
-                                  [video],
-                                  isCopyMode: false,
-                                ),
+                        onCopyToFolder: () =>
+                            MediaActionCoordinator.openTransferVideosSheet(
+                          context,
+                          ref,
+                          [video],
+                          isCopyMode: true,
+                        ),
+                        onMoveToFolder: () =>
+                            MediaActionCoordinator.openTransferVideosSheet(
+                          context,
+                          ref,
+                          [video],
+                          isCopyMode: false,
+                        ),
                         onDelete: () => MediaActionCoordinator
                             .confirmDeleteVideosToRecycleBin(
                           context,
@@ -832,6 +770,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                     },
                     childCount:
                         state.videos.isEmpty ? 0 : state.videos.length * 2 - 1,
+                    addAutomaticKeepAlives: false,
                   ),
                 ),
               ),
@@ -874,22 +813,18 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
           MediaActionCoordinator.shareVideos(context, ref, [video]),
       onMoveToVault: () =>
           MediaActionCoordinator.moveToVaultGuarded(context, ref, video),
-      onCopyToFolder: video.contentUri.startsWith('ph://')
-          ? null
-          : () => MediaActionCoordinator.openTransferVideosSheet(
-                context,
-                ref,
-                [video],
-                isCopyMode: true,
-              ),
-      onMoveToFolder: video.contentUri.startsWith('ph://')
-          ? null
-          : () => MediaActionCoordinator.openTransferVideosSheet(
-                context,
-                ref,
-                [video],
-                isCopyMode: false,
-              ),
+      onCopyToFolder: () => MediaActionCoordinator.openTransferVideosSheet(
+        context,
+        ref,
+        [video],
+        isCopyMode: true,
+      ),
+      onMoveToFolder: () => MediaActionCoordinator.openTransferVideosSheet(
+        context,
+        ref,
+        [video],
+        isCopyMode: false,
+      ),
       onDelete: () => MediaActionCoordinator.confirmDeleteVideosToRecycleBin(
         context,
         ref,
@@ -929,14 +864,17 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
     LibraryNotifier notifier,
   ) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: OHPalette.surfaceCard,
+      useRootNavigator: true,
+      backgroundColor: colors.surfaceCard,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) {
+        final ctxColors = ctx.ohColors;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
@@ -948,6 +886,7 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                   group.displayTitle,
                   style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w700,
+                        color: ctxColors.textPrimary,
                       ),
                 ),
                 const SizedBox(height: 4),
@@ -1002,8 +941,8 @@ class _HomeLibraryScreenState extends ConsumerState<HomeLibraryScreen> {
                                       ep.title,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: OHPalette.textPrimary,
+                                      style: TextStyle(
+                                        color: ctxColors.textPrimary,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -1041,8 +980,6 @@ class _ImmersiveHeroBanner extends StatelessWidget {
     required this.onOpenFilterSort,
     required this.onToggleLanguage,
     this.onLongPress,
-    this.isIos = false,
-    this.onImportIosFiles,
   });
 
   final VideoItem video;
@@ -1054,192 +991,207 @@ class _ImmersiveHeroBanner extends StatelessWidget {
   final VoidCallback onOpenFilterSort;
   final VoidCallback onToggleLanguage;
   final VoidCallback? onLongPress;
-  final bool isIos;
-  final VoidCallback? onImportIosFiles;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     final badge = video.resolutionBadge;
+    final isLandscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
+    final heroMinHeight = isLandscape ? 248.0 : 296.0;
 
     return GestureDetector(
       onTap: onPlay,
       onLongPress: onLongPress,
-      child: SizedBox(
-        height: 296,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            VideoThumbnailBox(contentUri: video.contentUri, iconSize: 48),
-            // Top scrim for glass header
-            const Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                height: 110,
-                width: double.infinity,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xD9000000), Colors.transparent],
-                    ),
-                  ),
-                ),
-              ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: VideoThumbnailBox(
+              contentUri: video.contentUri,
+              iconSize: 48,
             ),
-            // Bottom cinema fade to OLED #000000
-            const DecoratedBox(
+          ),
+          // Top scrim for glass header
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 110,
+            child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0.0, 0.38, 0.78, 1.0],
+                  colors: [Color(0xD9000000), Colors.transparent],
+                ),
+              ),
+            ),
+          ),
+          // Bottom cinema fade to active surface background
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.38, 0.78, 1.0],
                   colors: [
                     Colors.transparent,
-                    Color(0x6B000000),
-                    Color(0xEB000000),
-                    OHPalette.trueBlack,
+                    const Color(0x6B000000),
+                    const Color(0xEB000000),
+                    colors.background,
                   ],
                 ),
               ),
             ),
-            // Floating Header
-            Align(
-              alignment: Alignment.topCenter,
-              child: SafeArea(
-                bottom: false,
-                child: _FloatingCinemaHeader(
-                  isSearchActive: isSearchActive,
-                  isGridView: isGridView,
-                  overHero: true,
-                  isIos: isIos,
-                  onImportIosFiles: onImportIosFiles,
-                  onToggleSearch: onToggleSearch,
-                  onToggleGrid: onToggleGrid,
-                  onOpenFilterSort: onOpenFilterSort,
-                  onToggleLanguage: onToggleLanguage,
-                ),
-              ),
+          ),
+          // Single foreground Column drives Stack height so floating header
+          // and hero metadata can never collide at large text scales or landscape.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: double.infinity,
+              minHeight: heroMinHeight,
             ),
-            // Hero details
-            Align(
-              alignment: AlignmentDirectional.bottomStart,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+            child: SafeArea(
+              bottom: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _FloatingCinemaHeader(
+                    isSearchActive: isSearchActive,
+                    isGridView: isGridView,
+                    overHero: true,
+                    onToggleSearch: onToggleSearch,
+                    onToggleGrid: onToggleGrid,
+                    onOpenFilterSort: onOpenFilterSort,
+                    onToggleLanguage: onToggleLanguage,
+                  ),
+                  const SizedBox(height: 28),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (badge != null) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: (badge == '4K' || badge == '8K')
-                                  ? accent
-                                  : Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              Formatters.ltrIsolate(badge),
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: (badge == '4K' || badge == '8K')
-                                    ? Colors.black
-                                    : Colors.white,
+                        Row(
+                          children: [
+                            if (badge != null) ...[
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: (badge == '4K' || badge == '8K')
+                                      ? accent
+                                      : Colors.white.withValues(alpha: 0.18),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  Formatters.ltrIsolate(badge),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: (badge == '4K' || badge == '8K')
+                                        ? onAccent
+                                        : Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            Expanded(
+                              child: Text(
+                                '${video.folderName} · ${Formatters.ltrIsolate(video.containerBadge)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(video.durationMs))}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Colors.white.withValues(alpha: 0.85),
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          video.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 24,
+                            height: 1.16,
+                            color: OHPalette.pureWhite,
+                            fontWeight: FontWeight.w800,
                           ),
-                          const SizedBox(width: 8),
+                        ),
+                        if (video.isInProgress) ...[
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(2),
+                            child: LinearProgressIndicator(
+                              value: video.progressFraction,
+                              color: accent,
+                              backgroundColor:
+                                  Colors.white.withValues(alpha: 0.25),
+                              minHeight: 3,
+                            ),
+                          ),
                         ],
-                        Expanded(
-                          child: Text(
-                            '${video.folderName} · ${Formatters.ltrIsolate(video.containerBadge)} · ${Formatters.ltrIsolate(Formatters.formatDurationMs(video.durationMs))}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontWeight: FontWeight.w500,
+                        const SizedBox(height: 10),
+                        Material(
+                          color: OHPalette.pureWhite,
+                          borderRadius: BorderRadius.circular(50),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(50),
+                            onTap: onPlay,
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 18,
+                                vertical: 9,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.play_arrow_rounded,
+                                    color: Colors.black,
+                                    size: 19,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      video.isInProgress
+                                          ? l10n.actionResumeNow
+                                          : l10n.actionPlayNow,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.black,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      video.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        height: 1.16,
-                        color: OHPalette.pureWhite,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    if (video.isInProgress) ...[
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: video.progressFraction,
-                          color: accent,
-                          backgroundColor: Colors.white.withValues(alpha: 0.25),
-                          minHeight: 3,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 10),
-                    Material(
-                      color: OHPalette.pureWhite,
-                      borderRadius: BorderRadius.circular(50),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(50),
-                        onTap: onPlay,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 9,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.play_arrow_rounded,
-                                color: Colors.black,
-                                size: 19,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                video.isInProgress
-                                    ? l10n.actionResumeNow
-                                    : l10n.actionPlayNow,
-                                style: const TextStyle(
-                                  color: Colors.black,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1254,8 +1206,6 @@ class _FloatingCinemaHeader extends StatelessWidget {
     required this.onToggleGrid,
     required this.onOpenFilterSort,
     required this.onToggleLanguage,
-    this.isIos = false,
-    this.onImportIosFiles,
   });
 
   final bool isSearchActive;
@@ -1265,80 +1215,109 @@ class _FloatingCinemaHeader extends StatelessWidget {
   final VoidCallback onToggleGrid;
   final VoidCallback onOpenFilterSort;
   final VoidCallback onToggleLanguage;
-  final bool isIos;
-  final VoidCallback? onImportIosFiles;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
+    final compact = MediaQuery.sizeOf(context).width < 360;
+    final btnSize = compact ? 36.0 : 40.0;
     final pillBg = overHero
-        ? Colors.black.withValues(alpha: 0.42)
-        : OHPalette.surfaceCard;
+        ? Colors.black.withValues(alpha: 0.46)
+        : colors.surfaceCard;
+    final fg = overHero ? OHPalette.pureWhite : colors.textPrimary;
+    final stroke = overHero ? OHPalette.glassStroke : colors.borderHairline;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? 12 : 20,
+        vertical: 8,
+      ),
       child: Row(
         children: [
-          const OhBrandLogoMark(size: 24),
-          const SizedBox(width: 8),
+          OhBrandLogoMark(size: compact ? 22 : 24),
+          SizedBox(width: compact ? 6 : 8),
           Expanded(
             child: Text(
               l10n.appName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: OHPalette.pureWhite,
-                fontSize: 16,
+              style: TextStyle(
+                color: fg,
+                fontSize: compact ? 14.5 : 16,
                 fontWeight: FontWeight.w700,
               ),
             ),
           ),
-          if (isIos && onImportIosFiles != null) ...[
-            Tooltip(
-              message: l10n.iosImportFiles,
-              child: _GlassIconBtn(
-                icon: Icons.upload_file_rounded,
-                bg: pillBg,
-                onTap: onImportIosFiles!,
-              ),
-            ),
-            const SizedBox(width: 6),
-          ],
           _GlassIconBtn(
+            tooltip: isSearchActive
+                ? MaterialLocalizations.of(context).closeButtonTooltip
+                : l10n.searchHint,
             icon: isSearchActive ? Icons.close_rounded : Icons.search_rounded,
             bg: pillBg,
+            fg: fg,
+            stroke: stroke,
+            size: btnSize,
             onTap: onToggleSearch,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           _GlassIconBtn(
+            tooltip: isGridView
+                ? l10n.layoutViewModeList
+                : l10n.layoutViewModeGrid,
             icon: isGridView
                 ? Icons.view_list_rounded
                 : Icons.grid_view_rounded,
             bg: pillBg,
+            fg: fg,
+            stroke: stroke,
+            size: btnSize,
             onTap: onToggleGrid,
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           _GlassIconBtn(
+            tooltip: l10n.libraryFilterSortBtn,
             icon: Icons.tune_rounded,
             bg: pillBg,
+            fg: fg,
+            stroke: stroke,
+            size: btnSize,
             onTap: onOpenFilterSort,
           ),
-          const SizedBox(width: 6),
-          GestureDetector(
-            onTap: onToggleLanguage,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                color: pillBg,
+          const SizedBox(width: 4),
+          Tooltip(
+            message: l10n.languageSectionTitle,
+            child: Material(
+              color: pillBg,
+              borderRadius: BorderRadius.circular(50),
+              child: InkWell(
                 borderRadius: BorderRadius.circular(50),
-                border: Border.all(color: OHPalette.glassStroke),
-              ),
-              child: Text(
-                l10n.languageSwitchLabel,
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: OHPalette.pureWhite,
+                onTap: onToggleLanguage,
+                child: Container(
+                  key: const ValueKey('home_hero_lang_pill'),
+                  constraints: BoxConstraints(minHeight: btnSize),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: compact ? 8 : 11,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(50),
+                    border: Border.all(color: stroke),
+                  ),
+                  child: Center(
+                    widthFactor: 1.0,
+                    heightFactor: 1.0,
+                    child: Text(
+                      l10n.languageSwitchLabel,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1353,26 +1332,38 @@ class _GlassIconBtn extends StatelessWidget {
   const _GlassIconBtn({
     required this.icon,
     required this.bg,
+    required this.fg,
+    required this.stroke,
+    required this.tooltip,
     required this.onTap,
+    this.size = 40,
   });
 
   final IconData icon;
   final Color bg;
+  final Color fg;
+  final Color stroke;
+  final String tooltip;
   final VoidCallback onTap;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 34,
-        height: 34,
-        decoration: BoxDecoration(
-          color: bg,
-          shape: BoxShape.circle,
-          border: Border.all(color: OHPalette.glassStroke),
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: bg,
+        shape: CircleBorder(side: BorderSide(color: stroke)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon, size: 18, color: fg),
+          ),
         ),
-        child: Icon(icon, size: 18, color: OHPalette.pureWhite),
       ),
     );
   }
@@ -1395,49 +1386,64 @@ class _CategoryPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? OHPalette.pureWhite : OHPalette.surfaceCard,
-          borderRadius: BorderRadius.circular(50),
-          border: Border.all(
-            color: selected ? OHPalette.pureWhite : OHPalette.borderHairline,
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
+    final selectedBg = Theme.of(context).brightness == Brightness.dark
+        ? OHPalette.pureWhite
+        : accent;
+    final selectedFg = Theme.of(context).brightness == Brightness.dark
+        ? Colors.black
+        : onAccent;
+
+    return Material(
+      color: selected ? selectedBg : colors.surfaceCard,
+      borderRadius: BorderRadius.circular(50),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(50),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(50),
+            border: Border.all(
+              color: selected ? selectedBg : colors.borderHairline,
+            ),
           ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 13,
-                color: selected ? Colors.black : accent,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(
+                  icon,
+                  size: 13,
+                  color: selected ? selectedFg : accent,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: selected ? selectedFg : colors.textPrimary,
+                ),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 6),
+              Text(
+                Formatters.ltrIsolate('$count'),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? selectedFg.withValues(alpha: 0.72)
+                      : colors.textMuted,
+                ),
+              ),
             ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? Colors.black : OHPalette.textPrimary,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              Formatters.ltrIsolate('$count'),
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: selected
-                    ? Colors.black.withValues(alpha: 0.65)
-                    : OHPalette.textMuted,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -1458,6 +1464,7 @@ class _FilterSortPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     final hasAdvancedFilter = activeFilter == VideoFilterChip.unwatched ||
         activeFilter == VideoFilterChip.long20m ||
@@ -1472,19 +1479,20 @@ class _FilterSortPill extends StatelessWidget {
     return Material(
       color: hasAdvancedFilter
           ? accent.withValues(alpha: 0.14)
-          : OHPalette.surfaceCard,
+          : colors.surfaceCard,
       borderRadius: BorderRadius.circular(50),
       child: InkWell(
         borderRadius: BorderRadius.circular(50),
         onTap: onTap,
         child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(50),
             border: Border.all(
               color: hasAdvancedFilter
                   ? accent.withValues(alpha: 0.65)
-                  : OHPalette.borderHairline,
+                  : colors.borderHairline,
             ),
           ),
           child: Row(
@@ -1493,25 +1501,36 @@ class _FilterSortPill extends StatelessWidget {
               Icon(
                 Icons.tune_rounded,
                 size: 15,
-                color: hasAdvancedFilter ? accent : OHPalette.textSecondary,
+                color: hasAdvancedFilter ? accent : colors.textSecondary,
               ),
               const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: hasAdvancedFilter ? accent : OHPalette.textPrimary,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: hasAdvancedFilter ? accent : colors.textPrimary,
+                  ),
                 ),
               ),
               if (hasAdvancedFilter) ...[
-                const SizedBox(width: 4),
-                GestureDetector(
-                  onTap: onClearFilter,
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 14,
-                    color: accent,
+                const SizedBox(width: 2),
+                Tooltip(
+                  message: MaterialLocalizations.of(context).closeButtonTooltip,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: onClearFilter,
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 14,
+                        color: accent,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -1537,6 +1556,7 @@ class _ContinueWatchingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     return GestureDetector(
       onTap: onTap,
@@ -1588,10 +1608,10 @@ class _ContinueWatchingCard extends StatelessWidget {
               video.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: OHPalette.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
           ],
@@ -1613,6 +1633,7 @@ class _SeriesGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
     return GestureDetector(
       onTap: onTap,
@@ -1661,10 +1682,10 @@ class _SeriesGroupCard extends StatelessWidget {
               group.displayTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: OHPalette.textPrimary,
+                color: colors.textPrimary,
               ),
             ),
           ],
@@ -1689,6 +1710,10 @@ class _VideoGridCard extends StatelessWidget {
     this.isSelectionMode = false,
     this.isSelected = false,
     this.isFavorite = false,
+    this.showDuration = true,
+    this.showSize = true,
+    this.showResolution = true,
+    this.showFolder = true,
     this.onLongPress,
     this.onToggleFavorite,
     this.onAddToPlaylist,
@@ -1710,6 +1735,10 @@ class _VideoGridCard extends StatelessWidget {
   final bool isSelectionMode;
   final bool isSelected;
   final bool isFavorite;
+  final bool showDuration;
+  final bool showSize;
+  final bool showResolution;
+  final bool showFolder;
   final VoidCallback? onLongPress;
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onAddToPlaylist;
@@ -1719,8 +1748,16 @@ class _VideoGridCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final badge = video.resolutionBadge;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
+    final badge = showResolution ? video.resolutionBadge : null;
+    final metaParts = <String>[
+      Formatters.ltrIsolate(video.containerBadge),
+      if (showSize)
+        Formatters.ltrIsolate(Formatters.formatFileSize(video.sizeBytes)),
+      if (showFolder && video.folderName.isNotEmpty) video.folderName,
+    ];
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -1767,13 +1804,13 @@ class _VideoGridCard extends StatelessWidget {
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
                             color: (badge == '4K' || badge == '8K')
-                                ? Colors.black
+                                ? onAccent
                                 : Colors.white,
                           ),
                         ),
                       ),
                     ),
-                  if (video.durationMs > 0)
+                  if (showDuration && video.durationMs > 0)
                     PositionedDirectional(
                       end: 6,
                       bottom: 6,
@@ -1812,18 +1849,19 @@ class _VideoGridCard extends StatelessWidget {
                       video.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: OHPalette.textPrimary,
+                        color: colors.textPrimary,
                       ),
                     ),
                     Text(
-                      '${video.containerBadge} · ${Formatters.ltrIsolate(Formatters.formatFileSize(video.sizeBytes))}',
+                      metaParts.join(' · '),
                       maxLines: 1,
-                      style: const TextStyle(
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
                         fontSize: 10,
-                        color: OHPalette.textMuted,
+                        color: colors.textMuted,
                       ),
                     ),
                   ],
@@ -1864,6 +1902,11 @@ class VideoListRowCard extends StatelessWidget {
     this.isSelectionMode = false,
     this.isSelected = false,
     this.isFavorite = false,
+    this.thumbnailSize = ThumbnailSize.medium,
+    this.showDuration = true,
+    this.showSize = true,
+    this.showResolution = true,
+    this.showFolder = true,
     this.onLongPress,
     this.onToggleFavorite,
     this.onAddToPlaylist,
@@ -1885,6 +1928,11 @@ class VideoListRowCard extends StatelessWidget {
   final bool isSelectionMode;
   final bool isSelected;
   final bool isFavorite;
+  final ThumbnailSize thumbnailSize;
+  final bool showDuration;
+  final bool showSize;
+  final bool showResolution;
+  final bool showFolder;
   final VoidCallback? onLongPress;
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onAddToPlaylist;
@@ -1902,8 +1950,19 @@ class VideoListRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
-    final badge = video.resolutionBadge;
+    final badge = showResolution ? video.resolutionBadge : null;
+    final (thumbW, thumbH) = switch (thumbnailSize) {
+      ThumbnailSize.small => (96.0, 56.0),
+      ThumbnailSize.medium => (124.0, 70.0),
+      ThumbnailSize.large => (148.0, 84.0),
+    };
+    final subParts = <String>[
+      if (showFolder && video.folderName.isNotEmpty) video.folderName,
+      if (showSize)
+        Formatters.ltrIsolate(Formatters.formatFileSize(video.sizeBytes)),
+    ];
 
     return InkWell(
       borderRadius: BorderRadius.circular(12),
@@ -1916,7 +1975,7 @@ class VideoListRowCard extends StatelessWidget {
               isSelected
                   ? Icons.check_circle_rounded
                   : Icons.radio_button_unchecked_rounded,
-              color: isSelected ? accent : OHPalette.textSecondary,
+              color: isSelected ? accent : colors.textSecondary,
               size: 22,
             ),
             const SizedBox(width: 8),
@@ -1924,13 +1983,13 @@ class VideoListRowCard extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: SizedBox(
-              width: 124,
-              height: 70,
+              width: thumbW,
+              height: thumbH,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
                   VideoThumbnailBox(contentUri: video.contentUri),
-                  if (video.durationMs > 0)
+                  if (showDuration && video.durationMs > 0)
                     PositionedDirectional(
                       end: 5,
                       bottom: 5,
@@ -1978,10 +2037,10 @@ class VideoListRowCard extends StatelessWidget {
                   video.title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: OHPalette.textPrimary,
+                    color: colors.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 5),
@@ -2003,23 +2062,25 @@ class VideoListRowCard extends StatelessWidget {
                         color: accent,
                       ),
                     if (video.isCompleted)
-                      const Icon(
+                      Icon(
                         Icons.check_circle_rounded,
                         size: 14,
-                        color: OHPalette.successGreen,
+                        color: colors.success,
                       ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${video.folderName} · ${Formatters.ltrIsolate(Formatters.formatFileSize(video.sizeBytes))}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: OHPalette.textMuted,
+                if (subParts.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    subParts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colors.textMuted,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -2096,10 +2157,13 @@ class _VideoOverflowMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     return IconButton(
-      icon: const Icon(
+      tooltip: l10n.actionMore,
+      icon: Icon(
         Icons.more_vert_rounded,
-        color: OHPalette.textSecondary,
+        color: colors.textSecondary,
         size: 20,
       ),
       onPressed: () => VideoActionsBottomSheet.show(
@@ -2127,21 +2191,19 @@ class _VideoOverflowMenu extends StatelessWidget {
 
 class _PermissionEmptyState extends StatelessWidget {
   const _PermissionEmptyState({
-    required this.isIos,
     required this.onGrant,
     required this.onPickSingleFile,
-    required this.onImportIosFiles,
   });
 
-  final bool isIos;
   final VoidCallback onGrant;
   final VoidCallback onPickSingleFile;
-  final VoidCallback onImportIosFiles;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final colors = context.ohColors;
     final accent = Theme.of(context).colorScheme.primary;
+    final onAccent = OHTheme.contrastSafeOnColor(accent);
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -2157,7 +2219,7 @@ class _PermissionEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            isIos ? l10n.iosFilesHint : l10n.permissionSubtitle,
+            l10n.permissionSubtitle,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium,
           ),
@@ -2166,16 +2228,16 @@ class _PermissionEmptyState extends StatelessWidget {
             width: double.infinity,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: OHPalette.pureWhite,
-                foregroundColor: Colors.black,
+                backgroundColor: accent,
+                foregroundColor: onAccent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 14),
               ),
-              onPressed: isIos ? onImportIosFiles : onGrant,
+              onPressed: onGrant,
               child: Text(
-                isIos ? l10n.iosImportFiles : l10n.permissionGrantBtn,
+                l10n.permissionGrantBtn,
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
@@ -2185,7 +2247,7 @@ class _PermissionEmptyState extends StatelessWidget {
             width: double.infinity,
             child: OutlinedButton(
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: OHPalette.borderHairline),
+                side: BorderSide(color: colors.borderHairline),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -2194,7 +2256,7 @@ class _PermissionEmptyState extends StatelessWidget {
               onPressed: onPickSingleFile,
               child: Text(
                 l10n.permissionPickFile,
-                style: const TextStyle(color: OHPalette.textPrimary),
+                style: TextStyle(color: colors.textPrimary),
               ),
             ),
           ),
