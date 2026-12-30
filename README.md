@@ -59,7 +59,7 @@
 <br />
 
 <p>
-  <!-- AUTO-RELEASE-META:START --><strong>OH Player v4.3.0</strong> · 113.2 MB · 2026-12-27<!-- AUTO-RELEASE-META:END -->
+  <!-- AUTO-RELEASE-META:START --><strong>OH Player v4.4.0</strong> · 117.5 MB · 2026-12-30<!-- AUTO-RELEASE-META:END -->
   <br />
   <sub>
     <code>OH-Player-Universal.apk</code> &nbsp;·&nbsp;
@@ -104,7 +104,7 @@
 ### Verify File Integrity
 
 - **File:** `OH-Player-Universal.apk`
-- **Official SHA-256:** <!-- AUTO-RELEASE-SHA256:START --><code>fa851396cefde21bb8276021aa295c45262727f6b08f038dabf605282d80132b</code> (v4.3.0)<!-- AUTO-RELEASE-SHA256:END -->
+- **Official SHA-256:** <!-- AUTO-RELEASE-SHA256:START --><code>e4a299aa6ca68e0f2326350b7295af479723a84c125487d355170adf8d076183</code> (v4.4.0)<!-- AUTO-RELEASE-SHA256:END -->
 
 ```bash
 # macOS / Linux
